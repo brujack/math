@@ -1,9 +1,13 @@
-# Mutants recipes lose their cleanup when a second SIGTERM re-enters the TERM trap
+# Mutants recipes lose their cleanup when a second SIGTERM lands as cleanup starts
 
 - **Date:** 2026-11-28
-- **Status:** Draft
-- **Backlog:** P1 "bats flake: process-group SIGTERM test"; P3 "mutants-sigterm-test-flake"; P3 "SIGTERM tests fail under the coverage tracer in CI only (root cause)"
-- **Related:** ADR-0043 (core dumps off in the mutants recipes), math#212 (tracer skip), math#263 (latest CI failure)
+- **Status:** Draft (revision 2)
+- **Backlog:**
+  - P1 "bats flake: process-group SIGTERM test"
+  - P3 "mutants-sigterm-test-flake"
+  - P3 "SIGTERM tests fail under the coverage tracer in CI only (root cause)"
+  - P3 "Python mutants TERM-trap test is timing-dependent"
+- **Related:** ADR-0043 (core dumps off in the mutants recipes), math#212 (tracer skip), math#263 (latest CI failure), math#267 (CI probe, never merged)
 
 ## Problem
 
@@ -14,39 +18,51 @@ Four SIGTERM tests in `tests/scripts/makefile.bats` fail intermittently in CI:
 - "python mutants copies the session back when the whole process group gets SIGTERM"
 - "python mutants-baseline removes its scratch dir when the whole process group gets SIGTERM twice"
 
-The latest failure is math#263, `scripts.yml` run 46161901303, `not ok 300 … mutants-baseline …`, `timed out waiting for …/rm-started`. Every failure dump reads `process state in session <n>:` followed by nothing. The whole session has exited, and the cleanup `rm` never started.
+The latest failure is math#263, `scripts.yml` run 46161901303: `not ok 300 … mutants-baseline …` with `timed out waiting for …/rm-started`. Every failure dump reads `process state in session <n>:` and lists nothing. The whole session had exited, and the cleanup `rm` never started.
 
-Two Backlog rows misdiagnose this:
+Two Backlog rows misdiagnosed this:
 
-- "mutants-sigterm-test-flake" blames the fixed 10 s `_wait_for_file` budget. The budget is not the cause, because cleanup is skipped, not slow.
-- "SIGTERM tests fail under the coverage tracer" lists the mechanism as open.
+- "mutants-sigterm-test-flake" blamed the fixed 10 s `_wait_for_file` budget. Cleanup is skipped, not slow, so the budget is not the cause.
+- "SIGTERM tests fail under the coverage tracer" left the mechanism open.
+
+The recipes are the defect, not the tests. A CI cancellation, or a `kill` of an interrupted `make mutants`, takes the same path. That leaks the scratch directory (`target/mutants-tmp`, `.mutants-tmp/<work>.*`), or loses the Python session copy-back.
 
 ### What was measured
 
-All measurements below ran on 2026-11-28.
+All of these ran on 2026-11-28.
 
-- **Local, through bats, on Linux `claude` (48 threads, bash 5.3.9).** The 4 tests ran 300 times: 200 unloaded and 100 with `bats --jobs 10` at load average 96. None failed. A bats-level local loop cannot reproduce the flake.
-- **CI probe math#267, a throwaway branch `probe/sigterm-ci` that was never merged.** It ran 12 `ubuntu-latest` runners. Each runner looped `bats --jobs 4 -f SIGTERM tests/scripts/makefile.bats` while a full `bats --recursive tests/` loop ran underneath as load. Every bash that `make` started sourced a `BASH_ENV` file that enabled timestamped xtrace.
-  - Run 46172669555: 110 failing iterations of 5853, about 1.9%. All 4 tests failed: 40 copy-back, 31 `mutants`, 24 `mutants-diff`, 16 `mutants-baseline`. The traces were lost to a probe bug.
-  - Run 46177123920: 66 failing iterations of 3339, with traces captured. Every one had make exit status 143.
-- **The traces of those 66 failures.** In every failing recipe shell, the TERM trap `exit 143` ran twice.
-  - In 51, `cleanup` never ran. The trace ends `exit 143`, `exit 143`.
-  - In 15, `cleanup` started and a nested `exit 143` (`bash:1`, inside the function) aborted it before its `trap "" TERM HUP INT` took effect.
-  - In the sample shown, the two `exit 143` lines are 86 µs apart.
-- **The source of the second TERM.** The test sends the process-group TERM. GNU make, on its own SIGTERM, also sends SIGTERM to its recipe child. The recipe bash is make's direct child, as the trace shows. So the recipe shell receives two TERMs within microseconds. A CI cancellation or a Ctrl-C reaches the same path, so this is a recipe defect, not a test artifact.
-- **Local mechanism harness.** The scripts are in the session scratchpad. A minimal `setsid bash` script with the current trap shape gets a group TERM and then, after a busy loop of N iterations, a direct TERM.
-  - Current shape: N=60..100 lost the cleanup in 4% to 12% of runs. N=70/80/90 lost 35 of 450.
-  - Fix B below: 450 of 450 clean, and `cleanup` ran exactly once in all 500 counted runs.
-  - The disarm-first variant: 450 of 450 clean.
+- **Local bats loop.** On Linux `claude` (48 threads, bash 5.3.9) the 4 tests ran 300 times: 200 unloaded and 100 under `bats --jobs 10` at load average 96. None failed.
+- **CI probe math#267** (branch `probe/sigterm-ci`). 12 `ubuntu-latest` runners each looped `bats --jobs 4 -f SIGTERM tests/scripts/makefile.bats`, with a full `bats --recursive tests/` loop running as load. Each bash that `make` started sourced a `BASH_ENV` file that turned on timestamped xtrace.
+  - Run 46172669555: 110 failing iterations out of 5853 (1.9%). All 4 tests failed at least once.
+  - Run 46177123920: 66 failing iterations out of 3339, with traces. Make exited 143 in every one.
+- **The traces of those 66.** In every failing recipe shell, the TERM trap's `exit 143` ran twice:
+  - In 51, `cleanup` did not run.
+  - In 15, `cleanup` started, and a nested `exit 143` (`bash:1`, inside the function) ended it before its own `trap "" TERM HUP INT` took effect.
+  - The two `exit 143` lines are 86 µs apart in the sample read.
+- **Where the second TERM comes from.** The test sends the process group one TERM. GNU make 4.4.1, on its own SIGTERM, also sends SIGTERM to its recipe child. Three probes confirmed this: TERM sent to make's pid alone reached the recipe shell, measured independently by two review lenses. The recipe bash is make's direct child. The Rust template's comment at lines 24-25 already names "a group-wide TERM plus the one make forwards to this shell". `cleanup`'s leading `trap ""` was meant to absorb that second TERM, but the window opens before it runs.
+- **Where the second TERM must land to lose the cleanup.** A deterministic injector made this exact. It is a `BASH_ENV` file with `set -T` and a DEBUG trap that sends one `kill -TERM $$` at a chosen command.
+  - With the current trap line, a second TERM at the TERM handler's first command left cleanup intact (cleaned 1).
+  - A second TERM at `cleanup`'s first command, before its `trap ""`, lost it (cleaned 0). That happens after the EXIT trap has begun.
+  - A nested `exit` inside the TERM handler still runs the EXIT trap, so the loss window is only the gap between the EXIT trap starting and `cleanup` disarming.
+- **The injector through the real tests.** The injector was armed once the stub reached `hang-ready` or `exec-ready`, and passed to `make` through the tests' `BASH_ENV`. On the current templates, all 4 tests above failed 12 of 12. With the new trap line rendered, they passed 12 of 12.
+- **Local timing harness.** A bare `setsid bash` script gets a group TERM, then a direct TERM after a busy loop.
+  - Current shape: lost 35 of 450 at spins 70, 80 and 90.
+  - New shape: 0 of 450, with `cleanup` running exactly once in 500 counted runs.
+  - The harness is sensitive to how it is timed. A Python-timed variant lost 0 with the old shape at every spin.
+- **Ctrl-C.** The test launcher reset SIGINT to default first. Without that reset, `setsid … &` inherits SIG_IGN.
+  - A group SIGINT ran `cleanup` exactly once under both shapes: bash runs the EXIT trap when an untrapped fatal signal kills it.
+  - INT immediately followed by TERM was reported both ways. One lens lost 60 of 60 with the old shape and 0 of 60 with the new one. Another saw cleanup run under both. The INT path is therefore not used as the regression trigger.
 
 ### Population
 
-- The CI figures cover `ubuntu-latest` runners under a synthetic loop with full-suite load. The claim covers every interrupted mutants run: CI cancellation, a group TERM, or a Ctrl-C followed by TERM.
-- The local harness covers bash 5.3.9 on Linux. macOS bash 3.2 is not measured; there `on_signal` uses only POSIX trap semantics.
+- The CI figures come from `ubuntu-latest` under a synthetic loop with full-suite load.
+- The injector and harness figures come from bash 5.3.9 on Linux.
+- The claim covers any mutants run that receives a group TERM plus make's forward: CI cancellation, and `kill` of the make process group.
+- macOS `/bin/bash` 3.2 is not measured (V3).
 
 ## Design
 
-### The trap shape
+### The trap line
 
 At each of the 4 template sites, replace
 
@@ -61,66 +77,126 @@ on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$1"; }
 trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP
 ```
 
-The handler first ignores further TERM, HUP and INT. It then runs `cleanup` itself, removes the EXIT trap so `cleanup` does not run a second time, and exits with the signal's status.
+`on_signal` is Makefile-escaped as `exit "$$1"` inside the recipe. In order, the handler:
 
-Suppose a second TERM arrives before the handler's first statement. It enters a nested `on_signal`, which completes `cleanup` with signals ignored and exits. The outer handler never resumes. So whichever handler instance exits has finished `cleanup` exactly once.
+1. ignores further TERM, HUP and INT;
+2. runs `cleanup` itself;
+3. removes the EXIT trap so `cleanup` does not run a second time;
+4. exits with the signal's status.
 
-A normal exit still runs `cleanup` through the EXIT trap. `cleanup` keeps its own leading `trap "" TERM HUP INT` for that path.
+A second TERM can arrive before the handler's first statement. It then enters a nested `on_signal`, which completes `cleanup` with signals ignored and exits; the outer handler never resumes. In every interleaving, `cleanup` runs to completion exactly once before the shell exits.
+
+A normal exit still runs `cleanup` through the EXIT trap, and `cleanup` keeps its leading `trap "" TERM HUP INT` for that path.
 
 ### Sites
 
-The 4 template sites:
-
-1. Rust `MUTANTS_SETUP` in `scripts/crate_templates/Makefile`, line 29.
-2. Python `mutants-baseline` in `scripts/crate_templates/python/Makefile`, line 49.
+1. Rust `MUTANTS_SETUP`, `scripts/crate_templates/Makefile` line 29. Its comment at lines 24-25 changes to say the TERM/HUP traps call `on_signal`, which ignores further signals and cleans up before exiting.
+2. Python `mutants-baseline`, `scripts/crate_templates/python/Makefile` line 49.
 3. Python `MUTANTS_BODY` (session copy-back), line 97.
 4. Python `WEAKENING_BODY`, line 197.
 
-Every crate and Python project `Makefile` is rendered from these templates with `python3 scripts/render_crate_files.py --write`.
+`python3 scripts/render_crate_files.py --write` re-renders every crate and Python project `Makefile`.
 
 ### Exit statuses
 
-A TERM still yields 143 and a HUP still yields 129, so callers and the `mutation-classify` reading of exit codes see no change. INT keeps today's behaviour: it has no trap, and its default action ends bash.
+A TERM still yields 143, and a HUP 129. So `mutation-classify` and other callers see no change. INT stays untrapped: an INT still runs `cleanup` through the EXIT trap, and still exits by SIGINT.
 
-### Why not the disarm-first variant
+### Why `on_signal` and not disarm-first
 
-The alternative is `trap 'trap "" TERM HUP INT; exit 143' TERM`. A second TERM landing between the handler starting and its first statement would still nest an `exit` and skip the EXIT trap. The variant passed the local harness, but it leaves that window open by construction. `on_signal` closes it.
+The disarm-first variant is `trap 'trap "" TERM HUP INT; exit 143' TERM`. It also survives a second TERM at the handler's first command and at `cleanup`'s first command (injector: cleaned 1 at both), and it was 450 of 450 clean in the harness.
+
+`on_signal` is chosen for two reasons:
+
+- **Quoting.** Every recipe body is a single-quoted `bash -c '…'` string, so disarm-first needs a double-quoted trap string with escaped inner quotes in each of the 4 sites.
+- **Clarity.** `on_signal` states the signal behaviour once, by name.
+
+Both are correct; this is a readability choice.
 
 ### Tests
 
-The window is about 50 µs, and no deterministic bats trigger was found: a `BASH_ENV` DEBUG trap that signals the shell itself did not interleave. The design therefore relies on:
-
-- **The existing structural test, updated.** `tests/test_mutants_cleanup_traps.py` already pins the trap line per recipe (`TRAP_LINE`) and the `cleanup()` body for Rust `mutants`/`mutants-diff` and Python `mutants`/`mutants-baseline`. It moves to the new line, adds a pin for the `on_signal()` body, and extends to every Python recipe that uses `MUTANTS_BODY` or `WEAKENING_BODY`; its mutation cases (a removed TERM trap, a missing leading ignore) follow the new strings.
-- **The existing behavioural tests, unchanged.** Their assertions were right: cleanup must run, and a second TERM during cleanup must not abort it.
-- **The CI probe as verification (V1).**
+1. **Deterministic regression tests (new).** One per SIGTERM test above, as a sibling test. Each passes `make` a `BASH_ENV` file that sets `set -T` and installs a DEBUG trap. The trap sends one `kill -TERM $$` at the first command of `cleanup`, and is armed only once the test's ready file exists: `hang-ready` or `exec-ready`. Arming late keeps the normal-exit `cleanup` of `mutants-baseline` inside `make mutants` from firing it. Each test asserts what its sibling asserts. Measured: red 12 of 12 on the current templates, green 12 of 12 with the new trap line. They skip under the bash-coverage tracer, like their siblings, because the tracer drives bash through its own `PS4`/`BASH_ENV`-style hooks.
+2. **The existing structural test, updated.** `tests/test_mutants_cleanup_traps.py` pins the trap line per recipe (`TRAP_LINE`) and the `cleanup()` body. Today it covers Rust `mutants`/`mutants-diff` and Python `mutants`/`mutants-baseline`. The update:
+   - moves `TRAP_LINE` to the new line;
+   - adds a pin on the `on_signal()` body;
+   - extends coverage to every Python recipe that sets `trap cleanup EXIT`;
+   - asserts minimum recipe counts.
+3. **The existing behavioural SIGTERM tests, unchanged.**
 
 ### Docs
 
-- **Backlog.** Remove the P1 "bats flake: process-group SIGTERM test" row and the P3 "mutants-sigterm-test-flake" row. Rewrite the P3 "SIGTERM tests fail under the coverage tracer" row to state the mechanism and keep only the open question of lifting the tracer skip.
-- **CLAUDE.md:** no change. It says nothing about the trap shape.
+- **Backlog:**
+  - Remove the P1 row "bats flake: process-group SIGTERM test".
+  - Remove the P3 rows "mutants-sigterm-test-flake" and "Python mutants TERM-trap test is timing-dependent". The deterministic tests kill a deleted TERM trap on every run.
+  - Rewrite the P3 row "SIGTERM tests fail under the coverage tracer" to state the mechanism and keep only the open question of lifting the tracer skip.
+- **CLAUDE.md:** no change.
 
 ## Known limits
 
-- **No deterministic regression test of the race itself.** A revert to the old trap shape is caught by the structural test, not by behaviour.
-- **INT remains untrapped.** A lone Ctrl-C still ends the recipe shell without cleanup, as today; `make mutants-clean` remains the remedy.
-- **The coverage-tracer skip (math#212) stays.** The tracer slows bash and widened the same window. Lifting the skip needs its own probe under the tracer.
+- **macOS `/bin/bash` 3.2 is unmeasured** (V3). The design needs three behaviours there:
+  - a TERM arriving inside a running handler nests;
+  - `trap ""` inside a function takes effect at once;
+  - an `exit` from a nested handler never returns into the outer one.
+
+  If 3.2 resumed the outer handler, `cleanup` would run twice. For the Python copy-back that means a second pass after the scratch dir is gone, which is harmless but noisy. Mutants rarely run on macOS (`MUTANTS_UNCAPPED`).
+
+- **CI cancellation timing.** A runner cancel sends SIGINT, then SIGTERM about 7.5 s later, then SIGKILL. INT starts `cleanup` through the EXIT trap. A slow `cleanup` (a large `target/mutants-tmp` or the Python copy-back) that runs past the TERM still completes, because TERM is ignored by then, unless SIGKILL follows first. This window is unchanged by the fix.
+- **The coverage-tracer skip (math#212) stays.** Lifting it needs its own probe under the tracer.
 
 ## Rejected alternatives
 
-- **Longer or load-independent waits in the tests** (the "mutants-sigterm-test-flake" row). Cleanup is skipped, not late, so no wait length fixes it.
-- **Retrying the SIGTERM tests** (`BATS_TEST_RETRIES`). It would mask the recipe defect, and also a deleted trap, which today fails only 6 of 10 runs.
-- **Stopping make from forwarding TERM**, for example with `.NOTPARALLEL` or `exec`. Forwarding is GNU make's fatal-signal behaviour, and the recipe must survive any second TERM anyway, such as a user pressing Ctrl-C twice.
+- **Longer or load-independent waits in the tests.** Cleanup is skipped, not late.
+- **Retrying the SIGTERM tests** (`BATS_TEST_RETRIES`). That masks the recipe defect.
+- **Trapping only EXIT, with TERM left untrapped.** The harness lost cleanup in 21 to 66 of 80 runs per spin. The TERM trap is load-bearing.
+- **Stopping make from forwarding TERM.** Forwarding is GNU make's fatal-signal behaviour, and a user can send a second TERM anyway.
 
 ## Requirements
 
-- **R1.** In `scripts/crate_templates/Makefile` and `scripts/crate_templates/python/Makefile`, every recipe that sets `trap cleanup EXIT` defines `on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$1"; }` (with `$$` escaping inside the Makefile) and sets `trap "on_signal 143" TERM; trap "on_signal 129" HUP`; the string `trap "exit 143" TERM` and `trap "exit 129" HUP` appear in neither template.
-- **R2.** Every rendered crate and Python project `Makefile` equals its template rendering (`python3 scripts/render_crate_files.py --check` exits 0 and `tests/test_crate_uniformity.py` passes), so all of them carry the R1 trap shape.
-- **R3.** `tests/test_mutants_cleanup_traps.py` pins, for every rendered Rust `mutants` and `mutants-diff` recipe and every rendered Python recipe that sets `trap cleanup EXIT` (`mutants`, `mutants-baseline`, `mutants-diff`, `mutants-diff-plan`, `mutants-weakening`), the line `trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP;` and the body `on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$1"; }` (Makefile-escaped), and fails on a recipe missing either or still containing `trap "exit 143" TERM`.
+- **R1.** In `scripts/crate_templates/Makefile` and `scripts/crate_templates/python/Makefile`, every recipe body that sets `trap cleanup EXIT` also defines `on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$$1"; }` and sets `trap "on_signal 143" TERM; trap "on_signal 129" HUP`; neither template contains `trap "exit 143" TERM` or `trap "exit 129" HUP`.
+- **R2.** `python3 scripts/render_crate_files.py --check` exits 0 and `tests/test_crate_uniformity.py` passes, so every rendered crate and Python project `Makefile` carries the R1 trap line.
+- **R3.** `tests/test_mutants_cleanup_traps.py` pins the line `trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP;` and the `on_signal()` body of R1 in every rendered Rust `mutants` and `mutants-diff` recipe and every rendered Python recipe that sets `trap cleanup EXIT` (`mutants`, `mutants-baseline`, `mutants-diff`, `mutants-diff-plan`, `mutants-weakening`); it fails on a recipe missing either or containing `trap "exit 143" TERM`, and asserts it checked at least 26 Rust recipes (2 per crate × 13) and 50 Python recipes (5 per project × 10).
 - **R4.** The four SIGTERM tests named under Problem keep their assertions unchanged.
-- **R5.** `docs/superpowers/README.md` no longer contains the P1 row "bats flake: process-group SIGTERM test" or the P3 row "mutants-sigterm-test-flake", and its P3 row "SIGTERM tests fail under the coverage tracer" states the double-TERM mechanism and keeps lifting the tracer skip as the open item.
+- **R5.** `tests/scripts/makefile.bats` has, for each of the four SIGTERM tests, a sibling test that passes `make` a `BASH_ENV` file with `set -T` and a DEBUG trap sending one `kill -TERM $$` at the first command of `cleanup`, armed only after the test's `hang-ready` or `exec-ready` file exists, and asserts the sibling's assertions; each skips under the bash-coverage tracer via `_skip_under_coverage_tracer`.
+- **R6.** The comment above `MUTANTS_SETUP` in `scripts/crate_templates/Makefile` no longer says the TERM/HUP traps "route a first TERM/HUP through EXIT"; it says they call `on_signal`, which ignores further signals and runs `cleanup` before exiting.
+- **R7.** `docs/superpowers/README.md` no longer contains the P1 row "bats flake: process-group SIGTERM test" or the P3 rows "mutants-sigterm-test-flake" and "Python mutants TERM-trap test is timing-dependent", and its P3 row "SIGTERM tests fail under the coverage tracer" states the double-TERM mechanism and keeps lifting the tracer skip as its open item.
 - **V1.** A CI probe like math#267 (12 runners, about 25 minutes, the same loop and load) run on the fixed templates records at least 2500 iterations and 0 failures.
-- **V2.** The local mechanism harness, with the new trap shape, loses cleanup 0 times in at least 450 runs at busy-loop spins 70, 80 and 90.
-- **N1.** No change to `_wait_for_file` budgets or to any SIGTERM test's waits.
+- **V2.** On the implementing branch, the R5 tests run 10 times each green, and the same R5 tests run against a checkout with the old trap line (or a deleted TERM trap) fail every run; record both counts in the PR.
+- **V3.** On macOS `/bin/bash` 3.2 (Mac Studio), the injector against the new trap line shows `cleanup` ran exactly once with the second TERM at the handler's first command and at `cleanup`'s first command; if it ran twice, add that to Known limits.
+- **N1.** No change to `_wait_for_file` budgets or to any existing SIGTERM test's waits.
 - **N2.** No test retry (`BATS_TEST_RETRIES` or similar) anywhere.
-- **N3.** The `_skip_under_coverage_tracer` calls and their guard test stay.
+- **N3.** The `_skip_under_coverage_tracer` calls on the existing SIGTERM tests and their guard test stay.
 - **N4.** No INT trap is added to any recipe.
+
+## Multi-Lens Review
+
+### Round 1
+
+Reviewed at commit: `2013989` (revision 1).
+
+#### Goal-Fit
+
+Finding: Worth building: a 4-site fix for a real recipe defect that closes 3 Backlog rows. Load-bearing correction: "no deterministic regression test" was false. A `BASH_ENV` with `set -T` and a DEBUG trap sending `kill -TERM $$` at `cleanup`'s first command reproduces the loss every time (old shape 0/3 cleaned; disarm-first and `on_signal` 3/3). This makes V1/V2 corroboration rather than the gate. Secondary: the rationale against disarm-first was refuted; a nested `exit` inside the TERM handler still runs the EXIT trap. Minor: the P3 row "Python mutants TERM-trap test is timing-dependent" quotes the removed trap string. Premise verified: TERM to make's pid alone reached the recipe shell (GNU make 4.4.1 forwards).
+Assumption: macOS `/bin/bash` 3.2 nests a same-signal trap, applies `trap ""` at once and never resumes the outer handler; settle by running the injector on the Mac Studio under `/bin/bash`.
+Disposition:
+
+#### Ergonomics
+
+Finding: The Ctrl-C claims were wrong. A group SIGINT ran `cleanup` once under both shapes, because bash runs the EXIT trap when a default SIGINT kills it, so "`make mutants-clean` remains the remedy" was false. Group INT then TERM back to back lost cleanup 60/60 with the old shape and 0/60 with the new one. That offers a second deterministic trigger, which needs SIGINT reset in the launcher because bats starts background jobs with SIGINT ignored. R3 could pass vacuously with zero recipes, so it needs minimum counts. V2 needs evidence that the second TERM was actually delivered. The Rust template comment ("route a first TERM/HUP through EXIT") goes stale.
+Assumption: CI's cancel path (SIGINT, then SIGTERM about 7.5 s later) stays safe only if the INT-triggered cleanup finishes in about 7.5 s; settle by timing `rm -rf target/mutants-tmp` after a full crate run on `ubuntu-latest`.
+Disposition:
+
+#### Risk
+
+Finding: Sound, and not over-engineered. The harness reproduced the old loss (3, 2 and 5 of 60) and showed `on_signal` clean (60/60). The INT claim in Known limits was false (an untrapped INT still ran cleanup). V2 as written ("0 losses") passes vacuously on a harness that never hits the window; a Python-timed harness lost 0 with the old shape at every spin. V2 needs the old shape losing more than 0 times as a positive control, and R3 needs counts above 0. Checked and fine: `cleanup` runs at most once, exit statuses are unchanged, TERM then INT is clean, and the TERM trap is load-bearing (EXIT-only lost 21 to 66 of 80).
+Assumption: same macOS bash 3.2 question; settle with `SPINS="70 80 90" /bin/bash runner3.sh fixB.sh 150` on the Mac Studio (expect `cleaned=1` only) beside `old.sh`.
+Disposition:
+
+#### Adversarial Spec Review (comparison/judge designs only)
+
+N/A: the spec has no comparison, evaluator or ambiguous-criteria trigger.
+
+Revision 2 responds as follows:
+
+- **Deterministic regression tests (R5).** One sibling per SIGTERM test, using the late-armed DEBUG injector. Measured red 12/12 on the current templates and green 12/12 with the fix.
+- **Corrected INT, population and disarm-first text.**
+- **New and tightened requirements.** R3 gains minimum counts and R6 fixes the stale comment. The timing-dependent row is added to R7.
+- **Verification.** V2 becomes a red/green count on the deterministic tests, and V3 covers macOS bash 3.2.
