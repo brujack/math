@@ -1,5 +1,7 @@
 # Mutants TERM-trap race Implementation Plan
 
+> **Status: DONE** — merged as math#268 (37c0c6a, 2026-11-28). V1 and V2 passed; V3 (macOS bash 3.2) pending on the Mac Studio.
+
 spec: docs/superpowers/specs/2026-11-28-mutants-term-trap-race-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
