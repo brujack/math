@@ -397,19 +397,31 @@ _wait_for_file() {
 }
 
 # Writes a BASH_ENV script that delivers the second TERM at the exact moment cleanup() starts,
-# which is the window a wall-clock-timed second TERM only hits by luck. A DEBUG trap (set -T makes
-# functions inherit it) fires on cleanup's first command, once per shell, and only after the
-# stub's ready file exists: `make mutants` runs mutants-baseline first, and that shell's normal
-# exit runs cleanup too, which must stay uninjected. Once per shell, not once per run:
-# mutants-weakening runs a nested `bash -c "$$HEAD_BODY"`, and both shells need the injection.
-# The trap body uses only [[ ]], assignments, printf >> and kill: a ( ) or $( ) would run in a
-# subshell that inherits the trap under set -T and fire it again. Each injected line is
+# which is the window a wall-clock-timed second TERM only hits by luck. The script shadows the
+# `trap` builtin: when a recipe runs `trap cleanup EXIT`, it redefines cleanup with
+# __term_inject as its first command, then installs the trap as asked. A DEBUG trap cannot do
+# this reliably on CI: the probe on math#269 saw cleanup run with no DEBUG hit in 372 of 4242
+# runs, consistent with bash skipping DEBUG while a DEBUG trap is already running when the TERM
+# is handled inside one; this wrapper had 0 misses in 4134. __term_inject fires once per shell, and only after the stub's ready file exists:
+# `make mutants` runs mutants-baseline first, and that shell's normal exit runs cleanup too,
+# which must stay uninjected. Once per shell, not once per run: mutants-weakening runs a nested
+# `bash -c "$$HEAD_BODY"`, and both shells need the injection. Each injected line is
 # "<pid> <WORK>": only the nested head-session shell has WORK=weakening, so a test can tell the
 # two shells apart.
 _write_term_injector() {
     cat > "$1" <<'INJ'
-set -T
-trap '[[ ${FUNCNAME[0]-} == cleanup && -z ${__term_injected-} && ( -e ${BATS_TEST_TMPDIR}/hang-ready || -e ${BATS_TEST_TMPDIR}/exec-ready ) ]] && { __term_injected=1; printf "%s %s\n" "$$" "${WORK-outer}" >> "${BATS_TEST_TMPDIR}/injected"; kill -TERM $$; }' DEBUG
+__term_inject() {
+    [[ -z ${__term_injected-} && ( -e ${BATS_TEST_TMPDIR}/hang-ready || -e ${BATS_TEST_TMPDIR}/exec-ready ) ]] || return 0
+    __term_injected=1
+    printf '%s %s\n' "$$" "${WORK-outer}" >> "${BATS_TEST_TMPDIR}/injected"
+    kill -TERM "$$"
+}
+trap() {
+    if [[ $# -eq 2 && $1 == cleanup && $2 == EXIT ]] && declare -F cleanup > /dev/null; then
+        eval "$(declare -f cleanup | sed '1,/{/s/{/{ __term_inject;/')"
+    fi
+    builtin trap "$@"
+}
 INJ
 }
 
