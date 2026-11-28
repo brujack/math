@@ -58,10 +58,12 @@ jobs:
           ( while :; do bats --jobs 4 --recursive tests/ >/dev/null 2>&1; done ) &
           load=$!
           export PROBE_BASH_ENV="${RUNNER_TEMP}/probe_env.sh"
-          end=$((SECONDS + 1500)); n=0; fails=0
+          end=$((SECONDS + 600)); n=0; fails=0
           while [ "${SECONDS}" -lt "${end}" ]; do
             n=$((n + 1))
-            if ! bats --jobs 4 -f 'SIGTERM|second TERM' tests/scripts/makefile.bats > "${RUNNER_TEMP}/out.txt" 2>&1; then
+            if ! bats --jobs 4 --no-tempdir-cleanup -f 'SIGTERM|second TERM' tests/scripts/makefile.bats > "${RUNNER_TEMP}/out.txt" 2>&1; then
+              d="$(grep -oE 'BATS_RUN_TMPDIR: .*' "${RUNNER_TEMP}/out.txt" | head -1 | cut -d' ' -f2)"
+              if [ -n "${d}" ] && [ "${fails}" -lt 6 ]; then tar -czf "${PROBE_ARTIFACTS}/run-${n}.tgz" -C "${d}" . 2>/dev/null || true; fi
               fails=$((fails + 1))
               grep -E '^not ok|wait failed|timed out' "${RUNNER_TEMP}/out.txt" || true
               cp "${RUNNER_TEMP}/out.txt" "${PROBE_ARTIFACTS}/out-${n}.txt"
