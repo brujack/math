@@ -408,9 +408,18 @@ _wait_for_file() {
 # two shells apart.
 _write_term_injector() {
     cat > "$1" <<'INJ'
-printf '%s load %s ppid=%s\n' "$$" "${0##*/}" "$PPID" >> "${BATS_TEST_TMPDIR}/dbg"
-set -T
-trap '[[ ${FUNCNAME[0]-} == cleanup ]] && [[ -z ${__dbg_hit-} ]] && { __dbg_hit=1; printf "%s hit hang=%s exec=%s\\n" "$$" "${BATS_TEST_TMPDIR}/hang-ready" "${BATS_TEST_TMPDIR}/exec-ready" >> "${BATS_TEST_TMPDIR}/dbg"; [[ -e ${BATS_TEST_TMPDIR}/hang-ready ]] && printf "%s hang-exists\\n" "$$" >> "${BATS_TEST_TMPDIR}/dbg"; [[ -e ${BATS_TEST_TMPDIR}/exec-ready ]] && printf "%s exec-exists\\n" "$$" >> "${BATS_TEST_TMPDIR}/dbg"; }; [[ ${FUNCNAME[0]-} == cleanup && -z ${__term_injected-} && ( -e ${BATS_TEST_TMPDIR}/hang-ready || -e ${BATS_TEST_TMPDIR}/exec-ready ) ]] && { __term_injected=1; printf "%s %s\n" "$$" "${WORK-outer}" >> "${BATS_TEST_TMPDIR}/injected"; kill -TERM $$; }' DEBUG
+__term_inject() {
+    [[ -z ${__term_injected-} && ( -e ${BATS_TEST_TMPDIR}/hang-ready || -e ${BATS_TEST_TMPDIR}/exec-ready ) ]] || return 0
+    __term_injected=1
+    printf '%s %s\n' "$$" "${WORK-outer}" >> "${BATS_TEST_TMPDIR}/injected"
+    kill -TERM "$$"
+}
+trap() {
+    if [[ $# -eq 2 && $1 == cleanup && $2 == EXIT ]] && declare -F cleanup > /dev/null; then
+        eval "$(declare -f cleanup | sed '0,/{/s/{/{ __term_inject;/')"
+    fi
+    builtin trap "$@"
+}
 INJ
 }
 
