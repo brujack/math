@@ -183,6 +183,9 @@ Both are correct; this is a readability choice.
 ## Amendments
 
 - N4 -> No recipe gains an INT trap with a non-empty action (such as `trap "exit 130" INT` or a handler call); `trap "" INT` inside `on_signal`, which `cleanup` already sets today, is allowed. — the plan-time non-goal check found N4 ambiguous against R1's own `on_signal` string, which ignores INT while cleaning up.
+- finding R5 (2026-11-28, reviewer A): DIFFERS — The four tests, shared helper, once-per-shell variable guard, FUNCNAME/ready-file condition, single kill -TERM $$, skip calls and guard count 3->7 match, but the injector appends "<$$> <WORK-or-outer>" rather than just $$, and the mutants-weakening test identifies the two shells by the WORK tag and a line count of 2, never asserting that injected holds the WEAKENING_BODY shell's pid or the nested MUTANTS_BODY shell's pid.
+- R5 -> `tests/scripts/makefile.bats` has one deterministic test for each fixed site (Rust `make mutants`, Python `mutants-baseline`, Python `mutants`, Python `mutants-weakening`); each passes `make` a `BASH_ENV` file written by one shared helper, which sets `set -T` and a DEBUG trap that fires at most once per shell (guarded by a shell variable, not a file), only when `FUNCNAME[0]` is `cleanup` and the test's `hang-ready` or `exec-ready` file exists, and whose body uses no subshell or command substitution; when it fires it appends a line `<$$> <tag>` to `${BATS_TEST_TMPDIR}/injected`, where the tag is `${WORK-outer}`, and sends one `kill -TERM $$`; each test asserts `injected` is non-empty and that the recipe's cleanup happened (scratch dir gone, or for Python `mutants` the session copied back and the scratch dir gone); the `mutants-weakening` test additionally asserts that `injected` has exactly two lines, one tagged `outer` (the `WEAKENING_BODY` shell) and one tagged `weakening` (the nested `MUTANTS_BODY` shell, the only one with `WORK=weakening`), and that both the outer and the inner `weakening-*` scratch directories are gone; each skips via `_skip_under_coverage_tracer`, and the guard test's expected count of `_term_group_twice` callers rises by the number of new tests that call it. — the test identifies each shell by its WORK tag rather than by comparing pids, because neither recipe shell's pid is observable from the test (make forks them); the tag proves the same thing, that both the outer and the nested shell were injected, and V2 measured the weakening test red when either site alone was reverted.
+- R5 -> `tests/scripts/makefile.bats` has one deterministic test for each fixed site (Rust `make mutants`, Python `mutants-baseline`, Python `mutants`, Python `mutants-weakening`); each passes `make` a `BASH_ENV` file written by one shared helper, which defines a shell function `__term_inject` and a shell function named `trap` that shadows the builtin: when called as `trap cleanup EXIT` while `cleanup` is defined, it redefines `cleanup` so its first command is `__term_inject`, then calls `builtin trap` with its arguments; `__term_inject` fires at most once per shell (guarded by a shell variable, not a file) and only when the test's `hang-ready` or `exec-ready` file exists, and when it fires it appends a line `<$$> <tag>` to `${BATS_TEST_TMPDIR}/injected`, where the tag is `${WORK-outer}`, and sends one `kill -TERM $$`; each test asserts `injected` is non-empty and that the recipe's cleanup happened (scratch dir gone, or for Python `mutants` the session copied back and the scratch dir gone); the `mutants-weakening` test additionally asserts that `injected` has exactly two lines, one tagged `outer` and one tagged `weakening`, and that both the outer and the inner `weakening-*` scratch directories are gone; each skips via `_skip_under_coverage_tracer`, and the guard test's expected count of `_term_group_twice` callers rises by the number of new tests that call it. — V1 on math#269 found the DEBUG-trap injector missed in 372 of 4242 CI runs: cleanup ran with no DEBUG hit, consistent with bash skipping DEBUG while a DEBUG trap is running when the TERM is handled inside one; the `trap` wrapper puts the injection at the same point (cleanup's first command) without DEBUG and had 0 failures in 4134 runs.
 
 ## Multi-Lens Review
 
@@ -259,3 +262,25 @@ Report: [round1.md](2026-11-28-mutants-term-trap-race-design.external-review/rou
 | F1.3 | Fixed | Known limits (CI cancellation) now states that `cleanup`'s `cp`/`rm` run with TERM, HUP and INT ignored, and that this predates the fix. | unjudged | approved 2026-11-28 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-11-28)
+
+- spec: docs/superpowers/specs/2026-11-28-mutants-term-trap-race-design.md
+- anchor: b78cbda0813dc06eda116f9edbde39c9665b875d
+- in scope: R1, R2, R3, R4, R5, R6, R7
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: math#269, run 46197066658: 12 shards on the on_signal templates with the trap-wrapper injector, 4134 iterations of the SIGTERM and second-TERM bats tests, 0 failures. An earlier run (46191795179) with the DEBUG-trap injector had 0 failures in the 4 original SIGTERM tests over 4242 iterations but 372 injector misses, which led to the R5 amendment.
+- V2: At 34fce63, in a scratch copy: each of the 4 sites reverted alone to the old trap line, then separately with its TERM trap deleted; the 4 R5 tests run 10x per case. The reverted site's test failed 10/10 in all 8 cases and every other test passed 10/10, except the weakening test, which also fails when MUTANTS_BODY is reverted because its nested shell runs that body.
+- V3: Pending: macOS /bin/bash 3.2 run on the Mac Studio after merge.
