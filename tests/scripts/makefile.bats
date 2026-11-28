@@ -396,14 +396,31 @@ _wait_for_file() {
     return 1
 }
 
+# Writes a BASH_ENV script that delivers the second TERM at the exact moment cleanup() starts,
+# which is the window a wall-clock-timed second TERM only hits by luck. A DEBUG trap (set -T makes
+# functions inherit it) fires on cleanup's first command, once per shell, and only after the
+# stub's ready file exists: `make mutants` runs mutants-baseline first, and that shell's normal
+# exit runs cleanup too, which must stay uninjected. Once per shell, not once per run:
+# mutants-weakening runs a nested `bash -c "$$HEAD_BODY"`, and both shells need the injection.
+# The trap body uses only [[ ]], assignments, printf >> and kill: a ( ) or $( ) would run in a
+# subshell that inherits the trap under set -T and fire it again.
+_write_term_injector() {
+    cat > "$1" <<'INJ'
+set -T
+trap '[[ ${FUNCNAME[0]-} == cleanup && -z ${__term_injected-} && ( -e ${BATS_TEST_TMPDIR}/hang-ready || -e ${BATS_TEST_TMPDIR}/exec-ready ) ]] && { __term_injected=1; printf "%s\n" "$$" >> "${BATS_TEST_TMPDIR}/injected"; kill -TERM $$; }' DEBUG
+INJ
+}
+
 # Runs `make <args>` in $1 as its own process group with the hang stubs, sends the group SIGTERM
 # once the stub hangs, and again once the cleanup rm has started. Fails with a named message on
-# any timed-out wait. Env (STUB_*, TMPDIR) is inherited from the caller.
+# any timed-out wait. Env (STUB_*, TMPDIR) is inherited from the caller. When INJ names a
+# _write_term_injector script, the second TERM comes from that script as cleanup starts, so this
+# helper sends only the first and then waits for make to exit.
 _term_group_twice() {
     local dir="$1" pid
     shift
     rm -f "${BATS_TEST_TMPDIR}/hang-ready" "${BATS_TEST_TMPDIR}/rm-started" "${BATS_TEST_TMPDIR}/rm-log"
-    setsid env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS make -C "${dir}" "$@" >/dev/null 2>&1 </dev/null &
+    setsid env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS BASH_ENV="${INJ:-}" make -C "${dir}" "$@" >/dev/null 2>&1 </dev/null &
     pid=$!
     if ! _wait_for_file "${BATS_TEST_TMPDIR}/hang-ready" 100; then
         _dump_group_state "${pid}"
@@ -413,14 +430,16 @@ _term_group_twice() {
         return 1
     fi
     kill -TERM -- "-${pid}"
-    if ! _wait_for_file "${BATS_TEST_TMPDIR}/rm-started" 100; then
-        _dump_group_state "${pid}"
-        kill -KILL -- "-${pid}" 2>/dev/null
-        wait "${pid}" 2>/dev/null || true
-        printf 'wait failed: cleanup rm never started after first TERM\n' >&2
-        return 1
+    if [ -z "${INJ:-}" ]; then
+        if ! _wait_for_file "${BATS_TEST_TMPDIR}/rm-started" 100; then
+            _dump_group_state "${pid}"
+            kill -KILL -- "-${pid}" 2>/dev/null
+            wait "${pid}" 2>/dev/null || true
+            printf 'wait failed: cleanup rm never started after first TERM\n' >&2
+            return 1
+        fi
+        kill -TERM -- "-${pid}" 2>/dev/null
     fi
-    kill -TERM -- "-${pid}" 2>/dev/null
     local i
     for i in $(seq 1 100); do
         kill -0 "${pid}" 2>/dev/null || break
@@ -536,7 +555,7 @@ _tmpdir_run() {
         END { print "SEEN " seen + 0 }
     ' "${BATS_TEST_FILENAME}")"
     case "${out}" in *MISSING*) printf '%s\n' "${out}" >&2; return 1 ;; esac
-    [ "${out##*SEEN }" -eq 3 ]
+    [ "${out##*SEEN }" -eq 5 ]
 }
 
 # A CI cancel signals the whole group more than once; the second TERM must not kill the cleanup rm.
@@ -545,6 +564,16 @@ _tmpdir_run() {
     _rs_stub_setup
     STUB_CARGO_HANG=1 STUB_RM_SLOW=1 _term_group_twice "${CRATE}" mutants
     [ -s "${BATS_TEST_TMPDIR}/rm-log" ]
+    [ ! -e "${CRATE}/target/mutants-tmp" ]
+}
+
+@test "make mutants cleans up when a second TERM lands as cleanup starts" {
+    _skip_under_coverage_tracer
+    _rs_stub_setup
+    local inj="${BATS_TEST_TMPDIR}/inject.sh"
+    _write_term_injector "${inj}"
+    STUB_CARGO_HANG=1 INJ="${inj}" _term_group_twice "${CRATE}" mutants
+    [ -s "${BATS_TEST_TMPDIR}/injected" ]
     [ ! -e "${CRATE}/target/mutants-tmp" ]
 }
 
@@ -2002,6 +2031,60 @@ _scratch_tmp() {
     [ -z "$(ls -A "${SCRATCH_T}")" ]
 }
 
+@test "python mutants-baseline cleans up when a second TERM lands as cleanup starts" {
+    _skip_under_coverage_tracer
+    _py_stub_setup
+    _scratch_tmp
+    local inj="${BATS_TEST_TMPDIR}/inject.sh"
+    _write_term_injector "${inj}"
+    STUB_BASELINE_HANG=1 INJ="${inj}" _term_group_twice "${STUBDIR}" mutants-baseline
+    [ -s "${BATS_TEST_TMPDIR}/injected" ]
+    [ -z "$(ls -A "${SCRATCH_T}")" ]
+}
+
+# Starts `make <args>` in $1 as its own process group with STUB_EXEC_HANG, waits for exec-ready, sends
+# the group one TERM and waits for make to exit; the injector supplies the second TERM. Leaves no
+# process behind on a failed wait.
+_py_term_once_with_injector() {
+    local dir="$1" inj="$2" pid i
+    shift 2
+    rm -f "${BATS_TEST_TMPDIR}/exec-ready" "${BATS_TEST_TMPDIR}/injected"
+    TMPDIR="${SCRATCH_T}" STUB_EXEC_HANG=1 BASH_ENV="${inj}" setsid env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS make -C "${dir}" "$@" >/dev/null 2>&1 </dev/null &
+    pid=$!
+    if ! _wait_for_file "${BATS_TEST_TMPDIR}/exec-ready" 100; then
+        _dump_group_state "${pid}"
+        kill -KILL -- "-${pid}" 2>/dev/null
+        wait "${pid}" 2>/dev/null || true
+        printf 'wait failed: exec stub never reached exec-ready\n' >&2
+        return 1
+    fi
+    kill -TERM -- "-${pid}"
+    for i in $(seq 1 100); do
+        kill -0 "${pid}" 2>/dev/null || break
+        sleep 0.1
+    done
+    if kill -0 "${pid}" 2>/dev/null; then
+        _dump_group_state "${pid}"
+        kill -KILL -- "-${pid}" 2>/dev/null
+        wait "${pid}" 2>/dev/null || true
+        printf 'wait failed: make did not exit after the injected second TERM\n' >&2
+        return 1
+    fi
+    wait "${pid}" 2>/dev/null || true
+}
+
+@test "python mutants cleans up when a second TERM lands as cleanup starts" {
+    _skip_under_coverage_tracer
+    _py_stub_setup
+    _scratch_tmp
+    local inj="${BATS_TEST_TMPDIR}/inject.sh"
+    _write_term_injector "${inj}"
+    _py_term_once_with_injector "${STUBDIR}" "${inj}" mutants
+    [ -s "${BATS_TEST_TMPDIR}/injected" ]
+    [ "$(cat "${STUBDIR}/cosmic-ray-session.sqlite")" = "S" ]
+    [ -z "$(ls -A "${SCRATCH_T}")" ]
+}
+
 @test "python mutants keeps the scratch copy when the session copy-back fails" {
     _py_stub_setup
     _scratch_tmp
@@ -2508,6 +2591,19 @@ STUB
 
 _weak_make() {
     _py_make mutants-weakening BASE="${BASE_SHA}" "$@"
+}
+
+@test "python mutants-weakening cleans up when a second TERM lands as cleanup starts" {
+    _skip_under_coverage_tracer
+    _weak_setup
+    _scratch_tmp
+    local inj="${BATS_TEST_TMPDIR}/inject.sh"
+    _write_term_injector "${inj}"
+    _py_term_once_with_injector "${STUBDIR}" "${inj}" mutants-weakening BASE="${BASE_SHA}" MUTANT_SHARD=0/2
+    # Both the outer shell and the nested head-session shell were injected.
+    [ "$(sort -u "${BATS_TEST_TMPDIR}/injected" | wc -l)" -ge 2 ]
+    [ -z "$(find "${SCRATCH_T}" -maxdepth 1 -name 'weakening-*')" ]
+    [ -z "$(ls -A "${SCRATCH_T}")" ]
 }
 
 @test "make mutants-weakening without BASE errors before anything runs" {
