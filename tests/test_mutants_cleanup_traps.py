@@ -104,18 +104,6 @@ def _rust_makefiles() -> list[pathlib.Path]:
     return paths
 
 
-def _checked_recipes(paths: list[pathlib.Path], targets: tuple[str, ...]) -> int:
-    """Count recipes checked clean, so an emptied file list cannot pass vacuously."""
-    count = 0
-    for path in paths:
-        with_path = path.relative_to(REPO_ROOT)
-        problems = trap_problems(path.read_text(), targets)
-        if problems:
-            raise AssertionError(f"{with_path}: {problems}")
-        count += len(targets)
-    return count
-
-
 def _python_makefiles() -> list[pathlib.Path]:
     paths = [REPO_ROOT / rcf.TEMPLATE_DIR / "python" / "Makefile"]
     paths += [REPO_ROOT / p / "Makefile" for p in rcf.PYTHON_PROJECTS]
@@ -127,24 +115,25 @@ class TestMutantsCleanupTraps(unittest.TestCase):
         files = _rust_makefiles()
         # every crate plus the template
         self.assertEqual(len(files), len(rcf.CRATES) + 1)
+        checked = 0
         for path in files:
             with self.subTest(makefile=str(path.relative_to(REPO_ROOT))):
                 self.assertEqual(trap_problems(path.read_text(), RUST_RECIPES), [])
-        self.assertGreaterEqual(
-            _checked_recipes(files, RUST_RECIPES), len(RUST_RECIPES) * len(rcf.CRATES)
-        )
+            checked += len(RUST_RECIPES)
+        # A literal floor (13 crates x 2 recipes), so an emptied crate list cannot pass.
+        self.assertGreaterEqual(checked, 26)
 
     def test_python_makefiles_pin_signal_traps(self):
         files = _python_makefiles()
         # every Python project plus the template
         self.assertEqual(len(files), len(rcf.PYTHON_PROJECTS) + 1)
+        checked = 0
         for path in files:
             with self.subTest(makefile=str(path.relative_to(REPO_ROOT))):
                 self.assertEqual(trap_problems(path.read_text(), PYTHON_RECIPES), [])
-        self.assertGreaterEqual(
-            _checked_recipes(files, PYTHON_RECIPES),
-            len(PYTHON_RECIPES) * len(rcf.PYTHON_PROJECTS),
-        )
+            checked += len(PYTHON_RECIPES)
+        # A literal floor (10 projects x 5 recipes), so an emptied project list cannot pass.
+        self.assertGreaterEqual(checked, 50)
 
 
 class TestTrapProblems(unittest.TestCase):

@@ -422,7 +422,7 @@ INJ
 # process group to empty: GNU make exits on TERM without waiting for its recipe shell, which may
 # still be running cleanup.
 _term_group_twice() {
-    local dir="$1" pid ready="${READY:-hang-ready}"
+    local dir="$1" pid i ready="${READY:-hang-ready}"
     shift
     rm -f "${BATS_TEST_TMPDIR}/${ready}" "${BATS_TEST_TMPDIR}/rm-started" "${BATS_TEST_TMPDIR}/rm-log" "${BATS_TEST_TMPDIR}/injected"
     setsid env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS ${INJ:+"BASH_ENV=${INJ}"} make -C "${dir}" "$@" >/dev/null 2>&1 </dev/null &
