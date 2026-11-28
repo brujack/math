@@ -39,14 +39,15 @@ MUTANTS_CAP = ulimit -f 262144 2>/dev/null || { printf "error: cannot set the 25
 	  fi
 
 # cleanup ignores TERM/HUP/INT so a repeated signal (a group-wide TERM plus the one make forwards to this shell) cannot stop the rm;
-# here and in mutants below, the TERM/HUP traps route a first TERM/HUP through EXIT.
+# here and in mutants below, the TERM/HUP traps call on_signal, which ignores further signals and runs cleanup before exiting (a bare exit let a second TERM abandon the cleanup).
 mutants-baseline:
 	@command -v cosmic-ray >/dev/null || { printf "cosmic-ray not installed: pip install cosmic-ray\n" >&2; exit 1; }
 	@bash -c '$(MUTANTS_CAP); \
 	  mkdir -p "$$(pwd)/.mutants-tmp" || exit 1; \
 	  b="$$(mktemp -d "$$(pwd)/.mutants-tmp/baseline.XXXXXX")" || exit 1; \
 	  cleanup() { trap "" TERM HUP INT; rm -rf -- "$$b"; }; \
-	  trap cleanup EXIT; trap "exit 143" TERM; trap "exit 129" HUP; \
+	  on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$$1"; }; \
+	  trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP; \
 	  export TMPDIR="$$b"; \
 	  cosmic-ray baseline cosmic-ray.toml || { python3 -m unittest test_fib; exit 1; }'
 
@@ -94,7 +95,8 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	    if [ -n "$$ok" ]; then rm -rf -- "$$work"; \
 	    else printf "%s: kept %s (copy-back failed)\n" "$$WORK" "$$work" >&2; fi; \
 	  }; \
-	  trap cleanup EXIT; trap "exit 143" TERM; trap "exit 129" HUP; \
+	  on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$$1"; }; \
+	  trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP; \
 	  mkdir "$$work/fib" "$$work/tmp" || exit 1; \
 	  export TMPDIR="$$work/tmp"; \
 	  cp -- fib.py test_fib.py cosmic-ray.toml mutants-equivalent.toml "$$work/fib/" || exit 1; \
@@ -194,7 +196,8 @@ WEAKENING_BODY = $(MUTANTS_CAP); \
 	  mkdir -p "$$proj/.mutants-tmp" || exit 1; \
 	  w="$$(mktemp -d "$$proj/.mutants-tmp/weakening-$$$$.XXXXXX")" || exit 1; \
 	  cleanup() { trap "" TERM HUP INT; rm -rf -- "$$w"; }; \
-	  trap cleanup EXIT; trap "exit 143" TERM; trap "exit 129" HUP; \
+	  on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$$1"; }; \
+	  trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP; \
 	  copy="$$w/fib"; \
 	  mkdir "$$copy" "$$w/tmp" "$$w/profile" "$$w/out" "$$w/work" || exit 1; \
 	  cp -- fib.py test_fib.py cosmic-ray.toml "$$copy/" || exit 1; \
