@@ -179,6 +179,11 @@ Both are correct; this is a readability choice.
 - **N3.** The `_skip_under_coverage_tracer` calls on the existing SIGTERM tests stay, and so does their guard test (its expected count may rise for R5's new callers).
 - **N4.** No INT trap is added to any recipe.
 
+
+## Amendments
+
+- N4 -> No recipe gains an INT trap with a non-empty action (such as `trap "exit 130" INT` or a handler call); `trap "" INT` inside `on_signal`, which `cleanup` already sets today, is allowed. — the plan-time non-goal check found N4 ambiguous against R1's own `on_signal` string, which ignores INT while cleaning up.
+
 ## Multi-Lens Review
 
 ### Round 1
