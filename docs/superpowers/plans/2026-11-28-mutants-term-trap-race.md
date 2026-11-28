@@ -1,6 +1,6 @@
 # Mutants TERM-trap race Implementation Plan
 
-> **Status: DONE** — merged as math#268 (37c0c6a, 2026-11-28). V1 and V2 passed; V3 (macOS bash 3.2) pending on the Mac Studio.
+> **Status: DONE** — merged as math#268 (37c0c6a, 2026-11-28). V1, V2 and V3 passed (V3: Mac Studio /bin/bash 3.2.57, new line 20/20 clean, old line red 20/20; evidence on math#268).
 
 spec: docs/superpowers/specs/2026-11-28-mutants-term-trap-race-design.md
 
