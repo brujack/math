@@ -1,7 +1,7 @@
 # Mutants recipes lose their cleanup when a second SIGTERM lands as cleanup starts
 
 - **Date:** 2026-11-28
-- **Status:** Draft (revision 3)
+- **Status:** Draft (revision 4)
 - **Backlog:**
   - P1 "bats flake: process-group SIGTERM test"
   - P3 "mutants-sigterm-test-flake"
@@ -122,8 +122,8 @@ Both are correct; this is a readability choice.
      - Python `mutants-baseline`.
      - Python `mutants`, for `MUTANTS_BODY` and its copy-back.
      - Python `mutants-weakening`, for `WEAKENING_BODY`. It has no SIGTERM test today.
-   - **The shared helper.** A single bats helper writes the injector file: a `BASH_ENV` script with `set -T` and a DEBUG trap. When `FUNCNAME[0]` is `cleanup` and the test's ready file exists (`hang-ready` or `exec-ready`), the trap appends `$$` to `${BATS_TEST_TMPDIR}/injected` and sends one `kill -TERM $$`.
-   - **Why arming waits.** A comment at the helper says why: `make mutants` runs `mutants-baseline` first, and that shell's normal-exit `cleanup` must not absorb the one-shot injection.
+   - **The shared helper.** A single bats helper writes the injector file: a `BASH_ENV` script with `set -T` and a DEBUG trap. When `FUNCNAME[0]` is `cleanup` and the test's ready file exists (`hang-ready` or `exec-ready`), the trap appends `$$` to `${BATS_TEST_TMPDIR}/injected` and sends one `kill -TERM $$`. It fires at most once per shell, guarded by a shell variable. A once-per-test guard would let `mutants-weakening`'s nested `bash -c "$$HEAD_BODY"` shell take the only injection and leave `WEAKENING_BODY` uninjected; external review measured that as 0/15 outer losses on the old line. The trap body uses only builtins and plain commands, because a subshell inherits the trap under `set -T` and re-fires it.
+   - **Why arming waits.** A comment at the helper says why: `make mutants` runs `mutants-baseline` first, and that shell's normal-exit `cleanup` runs before the ready file exists, so the arming check keeps it uninjected.
    - **What each test asserts:** that `injected` is non-empty, so the injection really happened; then the cleanup outcome its sibling asserts. Without the `injected` check, a renamed `cleanup` or a recipe that no longer reads `BASH_ENV` would pass silently.
    - **Measured** on the 4 existing tests' scenarios: red 12 of 12 on the current templates, green 12 of 12 with the new trap line. The new set re-measures under V2.
    - **Tracer.** The tests skip under the bash-coverage tracer, which sets `BASH_ENV` itself (`scripts/run-bash-coverage.sh`). Every new test that calls `_term_group_twice` raises the count in the guard test "every _term_group_twice test skips under the bash-coverage tracer, before the call" (today `-eq 3`) by one.
@@ -151,7 +151,7 @@ Both are correct; this is a readability choice.
 
   If 3.2 resumed the outer handler, `cleanup` would run twice. For the Python copy-back that means a second pass after the scratch dir is gone, which is harmless but noisy. Mutants rarely run on macOS (`MUTANTS_UNCAPPED`).
 
-- **CI cancellation timing.** A runner cancel sends SIGINT, then SIGTERM about 7.5 s later, then SIGKILL. INT starts `cleanup` through the EXIT trap. A slow `cleanup` (a large `target/mutants-tmp` or the Python copy-back) that runs past the TERM still completes, because TERM is ignored by then, unless SIGKILL follows first. This window is unchanged by the fix.
+- **CI cancellation timing.** A runner cancel sends SIGINT, then SIGTERM about 7.5 s later, then SIGKILL. INT starts `cleanup` through the EXIT trap. `cleanup`'s own `cp` and `rm` run with TERM, HUP and INT ignored, and its children inherit that; this was already true before the fix. A slow `cleanup` (a large `target/mutants-tmp` or the Python copy-back) that runs past the TERM still completes, because TERM is ignored by then, unless SIGKILL follows first. This window is unchanged by the fix.
 - **The coverage-tracer skip (math#212) stays.** Lifting it needs its own probe under the tracer.
 
 ## Rejected alternatives
@@ -167,11 +167,11 @@ Both are correct; this is a readability choice.
 - **R2.** `python3 scripts/render_crate_files.py --check` exits 0 and `tests/test_crate_uniformity.py` passes, so every rendered crate and Python project `Makefile` carries the R1 trap line.
 - **R3.** `tests/test_mutants_cleanup_traps.py` pins the line `trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP;` and the `on_signal()` body of R1 in every rendered Rust `mutants` and `mutants-diff` recipe and every rendered Python recipe that sets `trap cleanup EXIT` (`mutants`, `mutants-baseline`, `mutants-diff`, `mutants-diff-plan`, `mutants-weakening`); it fails on a recipe missing either or containing `trap "exit 143" TERM`, and asserts it checked at least 26 Rust recipes (2 per crate × 13) and 50 Python recipes (5 per project × 10).
 - **R4.** The four SIGTERM tests named under Problem keep their assertions unchanged.
-- **R5.** `tests/scripts/makefile.bats` has one deterministic test for each fixed site (Rust `make mutants`, Python `mutants-baseline`, Python `mutants`, Python `mutants-weakening`); each passes `make` a `BASH_ENV` file written by one shared helper, which sets `set -T` and a DEBUG trap that, when `FUNCNAME[0]` is `cleanup` and the test's `hang-ready` or `exec-ready` file exists, appends `$$` to `${BATS_TEST_TMPDIR}/injected` and sends one `kill -TERM $$`; each test asserts `injected` is non-empty and that the recipe's cleanup happened (scratch dir gone, or for Python `mutants` the session copied back and the scratch dir gone); each skips via `_skip_under_coverage_tracer`, and the guard test's expected count of `_term_group_twice` callers rises by the number of new tests that call it.
+- **R5.** `tests/scripts/makefile.bats` has one deterministic test for each fixed site (Rust `make mutants`, Python `mutants-baseline`, Python `mutants`, Python `mutants-weakening`); each passes `make` a `BASH_ENV` file written by one shared helper, which sets `set -T` and a DEBUG trap that fires at most once per shell (guarded by a shell variable, not a file), only when `FUNCNAME[0]` is `cleanup` and the test's `hang-ready` or `exec-ready` file exists, and whose body uses no subshell or command substitution; when it fires it appends `$$` to `${BATS_TEST_TMPDIR}/injected` and sends one `kill -TERM $$`; each test asserts `injected` is non-empty and that the recipe's cleanup happened (scratch dir gone, or for Python `mutants` the session copied back and the scratch dir gone); the `mutants-weakening` test additionally asserts that `injected` holds the `WEAKENING_BODY` shell's pid and the nested `MUTANTS_BODY` shell's pid, and that both the outer `weakening-<pid>.*` and the inner scratch directory are gone; each skips via `_skip_under_coverage_tracer`, and the guard test's expected count of `_term_group_twice` callers rises by the number of new tests that call it.
 - **R6.** Neither `scripts/crate_templates/Makefile` nor `scripts/crate_templates/python/Makefile` contains the phrase "route a first TERM/HUP through EXIT"; the comments there say the TERM/HUP traps call `on_signal`, which ignores further signals and runs `cleanup` before exiting.
 - **R7.** `docs/superpowers/README.md` no longer contains the P1 row "bats flake: process-group SIGTERM test" or the P3 rows "mutants-sigterm-test-flake" and "Python mutants TERM-trap test is timing-dependent", and its P3 row "SIGTERM tests fail under the coverage tracer" states the double-TERM mechanism and keeps lifting the tracer skip as its open item.
 - **V1.** A CI probe like math#267 (12 runners, about 25 minutes, the same loop and load) run on the fixed templates records at least 2500 iterations and 0 failures.
-- **V2.** On the implementing branch, the R5 tests run 10 times each green, and the same R5 tests run against a checkout with the old trap line (or a deleted TERM trap) fail every run; record both counts in the PR.
+- **V2.** On the implementing branch, the R5 tests run 10 times each green; then, one site at a time, reverting that site alone to the old trap line (and, separately, deleting its TERM trap) makes the R5 test for that site fail every run of 10 while the other sites' tests stay green; record the counts in the PR.
 - **V3.** On macOS `/bin/bash` 3.2 (Mac Studio), a firing injector (matched on `FUNCNAME[0]`, logging that it fired) against the new trap line shows fired=1 and `cleanup` ran exactly once with the second TERM at `on_signal`'s first command and at `cleanup`'s first command; if it ran twice, add that to Known limits.
 - **N1.** No change to `_wait_for_file` budgets or to any existing SIGTERM test's waits.
 - **N2.** No test retry (`BATS_TEST_RETRIES` or similar) anywhere.
@@ -243,3 +243,19 @@ Revision 3 responds as follows:
 - **Problem text:** cites only firing measurements, and the HUP-then-TERM status is stated.
 
 The round-2 findings sit in the test apparatus (injector, marker, counts), not the design. Per the stop criterion, the next check is Phase 2's first red test rather than a third lens round.
+
+## External Review
+
+### Round 1 (reviewed at `f5d197d`)
+
+Report: [round1.md](2026-11-28-mutants-term-trap-race-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | R5: the injector fires once per shell, using a shell variable. The `mutants-weakening` test asserts both shells' pids in `injected` and that both the outer `weakening-<pid>.*` and the inner scratch dir are gone, which answers the reviewer's question: guard both. V2 reverts one site at a time and requires that site's test red. The Tests text explains why once per test fails. | unjudged | |
+| F1.2 | Fixed | R5 and the Tests text: the injector body uses no subshell or command substitution, and the reason is stated. | unjudged | |
+| F1.3 | Fixed | Known limits (CI cancellation) now states that `cleanup`'s `cp`/`rm` run with TERM, HUP and INT ignored, and that this predates the fix. | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
