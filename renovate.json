@@ -42,7 +42,8 @@
       ],
       "matchPackageNames": [
         "!actions/python-versions",
-        "!ruff"
+        "!ruff",
+        "!zizmor"
       ],
       "groupName": "all non-major dependencies",
       "automerge": true,
@@ -74,7 +75,8 @@
       ],
       "matchPackageNames": [
         "!actions/python-versions",
-        "!ruff"
+        "!ruff",
+        "!zizmor"
       ],
       "automerge": true,
       "automergeType": "pr",

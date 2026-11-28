@@ -12,6 +12,8 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+permissions: {}
+
 jobs:
   test:
     name: Test prime-rs
@@ -157,6 +159,8 @@ jobs:
     name: Build prime-rs
     runs-on: ubuntu-latest
     needs: [test]
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: prime/prime-rs
