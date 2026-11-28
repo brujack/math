@@ -64,7 +64,6 @@ _REPO_WRITE_RE = re.compile(r"\bgh\s+api\b|api\.github\.com|\bcurl\b|\bwget\b")
 RELEASE_ACTIONS = {
     "actions/checkout",
     "dtolnay/rust-toolchain",
-    "Swatinem/rust-cache",
     "orhun/git-cliff-action",
     "./.github/actions/sbom-sign",
     "softprops/action-gh-release",
@@ -880,19 +879,22 @@ class TestReleaseWorkflowContract(unittest.TestCase):
         for path in self.workflows:
             with self.subTest(workflow=path.name):
                 workflow = load_workflow(path)
+                # Workflow level grants nothing; the one job holds the write scopes,
+                # so a second job added later inherits none of them.
+                self.assertEqual(workflow.get("permissions"), {})
+                self.assertEqual(set(workflow["jobs"]), {"release"})
                 self.assertEqual(
-                    workflow.get("permissions"),
+                    workflow["jobs"]["release"].get("permissions"),
                     {"contents": "write", "id-token": "write"},
                 )
-                # A second job would inherit contents: write unseen by the checks above.
-                self.assertEqual(set(workflow["jobs"]), {"release"})
-                self.assertNotIn("permissions", workflow["jobs"]["release"])
                 used = {
                     str(step["uses"]).split("@")[0]
                     for step in release_steps(workflow)
                     if isinstance(step, dict) and "uses" in step
                 }
                 self.assertEqual(used, RELEASE_ACTIONS, path.name)
+                # zizmor cache-poisoning: no cache restore in a job with write scopes.
+                self.assertNotIn("Swatinem/rust-cache", used, path.name)
 
     def test_every_release_job_runs_only_from_master(self):
         # Audit 2026-11-16 F6. Exact equality, not a substring: a weakened guard

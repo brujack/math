@@ -11,9 +11,7 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-permissions:
-  contents: write
-  id-token: write
+permissions: {}
 
 jobs:
   release:
@@ -21,6 +19,9 @@ jobs:
     # Sign and publish only from master (audit 2026-11-16 F6).
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,10 +37,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          workspaces: twin-primes/twin-primes-rs
-
+      # No rust-cache here: a cache restored in a job holding contents: write and
+      # id-token: write can be poisoned by an earlier run (zizmor cache-poisoning).
+      # A release is rare, so a cold build costs minutes, not correctness.
       # Prebuilt, checksum-verified binaries; fallback: none makes an unknown tool
       # fail instead of downloading unverified.
       - name: Install cargo-nextest and cargo-machete
