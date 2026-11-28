@@ -1,7 +1,8 @@
 # Mutants recipes lose their cleanup when a second SIGTERM lands as cleanup starts
 
 - **Date:** 2026-11-28
-- **Status:** Draft (revision 4)
+- **Status:** Approved (revision 4)
+- **Approved:** 2026-11-28
 - **Backlog:**
   - P1 "bats flake: process-group SIGTERM test"
   - P3 "mutants-sigterm-test-flake"
@@ -188,20 +189,17 @@ Reviewed at commit: `2013989` (revision 1).
 
 Finding: Worth building: a 4-site fix for a real recipe defect that closes 3 Backlog rows. Load-bearing correction: "no deterministic regression test" was false. A `BASH_ENV` with `set -T` and a DEBUG trap sending `kill -TERM $$` at `cleanup`'s first command reproduces the loss every time (old shape 0/3 cleaned; disarm-first and `on_signal` 3/3). This makes V1/V2 corroboration rather than the gate. Secondary: the rationale against disarm-first was refuted; a nested `exit` inside the TERM handler still runs the EXIT trap. Minor: the P3 row "Python mutants TERM-trap test is timing-dependent" quotes the removed trap string. Premise verified: TERM to make's pid alone reached the recipe shell (GNU make 4.4.1 forwards).
 Assumption: macOS `/bin/bash` 3.2 nests a same-signal trap, applies `trap ""` at once and never resumes the outer handler; settle by running the injector on the Mac Studio under `/bin/bash`.
-Disposition:
-
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed in revisions 2 to 4.
 #### Ergonomics
 
 Finding: The Ctrl-C claims were wrong. A group SIGINT ran `cleanup` once under both shapes, because bash runs the EXIT trap when a default SIGINT kills it, so "`make mutants-clean` remains the remedy" was false. Group INT then TERM back to back lost cleanup 60/60 with the old shape and 0/60 with the new one. That offers a second deterministic trigger, which needs SIGINT reset in the launcher because bats starts background jobs with SIGINT ignored. R3 could pass vacuously with zero recipes, so it needs minimum counts. V2 needs evidence that the second TERM was actually delivered. The Rust template comment ("route a first TERM/HUP through EXIT") goes stale.
 Assumption: CI's cancel path (SIGINT, then SIGTERM about 7.5 s later) stays safe only if the INT-triggered cleanup finishes in about 7.5 s; settle by timing `rm -rf target/mutants-tmp` after a full crate run on `ubuntu-latest`.
-Disposition:
-
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed in revisions 2 to 4.
 #### Risk
 
 Finding: Sound, and not over-engineered. The harness reproduced the old loss (3, 2 and 5 of 60) and showed `on_signal` clean (60/60). The INT claim in Known limits was false (an untrapped INT still ran cleanup). V2 as written ("0 losses") passes vacuously on a harness that never hits the window; a Python-timed harness lost 0 with the old shape at every spin. V2 needs the old shape losing more than 0 times as a positive control, and R3 needs counts above 0. Checked and fine: `cleanup` runs at most once, exit statuses are unchanged, TERM then INT is clean, and the TERM trap is load-bearing (EXIT-only lost 21 to 66 of 80).
 Assumption: same macOS bash 3.2 question; settle with `SPINS="70 80 90" /bin/bash runner3.sh fixB.sh 150` on the Mac Studio (expect `cleaned=1` only) beside `old.sh`.
-Disposition:
-
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed in revisions 2 to 4.
 #### Adversarial Spec Review (comparison/judge designs only)
 
 N/A: the spec has no comparison, evaluator or ambiguous-criteria trigger.
@@ -221,20 +219,17 @@ Reviewed at commit: `2983ab8` (revision 2).
 
 Finding: Still worth building. R5 mapped tests to the four existing tests rather than the four fixed sites: two exercised the same `MUTANTS_SETUP` line and none covered `WEAKENING_BODY`, which has no SIGTERM test at all. The spec's "handler" injector leg never fired, because inside a signal trap `$BASH_COMMAND` stays at `sleep 30`; a firing variant showed the conclusion holds (old and fixB cleaned=1). V3 inherited the non-firing leg and would pass vacuously. Premise re-verified: TERM to make's pid alone reached the recipe (make_rc=143). R3's 26/50 match the real recipe set.
 Assumption: macOS bash 3.2 nests a TERM that arrives at `on_signal`'s first command and never resumes the outer handler; settle with a firing injector under `/bin/bash` on the Mac Studio (expect cleaned=1).
-Disposition:
-
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed in revisions 2 to 4.
 #### Ergonomics
 
 Finding: R5 had no proof the injector fired; renaming `cleanup` to `scrub` on the fixed template gave `cleaned=1 fired=0`, a silent green. Fix: the injector writes `injected` and each test asserts it. The guard test's hard-coded `SEEN -eq 3` must rise. R6 missed `scripts/crate_templates/python/Makefile:41-42`, which carries the same phrase (25 Makefiles in all). R5 should use one shared helper with a comment on why arming waits. CI cost is negligible: about 1.2 s per test.
 Assumption: in the Python `mutants` test, `mutants-baseline` finishes its normal-exit `cleanup` before `exec-ready` exists, so the one-shot injection lands in the `MUTANTS_BODY` shell; settle by logging the firing pid against the recipe shell.
-Disposition:
-
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed in revisions 2 to 4.
 #### Risk
 
 Finding: Same two defects: the handler-point injector never fires (every DEBUG event inside the trap reads `cmd=sleep 30`), so the Problem's handler claim and the disarm-first "cleaned 1 at both" were unmeasured, and V3 would pass vacuously; and R5 green on the new shape is indistinguishable from not firing. Fix: match on `FUNCNAME[0]` and assert an `injected` marker. With a `FUNCNAME`-matched injector, fixB gave fired=1, cleaned=1 at `on_signal`'s first command and at `cleanup`'s. Checked and clean: no leak of the `BASH_ENV` hook into stubs (none defines `cleanup`); no change to `$?`, `PIPESTATUS` or `set -eu`; the tracer sets `BASH_ENV` itself, but R5 skips under it; a deleted TERM trap is caught. HUP then TERM exits 143, not 129 (harmless; "the signal's status" is loose).
 Assumption: the same bash 3.2 nesting question; settle with `inj2.sh fixB.sh fn:on_signal TERM` then `fn:cleanup` under `/bin/bash` on the Mac Studio.
-Disposition:
-
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed in revisions 2 to 4.
 Revision 3 responds as follows:
 
 - **R5:** retargeted to one test per fixed site (adding `mutants-weakening`), with one shared helper, a `FUNCNAME`-matched injector, an asserted `injected` marker and the guard count raised.
@@ -254,8 +249,8 @@ Report: [round1.md](2026-11-28-mutants-term-trap-race-design.external-review/rou
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | R5: the injector fires once per shell, using a shell variable. The `mutants-weakening` test asserts both shells' pids in `injected` and that both the outer `weakening-<pid>.*` and the inner scratch dir are gone, which answers the reviewer's question: guard both. V2 reverts one site at a time and requires that site's test red. The Tests text explains why once per test fails. | unjudged | |
-| F1.2 | Fixed | R5 and the Tests text: the injector body uses no subshell or command substitution, and the reason is stated. | unjudged | |
-| F1.3 | Fixed | Known limits (CI cancellation) now states that `cleanup`'s `cp`/`rm` run with TERM, HUP and INT ignored, and that this predates the fix. | unjudged | |
+| F1.1 | Fixed | R5: the injector fires once per shell, using a shell variable. The `mutants-weakening` test asserts both shells' pids in `injected` and that both the outer `weakening-<pid>.*` and the inner scratch dir are gone, which answers the reviewer's question: guard both. V2 reverts one site at a time and requires that site's test red. The Tests text explains why once per test fails. | unjudged | approved 2026-11-28 ("Approved") |
+| F1.2 | Fixed | R5 and the Tests text: the injector body uses no subshell or command substitution, and the reason is stated. | unjudged | approved 2026-11-28 ("Approved") |
+| F1.3 | Fixed | Known limits (CI cancellation) now states that `cleanup`'s `cp`/`rm` run with TERM, HUP and INT ignored, and that this predates the fix. | unjudged | approved 2026-11-28 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
