@@ -83,6 +83,8 @@ The red check is the hold, as with an items-gate red. There is no draft step and
 
 The Snyk Code test usage and limit are recorded here after merge (spec V4).
 
+Read by the operator from the Snyk Usage page on 2026-11-28 (spec V4): 64 of 200 tests used in the current period, resetting in 24 days (about 2026-12-22). Every `snyk-scan` run uses one test, including re-runs and draft-PR pushes, so the remaining 136 tests cover about that many PR pushes before the reset.
+
 ## Related
 
 - Spec: `docs/superpowers/specs/2026-11-27-snyk-new-findings-only-design.md`. Plan: `docs/superpowers/plans/2026-11-28-snyk-file-touch.md`.
