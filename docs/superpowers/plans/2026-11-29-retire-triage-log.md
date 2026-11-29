@@ -5,6 +5,8 @@ scope: PR1
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status: DONE** (math#279)
+
 **Goal:** Delete the dead `triage_log.py` copy, its test, and the plumbing for the directory it leaves empty.
 
 **Architecture:** Deletion only. One code task and one prose task.
