@@ -1012,79 +1012,72 @@ _shard_run() {
     [[ "${stripped}" != *"pip install"* ]]
 }
 
-# pip's own check_externally_managed() returns early -- skipping the marker
-# check entirely -- when sys.prefix != sys.base_prefix (i.e. running under a
-# virtualenv). A predicate that checks only the marker refuses identically
-# inside and outside a venv, which is a dead end: the guard's own remedy
-# ("create a venv") does not change its verdict. A byte pin here (grep -F
-# over the predicate text) asserts spelling, not behaviour: reordering the
-# conjuncts or reflowing whitespace turns it red with identical semantics,
-# and reverting to a marker-only predicate (dropping the venv term -- the
-# exact bug this fixes) leaves it green, because the two stub tests below
-# only vary python3's exit code and cannot distinguish the two predicates.
-#
-# So this extracts the `-c` argument VERBATIM from the Makefile (anchored to
-# a tab-indented, `@`-led recipe line -- not merely to the "python3 -c"
-# substring anywhere in the file, which a comment line (tab + `#`, never
-# tab + `@`) cannot satisfy) and
-# executes it with sys.prefix/sys.base_prefix and the EXTERNALLY-MANAGED
-# marker monkeypatched, reproducing all four (in_venv, marker) combinations.
-# Measured on this machine (Python 3.14, Mac Studio) by extracting the same
-# `-c` body and monkeypatching the same two inputs:
-#   in_venv=no  marker=yes -> rc=1 (refuse, matches pip)
-#   in_venv=no  marker=no  -> rc=0
-#   in_venv=yes marker=yes -> rc=0 (the case the venv term exists for)
-#   in_venv=yes marker=no  -> rc=0
-@test "install-deps predicate matches pip's four (venv, marker) outcomes" {
-    local code
-    if ! code="$(python3 - "${REPO_ROOT}/Makefile" <<'PYEOF'
+# The guard's predicate is a `python3 -c` program inside the recipe. A byte pin
+# on its text asserts spelling, not behaviour, so this extracts the program
+# VERBATIM from the install-deps recipe (the one that reads sys.argv[1]) and
+# executes it with sys.prefix patched and the main checkout root as argv[1].
+# Every case uses real directories under BATS_TEST_TMPDIR, because the property
+# under test is realpath resolution: a symlink inside the root that points
+# outside it must be refused, and a root reached through a symlink must still
+# accept a prefix inside the real directory.
+install_deps_predicate_code() {
+    python3 - "${REPO_ROOT}/Makefile" <<'PYEOF'
 import re
 import sys
 
 text = open(sys.argv[1]).read()
-m = re.search(r"^\t@.*?python3 -c '([^']*)'", text, re.MULTILINE)
+recipe = text.split("\ninstall-deps:", 1)[1]
+m = re.search(r"python3 -c '([^']*sys\.argv\[1\][^']*)'", recipe)
 if not m:
     sys.exit(1)
 print(m.group(1))
 PYEOF
-    )"; then
-        printf 'no anchored tab-indented @python3 -c recipe line found in Makefile\n' >&2
-        return 1
-    fi
-    [ -n "${code}" ]
+}
 
-    local driver="${BATS_TEST_TMPDIR}/predicate_driver.py"
+# Run the extracted predicate: $1 = root (argv[1]), $2 = sys.prefix.
+install_deps_predicate_rc() {
+    local code driver
+    code="$(install_deps_predicate_code)" || return 99
+    [ -n "${code}" ] || return 99
+    driver="${BATS_TEST_TMPDIR}/predicate_driver.py"
     cat > "${driver}" <<'DRIVER'
-import os
 import sys
-import sysconfig
-import tempfile
 
-in_venv = sys.argv[1] == "1"
-marker = sys.argv[2] == "1"
+root = sys.argv[1]
+prefix = sys.argv[2]
 code = sys.argv[3]
 
-stdlib_dir = tempfile.mkdtemp()
-sysconfig.get_path = lambda *_a, **_kw: stdlib_dir
-sys.base_prefix = "/base-prefix"
-sys.prefix = "/venv-prefix" if in_venv else "/base-prefix"
-if marker:
-    open(os.path.join(stdlib_dir, "EXTERNALLY-MANAGED"), "w").close()
-
+sys.argv = ["-c", root]
+sys.prefix = prefix
 exec(code)
 DRIVER
+    python3 "${driver}" "$1" "$2" "${code}"
+}
 
-    local combos=("0 1 1" "0 0 0" "1 1 0" "1 0 0")
-    local combo in_venv marker expected
-    for combo in "${combos[@]}"; do
-        read -r in_venv marker expected <<< "${combo}"
-        run python3 "${driver}" "${in_venv}" "${marker}" "${code}"
-        if [ "${status}" -ne "${expected}" ]; then
-            printf 'in_venv=%s marker=%s: expected rc=%s, got rc=%s\n' \
-                "${in_venv}" "${marker}" "${expected}" "${status}" >&2
-            return 1
-        fi
-    done
+@test "install-deps predicate accepts a prefix inside the root and refuses everything else" {
+    local root="${BATS_TEST_TMPDIR}/main"
+    mkdir -p "${root}/.venv" "${BATS_TEST_TMPDIR}/mainx/.venv" "${BATS_TEST_TMPDIR}/elsewhere"
+    ln -s "${BATS_TEST_TMPDIR}/elsewhere" "${root}/escape"
+    ln -s "${root}" "${BATS_TEST_TMPDIR}/rootlink"
+
+    # Positive control: the extracted program really runs and really accepts.
+    run install_deps_predicate_rc "${root}" "${root}/.venv"
+    [ "${status}" -eq 0 ]
+
+    # Root reached through a symlink still accepts a prefix in the real directory.
+    run install_deps_predicate_rc "${BATS_TEST_TMPDIR}/rootlink" "${root}/.venv"
+    [ "${status}" -eq 0 ]
+
+    # Outside, equal to the root itself, a sibling sharing the root's name as a
+    # string prefix, and a symlink inside the root that leaves it: all refused.
+    run install_deps_predicate_rc "${root}" "/usr"
+    [ "${status}" -eq 1 ]
+    run install_deps_predicate_rc "${root}" "${root}"
+    [ "${status}" -eq 1 ]
+    run install_deps_predicate_rc "${root}" "${BATS_TEST_TMPDIR}/mainx/.venv"
+    [ "${status}" -eq 1 ]
+    run install_deps_predicate_rc "${root}" "${root}/escape"
+    [ "${status}" -eq 1 ]
 }
 
 # `make -n` PRINTS the recipe without ever EXECUTING it, so a test built on
@@ -1130,29 +1123,153 @@ DRIVER
 # machine's session shell has one active), since pip's own check considers
 # that "already in a virtualenv". PIP_NO_INDEX is the layer both stub tests
 # actually depend on.
-@test "install-deps refuses and never reaches pip when the marker check fails" {
-    local stub_dir="${BATS_TEST_TMPDIR}/stub-marker-present"
-    mkdir -p "${stub_dir}"
-    cat > "${stub_dir}/python3" <<'STUB'
+# Fixture shared by the install-deps guard tests. Every one of them can, with a
+# regressed guard, fall through to the recipe's later steps, so each is made
+# inert first: HOME and XDG_BIN_HOME point into BATS_TEST_TMPDIR (a fake
+# actionlint 1.7.12 there makes the installer a no-op, no network), PIP_NO_INDEX
+# makes any pip that did run unable to install, and python3 is always either a
+# stub that only logs or a `--without-pip` venv inside the fixture.
+install_deps_inert_env() {
+    local fixture_bin="${BATS_TEST_TMPDIR}/xdg-bin"
+    mkdir -p "${fixture_bin}"
+    printf '#!/bin/sh\nprintf "1.7.12\\n"\n' > "${fixture_bin}/actionlint"
+    chmod +x "${fixture_bin}/actionlint"
+    export HOME="${BATS_TEST_TMPDIR}" XDG_BIN_HOME="${fixture_bin}" PIP_NO_INDEX=1
+    unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
+}
+
+# A python3 stub that refuses the guard's predicate (exit 1, silent), answers
+# the prefix query with /fake/prefix, logs the predicate's root argument and any
+# pip call, and exits 0 for everything else. $1 = stub dir, $2 = log file.
+install_deps_refusing_stub() {
+    mkdir -p "$1"
+    cat > "$1/python3" <<STUB
 #!/usr/bin/env bash
-[[ "$1" == "-c" ]] && exit 1
+if [[ "\$1" == "-c" && "\$2" == *"sys.argv"* ]]; then
+    printf 'predicate-root=%s\n' "\${!#}" >> "$2"
+    exit 1
+fi
+if [[ "\$1" == "-c" && "\$2" == *"print(sys.prefix)"* ]]; then
+    printf '/fake/prefix\n'
+    exit 0
+fi
+printf 'other-call=%s\n' "\$*" >> "$2"
 exit 0
 STUB
-    chmod +x "${stub_dir}/python3"
+    chmod +x "$1/python3"
+}
+
+# A fixture repo with a linked worktree, both carrying the real Makefile.
+install_deps_fixture_worktree() {
+    local main="${BATS_TEST_TMPDIR}/fixmain"
+    mkdir -p "${main}"
+    cp "${REPO_ROOT}/Makefile" "${main}/Makefile"
+    git -C "${main}" init -q
+    git -C "${main}" add Makefile
+    git -C "${main}" -c user.name=x -c user.email=x@x commit -q -m fixture
+    git -C "${main}" worktree add -q "${BATS_TEST_TMPDIR}/fixwt" -b fixbranch
+}
+
+@test "install-deps refuses a python outside the main checkout" {
+    install_deps_inert_env
+    local stub_dir="${BATS_TEST_TMPDIR}/stub-outside" log="${BATS_TEST_TMPDIR}/calls.log"
+    install_deps_refusing_stub "${stub_dir}" "${log}"
+    : > "${log}"
+
+    local root
+    root="$(dirname "$(git -C "${REPO_ROOT}" rev-parse --path-format=absolute --git-common-dir)")"
+    [ -d "${root}" ]
 
     local old_path="${PATH}"
     PATH="${stub_dir}:${PATH}"
     [ "$(command -v python3)" = "${stub_dir}/python3" ]
-    PIP_NO_INDEX=1 PIP_REQUIRE_VIRTUALENV=1 run make -C "${REPO_ROOT}" install-deps
+    run make -C "${REPO_ROOT}" install-deps
     PATH="${old_path}"
 
     [ "${status}" -ne 0 ]
-    [[ "${output}" == *"externally managed"* ]]
-    [[ "${output}" != *"pip install"* ]]
+    [[ "${output}" == *"/fake/prefix"* ]]
+    [[ "${output}" == *". ${root}/.venv/bin/activate && make install-deps"* ]]
+    [[ "${output}" == *"README, install-deps"* ]]
+    [[ "${output}" != *"python3 -m venv"* ]]
+    [[ "${output}" != *"probe itself failed"* ]]
+    ! command grep -q '^other-call=' "${log}"
 }
 
-@test "install-deps proceeds to pip install when the marker check passes" {
-    local stub_dir="${BATS_TEST_TMPDIR}/stub-marker-absent"
+@test "install-deps in a linked worktree tests the main checkout, even with a decoy GIT_DIR" {
+    install_deps_inert_env
+    install_deps_fixture_worktree
+    local main wt decoy
+    main="$(cd "${BATS_TEST_TMPDIR}/fixmain" && pwd -P)"
+    wt="${BATS_TEST_TMPDIR}/fixwt"
+    decoy="${BATS_TEST_TMPDIR}/decoy"
+    mkdir -p "${decoy}"
+    git -C "${decoy}" init -q
+
+    local stub_dir="${BATS_TEST_TMPDIR}/stub-wt" log="${BATS_TEST_TMPDIR}/calls.log"
+    install_deps_refusing_stub "${stub_dir}" "${log}"
+    : > "${log}"
+
+    local old_path="${PATH}"
+    PATH="${stub_dir}:${PATH}"
+    [ "$(command -v python3)" = "${stub_dir}/python3" ]
+    run make -C "${wt}" install-deps
+    [ "${status}" -ne 0 ]
+    grep -qx "predicate-root=${main}" "${log}"
+
+    : > "${log}"
+    GIT_DIR="${decoy}/.git" run make -C "${wt}" install-deps
+    PATH="${old_path}"
+    [ "${status}" -ne 0 ]
+    grep -qx "predicate-root=${main}" "${log}"
+    ! command grep -q '^other-call=' "${log}"
+}
+
+@test "install-deps outside any git repo tests the Makefile directory" {
+    install_deps_inert_env
+    local plain="${BATS_TEST_TMPDIR}/plain"
+    mkdir -p "${plain}"
+    cp "${REPO_ROOT}/Makefile" "${plain}/Makefile"
+    plain="$(cd "${plain}" && pwd -P)"
+
+    local stub_dir="${BATS_TEST_TMPDIR}/stub-plain" log="${BATS_TEST_TMPDIR}/calls.log"
+    install_deps_refusing_stub "${stub_dir}" "${log}"
+    : > "${log}"
+
+    local old_path="${PATH}"
+    PATH="${stub_dir}:${PATH}"
+    [ "$(command -v python3)" = "${stub_dir}/python3" ]
+    GIT_CEILING_DIRECTORIES="$(dirname "${BATS_TEST_TMPDIR}")" run make -C "${plain}" install-deps
+    PATH="${old_path}"
+
+    [ "${status}" -ne 0 ]
+    grep -qx "predicate-root=${plain}" "${log}"
+    [[ "${output}" == *". ${plain}/.venv/bin/activate"* ]]
+}
+
+# The accepted path run for real, not through a stub: a pip-less venv inside the
+# fixture main checkout is on PATH, the guard accepts it from a linked worktree,
+# and the recipe reaches pip, which does not exist in that venv.
+@test "install-deps in a linked worktree accepts the main checkout venv" {
+    install_deps_inert_env
+    install_deps_fixture_worktree
+    local main
+    main="$(cd "${BATS_TEST_TMPDIR}/fixmain" && pwd -P)"
+    python3 -m venv --without-pip "${main}/.venv"
+    [ -x "${main}/.venv/bin/python3" ]
+
+    local old_path="${PATH}"
+    PATH="${main}/.venv/bin:${PATH}"
+    [ "$(command -v python3)" = "${main}/.venv/bin/python3" ]
+    run make -C "${BATS_TEST_TMPDIR}/fixwt" install-deps
+    PATH="${old_path}"
+
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"No module named pip"* ]]
+    [[ "${output}" != *"refused"* ]]
+}
+
+@test "install-deps proceeds to pip install when the guard accepts the interpreter" {
+    local stub_dir="${BATS_TEST_TMPDIR}/stub-guard-accepts"
     local call_log="${BATS_TEST_TMPDIR}/pip-calls.log"
     mkdir -p "${stub_dir}"
     cat > "${stub_dir}/python3" <<STUB
@@ -1231,12 +1348,12 @@ install_deps_with_failing_installer() {
 # `raise SystemExit(1)` AND for any uncaught exception (verified: ImportError,
 # ValueError and a syntax error all exit 1), so this stub's `-c` branch
 # writes a traceback to stderr before exiting 1 -- the actual signal that
-# distinguishes "the marker check refused" from "the probe itself is
-# broken". Without the stderr split, this would misreport an unrelated
-# breakage as "python3 is externally managed", sending the reader after a
-# venv for a fault that has nothing to do with PEP 668.
+# distinguishes "the guard refused" from "the probe itself is broken".
+# Without the stderr split, this would misreport an unrelated breakage as
+# an interpreter outside the checkout, sending the reader after a venv for
+# a fault that has nothing to do with where python3 lives.
 @test "install-deps names the probe itself as the failure when it dies for an unrelated reason" {
-    local stub_dir="${BATS_TEST_TMPDIR}/stub-marker-broken"
+    local stub_dir="${BATS_TEST_TMPDIR}/stub-probe-broken"
     mkdir -p "${stub_dir}"
     cat > "${stub_dir}/python3" <<'STUB'
 #!/usr/bin/env bash
@@ -1256,8 +1373,9 @@ STUB
     PATH="${old_path}"
 
     [ "${status}" -ne 0 ]
-    [[ "${output}" == *"the PEP 668 probe itself failed"* ]]
-    [[ "${output}" != *"externally managed"* ]]
+    [[ "${output}" == *"the install-deps interpreter probe itself failed"* ]]
+    [[ "${output}" == *"ModuleNotFoundError"* ]]
+    [[ "${output}" != *"refused"* ]]
     [[ "${output}" != *"pip install"* ]]
 }
 
@@ -1279,7 +1397,7 @@ STUB
 # directory holding only a `make` symlink. `make` resolves, `python3` does not,
 # and the answer is identical on both platforms because it depends on nothing
 # about where either binary lives.
-@test "install-deps names python3 absence separately from the marker message" {
+@test "install-deps names python3 absence separately from the refusal message" {
     local shim
     shim="${BATS_TEST_TMPDIR}/nopy"
     mkdir -p "${shim}"
@@ -1289,7 +1407,7 @@ STUB
 
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"python3 not found on PATH"* ]]
-    [[ "${output}" != *"externally managed"* ]]
+    [[ "${output}" != *"refused"* ]]
 }
 
 # A two-count comparison (pinned-lines vs total-lines) has false passes AND
