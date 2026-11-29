@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from tests.test_mutation_gate_items import RepoCase
 from tests.test_mutation_gate_items_rust import mgi
@@ -33,10 +34,15 @@ class EntryTest(RepoCase):
         self.assertIsNotNone(ctx.entry(head, ":x.rs"))
         self.assertNotEqual(ctx.blob_id(head, ":x.rs"), mgi.DELETED)
 
-    def test_glob_characters_are_literal(self) -> None:
+    def test_pathspec_env_vars_are_ignored(self) -> None:
+        # git refuses --literal-pathspecs beside any global pathspec setting, so
+        # an inherited GIT_*_PATHSPECS would otherwise make every lookup fatal.
         self.write("a.rs", "fn a() {}\n")
         head = self.commit("a")
-        self.assertIsNone(self.ctx(head).entry(head, "*.rs"))
+        for var in mgi.GIT_PATHSPEC_ENV_VARS:
+            with self.subTest(var=var), mock.patch.dict(os.environ, {var: "1"}):
+                self.assertIsNotNone(self.ctx(head).entry(head, "a.rs"))
+                self.assertEqual(self.ctx(head).tree_paths(head, "a.rs"), ["a.rs"])
 
     def test_absent_path_is_none(self) -> None:
         self.assertIsNone(self.ctx().entry(self.base, "nope.rs"))

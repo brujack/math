@@ -57,6 +57,14 @@ def _load_sibling(name: str) -> Any:
 prune: Any = _load_sibling("cosmic_ray_prune")
 
 GIT_ENV_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
+# git refuses --literal-pathspecs beside any global pathspec setting (fatal, rc 128),
+# so an inherited one would turn every Context lookup into a crash.
+GIT_PATHSPEC_ENV_VARS = (
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
+    "GIT_LITERAL_PATHSPECS",
+)
 OPERATOR_LINE = (
     "mutation-gate-items: these need the operator's review; "
     "only the operator merges this PR (admin override)."
@@ -148,7 +156,8 @@ class Item:
 
 
 def _clean_env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if k not in GIT_ENV_VARS}
+    drop = (*GIT_ENV_VARS, *GIT_PATHSPEC_ENV_VARS)
+    return {k: v for k, v in os.environ.items() if k not in drop}
 
 
 def _git(repo: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
