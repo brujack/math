@@ -111,15 +111,18 @@ def error_problem(report: dict, root: Path) -> str | None:
     return "pyright errors:\n" + "\n".join(error_lines(report, root))
 
 
-def version_problem(report: dict, pin: str) -> str | None:
+def version_problem(report: dict, pin: str, pyright_path: str) -> str | None:
     """None when the engine that ran equals the pin, else a message saying why not."""
     actual = report.get("version")
     if not actual:
         return "pyright report has no version field; cannot verify the engine version"
     if actual != pin:
         return (
-            f"pyright engine is {actual} but requirements-dev.txt pins {pin}; "
-            "run `make install-deps` to install the pinned version"
+            f"pyright engine is {actual} ({pyright_path}) but requirements-dev.txt pins {pin}; "
+            "run the same command again (git push included) with the main checkout's .venv "
+            "active: `. <main checkout>/.venv/bin/activate && <command>`; "
+            "if it is already active, run `make install-deps` in it "
+            "(to create or repair it: README, install-deps)"
         )
     return None
 
@@ -187,19 +190,24 @@ class TestPyrightHelpers(unittest.TestCase):
         self.assertEqual(error_lines(_REAL_REPORT, REPO_ROOT), [])
 
     def test_version_problem_match(self):
-        self.assertIsNone(version_problem(_REAL_REPORT, "1.1.411"))
+        self.assertIsNone(version_problem(_REAL_REPORT, "1.1.411", "/x/bin/pyright"))
 
-    def test_version_problem_mismatch_names_install_deps(self):
-        message = version_problem(_REAL_REPORT, "1.1.400")
-        self.assertIsNotNone(message)
-        self.assertIn("make install-deps", message or "")
-        self.assertIn("1.1.411", message or "")
+    def test_version_problem_mismatch_is_the_fixed_message(self):
+        self.assertEqual(
+            version_problem(_REAL_REPORT, "1.1.400", "/x/bin/pyright"),
+            "pyright engine is 1.1.411 (/x/bin/pyright) but requirements-dev.txt pins 1.1.400; "
+            "run the same command again (git push included) with the main checkout's .venv "
+            "active: `. <main checkout>/.venv/bin/activate && <command>`; "
+            "if it is already active, run `make install-deps` in it "
+            "(to create or repair it: README, install-deps)",
+        )
 
     def test_version_problem_missing_is_distinct(self):
         for report in ({}, {"version": ""}):
-            message = version_problem(report, "1.1.411")
+            message = version_problem(report, "1.1.411", "/x/bin/pyright")
             self.assertIn("no version field", message or "")
-            self.assertNotIn("make install-deps", message or "")
+            self.assertNotIn("install-deps", message or "")
+            self.assertNotIn(".venv", message or "")
 
     def test_pinned_pyright_reads_line(self):
         self.assertEqual(pinned_pyright("a==1.0.0\npyright==1.2.3\n"), "1.2.3")
@@ -314,7 +322,10 @@ class TestRootPyrightCoverage(unittest.TestCase):
 
     def test_engine_version_matches_pin(self):
         text = (REPO_ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
-        problem = version_problem(self._report(), pinned_pyright(text))
+        assert self.pyright_bin is not None
+        problem = version_problem(
+            self._report(), pinned_pyright(text), self.pyright_bin
+        )
         self.assertIsNone(problem, problem)
 
 
