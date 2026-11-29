@@ -1,7 +1,8 @@
 # A tested session helper, and the vendored triage_log.py retired
 
 - **Date:** 2026-11-29
-- **Status:** Draft (revision 3)
+- **Status:** Approved (revision 3)
+- **Approved:** 2026-11-29
 - **Backlog rows:** "mutation gate: inline sqlite programs in the Python Makefile template" (P3) and "Retire the vendored `.claude/scripts/triage_log.py`" (P3)
 
 Two independent changes, two PRs, no ordering dependency. PR1 goes first only because it can auto-merge.
@@ -102,19 +103,19 @@ Reviewed at commit: `71a721c` (Step 7 self-review commit, before Step 8 dispatch
 
 Finding: PR1 worth building; PR2 worth building as a testability refactor, its fail-closed framing overclaimed. R12 (canary list entry) is decoration by the reads-it test. The `cosmic_ray_shard.py` Backlog row already exists. PR1 misses `tests/test_root_python_deps.py` and leaves ai-config knowledge stale. V1 cannot detect a broken `keep-jobs` or `count`. Revision 2: framing corrected, canary entry dropped, duplicate row dropped, file added, follow-up named, V1 replaced.
 Assumption: every job in `pr.sqlite` is in the executed session; the lens is fairly confident it holds and found no more uncertain candidate. V2's shard run exercises it.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "spec approved", to a question naming all three blocks as Addressed with no lens re-run).
 
 ### Ergonomics
 
 Finding: same missed file and knowledge text; R11 silently disarms the negative assertion in `makefile.bats`; V1 exercises almost none of PR2; R9's "not a session" undefined and constrained by the stub schema. Revision 2: R2, R9, R11, V1 and V2 changed; R12 now pins `count`.
 Assumption: bats under `STUB_INIT_SQL` can run the real helper with no stub-schema change. R9 now limits the required columns to those the stub has; confirmed or refuted by the first PR2 red test.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "spec approved", to a question naming all three blocks as Addressed with no lens re-run).
 
 ### Risk
 
 Finding: swap is behaviour-equivalent on the CI path. Missed file; Problem section contradicted itself on fail-open; R6 could reject `@03`, contradicting N2; V1 cannot fail; same vacuous assertion. Revision 2: all five changed.
 Assumption: the remaining tests go red if `keep-jobs` wrongly keeps zero on a real session. Confirmed: forcing `kept=0` turned `test_untested_added_line_is_red_under_r16` red.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "spec approved", to a question naming all three blocks as Addressed with no lens re-run).
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
