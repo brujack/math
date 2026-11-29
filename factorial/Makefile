@@ -120,7 +120,7 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	    python3 ../scripts/cosmic_ray_shard.py "$$SESSION" "$$(printf %s "$${MUTANT_SHARD}" | cut -d/ -f1)" "$$(printf %s "$${MUTANT_SHARD}" | cut -d/ -f2)" || exit 1; \
 	  fi; \
 	  if [ -n "$${WEAKENING_JOB}" ]; then \
-	    python3 -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); o,n=sys.argv[2].rsplit(\"@\",1); ids=[r[0] for r in c.execute(\"SELECT job_id FROM mutation_specs WHERE operator_name=? AND occurrence=?\",(o,int(n)))]; len(ids)==1 or sys.exit(\"error: JOB \"+sys.argv[2]+\" is not a mutant of this session\"); c.execute(\"DELETE FROM mutation_specs WHERE job_id != ?\",(ids[0],)); c.execute(\"DELETE FROM work_items WHERE job_id != ?\",(ids[0],)); c.commit()" "$$SESSION" "$${WEAKENING_JOB}" || exit 64; \
+	    python3 ../scripts/cosmic_ray_session.py trim-job "$$SESSION" "$${WEAKENING_JOB}" || exit 64; \
 	  fi; \
 	  if [ "$$MODE" = head ]; then cp -- "$$SESSION" "$$SESSION.pre" || exit 1; fi; \
 	  cosmic-ray exec cosmic-ray.toml "$$SESSION" || exit 1; \
@@ -213,7 +213,7 @@ WEAKENING_BODY = $(MUTANTS_CAP); \
 	  cp -- "$$w/out/head.sqlite.pre" "$$w/out/pr.sqlite" || exit 1; \
 	  cp -- "$$w/out/head.sqlite" "$$w/out/r16.sqlite" || exit 1; \
 	  python3 ../scripts/cosmic_ray_prune.py diff "$$w/out/pr.sqlite" "$$w/pr.diff" factorial.py || exit 1; \
-	  kept="$$(python3 -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\"ATTACH ? AS k\",(sys.argv[2],)); [c.execute(\"DELETE FROM main.\"+t+\" WHERE job_id NOT IN (SELECT job_id FROM k.mutation_specs)\") for t in (\"work_results\",\"work_items\",\"mutation_specs\")]; c.commit(); print(c.execute(\"SELECT count(*) FROM main.work_items\").fetchone()[0])" "$$w/out/r16.sqlite" "$$w/out/pr.sqlite")" || exit 1; \
+	  kept="$$(python3 ../scripts/cosmic_ray_session.py keep-jobs "$$w/out/r16.sqlite" "$$w/out/pr.sqlite")" || exit 1; \
 	  red=0; \
 	  if [ "$$kept" -eq 0 ]; then printf "R16: the PR adds no mutable lines to factorial.py; nothing to check\n"; \
 	  else python3 ../scripts/cosmic_ray_cell_status.py "$$w/out/r16.sqlite" "$${CELL_LABEL}" --max-survivors 0 || red=1; fi; \
@@ -222,7 +222,7 @@ WEAKENING_BODY = $(MUTANTS_CAP); \
 	  if [ -n "$${PLANNED}" ]; then planned="$$PLANNED"; \
 	  else \
 	    if [ -n "$${WEAKENING_JOB}" ]; then planned=1; \
-	    else planned="$$(python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT count(*) FROM work_items\").fetchone()[0])" "$$w/out/head.sqlite")" || exit 1; fi; \
+	    else planned="$$(python3 ../scripts/cosmic_ray_session.py count "$$w/out/head.sqlite")" || exit 1; fi; \
 	    printf "planned: %s (from session)\n" "$$planned"; \
 	  fi; \
 	  set -- --dir "$$copy" --session "$$w/out/head.sqlite" --shard "$${MUTANT_SHARD:-0/1}" --planned "$$planned" --base "$$BASE" --work "$$w/work" --repo "$$repo"; \

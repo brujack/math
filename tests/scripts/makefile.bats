@@ -1492,6 +1492,7 @@ _py_stub_setup() {
     mkdir -p "${BATS_TEST_TMPDIR}/scripts"
     : > "${BATS_TEST_TMPDIR}/scripts/cosmic_ray_shard.py"
     : > "${BATS_TEST_TMPDIR}/scripts/cosmic_ray_cell_status.py"
+    cp "${REPO_ROOT}/scripts/cosmic_ray_session.py" "${BATS_TEST_TMPDIR}/scripts/"
     printf 'ORIGINAL\n' > "${STUBDIR}/fib.py"
     printf 'TEST\n' > "${STUBDIR}/test_fib.py"
     printf 'CONFIG\n' > "${STUBDIR}/cosmic-ray.toml"
@@ -1596,12 +1597,19 @@ case "$*" in
         fi
         [ "${STUB_REPLAY_RC:-0}" != 0 ] && printf 'weakened: 1 mutants killed by base tests survive head tests\n'
         exit "${STUB_REPLAY_RC:-0}" ;;
-    *ATTACH*)
+    *cosmic_ray_session.py*)
+        case "$2" in
+            trim-job) [ -n "${STUB_JOB_RC}" ] && exit "${STUB_JOB_RC}" ;;
+            keep-jobs) [ -n "${STUB_KEEP_RC}" ] && exit "${STUB_KEEP_RC}" ;;
+            count) [ -n "${STUB_COUNT_RC}" ] && exit "${STUB_COUNT_RC}" ;;
+        esac
         [ -n "${STUB_INIT_SQL}" ] && exec /usr/bin/python3 "$@"
-        printf '%s\n' "${STUB_R16_N:-1}"; exit 0 ;;
-    *mutation_specs*)
-        [ -n "${STUB_INIT_SQL}" ] && exec /usr/bin/python3 "$@"
-        exit "${STUB_JOB_RC:-0}" ;;
+        [ -f "$1" ] || exit 2
+        case "$2" in
+            keep-jobs) printf '%s\n' "${STUB_R16_N:-1}" ;;
+            count) printf '7\n' ;;
+        esac
+        exit 0 ;;
     *cosmic_ray_prune*)
         # The PR-diff prune keeps only the specs named in STUB_PR_KEEP; the whole-module one keeps all.
         if [ -n "${STUB_INIT_SQL}" ] && [ "$2" = diff ]; then
@@ -1621,7 +1629,6 @@ PY
             esac
         fi
         exit 0 ;;
-    *work_items*) printf '7\n'; exit 0 ;;
     *cosmic_ray_cell_status*)
         if [ -n "${STUB_INIT_SQL}" ]; then
             exec /usr/bin/python3 - "$2" <<'PY'
@@ -2779,7 +2786,7 @@ _weak_make() {
     [ "${status}" -eq 0 ]
     run _py_make mutants
     [ "${status}" -eq 0 ]
-    _assert_no_call 'mutation_specs'
+    _assert_no_call 'cosmic_ray_session.py trim-job'
     [ -z "$(ls -A "${BATS_TEST_TMPDIR}/elsewhere")" ]
     [ -f "${STUBDIR}/cosmic-ray-diff-session.sqlite" ]
     [ -f "${STUBDIR}/cosmic-ray-session.sqlite" ]
@@ -2795,12 +2802,33 @@ _weak_make() {
     [[ "${output}" != *"from session"* ]]
 }
 
+@test "make mutants-weakening counts the session's jobs with the real helper" {
+    _weak_setup
+    STUB_INIT_SQL=1 run _weak_make MUTANT_SHARD=0/2
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"planned: 3 (from session)"* ]]
+}
+
+@test "make mutants-weakening is red without judging when keep-jobs fails" {
+    _weak_setup
+    STUB_KEEP_RC=1 run _weak_make MUTANT_SHARD=0/2
+    [ "${status}" -ne 0 ]
+    _assert_no_call 'mutation_weakening.py judge'
+}
+
+@test "make mutants-weakening is red without replay when count fails" {
+    _weak_setup
+    STUB_COUNT_RC=1 run _weak_make MUTANT_SHARD=0/2
+    [ "${status}" -ne 0 ]
+    _assert_no_call 'mutation_weakening.py replay'
+}
+
 @test "make mutants-weakening JOB= trims the session to that job and replays one planned job" {
     _weak_setup
     run _weak_make JOB=core/NumberReplacer@3
     [ "${status}" -eq 0 ]
     _assert_no_call 'cosmic_ray_shard'
-    grep -q 'mutation_specs' "${CALLS}"
+    grep -q 'cosmic_ray_session.py trim-job' "${CALLS}"
     grep -q -- '--shard 0/1 --planned 1 ' "${CALLS}"
 }
 

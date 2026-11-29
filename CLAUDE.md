@@ -129,7 +129,7 @@ A new Python sub-project gets `pyrightconfig.json` (copy a `standard`-mode one) 
 
 ### Mutation testing (Python)
 
-Python `make mutants` runs a capped `cosmic-ray baseline` (as Rust), then the session, then `scripts/cosmic_ray_cell_status.py`; cosmic-ray stores outcomes uppercase (`SURVIVED`).
+Python `make mutants` runs a capped `cosmic-ray baseline` (as Rust), then the session, then `scripts/cosmic_ray_cell_status.py`; cosmic-ray stores outcomes uppercase (`SURVIVED`); `scripts/cosmic_ray_session.py` trims, cuts and counts sessions for `mutants-weakening`.
 `mutation-testing-python.yml` runs 10 shards per project (`scripts/mutation-python-cell.sh`), reports survivors on the `mutation-report-python` issue (artifact `mutants-survivors-python`).
 Per-PR Python gate (ADR-0044/0048): `mutation-py` needs 0 survivors on changed lines and, when `test_<module>.py`, `cosmic-ray.toml` or `mutants-equivalent.toml` changed, 0 `weakened` mutants (base tests kill, head tests miss); repro `make -C <dir> mutants-weakening BASE=<merge-base sha> JOB=<operator>@<occurrence>` (or `MUTANT_SHARD=<k>/<n>`); changed-line repro: see heading. → ai-config/docs/knowledge/math-testing-policy.md § PR test-weakening gate
 `<dir>/mutants-equivalent.toml` declares true equivalents only (`tests/test_mutants_equivalent.py`); an entry whose mutant sits on a changed line must be edited in the same PR (re-confirm).
