@@ -1,7 +1,7 @@
 # Rust layout items: no crate escapes the mutation gates unseen
 
 - **Date:** 2026-11-28
-- **Status:** Draft (revision 3)
+- **Status:** Draft (revision 4)
 - **Backlog row:** "mutation gate: new crate outside `*/*-rs/` is neither an item nor mutated" (P2)
 
 ## Problem
@@ -40,6 +40,7 @@ So a PR that adds only `lib/shared/` or `tools/x.rs` would never run such a test
 1. **Code no mutation run reads.** The mutation gate runs a crate only on changes under `src/`, `tests/`, `.cargo/` or `build.rs` (`mutation-pr-detect.sh`, `RUST_CRATE_RE`).
    - A `.rs` file is in the layout only when it matches `^[^/]+/[^/]+-rs/(src|tests|benches|examples)/` or is exactly `<a>/<b>-rs/build.rs`. `benches/` and `examples/` are cargo-mutants' own exclusions, so they count as test code, not unseen production code.
    - A manifest is in the layout only at exactly `<a>/<b>-rs/Cargo.toml`.
+   - A `.rs` file that matches the prefix is still out of layout when its nearest ancestor `Cargo.toml` at head is not `<a>/<b>-rs/Cargo.toml`. An example is `pi/pi-rs/benches/shared/src/lib.rs` beside `pi/pi-rs/benches/shared/Cargo.toml`. Such a nested crate is not a workspace member, and cargo-mutants lists none of its mutants (Step 8 round 3, risk lens: `cargo mutants --list` gave 0 for it). Without this rule, the crate would raise an item once when added and none on every later edit. The check costs one `git ls-tree -r --name-only <head> -- <a>/<b>-rs/` per touched crate.
    - Any other `.rs` or `Cargo.toml` gives `Item(<path>, "rust-layout", ("outside-crate", <head blob id>))`. That includes `pi/pi-rs/core/lib.rs`, which the first-revision prefix let through.
 2. **Manifest keys that point elsewhere.** This applies to each changed in-layout manifest; out-of-layout ones are already items under 1. Head and base are parsed with `tomllib`, and a base that is absent or unparseable counts as empty. The candidates are every key named `path` anywhere in the document, plus `package.build` and `package.workspace`. A candidate whose (dotted key, value) pair is new at head gives `Item(<manifest>, "rust-layout", ("path-key", <dotted key>, <str(value)>))`, except an exempt target path:
    - `lib.path` and `bin.<i>.path` are exempt when their value is under `src/`;
@@ -49,7 +50,9 @@ So a PR that adds only `lib/shared/` or `tools/x.rs` would never run such a test
    Comparing against base means an admitted path dependency does not raise the same item again on every later PR, such as a Renovate bump of that manifest.
 3. **What other kinds already cover.** A non-regular or unparseable manifest at any path is already a `rust-hidden` item (`_proc_macro_items`: `not-regular` and `proc-macro`), so this collector adds nothing for those. An `include!` or `#[path]` in crate code is already a `rust-hidden` item.
 4. **Existence check.** `Context.entry` runs `git --literal-pathspecs ls-tree`, so a path starting with `:` is read as a name, not as pathspec magic. Without it, `:x.rs` reads as absent and would count as deleted (Step 8 round 2, risk lens). `show` already uses `<sha>:<path>`.
-5. **A remedy line.** When any `rust-layout` item is printed, `run` adds one line before `OPERATOR_LINE`: `rust-layout: Rust outside <x>/<x>-rs/{src,tests,benches,examples}/ is never mutated; move it there or extend the mutation gates (ADR-0048)`.
+5. **Remedy lines, one per key kind present.** Each goes before `OPERATOR_LINE`:
+   - for `outside-crate`: `rust-layout outside-crate: Rust outside <a>/<b>-rs/{src,tests,benches,examples}/ under its own crate's Cargo.toml is never mutated; move it there or extend the mutation gates (ADR-0048)`;
+   - for `path-key`: `rust-layout path-key: a manifest now points outside its own crate's sources; the code it reaches may not be mutated, so only the operator's admin merge lands it (ADR-0048)`.
 
 Keys carry the content they approve, the blob id or the key and value, so editing an item's file after review makes a new item. Nothing clears an item in band (ADR-0048 decision 4).
 
@@ -67,6 +70,8 @@ Keys carry the content they approve, the blob id or the key and value, so editin
 
 - Code reached without a `.rs` file or a manifest key, such as `include!("x.inc")` or `#[path]` to a non-`.rs` file, is not a `rust-layout` item. `include!` and `#[path]` are already `rust-hidden` items in crate code. A `build.rs` that reads files outside its crate is not detected; there are 0 `build.rs` files today.
 - `.cargo/config.toml` `paths` and `[patch]` are not read; none exist.
+- A git submodule (gitlink) used as a path dependency is caught once, through its `path-key`. After that, pointer bumps change no `.rs` or `Cargo.toml` and raise no item. There are 0 gitlinks today.
+- R3 compares values as written. So `lib.path = "./src/lib.rs"` is an item, which fails closed. Inserting a `[[bin]]` before an admitted non-exempt one shifts its index and raises it again.
 - `tests/fixtures/cargo-deny/` is a blanket exception. A reviewer would see a crate added under it, but the gate would not.
 
 ## Rejected alternatives
@@ -78,11 +83,11 @@ Keys carry the content they approve, the blob id or the key and value, so editin
 ## Requirements
 
 - **R1.** `scripts/mutation_gate_items.py` defines `collect_rust_layout(ctx: Context) -> list[Item]`, registered as `register("rust-layout", collect_rust_layout)`, which considers only paths in `ctx.changed` that end in `.rs` or whose last component is `Cargo.toml`, that exist at `ctx.head`, and that do not start with `tests/fixtures/cargo-deny/`.
-- **R2.** A considered `.rs` path that matches neither `^[^/]+/[^/]+-rs/(src|tests|benches|examples)/` nor `^[^/]+/[^/]+-rs/build\.rs$`, or a considered `Cargo.toml` path that does not match `^[^/]+/[^/]+-rs/Cargo\.toml$`, yields `Item(<path>, "rust-layout", ("outside-crate", <head blob id of path>))`.
+- **R2.** A considered `.rs` path that matches neither `^[^/]+/[^/]+-rs/(src|tests|benches|examples)/` nor `^[^/]+/[^/]+-rs/build\.rs$`, or that matches one of them but whose nearest ancestor `Cargo.toml` at `ctx.head` is not `<a>/<b>-rs/Cargo.toml`, or a considered `Cargo.toml` path that does not match `^[^/]+/[^/]+-rs/Cargo\.toml$`, yields `Item(<path>, "rust-layout", ("outside-crate", <head blob id of path>))`.
 - **R3.** For each considered manifest matching `^[^/]+/[^/]+-rs/Cargo\.toml$`, the collector parses head and base with `tomllib` (an absent or unparseable base counts as an empty document; an unparseable head yields no `rust-layout` item) and yields `Item(<manifest>, "rust-layout", ("path-key", <dot-joined key path, array index as a number>, <str(value)>))` for each key named `path` anywhere in the document, and for `package.build` and `package.workspace`, whose (key path, value) pair is absent at base — except `lib.path` and `bin.<i>.path` with a value under `src/`, `test.<i>.path` under `tests/`, `bench.<i>.path` under `benches/` and `example.<i>.path` under `examples/`, each only when the value is relative, has no `..` component and ends in `.rs`.
 - **R4.** `Context.entry` runs `git --literal-pathspecs ls-tree -z <sha> -- <path>`.
-- **R5.** When `run` prints at least one `rust-layout` item, it prints the line `rust-layout: Rust outside <x>/<x>-rs/{src,tests,benches,examples}/ is never mutated; move it there or extend the mutation gates (ADR-0048)` before `OPERATOR_LINE`.
-- **R6.** `tests/test_mutation_gate_items.py`, against a real temporary git repo, shows `outside-crate` for `lib/shared/Cargo.toml`, `tools/x.rs`, a root `Cargo.toml`, `pi/pi-rs/sub/Cargo.toml`, `pi/pi-rs/core/lib.rs` and a top-level `:x.rs`; `path-key` for a new path dependency in `[dependencies]`, `[dev-dependencies]`, `[target.'cfg(unix)'.dependencies]`, `[workspace.dependencies]` and `[patch.crates-io]`, for a new `package.build` and `package.workspace`, and for `[lib] path = "core/lib.rs"`, `[lib] path = "../x/lib.rs"` and `[lib] path = "src/lib.txt"`; and no `rust-layout` item for `[lib] path = "src/lib.rs"`, `[[bin]] path = "src/main.rs"`, a version or `git` dependency, a path dependency already present at base with only a version line changed, a fixture crate, a deleted stray file, `pi/pi-rs/src/x.rs`, `pi/pi-rs/benches/b.rs` or `pi/pi-rs/build.rs`.
+- **R5.** When `run` prints at least one `rust-layout` item with key kind `outside-crate`, it prints `rust-layout outside-crate: Rust outside <a>/<b>-rs/{src,tests,benches,examples}/ under its own crate's Cargo.toml is never mutated; move it there or extend the mutation gates (ADR-0048)`, and when it prints at least one with key kind `path-key`, it prints `rust-layout path-key: a manifest now points outside its own crate's sources; the code it reaches may not be mutated, so only the operator's admin merge lands it (ADR-0048)`; both before `OPERATOR_LINE`.
+- **R6.** `tests/test_mutation_gate_items.py`, against a real temporary git repo, shows `outside-crate` for `lib/shared/Cargo.toml`, `tools/x.rs`, a root `Cargo.toml`, `pi/pi-rs/sub/Cargo.toml`, `pi/pi-rs/core/lib.rs`, a top-level `:x.rs`, and an edit to only `pi/pi-rs/benches/shared/src/lib.rs` when `pi/pi-rs/benches/shared/Cargo.toml` exists at base and head; `path-key` for a new path dependency in `[dependencies]`, `[dev-dependencies]`, `[target.'cfg(unix)'.dependencies]`, `[workspace.dependencies]` and `[patch.crates-io]`, for a new `package.build` and `package.workspace`, and for `[lib] path = "core/lib.rs"`, `[lib] path = "../x/lib.rs"` and `[lib] path = "src/lib.txt"`; and no `rust-layout` item for `[lib] path = "src/lib.rs"`, `[[bin]] path = "src/main.rs"`, a version or `git` dependency, a path dependency already present at base with only a version line changed, a fixture crate, a deleted stray file, `pi/pi-rs/src/x.rs`, `pi/pi-rs/benches/b.rs` or `pi/pi-rs/build.rs`.
 - **R7.** A test builds a `Context` on the real repository with every tracked `.rs` and `Cargo.toml` as `changed` and an empty-tree base, asserts the collector yields no item, and asserts (through a counting wrapper around `tomllib.loads`) that at least `len(render_crate_files.CRATES)` manifests were parsed.
 - **R8.** ADR-0048 lists `rust-layout` among the item kinds in decision 3 and its Known-limits line about a new crate outside `*/*-rs/` says such a crate is now a `rust-layout` item; the Backlog row "mutation gate: new crate outside `*/*-rs/` is neither an item nor mutated" is removed; the `CLAUDE.md` `mutation-gate-items.yml` line includes `stray Rust` in its list.
 - **V1.** After merge, a throwaway draft PR adding only `lib/shared/Cargo.toml` and `lib/shared/src/lib.rs` shows `mutation-gate-items` red with `uncleared item: lib/shared/Cargo.toml rust-layout outside-crate | ...` and the R5 line; the PR is closed afterwards.
@@ -140,3 +145,30 @@ Revision 3:
 - `path-key` compares against base and adds `package.build`/`package.workspace`.
 - Target-path exemptions require a relative, `..`-free `.rs` value under the matching directory.
 - R4 is dropped as duplicate, `Context.entry` gains `--literal-pathspecs`, a remedy line is added, and the items-gate ritual is stated.
+
+### Round 3 (reviewed at `cfd8f19`, revision 3)
+
+#### Goal-Fit
+
+Finding: worth building, and it solves the stated problem; no load-bearing defect. The design grew again, mostly in R3, which now adds coverage in only three cases: a path dependency into `tests/fixtures/cargo-deny/`, one into another in-layout crate, and later wiring to admitted stray code. A simpler alternative would replace R3 with one rule for any new path-valued key that leaves `<a>/<b>-rs/`.
+Assumption: none genuinely uncertain. The premise counts, `tomllib` availability, Renovate bumps staying silent and unparseable manifests being covered by `rust-hidden` were all checked by command or source.
+Disposition:
+
+#### Ergonomics
+
+Finding: minor. Ordinary PRs raise no false items; Renovate bumps, `math-new-cli` crates, tests, benches, examples, `build.rs` and fixture edits were all traced. The remedy line misdirects for `path-key` items, because "move it there" is not an action for a path dependency between in-layout crates or for `package.workspace`.
+Assumption: index-keyed arrays stay stable. Inserting a `[[bin]]` before an admitted non-exempt one would re-raise it.
+Disposition:
+
+#### Risk
+
+Finding: a nested crate inside a crate's own `src/`, `tests/`, `benches/` or `examples/` raised one item when admitted, then was never flagged or mutated again. The lens probed it with `cargo metadata` and `cargo mutants --list`, which listed 0 of its mutants. A gitlink used as a path dependency is a similar route, with 0 gitlinks today. `--literal-pathspecs` changes only `:` magic; `materialise_tree` makes its own `ls-tree` call.
+Assumption: whether a submodule pointer bump stays silent depends on the `*-rs.yml` path filters and submodule checkout.
+Disposition:
+
+Revision 4 (operator choices, 2026-11-28):
+- R3 is kept as written.
+- R2 adds the nearest-ancestor-manifest rule for nested crates.
+- The remedy line becomes one line per key kind.
+- Known limits name gitlinks, values compared as written, and `[[bin]]` index shifts.
+- Lens rounds stop here, and the external review runs next.
