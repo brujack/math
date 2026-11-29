@@ -559,7 +559,7 @@ class ProcMacroManifestTest(HiddenFixtureCase):
 class HiddenCliTest(HiddenFixtureCase):
     """The rust-hidden kind is reachable through `mgi.run`, not only the collector."""
 
-    def test_registry_holds_exactly_the_five_kinds(self) -> None:
+    def test_registry_holds_exactly_the_six_kinds(self) -> None:
         self.assertEqual(
             sorted(mgi._COLLECTORS),
             [
@@ -568,6 +568,7 @@ class HiddenCliTest(HiddenFixtureCase):
                 "python-equivalent",
                 "rust-exclusion",
                 "rust-hidden",
+                "rust-layout",
             ],
         )
 

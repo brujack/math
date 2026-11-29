@@ -57,6 +57,15 @@ def _load_sibling(name: str) -> Any:
 prune: Any = _load_sibling("cosmic_ray_prune")
 
 GIT_ENV_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
+# git refuses --literal-pathspecs beside GIT_GLOB_PATHSPECS or GIT_ICASE_PATHSPECS
+# (fatal, rc 128), so either would turn every Context lookup into a crash; the
+# NOGLOB and LITERAL forms are stripped too, so lookups stay literal whatever is set.
+GIT_PATHSPEC_ENV_VARS = (
+    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
+    "GIT_LITERAL_PATHSPECS",
+)
 OPERATOR_LINE = (
     "mutation-gate-items: these need the operator's review; "
     "only the operator merges this PR (admin override)."
@@ -74,6 +83,26 @@ ITEMS_GATE_LINE = (
     "for every other open non-draft PR; after it, run gh pr ready <n> and "
     "gh pr edit <n> --remove-label gate-hold for each PR in "
     "gh pr list --label gate-hold."
+)
+LAYOUT_KIND = "rust-layout"
+LAYOUT_EXEMPT_PREFIX = "tests/fixtures/cargo-deny/"
+LAYOUT_RS_RE = re.compile(r"^([^/]+/[^/]+-rs)/(?:src|tests|benches|examples)/")
+LAYOUT_MANIFEST_RE = re.compile(r"^[^/]+/[^/]+-rs/Cargo\.toml$")
+LAYOUT_TARGET_DIRS = {
+    "bin": "src/",
+    "test": "tests/",
+    "bench": "benches/",
+    "example": "examples/",
+}
+LAYOUT_OUTSIDE_LINE = (
+    "rust-layout outside-crate: Rust outside <a>/<b>-rs/{src,tests,benches,examples}/ "
+    "under its own crate's Cargo.toml may not be mutated; move it there or extend "
+    "the mutation gates (ADR-0048)"
+)
+LAYOUT_PATH_LINE = (
+    "rust-layout path-key: a manifest now points outside its own crate's sources; "
+    "the code it reaches may not be mutated, so only the operator's admin merge "
+    "lands it (ADR-0048)"
 )
 GATE_FILES = (
     ".github/workflows/mutation-pr.yml",
@@ -134,7 +163,8 @@ class Item:
 
 
 def _clean_env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if k not in GIT_ENV_VARS}
+    drop = (*GIT_ENV_VARS, *GIT_PATHSPEC_ENV_VARS)
+    return {k: v for k, v in os.environ.items() if k not in drop}
 
 
 def _git(repo: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -229,12 +259,44 @@ class Context:
     scratch: Path
 
     def entry(self, sha: str, path: str) -> tuple[str, str] | None:
-        """(mode, blob id) of `<sha>:<path>` from `git ls-tree`, or None when absent."""
-        out = _git_bytes(self.repo, ["ls-tree", "-z", sha, "--", path])
-        if out.returncode != 0 or not out.stdout:
+        """(mode, blob id) of `<sha>:<path>` from `git ls-tree`, or None when absent.
+
+        The path is a literal, never a pathspec. A git failure raises: it is not "absent".
+        """
+        out = _git_bytes(
+            self.repo, ["--literal-pathspecs", "ls-tree", "-z", sha, "--", path]
+        )
+        if out.returncode != 0:
+            stderr = out.stderr.decode(errors="replace").strip()
+            raise RuntimeError(f"git ls-tree {sha} {path} failed: {stderr}")
+        if not out.stdout:
             return None
         mode, _, blob = out.stdout.split(b"\t", 1)[0].decode().split()[:3]
         return mode, blob
+
+    def tree_paths(self, sha: str, subdir: str) -> list[str]:
+        """Every file path under `<sha>:<subdir>`; empty when the subtree is absent."""
+        out = _git_bytes(
+            self.repo,
+            [
+                "--literal-pathspecs",
+                "ls-tree",
+                "-r",
+                "-z",
+                "--name-only",
+                sha,
+                "--",
+                subdir,
+            ],
+        )
+        if out.returncode != 0:
+            stderr = out.stderr.decode(errors="replace").strip()
+            raise RuntimeError(f"git ls-tree {sha} {subdir} failed: {stderr}")
+        return [
+            raw.decode("utf-8", errors="surrogateescape")
+            for raw in out.stdout.split(b"\0")
+            if raw
+        ]
 
     def mode(self, sha: str, path: str) -> str | None:
         found = self.entry(sha, path)
@@ -1343,6 +1405,129 @@ def collect_rust_hidden(ctx: Context) -> list[Item]:
     return items
 
 
+# --- Rust layout items (rust-layout spec R1-R5) -----------------------------------
+
+
+def _layout_candidates(ctx: Context) -> list[str]:
+    """Changed `.rs` and `Cargo.toml` paths that exist at head and are not exempt."""
+    return [
+        p
+        for p in ctx.changed
+        if (p.endswith(".rs") or p.rsplit("/", 1)[-1] == "Cargo.toml")
+        and not p.startswith(LAYOUT_EXEMPT_PREFIX)
+        and ctx.entry(ctx.head, p) is not None
+    ]
+
+
+def _nearest_manifest(path: str, manifests: set[str]) -> str | None:
+    """The closest `Cargo.toml` above `path` among `manifests`, or None."""
+    parts = path.split("/")[:-1]
+    while parts:
+        candidate = "/".join([*parts, "Cargo.toml"])
+        if candidate in manifests:
+            return candidate
+        parts.pop()
+    return None
+
+
+def _rs_outside_crate(ctx: Context, path: str, cache: dict[str, set[str]]) -> bool:
+    match = LAYOUT_RS_RE.match(path)
+    if not match:
+        return True
+    crate = match.group(1)
+    if crate not in cache:
+        cache[crate] = {
+            q for q in ctx.tree_paths(ctx.head, crate) if q.endswith("Cargo.toml")
+        }
+    return _nearest_manifest(path, cache[crate]) != f"{crate}/Cargo.toml"
+
+
+def _path_pairs(node: object, prefix: str = "") -> set[tuple[str, str]]:
+    """Every `(dotted key, str(value))` for a key named `path`, at any depth.
+
+    List indexes are numbers in the dotted key, so `[[bin]]` gives `bin.0.path`.
+    """
+    pairs: set[tuple[str, str]] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            dotted = f"{prefix}.{key}" if prefix else str(key)
+            if key == "path":
+                pairs.add((dotted, str(value)))
+            pairs |= _path_pairs(value, dotted)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            pairs |= _path_pairs(value, f"{prefix}.{index}")
+    return pairs
+
+
+def _manifest_pairs(doc: dict[str, Any]) -> set[tuple[str, str]]:
+    """The path-bearing keys of a parsed manifest: `path`, `package.build`, `package.workspace`."""
+    pairs = _path_pairs(doc)
+    package = doc.get("package")
+    if isinstance(package, dict):
+        for name in ("build", "workspace"):
+            if name in package:
+                pairs.add((f"package.{name}", str(package[name])))
+    return pairs
+
+
+def _is_target_path(dotted: str, value: str) -> bool:
+    """True for a lib/bin/test/bench/example `path` that stays in its own source dir."""
+    parts = dotted.split(".")
+    if parts == ["lib", "path"]:
+        top = "src/"
+    elif len(parts) == 3 and parts[1].isdigit() and parts[2] == "path":
+        top = LAYOUT_TARGET_DIRS.get(parts[0], "")
+    else:
+        return False
+    return (
+        bool(top)
+        and value.startswith(top)
+        and value.endswith(".rs")
+        and ".." not in value.split("/")
+    )
+
+
+def _parse_manifest(text: str | None) -> dict[str, Any] | None:
+    """The parsed manifest, `{}` when absent, None when it does not parse."""
+    if text is None:
+        return {}
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _path_key_items(ctx: Context, manifest: str) -> list[Item]:
+    head = _parse_manifest(ctx.show(ctx.head, manifest))
+    if head is None:
+        return []
+    base = _parse_manifest(ctx.show(ctx.base, manifest)) or {}
+    old = _manifest_pairs(base)
+    return [
+        Item(manifest, LAYOUT_KIND, ("path-key", dotted, value))
+        for dotted, value in sorted(_manifest_pairs(head) - old)
+        if not _is_target_path(dotted, value)
+    ]
+
+
+def collect_rust_layout(ctx: Context) -> list[Item]:
+    items: list[Item] = []
+    cache: dict[str, set[str]] = {}
+    for path in _layout_candidates(ctx):
+        if path.endswith(".rs"):
+            outside = _rs_outside_crate(ctx, path, cache)
+        else:
+            outside = LAYOUT_MANIFEST_RE.match(path) is None
+        if outside:
+            items.append(
+                Item(path, LAYOUT_KIND, ("outside-crate", ctx.blob_id(ctx.head, path)))
+            )
+        elif not path.endswith(".rs"):
+            items += _path_key_items(ctx, path)
+    return items
+
+
 # --- Gate items (R25) ----------------------------------------------------------------
 
 
@@ -1545,6 +1730,7 @@ register("python-equivalent", collect_python_equivalents)
 register("gate", collect_gate)
 register(RUST_KIND, collect_rust_exclusions)
 register(HIDDEN_KIND, collect_rust_hidden)
+register(LAYOUT_KIND, collect_rust_layout)
 
 
 # --- CLI (R26) -----------------------------------------------------------------------
@@ -1575,6 +1761,10 @@ def run(repo: Path, base: str, head: str) -> tuple[int, str]:
         if any(i.target == "gate" and i.key[0] in ITEMS_GATE_PATHS for i in items)
         else []
     )
+    if any(i.kind == LAYOUT_KIND and i.key[0] == "outside-crate" for i in items):
+        extra.append(LAYOUT_OUTSIDE_LINE)
+    if any(i.kind == LAYOUT_KIND and i.key[0] == "path-key" for i in items):
+        extra.append(LAYOUT_PATH_LINE)
     return 1, "\n".join([*lines, *extra, OPERATOR_LINE])
 
 
