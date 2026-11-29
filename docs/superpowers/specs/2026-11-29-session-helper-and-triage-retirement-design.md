@@ -161,3 +161,32 @@ Stopped: reviewer recommended stopping in round 1
 - V2: no evidence recorded
 - V3: no evidence recorded
 - V4: no evidence recorded
+
+## Amendments
+
+- finding R6 (2026-11-29, PR2, reviewer B): DIFFERS — All else matches, but the implementation skips the query and reports 'is not a mutant of this session' for any digit string longer than MAX_DIGITS = 18 (after leading zeros), so a 19-digit occurrence from 10^18 to 9223372036854775807, which fits int() and an SQLite integer, is refused even when exactly one spec matches; the requirement gives that treatment only to digit strings too large for those types (practically unreachable occurrences).
+- R6 -> `scripts/cosmic_ray_session.py trim-job <session> <operator>@<occurrence>` deletes every other job from `mutation_specs` and `work_items`; when the count of matching specs is not exactly one it prints `error: JOB <operator>@<occurrence> is not a mutant of this session` on stderr and exits 1; an argument without `@`, with an empty operator, or whose occurrence is not one or more ASCII digits also exits 1 with a message; leading zeros are accepted (`@03` selects occurrence 3), and a digit string longer than 18 digits after leading zeros are stripped gives the "is not a mutant of this session" message without a traceback. — 18 digits is the longest length whose every value fits an SQLite integer, so one length test replaces a range check; no session holds an occurrence near 10^18.
+
+## Spec alignment (2026-11-29, PR2)
+
+- spec: docs/superpowers/specs/2026-11-29-session-helper-and-triage-retirement-design.md
+- anchor: 5e3c3c45ea0165f2482643f67debd73e56588f25
+- in scope: R6, R7, R8, R9, R10, R11, R12, R13
+- out of scope: R1, R2, R3, R4, R5
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R6 | B | DIFFERS | All else matches, but the implementation skips the query and reports 'is not a mutant of this session' for any digit string longer than MAX_DIGITS = 18 (after leading zeros), so a 19-digit occurrence from 10^18 to 9223372036854775807, which fits int() and an SQLite integer, is refused even when exactly one spec matches; the requirement gives that treatment only to digit strings too large for those types (practically unreachable occurrences). | - R6 -> `scripts/cosmic_ray_session.py trim-job <session> <operator>@<occurrence>` deletes every other job from `mutation_specs` and `work_items`; when the count of matching specs is not exactly one it prints `error: JOB <operator>@<occurrence> is not a mutant of this session` on stderr and exits 1; an argument without `@`, with an empty operator, or whose occurrence is not one or more ASCII digits also exits 1 with a message; leading zeros are accepted (`@03` selects occurrence 3), and a digit string longer than 18 digits after leading zeros are stripped gives the "is not a mutant of this session" message without a traceback. — 18 digits is the longest length whose every value fits an SQLite integer, so one length test replaces a range check; no session holds an occurrence near 10^18. |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: 2026-11-29: every V1 seeded defect turned a named bats or unit test red (spec review at f6b9704: keep-jobs no exit -> case 136; count no exit -> 137; -u WEAKENING_JOB -> the ignore case; trim no-op -> 144; keep-jobs no-op -> 127, 129; keep-jobs/count always 0 -> 128, 129, 135).
+- V2: Running at PR time; recorded in the PR body before merge.
+- V3: no evidence recorded
+- V4: no evidence recorded
