@@ -410,6 +410,51 @@ class LineBreakEscaping(unittest.TestCase):
         self.assertEqual(len(err.getvalue().splitlines()), 1)
         self.assertIn("p\\n::notice::q.py", err.getvalue())
 
+    # The runner's legacy parser finds `##[cmd]` anywhere in a line (actions/runner
+    # ActionCommand.TryParse uses IndexOf("##[")), unlike `::cmd::`, which must start
+    # the line. So no printed line may contain `##[`.
+    def test_legacy_command_in_message_is_neutralised(self) -> None:
+        for raw in ("x ##[error]forged", "##[stop-commands]tok", "a ##[add-mask]s"):
+            with self.subTest(raw=raw):
+                doc = sarif(result("a.py", message={"text": raw}))
+                lines, code = judge(doc, changed={"a.py"})
+                self.assertEqual(code, 1)
+                self._assert_one_line_each(lines)
+                for line in lines:
+                    self.assertNotIn("##[", line)
+                self.assertIn(raw.replace("##[", "#\\#["), lines[1])
+
+    def test_legacy_command_in_path_and_rule_is_neutralised(self) -> None:
+        doc = sarif(result("d/##[warning]a.py", ruleId="r##[debug]x"))
+        lines, code = judge(doc, changed={"d/##[warning]a.py"})
+        self.assertEqual(code, 1)
+        for line in lines:
+            self.assertNotIn("##[", line)
+
+    def test_legacy_command_in_stderr_reason_is_neutralised(self) -> None:
+        def unreadable(_path: str) -> str:
+            raise OSError("##[error]forged")
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = sft.main(
+                io.StringIO(json.dumps(sarif())),
+                lambda argv: b"" if argv == DIFF_ARGV else b"p.py\0",
+                lambda: "",
+                lambda _p: 1,
+                unreadable,
+            )
+        self.assertEqual(code, 2)
+        self.assertNotIn("##[", err.getvalue())
+
+    def test_esc_leaves_no_legacy_prefix_at_the_boundaries(self) -> None:
+        for raw in ("##[", "###[", "##[##[", "#\\#[", "a##[b"):
+            with self.subTest(raw=raw):
+                self.assertNotIn("##[", sft._esc(raw))
+        for raw in ("##", "#[", "# [", "##x[", "plain"):
+            with self.subTest(raw=raw):
+                self.assertEqual(sft._esc(raw), raw)
+
 
 class FailureModes(unittest.TestCase):
     def test_not_a_dict(self) -> None:

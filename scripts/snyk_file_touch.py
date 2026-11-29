@@ -77,8 +77,11 @@ def _dig(obj: Any, *keys: str | int, default: Any = None) -> Any:
 
 def _esc(value: str) -> str:
     """Make line breaks visible so SARIF or git text cannot start a new log line
-    (a smuggled `::warning::` workflow command)."""
-    return value.replace("\r", "\\r").replace("\n", "\\n")
+    (a smuggled `::warning::` workflow command), and break up `##[`: the runner's
+    legacy command parser finds `##[cmd]` anywhere in a line, not only at its start.
+    `#\\#[` cannot rejoin a neighbouring `#` or `[` into a new `##[`."""
+    value = value.replace("\r", "\\r").replace("\n", "\\n")
+    return value.replace("##[", "#\\#[")
 
 
 def _text(value: Any) -> str:
