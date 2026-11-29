@@ -49,7 +49,10 @@ def connect(path: pathlib.Path, needs: dict[str, str], mode: str) -> sqlite3.Con
     """Open an existing session ("rw" or "ro", never creating it) with `needs` present."""
     if not path.is_file():
         raise SessionError(f"{path}: no such session file")
-    conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode={mode}", uri=True)
+    try:
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode={mode}", uri=True)
+    except sqlite3.Error as exc:
+        raise SessionError(f"{path}: {exc}") from exc
     try:
         for table, columns in needs.items():
             conn.execute(f"SELECT {columns} FROM {table} LIMIT 0")

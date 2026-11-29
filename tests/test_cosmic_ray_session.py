@@ -7,6 +7,7 @@ session (23 jobs, 23 results).
 """
 
 import contextlib
+import os
 import pathlib
 import shutil
 import sqlite3
@@ -47,6 +48,28 @@ def rows(path: pathlib.Path) -> Rows:
             t: sorted(conn.execute(f"SELECT * FROM {t}").fetchall(), key=repr)
             for t in TABLES
         }
+
+
+def snapshot(directory: pathlib.Path) -> dict[str, bytes]:
+    """Bytes of every file in `directory`, journals included, for before/after."""
+    return {f.name: f.read_bytes() for f in sorted(directory.iterdir())}
+
+
+def leave_hot_journal(path: pathlib.Path) -> None:
+    """Kill a writer mid-transaction so `path` is left with a hot rollback journal.
+
+    cache_size=1 forces dirty pages to spill into the file, which syncs the journal;
+    os._exit then skips the commit and the cleanup, as a crashed run would.
+    """
+    child = (
+        "import os, sqlite3, sys\n"
+        "conn = sqlite3.connect(sys.argv[1], isolation_level=None)\n"
+        "conn.execute('PRAGMA cache_size=1')\n"
+        "conn.execute('BEGIN')\n"
+        "conn.execute(\"UPDATE mutation_specs SET module_path = module_path || 'x' * 40\")\n"
+        "os._exit(0)\n"
+    )
+    subprocess.run([sys.executable, "-c", child, str(path)], check=True)
 
 
 def ids(path: pathlib.Path, table: str) -> set[str]:
@@ -99,6 +122,23 @@ class TestTrimJob(SessionTestCase):
             )
         self.assertEqual(ids(path, "mutation_specs"), ids(path, "work_items"))
 
+    def test_highest_occurrence_is_accepted(self) -> None:
+        path = self.copy("fib-init-a")
+        self.assertEqual(run("trim-job", path, "core/NumberReplacer@49").returncode, 0)
+        self.assertEqual([len(v) for v in rows(path).values()], [1, 1, 0])
+
+    def test_operator_may_contain_an_at_sign(self) -> None:
+        path = self.copy("fib-init-a")
+        execute(
+            path,
+            "INSERT INTO mutation_specs (operator_name, occurrence, job_id) "
+            "VALUES ('a@b', 0, 'odd')",
+            "INSERT INTO work_items (job_id) VALUES ('odd')",
+        )
+        self.assertEqual(run("trim-job", path, "a@b@0").returncode, 0)
+        self.assertEqual(ids(path, "mutation_specs"), {"odd"})
+        self.assertEqual(ids(path, "work_items"), {"odd"})
+
     def test_leading_zeros_select_the_same_job(self) -> None:
         plain, padded = (
             self.copy("fib-init-a", "p.sqlite"),
@@ -127,6 +167,10 @@ class TestTrimJob(SessionTestCase):
             ),
             "absent operator": (self.copy("fib-init-a", "b"), "nope@3"),
             "duplicate spec": (dup, JOB),
+            "19 digits": (
+                self.copy("fib-init-a", "e"),
+                "core/NumberReplacer@" + "9" * 19,
+            ),
             "20 digits": (
                 self.copy("fib-init-a", "c"),
                 "core/NumberReplacer@" + "9" * 20,
@@ -196,28 +240,25 @@ class TestKeepJobs(SessionTestCase):
         self.assertEqual([len(v) for v in rows(path).values()], [0, 0, 0])
 
     def test_refuses_jobs_absent_from_the_session(self) -> None:
-        other_init = self.copy("fib-init-b")
+        source = self.copy("fib-init-a", "src")
+        wanted = ids(source, "mutation_specs")
         only_items = self.copy("fib-init-a", "items")
         only_specs = self.copy("fib-init-a", "specs")
-        source = self.copy("fib-init-a", "src")
-        job = "(SELECT job_id FROM mutation_specs LIMIT 1)"
-        execute(only_items, f"DELETE FROM mutation_specs WHERE job_id = {job}")
-        execute(only_specs, f"DELETE FROM work_items WHERE job_id = {job}")
-        for label, path in {
-            "other init": other_init,
-            "missing from mutation_specs": only_items,
-            "missing from work_items": only_specs,
-        }.items():
+        first = min(wanted)
+        execute(only_items, f"DELETE FROM mutation_specs WHERE job_id = '{first}'")
+        execute(only_specs, f"DELETE FROM work_items WHERE job_id = '{first}'")
+        other = self.copy("fib-init-b")
+        cases = {
+            "other init": (other, 232, min(wanted - ids(other, "mutation_specs"))),
+            "missing from mutation_specs": (only_items, 1, first),
+            "missing from work_items": (only_specs, 1, first),
+        }
+        for label, (path, how_many, example) in cases.items():
             with self.subTest(label):
                 before = rows(path)
-                self.assert_failed(
-                    run(
-                        "keep-jobs",
-                        path,
-                        source if path != other_init else self.copy("fib-init-a", "o"),
-                    ),
-                    mentions="cosmic_ray_session:",
-                )
+                result = run("keep-jobs", path, source)
+                self.assert_failed(result, mentions=f"{how_many} job(s)")
+                self.assertIn(f"e.g. {example}", result.stderr)
                 self.assertEqual(rows(path), before)
 
     def test_rolls_back_when_the_last_delete_fails(self) -> None:
@@ -302,7 +343,9 @@ class TestUnusableSessions(SessionTestCase):
                 if label not in broken:
                     continue
                 with self.subTest(table=table, label=label):
+                    before = snapshot(self.tmp)
                     self.assert_failed(run(*args), mentions=table)
+                    self.assertEqual(snapshot(self.tmp), before)
 
     def test_missing_column(self) -> None:
         full = "job_id VARCHAR"
@@ -354,7 +397,52 @@ class TestUnusableSessions(SessionTestCase):
                 "keep-jobs from": ["keep-jobs", good, path],
             }[kind]
             with self.subTest(label):
+                before = snapshot(self.tmp)
                 self.assert_failed(run(*args))
+                self.assertEqual(snapshot(self.tmp), before)
+
+    def test_path_with_uri_metacharacters(self) -> None:
+        odd = self.copy("fib-init-a", "a?b#c%41.sqlite")
+        source = self.copy("fib-init-a", "src.sqlite")
+        self.assertEqual(run("count", odd).stdout, "232\n")
+        self.assertEqual(run("keep-jobs", odd, source).stdout, "232\n")
+        self.assertEqual(run("keep-jobs", source, odd).stdout, "232\n")
+        self.assertEqual(run("trim-job", odd, JOB).returncode, 0)
+        self.assertEqual(ids(odd, "work_items"), ids(odd, "mutation_specs"))
+        self.assertEqual(len(ids(odd, "work_items")), 1)
+        self.assertEqual(
+            sorted(f.name for f in self.tmp.iterdir()),
+            ["a?b#c%41.sqlite", "src.sqlite"],
+        )
+
+    def test_read_only_opens_refuse_a_hot_journal(self) -> None:
+        hot = self.copy("fib-init-a", "hot.sqlite")
+        leave_hot_journal(hot)
+        self.assertTrue((self.tmp / "hot.sqlite-journal").exists())
+        good = self.copy("fib-init-b", "good.sqlite")
+        for label, args in {
+            "count": ["count", hot],
+            "keep-jobs from": ["keep-jobs", good, hot],
+        }.items():
+            with self.subTest(label):
+                before = snapshot(self.tmp)
+                self.assert_failed(run(*args), mentions="readonly")
+                self.assertEqual(snapshot(self.tmp), before)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a mode 000 file")
+    def test_unreadable_file_is_named(self) -> None:
+        path = self.copy("fib-init-a", "locked.sqlite")
+        path.chmod(0)
+        self.addCleanup(path.chmod, 0o600)
+        good = self.copy("fib-init-b", "good.sqlite")
+        for label, args in {
+            "trim-job": ["trim-job", path, JOB],
+            "count": ["count", path],
+            "keep-jobs session": ["keep-jobs", path, good],
+            "keep-jobs from": ["keep-jobs", good, path],
+        }.items():
+            with self.subTest(label):
+                self.assert_failed(run(*args), mentions=str(path))
 
     def test_count_needs_no_column(self) -> None:
         path = self.tmp / "bare.sqlite"
