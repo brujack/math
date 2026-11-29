@@ -119,6 +119,10 @@ floats with whatever `pip install pyright` resolves.
   venv is required. The guard reproduces pip's own predicate including its virtualenv
   short-circuit; a marker-only check refuses *inside* the venv it recommends.
 
+## Note (2026-11-29)
+
+`.claude/scripts` held only a vendored `triage_log.py`; the copy was deleted and the directory left the scope (`include` is `["scripts", "tests"]`). The `exclude` list stays and is still pinned, but no longer decides what is analysed.
+
 ## Related
 
 - [ADR-0015](0015-pyright-type-checking-python.md) — pyright for sub-projects; this extends it to root scope

@@ -118,10 +118,10 @@ Every Python sub-project has a `pyrightconfig.json` and a `Run pyright` step in 
 
 Modes: all at `standard`, gmpy2 typed by `typings/gmpy2/__init__.pyi` (exact stub, no `Any`, guarded by `tests/test_gmpy2_stub.py`), every config sets `stubPath: ../typings`. → ai-config/docs/knowledge/math-testing-policy.md § Pyright modes
 
-Root-scope Python (`tests/`, `scripts/`, `.claude/scripts/`) is gated by a root `pyrightconfig.json` (`standard` mode, `include` `["scripts", "tests", ".claude/scripts"]`) over every tracked root-scope `.py` file (count: `git ls-files 'tests/*.py' 'scripts/*.py' '.claude/scripts/*.py' | wc -l`). → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
-Its `exclude` is pyright's default list minus `**/.*`, load-bearing: exclude beats include, so `**/.*` would drop `.claude/scripts`. → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
+Root-scope Python (`tests/`, `scripts/`) is gated by a root `pyrightconfig.json` (`standard` mode, `include` `["scripts", "tests"]`) over every tracked root-scope `.py` file (count: `git ls-files 'tests/*.py' 'scripts/*.py' | wc -l`). → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
+Its `exclude` is pyright's default list minus `**/.*`, pinned by `tests/test_root_pyright_scope.py`. → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
 `pyright==1.1.411` is pinned at every install site (each `*-py.yml` workflow, both Python mutation workflows, each Python `install_deps.sh`, `requirements-dev.txt`, which `scripts.yml` installs), and every `cargo install` in a workflow or `install_deps.sh` carries `--locked --version`, and every `taiki-e/install-action` `tool:` is `name@X.Y.Z` with `fallback: none` at the installers' version; `tests/test_tool_pins.py` requires one version per tool, so bump them together. → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
-`tests/test_root_pyright_scope.py` runs pyright under `make test-python`, which pre-push invokes on pushes touching `scripts/`, `tests/`, `.claude/scripts/` or `pyrightconfig.json`; it fails on any root error or an engine other than the `requirements-dev.txt` pin, and prints a skip line when pyright is absent outside CI; sub-project pyright stays CI-only. → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
+`tests/test_root_pyright_scope.py` runs pyright under `make test-python`, which pre-push invokes on pushes touching `scripts/`, `tests/` or `pyrightconfig.json`; it fails on any root error or an engine other than the `requirements-dev.txt` pin, and prints a skip line when pyright is absent outside CI; sub-project pyright stays CI-only. → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
 pyright walks up the tree for its config like `ruff.toml`: deleting a sub-project's `pyrightconfig.json` falls through to the root config instead of removing type checking. → ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright
 Run pyright with `cd <sub-project> && pyright`, or `pyright` at the root for root scope.
 
@@ -183,8 +183,6 @@ Pre-push suites trigger on `.py`/`.rs` source changes only (not Makefile, workfl
 `make test-hooks` runs `bats --jobs ${JOBS:-8}` with GNU parallel (`JOBS=N` overrides), else serially with a notice; tests stay isolated in `BATS_TEST_TMPDIR`.
 
 `make test-python` runs `python3 -m unittest discover` with hook-exported `GIT_*` stripped, and `make test` runs `test-hooks` then `test-python`; `scripts.yml` runs `bats --jobs 8 --recursive tests/` and `make test-python` directly. → ai-config/docs/knowledge/math-ci.md § Repo-level Python tests
-
-`.claude/scripts/triage_log.py` is a vendored copy; the shared `~/.claude/scripts/triage_log.py` now also writes this repo's `.claude/triage-log/` (`telemetry_path.py`), so either works. → ai-config/docs/knowledge/math-ci.md § triage_log.py
 
 Test helpers: `tests/helpers/common.bash` (REPO_ROOT, `load_mocks()`), PATH-injected mocks in `tests/mocks/` (`make`, `git`, `ggshield`, `gh`, `syft`, `cosign`), BATS files in `tests/scripts/` (one per script tested). → ai-config/docs/knowledge/math-ci.md § Test helpers and mocks
 `tests/mocks/*` are extensionless and linted via `$(wildcard tests/mocks/*)` in `SHELL_SOURCES`; verify a lint change by seeding a defect and watching `make lint-hooks` fail. → ai-config/docs/knowledge/math-ci.md § Test helpers and mocks
