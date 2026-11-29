@@ -81,3 +81,45 @@ class GithubActionsManagerScopeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+ITEMS_GATE = ".github/workflows/mutation-gate-items.yml"
+
+
+def _items_gate_rules() -> list[dict]:
+    config = json.loads(RENOVATE_JSON.read_text(encoding="utf-8"))
+    return [
+        r
+        for r in config.get("packageRules", [])
+        if ITEMS_GATE in r.get("matchFileNames", [])
+    ]
+
+
+class ItemsGateBumpsGroupedApartTest(unittest.TestCase):
+    """Action bumps in mutation-gate-items.yml arrive as their own PR.
+
+    That workflow runs on pull_request_target, and auto-merge.yml's hold step keeps
+    any bot PR touching it open for review. Without its own group the bump rides in
+    the weekly "all non-major dependencies" PR and holds every other bump with it.
+    """
+
+    def test_exactly_one_rule_names_the_file_alone(self) -> None:
+        rules = _items_gate_rules()
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]["matchFileNames"], [ITEMS_GATE])
+
+    def test_rule_has_its_own_group(self) -> None:
+        group = _items_gate_rules()[0].get("groupName", "")
+        self.assertTrue(group.strip())
+        self.assertNotEqual(group, "all non-major dependencies")
+
+    def test_rule_turns_automerge_off_and_adds_no_label(self) -> None:
+        rule = _items_gate_rules()[0]
+        self.assertIs(rule.get("automerge"), False)
+        self.assertNotIn("addLabels", rule)
+        self.assertNotIn("labels", rule)
+
+    def test_named_file_exists_and_is_in_manager_scope(self) -> None:
+        path = REPO_ROOT / ITEMS_GATE
+        self.assertTrue(path.is_file())
+        self.assertTrue(_matches(path))

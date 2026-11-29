@@ -99,6 +99,14 @@
         "actions/python-versions"
       ],
       "automerge": false
+    },
+    {
+      "description": "mutation-gate-items.yml runs on pull_request_target, so its action bumps get their own PR. auto-merge.yml's hold step keeps any bot PR touching it open for a human, who re-binds ai-config's workflow_security exception in the same review. The canonical rules above still add automerge-ok (addLabels merges across rules), so this rule cannot hold the PR by itself; it only keeps the hold from stalling the weekly group. tests/test_renovate_managers.py pins it.",
+      "matchFileNames": [
+        ".github/workflows/mutation-gate-items.yml"
+      ],
+      "groupName": "mutation-gate-items actions",
+      "automerge": false
     }
   ],
   "schedule": [
