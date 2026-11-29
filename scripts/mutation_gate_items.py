@@ -229,12 +229,44 @@ class Context:
     scratch: Path
 
     def entry(self, sha: str, path: str) -> tuple[str, str] | None:
-        """(mode, blob id) of `<sha>:<path>` from `git ls-tree`, or None when absent."""
-        out = _git_bytes(self.repo, ["ls-tree", "-z", sha, "--", path])
-        if out.returncode != 0 or not out.stdout:
+        """(mode, blob id) of `<sha>:<path>` from `git ls-tree`, or None when absent.
+
+        The path is a literal, never a pathspec. A git failure raises: it is not "absent".
+        """
+        out = _git_bytes(
+            self.repo, ["--literal-pathspecs", "ls-tree", "-z", sha, "--", path]
+        )
+        if out.returncode != 0:
+            stderr = out.stderr.decode(errors="replace").strip()
+            raise RuntimeError(f"git ls-tree {sha} {path} failed: {stderr}")
+        if not out.stdout:
             return None
         mode, _, blob = out.stdout.split(b"\t", 1)[0].decode().split()[:3]
         return mode, blob
+
+    def tree_paths(self, sha: str, subdir: str) -> list[str]:
+        """Every file path under `<sha>:<subdir>`; empty when the subtree is absent."""
+        out = _git_bytes(
+            self.repo,
+            [
+                "--literal-pathspecs",
+                "ls-tree",
+                "-r",
+                "-z",
+                "--name-only",
+                sha,
+                "--",
+                subdir,
+            ],
+        )
+        if out.returncode != 0:
+            stderr = out.stderr.decode(errors="replace").strip()
+            raise RuntimeError(f"git ls-tree {sha} {subdir} failed: {stderr}")
+        return [
+            raw.decode("utf-8", errors="surrogateescape")
+            for raw in out.stdout.split(b"\0")
+            if raw
+        ]
 
     def mode(self, sha: str, path: str) -> str | None:
         found = self.entry(sha, path)
