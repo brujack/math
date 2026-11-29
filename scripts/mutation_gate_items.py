@@ -75,6 +75,20 @@ ITEMS_GATE_LINE = (
     "gh pr edit <n> --remove-label gate-hold for each PR in "
     "gh pr list --label gate-hold."
 )
+LAYOUT_KIND = "rust-layout"
+LAYOUT_EXEMPT_PREFIX = "tests/fixtures/cargo-deny/"
+LAYOUT_RS_RE = re.compile(r"^([^/]+/[^/]+-rs)/(?:src|tests|benches|examples)/")
+LAYOUT_MANIFEST_RE = re.compile(r"^[^/]+/[^/]+-rs/Cargo\.toml$")
+LAYOUT_OUTSIDE_LINE = (
+    "rust-layout outside-crate: Rust outside <a>/<b>-rs/{src,tests,benches,examples}/ "
+    "under its own crate's Cargo.toml may not be mutated; move it there or extend "
+    "the mutation gates (ADR-0048)"
+)
+LAYOUT_PATH_LINE = (
+    "rust-layout path-key: a manifest now points outside its own crate's sources; "
+    "the code it reaches may not be mutated, so only the operator's admin merge "
+    "lands it (ADR-0048)"
+)
 GATE_FILES = (
     ".github/workflows/mutation-pr.yml",
     ".github/workflows/mutation-gate-items.yml",
@@ -1375,6 +1389,55 @@ def collect_rust_hidden(ctx: Context) -> list[Item]:
     return items
 
 
+def _layout_candidates(ctx: Context) -> list[str]:
+    """Changed `.rs` and `Cargo.toml` paths that exist at head and are not exempt."""
+    return [
+        p
+        for p in ctx.changed
+        if (p.endswith(".rs") or p.rsplit("/", 1)[-1] == "Cargo.toml")
+        and not p.startswith(LAYOUT_EXEMPT_PREFIX)
+        and ctx.entry(ctx.head, p) is not None
+    ]
+
+
+def _nearest_manifest(path: str, manifests: set[str]) -> str | None:
+    """The closest `Cargo.toml` above `path` among `manifests`, or None."""
+    parts = path.split("/")[:-1]
+    while parts:
+        candidate = "/".join([*parts, "Cargo.toml"])
+        if candidate in manifests:
+            return candidate
+        parts.pop()
+    return None
+
+
+def _rs_outside_crate(ctx: Context, path: str, cache: dict[str, set[str]]) -> bool:
+    match = LAYOUT_RS_RE.match(path)
+    if not match:
+        return True
+    crate = match.group(1)
+    if crate not in cache:
+        cache[crate] = {
+            q for q in ctx.tree_paths(ctx.head, crate) if q.endswith("Cargo.toml")
+        }
+    return _nearest_manifest(path, cache[crate]) != f"{crate}/Cargo.toml"
+
+
+def collect_rust_layout(ctx: Context) -> list[Item]:
+    items: list[Item] = []
+    cache: dict[str, set[str]] = {}
+    for path in _layout_candidates(ctx):
+        if path.endswith(".rs"):
+            outside = _rs_outside_crate(ctx, path, cache)
+        else:
+            outside = LAYOUT_MANIFEST_RE.match(path) is None
+        if outside:
+            items.append(
+                Item(path, LAYOUT_KIND, ("outside-crate", ctx.blob_id(ctx.head, path)))
+            )
+    return items
+
+
 # --- Gate items (R25) ----------------------------------------------------------------
 
 
@@ -1577,6 +1640,7 @@ register("python-equivalent", collect_python_equivalents)
 register("gate", collect_gate)
 register(RUST_KIND, collect_rust_exclusions)
 register(HIDDEN_KIND, collect_rust_hidden)
+register(LAYOUT_KIND, collect_rust_layout)
 
 
 # --- CLI (R26) -----------------------------------------------------------------------
@@ -1607,6 +1671,8 @@ def run(repo: Path, base: str, head: str) -> tuple[int, str]:
         if any(i.target == "gate" and i.key[0] in ITEMS_GATE_PATHS for i in items)
         else []
     )
+    if any(i.kind == LAYOUT_KIND and i.key[0] == "outside-crate" for i in items):
+        extra.append(LAYOUT_OUTSIDE_LINE)
     return 1, "\n".join([*lines, *extra, OPERATOR_LINE])
 
 
