@@ -1,5 +1,7 @@
 # Rust layout items Implementation Plan
 
+> **Status: DONE** — merged as math#272 (6bbc473, 2026-11-29). V1 passed on probe math#274: `uncleared item: lib/shared/Cargo.toml rust-layout outside-crate` and `lib/shared/src/lib.rs`, with the remedy line.
+
 spec: docs/superpowers/specs/2026-11-28-rust-layout-guard-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
