@@ -139,6 +139,17 @@ class TestTrimJob(SessionTestCase):
         self.assertEqual(ids(path, "mutation_specs"), {"odd"})
         self.assertEqual(ids(path, "work_items"), {"odd"})
 
+    def test_longest_accepted_occurrence(self) -> None:
+        path = self.copy("fib-init-a")
+        execute(
+            path,
+            "INSERT INTO mutation_specs (operator_name, occurrence, job_id) "
+            f"VALUES ('op', {'9' * 18}, 'big')",
+            "INSERT INTO work_items (job_id) VALUES ('big')",
+        )
+        self.assertEqual(run("trim-job", path, f"op@{'9' * 18}").returncode, 0)
+        self.assertEqual(ids(path, "work_items"), {"big"})
+
     def test_leading_zeros_select_the_same_job(self) -> None:
         plain, padded = (
             self.copy("fib-init-a", "p.sqlite"),
@@ -193,7 +204,7 @@ class TestTrimJob(SessionTestCase):
                 self.assertEqual(rows(path), before)
 
     def test_malformed_job_is_refused(self) -> None:
-        for job in ["x", "@3", "a@", "a@x", "a@-1", "a@٣"]:
+        for job in ["x", "@3", "a@", "a@x", "a@-1", "a@٣", f"{JOB}x"]:
             with self.subTest(job=job):
                 path = self.copy("fib-init-a")
                 before = rows(path)
