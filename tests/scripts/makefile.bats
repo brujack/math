@@ -1122,7 +1122,8 @@ DRIVER
 # is a no-op whenever VIRTUAL_ENV is already set in the invoking shell (this
 # machine's session shell has one active), since pip's own check considers
 # that "already in a virtualenv". PIP_NO_INDEX is the layer both stub tests
-# actually depend on.
+# actually depend on. The guard tests below and the stub tests after them share it.
+
 # Fixture shared by the install-deps guard tests. Every one of them can, with a
 # regressed guard, fall through to the recipe's later steps, so each is made
 # inert first: HOME and XDG_BIN_HOME point into BATS_TEST_TMPDIR (a fake
@@ -1184,8 +1185,14 @@ install_deps_fixture_worktree() {
     PATH="${stub_dir}:${PATH}"
     [ "$(command -v python3)" = "${stub_dir}/python3" ]
     run make -C "${REPO_ROOT}" install-deps
+    local rc="${status}" text="${output}"
+    # R5: the refusal goes to stderr, so stdout alone does not carry it.
+    run bash -c 'make -C "$1" install-deps 2>/dev/null' _ "${REPO_ROOT}"
     PATH="${old_path}"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" != *"refused"* ]]
 
+    status="${rc}" output="${text}"
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"/fake/prefix"* ]]
     [[ "${output}" == *". ${root}/.venv/bin/activate && make install-deps"* ]]
@@ -1216,8 +1223,17 @@ install_deps_fixture_worktree() {
     [ "${status}" -ne 0 ]
     grep -qx "predicate-root=${main}" "${log}"
 
+    local var
+    for var in GIT_DIR GIT_COMMON_DIR; do
+        : > "${log}"
+        run env "${var}=${decoy}/.git" make -C "${wt}" install-deps
+        [ "${status}" -ne 0 ]
+        grep -qx "predicate-root=${main}" "${log}"
+    done
+
+    # From the main checkout git answers a relative path unless asked otherwise.
     : > "${log}"
-    GIT_DIR="${decoy}/.git" run make -C "${wt}" install-deps
+    run make -C "${main}" install-deps
     PATH="${old_path}"
     [ "${status}" -ne 0 ]
     grep -qx "predicate-root=${main}" "${log}"
@@ -1226,7 +1242,8 @@ install_deps_fixture_worktree() {
 
 @test "install-deps outside any git repo tests the Makefile directory" {
     install_deps_inert_env
-    local plain="${BATS_TEST_TMPDIR}/plain"
+    # A space and a dollar sign: the path must reach the predicate unexpanded.
+    local plain="${BATS_TEST_TMPDIR}/pl\$x ain"
     mkdir -p "${plain}"
     cp "${REPO_ROOT}/Makefile" "${plain}/Makefile"
     plain="$(cd "${plain}" && pwd -P)"
@@ -1242,7 +1259,7 @@ install_deps_fixture_worktree() {
     PATH="${old_path}"
 
     [ "${status}" -ne 0 ]
-    grep -qx "predicate-root=${plain}" "${log}"
+    grep -qxF "predicate-root=${plain}" "${log}"
     [[ "${output}" == *". ${plain}/.venv/bin/activate"* ]]
 }
 
@@ -1275,6 +1292,7 @@ install_deps_fixture_worktree() {
     cat > "${stub_dir}/python3" <<STUB
 #!/usr/bin/env bash
 if [[ "\$1" == "-c" ]]; then
+    echo "warning: a probe that warns and succeeds is not a failure" >&2
     exit 0
 fi
 if [[ "\$1" == "-m" && "\$2" == "pip" ]]; then
@@ -1353,6 +1371,7 @@ install_deps_with_failing_installer() {
 # an interpreter outside the checkout, sending the reader after a venv for
 # a fault that has nothing to do with where python3 lives.
 @test "install-deps names the probe itself as the failure when it dies for an unrelated reason" {
+    install_deps_inert_env
     local stub_dir="${BATS_TEST_TMPDIR}/stub-probe-broken"
     mkdir -p "${stub_dir}"
     cat > "${stub_dir}/python3" <<'STUB'

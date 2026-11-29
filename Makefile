@@ -34,7 +34,7 @@ install-hooks:
 # Refuses any python3 whose sys.prefix is not inside the main checkout, so the
 # install lands in that checkout's .venv and never in a system, pyenv or other
 # project interpreter. The main checkout comes from git's common dir (a linked
-# worktree shares its main checkout's venv); outside a git repo it is $(CURDIR).
+# worktree shares its main checkout's venv); outside a git repo it is this directory.
 # Both sides go through realpath, and the prefix test needs the trailing
 # separator so a sibling directory such as <root>x does not pass.
 # Bare `pip` is deliberately never used here -- measured, `pip` resolves to an
@@ -49,8 +49,8 @@ install-hooks:
 install-deps:
 	@command -v python3 >/dev/null 2>&1 \
 	  || { printf 'python3 not found on PATH.\n' >&2; exit 1; }
-	@common="$$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git -C "$(CURDIR)" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
-	  && root="$$(dirname "$$common")" || root="$(CURDIR)"; \
+	@common="$$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+	  && root="$$(dirname "$$common")" || root="$$(pwd)"; \
 	  err="$$(python3 -c 'import os, sys; root = os.path.realpath(sys.argv[1]); raise SystemExit(0 if os.path.realpath(sys.prefix).startswith(root.rstrip(os.sep) + os.sep) else 1)' "$$root" 2>&1 >/dev/null)"; rc=$$?; \
 	  if [ "$$rc" -ne 0 ] && [ -z "$$err" ]; then \
 	    printf 'install-deps refused: python3 uses %s, which is not inside %s.\nRun it with the main checkout venv active in the same command:\n  . %s/.venv/bin/activate && make install-deps\nTo create or repair that venv: README, install-deps\n' "$$(python3 -c 'import sys; print(sys.prefix)')" "$$root" "$$root" >&2; \
