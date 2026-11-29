@@ -36,8 +36,8 @@ class EntryTest(RepoCase):
         self.assertNotEqual(ctx.blob_id(head, ":x.rs"), mgi.DELETED)
 
     def test_pathspec_env_vars_are_ignored(self) -> None:
-        # git refuses --literal-pathspecs beside any global pathspec setting, so
-        # an inherited GIT_*_PATHSPECS would otherwise make every lookup fatal.
+        # GIT_GLOB_PATHSPECS and GIT_ICASE_PATHSPECS make --literal-pathspecs fatal;
+        # all four are stripped so a lookup is literal whatever the caller set.
         self.write("a.rs", "fn a() {}\n")
         head = self.commit("a")
         for var in mgi.GIT_PATHSPEC_ENV_VARS:
@@ -119,7 +119,8 @@ class OutsideCrateTest(RepoCase):
         self.commit("edit")
         found = self.items()
         self.assertEqual(
-            [i.target for i in found], ["pi/pi-rs/benches/shared/src/lib.rs"]
+            [(i.target, i.key[0]) for i in found],
+            [("pi/pi-rs/benches/shared/src/lib.rs", "outside-crate")],
         )
 
     def test_in_layout_and_fixture_paths_give_no_item(self) -> None:
@@ -127,9 +128,18 @@ class OutsideCrateTest(RepoCase):
             "pi/pi-rs/src/x.rs",
             "pi/pi-rs/benches/b.rs",
             "tests/fixtures/cargo-deny/mit/x.rs",
+            "tests/fixtures/cargo-deny/new/Cargo.toml",
         ):
             with self.subTest(path=path):
                 self.assertEqual(self.stray(path), [])
+
+    def test_fixture_manifest_path_dependency_gives_no_item(self) -> None:
+        self.write(
+            "tests/fixtures/cargo-deny/mit/Cargo.toml",
+            "[package]\n\n[dependencies]\nx = { path = '../../x' }\n",
+        )
+        self.commit("fixture path dep")
+        self.assertEqual(self.items(), [])
 
     def test_deleted_stray_file_gives_no_item(self) -> None:
         self.write("tools/x.rs", "fn s() {}\n")
@@ -213,8 +223,9 @@ class PathKeyTest(RepoCase):
             "[patch.crates-io]\nx = { path = '../x' }\n": "patch.crates-io.x.path",
             "[lib]\npath = 'core/lib.rs'\n": "lib.path",
             "[lib]\npath = '../x/lib.rs'\n": "lib.path",
+            "[lib]\npath = 'src/../../x/lib.rs'\n": "lib.path",
             "[lib]\npath = 'src/lib.txt'\n": "lib.path",
-            "[[bin]]\nname = 'b'\npath = '/abs/main.rs'\n": "bin.0.path",
+            "[[bin]]\nname = 'b'\npath = '/src/main.rs'\n": "bin.0.path",
             "[[test]]\nname = 't'\npath = 'src/t.rs'\n": "test.0.path",
         }
         for extra, dotted in cases.items():
@@ -271,9 +282,16 @@ class PathKeyTest(RepoCase):
         self.assertEqual([i.key[2] for i in self.items()], ["../y"])
 
     def test_unparseable_head_gives_no_item(self) -> None:
+        # R3 defers an unparseable head to rust-hidden, which counts it as a new
+        # proc-macro declaration: the manifest still turns the gate red. This pins
+        # that coupling (CI's Python 3.14 tomllib rejects TOML that cargo accepts).
         self.assertEqual(
             self.head_manifest("[dependencies\nx = { path = '../x' }\n"), []
         )
+        head = self.rev("HEAD")
+        ctx = mgi.Context(self.repo, self.base, head, [MANIFEST], self.tmp / "pm")
+        hidden = mgi._proc_macro_items(ctx)
+        self.assertEqual([i.kind for i in hidden], ["rust-hidden"])
 
     def test_unparseable_base_counts_as_empty(self) -> None:
         self.write(MANIFEST, "[package\n")

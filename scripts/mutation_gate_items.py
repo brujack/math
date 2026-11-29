@@ -57,8 +57,9 @@ def _load_sibling(name: str) -> Any:
 prune: Any = _load_sibling("cosmic_ray_prune")
 
 GIT_ENV_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
-# git refuses --literal-pathspecs beside any global pathspec setting (fatal, rc 128),
-# so an inherited one would turn every Context lookup into a crash.
+# git refuses --literal-pathspecs beside GIT_GLOB_PATHSPECS or GIT_ICASE_PATHSPECS
+# (fatal, rc 128), so either would turn every Context lookup into a crash; the
+# NOGLOB and LITERAL forms are stripped too, so lookups stay literal whatever is set.
 GIT_PATHSPEC_ENV_VARS = (
     "GIT_GLOB_PATHSPECS",
     "GIT_NOGLOB_PATHSPECS",
@@ -1402,6 +1403,9 @@ def collect_rust_hidden(ctx: Context) -> list[Item]:
     for crate in crates:
         items += _hidden_for_crate(ctx, crate)
     return items
+
+
+# --- Rust layout items (rust-layout spec R1-R5) -----------------------------------
 
 
 def _layout_candidates(ctx: Context) -> list[str]:
