@@ -98,6 +98,11 @@ Keys carry the content they approve, the blob id or the key and value, so editin
 - **N3.** No in-band clearing or allow-list for `rust-layout` items.
 - **N4.** `CLAUDE.md` stays at or under 30000 bytes.
 
+
+## Amendments
+
+- N2 -> No path is skipped except under `tests/fixtures/cargo-deny/`; R3's target-path exemptions (`lib`, `bin`, `test`, `bench`, `example` paths under their matching directory) and its deferral of an unparseable head manifest to the `rust-hidden` item are part of how R3 is defined, not exceptions to it. — the plan-time non-goal check found N2 ambiguous against R3's own wording.
+
 ## Multi-Lens Review
 
 ### Round 1 (reviewed at `fee7d2b`, revision 1: a `tests/test_rust_layout.py` guard)

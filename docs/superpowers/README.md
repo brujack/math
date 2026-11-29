@@ -73,6 +73,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-11-27 | [items-gate-fresh-base](plans/2026-11-27-items-gate-fresh-base.md) | [spec](specs/2026-11-27-items-gate-fresh-base-design.md) | Done (math#255) |
 | 2026-11-28 | [snyk-file-touch](plans/2026-11-28-snyk-file-touch.md) | [spec](specs/2026-11-27-snyk-new-findings-only-design.md) | Done (math#264) |
 | 2026-11-28 | [mutants-term-trap-race](plans/2026-11-28-mutants-term-trap-race.md) | [spec](specs/2026-11-28-mutants-term-trap-race-design.md) | Done (math#268) |
+| 2026-11-28 | [rust-layout-items](plans/2026-11-28-rust-layout-items.md) | [spec](specs/2026-11-28-rust-layout-guard-design.md) | In Progress |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
 
 ---
