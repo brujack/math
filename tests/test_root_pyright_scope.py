@@ -202,6 +202,10 @@ class TestPyrightHelpers(unittest.TestCase):
             "(to create or repair it: README, install-deps)",
         )
 
+    def test_version_problem_engine_older_than_pin(self):
+        message = version_problem(_REAL_REPORT, "1.1.500", "/x/bin/pyright")
+        self.assertIn("requirements-dev.txt pins 1.1.500;", message or "")
+
     def test_version_problem_missing_is_distinct(self):
         for report in ({}, {"version": ""}):
             message = version_problem(report, "1.1.411", "/x/bin/pyright")
