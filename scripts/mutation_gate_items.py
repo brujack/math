@@ -87,6 +87,12 @@ LAYOUT_KIND = "rust-layout"
 LAYOUT_EXEMPT_PREFIX = "tests/fixtures/cargo-deny/"
 LAYOUT_RS_RE = re.compile(r"^([^/]+/[^/]+-rs)/(?:src|tests|benches|examples)/")
 LAYOUT_MANIFEST_RE = re.compile(r"^[^/]+/[^/]+-rs/Cargo\.toml$")
+LAYOUT_TARGET_DIRS = {
+    "bin": "src/",
+    "test": "tests/",
+    "bench": "benches/",
+    "example": "examples/",
+}
 LAYOUT_OUTSIDE_LINE = (
     "rust-layout outside-crate: Rust outside <a>/<b>-rs/{src,tests,benches,examples}/ "
     "under its own crate's Cargo.toml may not be mutated; move it there or extend "
@@ -1432,6 +1438,75 @@ def _rs_outside_crate(ctx: Context, path: str, cache: dict[str, set[str]]) -> bo
     return _nearest_manifest(path, cache[crate]) != f"{crate}/Cargo.toml"
 
 
+def _path_pairs(node: object, prefix: str = "") -> set[tuple[str, str]]:
+    """Every `(dotted key, str(value))` for a key named `path`, at any depth.
+
+    List indexes are numbers in the dotted key, so `[[bin]]` gives `bin.0.path`.
+    """
+    pairs: set[tuple[str, str]] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            dotted = f"{prefix}.{key}" if prefix else str(key)
+            if key == "path":
+                pairs.add((dotted, str(value)))
+            pairs |= _path_pairs(value, dotted)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            pairs |= _path_pairs(value, f"{prefix}.{index}")
+    return pairs
+
+
+def _manifest_pairs(doc: dict[str, Any]) -> set[tuple[str, str]]:
+    """The path-bearing keys of a parsed manifest: `path`, `package.build`, `package.workspace`."""
+    pairs = _path_pairs(doc)
+    package = doc.get("package")
+    if isinstance(package, dict):
+        for name in ("build", "workspace"):
+            if name in package:
+                pairs.add((f"package.{name}", str(package[name])))
+    return pairs
+
+
+def _is_target_path(dotted: str, value: str) -> bool:
+    """True for a lib/bin/test/bench/example `path` that stays in its own source dir."""
+    parts = dotted.split(".")
+    if parts == ["lib", "path"]:
+        top = "src/"
+    elif len(parts) == 3 and parts[1].isdigit() and parts[2] == "path":
+        top = LAYOUT_TARGET_DIRS.get(parts[0], "")
+    else:
+        return False
+    return (
+        bool(top)
+        and value.startswith(top)
+        and value.endswith(".rs")
+        and ".." not in value.split("/")
+    )
+
+
+def _parse_manifest(text: str | None) -> dict[str, Any] | None:
+    """The parsed manifest, `{}` when absent, None when it does not parse."""
+    if text is None:
+        return {}
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def _path_key_items(ctx: Context, manifest: str) -> list[Item]:
+    head = _parse_manifest(ctx.show(ctx.head, manifest))
+    if head is None:
+        return []
+    base = _parse_manifest(ctx.show(ctx.base, manifest)) or {}
+    old = _manifest_pairs(base)
+    return [
+        Item(manifest, LAYOUT_KIND, ("path-key", dotted, value))
+        for dotted, value in sorted(_manifest_pairs(head) - old)
+        if not _is_target_path(dotted, value)
+    ]
+
+
 def collect_rust_layout(ctx: Context) -> list[Item]:
     items: list[Item] = []
     cache: dict[str, set[str]] = {}
@@ -1444,6 +1519,8 @@ def collect_rust_layout(ctx: Context) -> list[Item]:
             items.append(
                 Item(path, LAYOUT_KIND, ("outside-crate", ctx.blob_id(ctx.head, path)))
             )
+        elif not path.endswith(".rs"):
+            items += _path_key_items(ctx, path)
     return items
 
 
@@ -1682,6 +1759,8 @@ def run(repo: Path, base: str, head: str) -> tuple[int, str]:
     )
     if any(i.kind == LAYOUT_KIND and i.key[0] == "outside-crate" for i in items):
         extra.append(LAYOUT_OUTSIDE_LINE)
+    if any(i.kind == LAYOUT_KIND and i.key[0] == "path-key" for i in items):
+        extra.append(LAYOUT_PATH_LINE)
     return 1, "\n".join([*lines, *extra, OPERATOR_LINE])
 
 

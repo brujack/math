@@ -1,5 +1,6 @@
 """R4: `Context.entry` and `Context.tree_paths` read git literally and fail closed."""
 
+import importlib.util
 import os
 import subprocess
 import tempfile
@@ -154,13 +155,188 @@ class OutsideCrateTest(RepoCase):
         self.assertNotIn(OUTSIDE_LINE, text)
 
 
+PATH_LINE = (
+    "rust-layout path-key: a manifest now points outside its own crate's sources; "
+    "the code it reaches may not be mutated, so only the operator's admin merge "
+    "lands it (ADR-0048)"
+)
+MANIFEST = "pi/pi-rs/Cargo.toml"
+BASE_MANIFEST = "[package]\nname = 'pi'\n"
+
+
+def _crates() -> list[str]:
+    spec = importlib.util.spec_from_file_location(
+        "render_crate_files", REPO_ROOT / "scripts" / "render_crate_files.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return list(module.CRATES)
+
+
+class PathKeyTest(RepoCase):
+    """R3: a manifest key that points somewhere new is a `path-key` item."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(MANIFEST, BASE_MANIFEST)
+        self.write("pi/pi-rs/src/lib.rs", "fn a() {}\n")
+        self.base = self.commit("crate")
+
+    def items(self) -> list[Any]:
+        head = self.rev("HEAD")
+        ctx = mgi.Context(self.repo, self.base, head, [MANIFEST], self.tmp / "scr")
+        return mgi.collect_rust_layout(ctx)
+
+    def head_manifest(self, extra: str) -> list[Any]:
+        self.write(MANIFEST, BASE_MANIFEST + extra)
+        self.commit("manifest")
+        return self.items()
+
+    def keys(self, extra: str) -> list[tuple[str, ...]]:
+        return [i.key for i in self.head_manifest(extra)]
+
+    def test_new_path_keys_give_items(self) -> None:
+        cases = {
+            "[dependencies]\nx = { path = '../x' }\n": "dependencies.x.path",
+            "[dev-dependencies]\nx = { path = '../x' }\n": "dev-dependencies.x.path",
+            "[target.'cfg(unix)'.dependencies]\nx = { path = '../x' }\n": (
+                "target.cfg(unix).dependencies.x.path"
+            ),
+            "[workspace.dependencies]\nx = { path = '../x' }\n": (
+                "workspace.dependencies.x.path"
+            ),
+            "[patch.crates-io]\nx = { path = '../x' }\n": "patch.crates-io.x.path",
+            "[lib]\npath = 'core/lib.rs'\n": "lib.path",
+            "[lib]\npath = '../x/lib.rs'\n": "lib.path",
+            "[lib]\npath = 'src/lib.txt'\n": "lib.path",
+            "[[bin]]\nname = 'b'\npath = '/abs/main.rs'\n": "bin.0.path",
+            "[[test]]\nname = 't'\npath = 'src/t.rs'\n": "test.0.path",
+        }
+        for extra, dotted in cases.items():
+            with self.subTest(extra=extra):
+                self.write(MANIFEST, BASE_MANIFEST)
+                self.base = self.commit("reset")
+                keys = self.keys(extra)
+                self.assertEqual(len(keys), 1)
+                self.assertEqual(keys[0][:2], ("path-key", dotted))
+
+    def test_package_build_and_workspace_give_items(self) -> None:
+        self.write(
+            MANIFEST, "[package]\nname = 'pi'\nbuild = 'gen.rs'\nworkspace = '..'\n"
+        )
+        self.commit("keys")
+        got = {i.key[1] for i in self.items()}
+        self.assertEqual(got, {"package.build", "package.workspace"})
+
+    def test_item_records_value_and_target(self) -> None:
+        found = self.head_manifest("[lib]\npath = 'core/lib.rs'\n")
+        self.assertEqual(found[0].target, MANIFEST)
+        self.assertEqual(found[0].kind, "rust-layout")
+        self.assertEqual(found[0].key, ("path-key", "lib.path", "core/lib.rs"))
+
+    def test_in_layout_target_paths_give_no_item(self) -> None:
+        extra = (
+            "[lib]\npath = 'src/lib.rs'\n"
+            "[[bin]]\nname = 'b'\npath = 'src/main.rs'\n"
+            "[[test]]\nname = 't'\npath = 'tests/t.rs'\n"
+            "[[bench]]\nname = 'n'\npath = 'benches/n.rs'\n"
+            "[[example]]\nname = 'e'\npath = 'examples/e.rs'\n"
+        )
+        self.assertEqual(self.head_manifest(extra), [])
+
+    def test_version_and_git_dependencies_give_no_item(self) -> None:
+        extra = "[dependencies]\na = '1'\nb = { git = 'https://x/y' }\n"
+        self.assertEqual(self.head_manifest(extra), [])
+
+    def test_path_dependency_already_at_base_gives_no_item(self) -> None:
+        dep = "[dependencies]\nx = { path = '../x' }\n"
+        self.write(MANIFEST, BASE_MANIFEST + dep)
+        self.base = self.commit("with dep")
+        self.write(
+            MANIFEST, BASE_MANIFEST.replace("'pi'\n", "'pi'\nversion = '1'\n") + dep
+        )
+        self.commit("version only")
+        self.assertEqual(self.items(), [])
+
+    def test_changed_value_of_existing_key_gives_item(self) -> None:
+        self.write(MANIFEST, BASE_MANIFEST + "[dependencies]\nx = { path = '../x' }\n")
+        self.base = self.commit("with dep")
+        self.write(MANIFEST, BASE_MANIFEST + "[dependencies]\nx = { path = '../y' }\n")
+        self.commit("retarget")
+        self.assertEqual([i.key[2] for i in self.items()], ["../y"])
+
+    def test_unparseable_head_gives_no_item(self) -> None:
+        self.assertEqual(
+            self.head_manifest("[dependencies\nx = { path = '../x' }\n"), []
+        )
+
+    def test_unparseable_base_counts_as_empty(self) -> None:
+        self.write(MANIFEST, "[package\n")
+        self.base = self.commit("broken base")
+        self.write(MANIFEST, BASE_MANIFEST + "[lib]\npath = 'core/lib.rs'\n")
+        self.commit("fixed")
+        self.assertEqual([i.key[1] for i in self.items()], ["lib.path"])
+
+    def test_absent_base_manifest_counts_as_empty(self) -> None:
+        self.write("ex/ex-rs/Cargo.toml", "[lib]\npath = 'core/lib.rs'\n")
+        self.commit("new crate")
+        head = self.rev("HEAD")
+        ctx = mgi.Context(
+            self.repo, self.base, head, ["ex/ex-rs/Cargo.toml"], self.tmp / "scr"
+        )
+        self.assertEqual([i.key[1] for i in mgi.collect_rust_layout(ctx)], ["lib.path"])
+
+    def test_outside_layout_manifest_gets_no_path_key_item(self) -> None:
+        self.write("lib/shared/Cargo.toml", "[lib]\npath = 'core/lib.rs'\n")
+        self.commit("stray")
+        head = self.rev("HEAD")
+        ctx = mgi.Context(
+            self.repo, self.base, head, ["lib/shared/Cargo.toml"], self.tmp / "scr"
+        )
+        self.assertEqual(
+            [i.key[0] for i in mgi.collect_rust_layout(ctx)], ["outside-crate"]
+        )
+
+    def test_deleted_manifest_gives_no_item(self) -> None:
+        self.git("rm", "-q", MANIFEST)
+        self.commit("remove")
+        self.assertEqual(self.items(), [])
+
+    def run_layout_only(self, head: str) -> tuple[int, str]:
+        """`mgi.run` with only this collector, so a manifest edit needs no cargo."""
+        only = {mgi.LAYOUT_KIND: mgi.collect_rust_layout}
+        with mock.patch.dict(mgi._COLLECTORS, only, clear=True):
+            return mgi.run(self.repo, self.base, head)
+
+    def test_cli_prints_path_remedy_once_before_operator_line(self) -> None:
+        self.write(
+            MANIFEST,
+            BASE_MANIFEST
+            + "[dependencies]\nx = { path = '../x' }\ny = { path = '../y' }\n",
+        )
+        head = self.commit("two paths")
+        code, text = self.run_layout_only(head)
+        lines = text.splitlines()
+        self.assertEqual(code, 1)
+        self.assertEqual(lines.count(PATH_LINE), 1)
+        self.assertLess(lines.index(PATH_LINE), lines.index(mgi.OPERATOR_LINE))
+        self.assertNotIn(OUTSIDE_LINE, lines)
+
+    def test_no_path_remedy_without_a_path_item(self) -> None:
+        self.write("tools/x.rs", "fn s() {}\n")
+        head = self.commit("stray only")
+        _, text = self.run_layout_only(head)
+        self.assertNotIn(PATH_LINE, text)
+
+
 class RealTreeTest(unittest.TestCase):
     """The repo's own tracked Rust is in layout."""
 
     def test_real_tree_yields_no_items(self) -> None:
         env = {k: v for k, v in os.environ.items() if k not in mgi.GIT_ENV_VARS}
         listed = subprocess.run(
-            ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "*.rs", "Cargo.toml"],
+            ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "*.rs", "*Cargo.toml"],
             capture_output=True,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -170,7 +346,11 @@ class RealTreeTest(unittest.TestCase):
         self.assertTrue(changed)
         with tempfile.TemporaryDirectory() as scratch:
             ctx = mgi.Context(REPO_ROOT, EMPTY_TREE, "HEAD", changed, Path(scratch))
-            self.assertEqual(mgi.collect_rust_layout(ctx), [])
+            with mock.patch.object(
+                mgi.tomllib, "loads", wraps=mgi.tomllib.loads
+            ) as loads:
+                self.assertEqual(mgi.collect_rust_layout(ctx), [])
+        self.assertGreaterEqual(loads.call_count, len(_crates()))
 
 
 if __name__ == "__main__":
