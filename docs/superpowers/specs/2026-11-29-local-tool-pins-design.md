@@ -1,7 +1,8 @@
 # Local tool pins: ruff from install-deps, a pyright remedy that names the venv, and an install-deps guard
 
 - **Date:** 2026-11-29
-- **Status:** Draft (revision 4)
+- **Status:** Approved (revision 4)
+- **Approved:** 2026-11-29
 - **Backlog rows:** "`make install-deps` installs no ruff, so local lint skips it" and "shared pyright shim drifts from the pin, so root `make test` is red outside the venv"
 
 ## Problem
@@ -72,19 +73,19 @@ Reviewed at commit: `c09a367ca9379d7f2b8760bb60dc6bcc6089a801` (revision 1)
 
 Finding: Build the ruff line; the three-state remedy is oversized. The shared interpreter is itself a venv, so "pyright is in a venv" does not mean "safe to write". The harmful advice has other emitters that a message change leaves in place. The stated reason for rejecting an `install-deps` guard (CI) is false.
 Assumption: A pyright located in a venv means a venv this repo may write to. Refuted by a run with `ansible/bin` first on `PATH`.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "All good", to a question asking whether all six lens blocks are Addressed with no third lens run).
 
 #### Ergonomics
 
 Finding: The remedy does not persist across separate shell calls, so the next gate fails with the same message; it installs when nothing needs installing. One venv serves worktrees with different pins. "Run gates with `.venv` active" reads as a relative path that does not exist in a worktree.
 Assumption: A caller who reads the remedy also runs the next gate with the venv active; settled by running the remedy and the gate as two separate calls.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "All good", to a question asking whether all six lens blocks are Addressed with no third lens run).
 
 #### Risk
 
 Finding: Under `pyenv exec` the remedy printed here would be the harmful one, and V2 would fail. The claimed ruff agreement check does not read `requirements-dev.txt`. The remedies do not leave the next run green. A dangling `.venv/bin/python3` falls through to the shared environment.
 Assumption: A `pyvenv.cfg` beside the resolved pyright means bare `make install-deps` is safe. Refuted in this session's environment.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "All good", to a question asking whether all six lens blocks are Addressed with no third lens run).
 
 ### Round 2
 
@@ -94,19 +95,19 @@ Reviewed at commit: `424d5553b7d7ba8a7bbf38f0f79f954a50fcf360` (revision 2)
 
 Finding: The remedy printed by the guard is wrong in the two states it exists for (healthy inactive, dangling): it runs the refused interpreter's `python3 -m venv` over the shared venv. The same write remains through ten `<project>/install_deps.sh`, unmentioned.
 Assumption: A reader refused with a healthy `.venv` skips the printed `python3 -m venv` line.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "All good", to a question asking whether all six lens blocks are Addressed with no third lens run).
 
 #### Ergonomics
 
 Finding: Same remedy flaw, reproduced. R3's message names `make test` although the failure often surfaces inside `git push`. README still gives a conflicting remedy.
 Assumption: A session that gets the text prefixes activation on every later gate command, `git push` included.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "All good", to a question asking whether all six lens blocks are Addressed with no third lens run).
 
 #### Risk
 
 Finding: Same remedy flaw, reproduced; no R or V item executes the remedy. Ten installers stay unguarded.
 Assumption: A reader refused while `.venv` exists skips the printed `python3 -m venv` line.
-Disposition:
+Disposition: Addressed (operator, 2026-11-29: "All good", to a question asking whether all six lens blocks are Addressed with no third lens run).
 
 Revision 3 answers round 2 by removing the create line from the refusal, moving creation and repair to README, adding V4 and adding the installers' Backlog row. Revision 4 answers the external review. The lenses were not run a third time; the external review is the fresh read of revision 3.
 
@@ -124,10 +125,10 @@ Report: [round1.md](2026-11-29-local-tool-pins-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | The guard replaces the PEP 668 probe and its message (Design, R5, R8, N3); README and CLAUDE.md copies removed (R9); V3 runs a system Python. This goes further than either fix the reviewer offered (both kept the probe). | unjudged | |
-| F1.2 | Fixed | R3 gains "if it is already active, run `make install-deps` in it"; R9 documents the update; V2 adds the stale-active case. | unjudged | |
-| F1.3 | Fixed | "Shared cost" says a worktree under the main checkout. | unjudged | |
-| F1.4 | Fixed | R8 requires the R5 text in the refusal stub and the stderr case for R7; with the probe gone the stub has one `-c` to fail. | unjudged | |
-| F1.5 | Fixed | R9 covers the CLAUDE.md description of `requirements-dev.txt`. | unjudged | |
+| F1.1 | Fixed | The guard replaces the PEP 668 probe and its message (Design, R5, R8, N3); README and CLAUDE.md copies removed (R9); V3 runs a system Python. This goes further than either fix the reviewer offered (both kept the probe). | unjudged | Accepted as Fixed ("All good", 2026-11-29) |
+| F1.2 | Fixed | R3 gains "if it is already active, run `make install-deps` in it"; R9 documents the update; V2 adds the stale-active case. | unjudged | Accepted as Fixed ("All good", 2026-11-29) |
+| F1.3 | Fixed | "Shared cost" says a worktree under the main checkout. | unjudged | Accepted as Fixed ("All good", 2026-11-29) |
+| F1.4 | Fixed | R8 requires the R5 text in the refusal stub and the stderr case for R7; with the probe gone the stub has one `-c` to fail. | unjudged | Accepted as Fixed ("All good", 2026-11-29) |
+| F1.5 | Fixed | R9 covers the CLAUDE.md description of `requirements-dev.txt`. | unjudged | Accepted as Fixed ("All good", 2026-11-29) |
 
 Stopped: reviewer recommended stopping in round 1
