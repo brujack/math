@@ -153,6 +153,12 @@ def fx(is_bot, login, labels=(), draft=False, files=(".github/workflows/pi-rs.ym
     }
 
 
+def renamed(fixture, old, new):
+    """Add a REST rename entry: the new path as filename, the old as previous_filename."""
+    fixture["api_files"].append({"filename": new, "previous_filename": old})
+    return fixture
+
+
 # (id, fixture, gh_fail, expected rc, expected GITHUB_OUTPUT)
 CASES = [
     ("1-human-no-label", fx(False, "human"), False, 0, "merge=true\n"),
@@ -268,6 +274,28 @@ CASES = [
         False,
         0,
         "merge=false\n",
+    ),
+    (
+        "22-labelled-bot-renames-items-gate-away",
+        renamed(
+            fx(True, "app/renovate", ["automerge-ok"]),
+            ITEMS_GATE,
+            ".github/workflows/elsewhere.yml",
+        ),
+        False,
+        0,
+        "merge=false\n",
+    ),
+    (
+        "23-labelled-bot-unrelated-rename-merges",
+        renamed(
+            fx(True, "app/renovate", ["automerge-ok"]),
+            "a/old.yml",
+            "a/new.yml",
+        ),
+        False,
+        0,
+        "merge=true\n",
     ),
     # A PR always changes at least one file, so an empty list is a broken query.
     (

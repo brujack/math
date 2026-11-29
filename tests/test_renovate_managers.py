@@ -79,10 +79,6 @@ class GithubActionsManagerScopeTest(unittest.TestCase):
         self.assertFalse(_matches(REPO_ROOT / "README.md"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 ITEMS_GATE = ".github/workflows/mutation-gate-items.yml"
 
 
@@ -123,3 +119,7 @@ class ItemsGateBumpsGroupedApartTest(unittest.TestCase):
         path = REPO_ROOT / ITEMS_GATE
         self.assertTrue(path.is_file())
         self.assertTrue(_matches(path))
+
+
+if __name__ == "__main__":
+    unittest.main()

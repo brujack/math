@@ -284,10 +284,11 @@ jobs:
         # bound to the file's blob: the human review re-binds it. Renovate cannot
         # withhold the label itself (addLabels merges across packageRules). The
         # file list comes from the paginated REST API; `gh pr view --json files`
-        # stops at 100 files, which would fail open on a large grouped PR.
+        # stops at 100 files, which would fail open on a large grouped PR. A rename
+        # lists the old path as previous_filename, so renaming the file away is held too.
         #
         # Exit codes differ on purpose: a missing label is NORMAL (green, held); a
-        # failed author or label query is a BROKEN INSTRUMENT (red), because
+        # failed author, label or file-list query is a BROKEN INSTRUMENT (red), because
         # falling through to merge on a query failure is the guard disabling
         # itself quietly.
         run: |
@@ -321,7 +322,7 @@ jobs:
               || { echo "bot PR (${login}) lacks automerge-ok -- leaving open for triage"
                    echo "merge=false" >> "${GITHUB_OUTPUT}"
                    exit 0; }
-            files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename') \
+            files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)') \
               || { echo "cannot list PR files -- refusing to auto-merge" >&2; exit 1; }
             if [ -z "${files}" ]; then
               echo "empty PR file list -- refusing to auto-merge" >&2
