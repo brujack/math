@@ -246,13 +246,6 @@ teardown() {
     [ "$(grep -c "make -C ${BATS_TEST_TMPDIR}/fake-root lint-python" "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
 
-@test "staged .claude/scripts python runs root lint-python" {
-    export MOCK_GIT_DIFF_NAMES=".claude/scripts/x.py"
-    run bash "${REPO_ROOT}/scripts/pre-commit"
-    [ "$status" -eq 0 ]
-    [ "$(grep -c "make -C ${BATS_TEST_TMPDIR}/fake-root lint-python" "${MOCK_CALLS_FILE}")" -eq 1 ]
-}
-
 @test "sub-project python alone does not run root lint-python" {
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${REPO_ROOT}/scripts/pre-commit"

@@ -32,7 +32,6 @@ on:
       - ".github/actions/**"
       - "pyrightconfig.json"
       - "requirements-dev.txt"
-      - ".claude/scripts/**"
       # The Python mutation-pr e2e test pins sq.py's mutant count and test_sq.py's kill set.
       - "sq/sq.py"
       - "sq/test_sq.py"

@@ -468,7 +468,7 @@ After cloning, install the git hooks and root-scope Python dependencies:
 
 ```bash
 make install-hooks   # symlinks pre-commit, pre-push and commit-msg
-make install-deps    # installs what tests/, scripts/ and .claude/scripts/ import
+make install-deps    # installs what tests/ and scripts/ import
 ```
 
 `install-deps` reads `requirements-dev.txt` — the third-party modules root-scope
@@ -476,12 +476,12 @@ Python actually imports (`defusedxml`, `pyyaml`), not a tool list. It refuses on
 PEP 668 externally-managed interpreter rather than using `--break-system-packages`,
 and the refusal names the remedy: `python3 -m venv .venv && . .venv/bin/activate`.
 Without it, `make test` fails at import — `scripts/pre-push` runs the root suite on
-any push touching `scripts/`, `tests/` or `.claude/scripts/`.
+any push touching `scripts/` or `tests/`.
 Pushes to master or main are also judged by ai-config's shared push-content gate (ADR-0091):
 `scripts/pre-push` loads it from GitHub and refuses the push when it cannot load; a
 feature push makes no network call.
 
-`install-hooks` symlinks `scripts/pre-commit` into `.git/hooks/pre-commit`. The hook runs `make lint` on staged sub-projects, runs root `make lint-python` once when root-scope Python (`scripts/`, `tests/`, `.claude/scripts/`, `typings/`) is staged, and scans for secrets with `ggshield`, found on `PATH` or at a known install path. If ggshield cannot be found, or cannot authenticate (exit 3), the hook prints `SECRET SCAN DID NOT RUN` and lets the commit through; every other non-zero exit blocks it. CI secret-scan via gitleaks is a backstop — local scanning catches secrets before they leave the machine.
+`install-hooks` symlinks `scripts/pre-commit` into `.git/hooks/pre-commit`. The hook runs `make lint` on staged sub-projects, runs root `make lint-python` once when root-scope Python (`scripts/`, `tests/`, `typings/`) is staged, and scans for secrets with `ggshield`, found on `PATH` or at a known install path. If ggshield cannot be found, or cannot authenticate (exit 3), the hook prints `SECRET SCAN DID NOT RUN` and lets the commit through; every other non-zero exit blocks it. CI secret-scan via gitleaks is a backstop — local scanning catches secrets before they leave the machine.
 
 Install ggshield: `brew install gitguardian/tap/ggshield && ggshield auth login`.
 

@@ -5,7 +5,7 @@ Independent assertions, each with a distinct failure mode:
 1. Mode — a parse of the JSON config, asserting typeCheckingMode/reportMissingImports
    have not been silently downgraded. A file-count check alone cannot see this.
 2. Coverage — an equality between pyright's own reported filesAnalyzed and an
-   independently-derived count of tracked-plus-untracked .py files under the three
+   independently-derived count of tracked-plus-untracked .py files under the
    include roots. This is deliberately an equality, not `>=` or a Python glob
    reimplementation of pyright's include/exclude semantics — see ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright and the
    design notes for why those alternatives were tried and refuted.
@@ -32,7 +32,7 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "pyrightconfig.json"
-INCLUDE_PATHSPECS = ["tests/*.py", "scripts/*.py", ".claude/scripts/*.py"]
+INCLUDE_PATHSPECS = ["tests/*.py", "scripts/*.py"]
 
 
 def _load_config() -> dict:
@@ -78,15 +78,9 @@ class TestRootPyrightMode(unittest.TestCase):
         self.assertIs(config.get("reportMissingImports"), True)
 
     def test_include_and_exclude_are_pinned_by_identity(self):
-        # A count-only check (assertion 2 below) pins CARDINALITY, not IDENTITY: it
-        # would not notice pyright's default `**/.*` exclude being restored on a day
-        # `.claude/scripts` happens to hold as many files as it drops. Pin the actual
-        # lists. `**/.*` is deliberately absent from exclude — measured: 10 files
-        # analysed with the default exclude absent (today's config), 9 with it
-        # restored — because exclude beats include and `.claude/scripts` starts with
-        # a dot, so the whole directory (currently one file) would be dropped.
+        # A count-only check pins cardinality, not identity, so pin the lists themselves.
         config = _load_config()
-        self.assertEqual(config.get("include"), ["scripts", "tests", ".claude/scripts"])
+        self.assertEqual(config.get("include"), ["scripts", "tests"])
         self.assertEqual(config.get("exclude"), ["**/node_modules", "**/__pycache__"])
 
 
