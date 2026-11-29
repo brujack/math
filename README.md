@@ -471,12 +471,18 @@ make install-hooks   # symlinks pre-commit, pre-push and commit-msg
 make install-deps    # installs what tests/ and scripts/ import
 ```
 
-`install-deps` reads `requirements-dev.txt` — the third-party modules root-scope
-Python actually imports (`defusedxml`, `pyyaml`), not a tool list. It refuses on a
-PEP 668 externally-managed interpreter rather than using `--break-system-packages`,
-and the refusal names the remedy: `python3 -m venv .venv && . .venv/bin/activate`.
-Without it, `make test` fails at import — `scripts/pre-push` runs the root suite on
-any push touching `scripts/` or `tests/`.
+`install-deps` reads `requirements-dev.txt`: the third-party modules and tools the root-scope Python gates need (`defusedxml`, `pyyaml`, `pyright`, `ruff`), each pinned. Without them, `make test` fails at import. `scripts/pre-push` runs the root suite on any push touching `scripts/` or `tests/`.
+
+The venv lives in the main checkout, at `.venv`. A worktree under the main checkout may have its own `.venv`. `install-deps` refuses a Python whose `sys.prefix` is outside the main checkout, so it never writes into another project's environment. Run every gate and every push with that venv active in the same command, because a separate shell call does not keep the activation:
+
+```bash
+. <main checkout>/.venv/bin/activate && make install-deps
+```
+
+After a pin change in `requirements-dev.txt`, run `make install-deps` again in the active venv.
+
+To create the venv, run `python3 -m venv .venv` in the main checkout when `.venv` does not exist. To repair a broken one, run `python3 -m venv --clear .venv` only when `.venv/bin/python3` does not run (for example, the link dangles). Never run `python3 -m venv` over a working venv: it can rewrite the venv to a different Python.
+
 Pushes to master or main are also judged by ai-config's shared push-content gate (ADR-0091):
 `scripts/pre-push` loads it from GitHub and refuses the push when it cannot load; a
 feature push makes no network call.

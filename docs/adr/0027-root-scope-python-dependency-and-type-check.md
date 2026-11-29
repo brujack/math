@@ -123,6 +123,12 @@ floats with whatever `pip install pyright` resolves.
 
 `.claude/scripts` held only a vendored `triage_log.py`; the copy was deleted and the directory left the scope (`include` is `["scripts", "tests"]`). The `exclude` list stays and is still pinned, but omitting `**/.*` from it no longer changes what is analysed.
 
+## Note (2026-11-29, local tool pins)
+
+`ruff==0.17.4` now sits in `requirements-dev.txt`, and `tests/test_tool_pins.py` requires it to equal the pin in `scripts.yml`. The rule above kept `ruff` on the workflow line because a missing ruff is a designed skip. That skip hid unlinted commits: a venv built by `make install-deps` had no ruff, so local `make lint` and the pre-commit hook checked no Python. `pyright` left that rule in math#185. `pip-audit` stays on the workflow line.
+
+`make install-deps` no longer probes for PEP 668. It refuses a Python whose `sys.prefix` is not inside the main checkout, which covers an externally managed interpreter outside a venv and also a venv that belongs to another project. pip still applies its own PEP 668 check.
+
 ## Related
 
 - [ADR-0015](0015-pyright-type-checking-python.md) — pyright for sub-projects; this extends it to root scope
