@@ -1,7 +1,7 @@
 # A tested session helper, and the vendored triage_log.py retired
 
 - **Date:** 2026-11-29
-- **Status:** Draft (revision 2)
+- **Status:** Draft (revision 3)
 - **Backlog rows:** "mutation gate: inline sqlite programs in the Python Makefile template" (P3) and "Retire the vendored `.claude/scripts/triage_log.py`" (P3)
 
 Two independent changes, two PRs, no ordering dependency. PR1 goes first only because it can auto-merge.
@@ -43,7 +43,7 @@ Standard library only, one file, the shape of `scripts/cosmic_ray_shard.py`. Err
 
 The recipe calls replace the three `python3 -c` programs one for one, keeping `|| exit 64` after the trim and `|| exit 1` after the other two. The ten rendered Makefiles follow from `scripts/render_crate_files.py --write`.
 
-Two behaviour changes, both fail-closed: a missing session file is an error naming the path, and `keep-jobs` fails when any `<from>` job is absent from the session.
+Two behaviour changes, both fail-closed: a missing session file is an error naming the path, and `keep-jobs` fails when any `<from>` job is absent from the session. Failures that print a traceback today print a message instead; they stay red.
 
 `trim-job` does not refuse a session that already holds results, because the program it replaces does not.
 
@@ -75,23 +75,23 @@ Predicted, to be run at implementation:
 
 - **R1.** `[PR1]` `.claude/scripts/triage_log.py` and `tests/test_triage_log.py` are deleted.
 - **R2.** `[PR1]` `pyrightconfig.json` `include` is `["scripts", "tests"]` and its `exclude` is unchanged; `tests/test_root_pyright_scope.py` pins both and its pathspecs are `["tests/*.py", "scripts/*.py"]`, as are `POPULATION_PATHSPECS` in `tests/test_root_python_deps.py`; no comment or docstring in either test calls `.claude/scripts` part of the scope or the `exclude` list load-bearing.
-- **R3.** `[PR1]` The string `.claude/scripts/` is removed from the trigger regex in `scripts/pre-push`, the trigger regex and its comment in `scripts/pre-commit`, and the `paths` list in `.github/workflows/scripts.yml`, and the bats case asserting it in `pre_push.bats` and in `pre_commit.bats` is deleted.
+- **R3.** `[PR1]` The `.claude/scripts` alternative is removed from the trigger regex in `scripts/pre-push` (`^\.claude/scripts/`) and in `scripts/pre-commit` (`\.claude/scripts`, and the comment above it), and the `.claude/scripts/**` entry from the `paths` list in `.github/workflows/scripts.yml`, and the bats case asserting it in `pre_push.bats` and in `pre_commit.bats` is deleted.
 - **R4.** `[PR1]` `README.md` and `CLAUDE.md` no longer describe `.claude/scripts` as root-scope Python or mention the vendored `triage_log.py`, and ADR-0027 gains a note dated 2026-11-29 saying that `.claude/scripts` left the scope, with its existing body unchanged.
 - **R5.** `[PR1]` The `pre_push.bats` case using `tests/test_triage_log.py` as its sample path uses a path that exists.
-- **R6.** `[PR2]` `scripts/cosmic_ray_session.py trim-job <session> <operator>@<occurrence>` deletes every other job from `mutation_specs` and `work_items`; when the count of matching specs is not exactly one it prints `error: JOB <operator>@<occurrence> is not a mutant of this session` on stderr and exits 1; an argument without `@`, with an empty operator, or whose occurrence is not one or more ASCII digits also exits 1 with a message; leading zeros are accepted (`@03` selects occurrence 3).
+- **R6.** `[PR2]` `scripts/cosmic_ray_session.py trim-job <session> <operator>@<occurrence>` deletes every other job from `mutation_specs` and `work_items`; when the count of matching specs is not exactly one it prints `error: JOB <operator>@<occurrence> is not a mutant of this session` on stderr and exits 1; an argument without `@`, with an empty operator, or whose occurrence is not one or more ASCII digits also exits 1 with a message; leading zeros are accepted (`@03` selects occurrence 3), and a digit string too large for `int()` or for an SQLite integer gives the "is not a mutant of this session" message without a traceback.
 - **R7.** `[PR2]` `keep-jobs <session> <from>` deletes from `work_results`, `work_items` and `mutation_specs` every job absent from `<from>`'s `mutation_specs`, prints the remaining `work_items` count, and exits 1 with a message when any `<from>` job is absent from the session's `mutation_specs` or `work_items`; an empty `<from>` prints `0` and exits 0.
 - **R8.** `[PR2]` `count <session>` prints the `work_items` count and leaves the session file byte-identical.
 - **R9.** `[PR2]` Every subcommand exits 1 with a message naming the path when a named file does not exist, creates no file, exits 1 with a message when the file is not SQLite or lacks a table or column the subcommand uses (`mutation_specs(job_id, operator_name, occurrence)`, `work_items(job_id)`, `work_results(job_id)`; no other column is required), and leaves the session's rows unchanged on every failure.
 - **R10.** `[PR2]` `scripts/crate_templates/python/Makefile` contains no `python3 -c`, calls `cosmic_ray_session.py` `trim-job`, `keep-jobs` and `count` in place of the three programs with `|| exit 64` after `trim-job` and `|| exit 1` after the other two, and the ten rendered Makefiles match it.
-- **R11.** `[PR2]` The bats python3 stub dispatches on `cosmic_ray_session.py` subcommands, runs the real helper for `trim-job`, `keep-jobs` and `count` when `STUB_INIT_SQL` is set, and no assertion in `makefile.bats` matches `ATTACH`, `mutation_specs` or `work_items` in a logged call; the "ignore the weakening-only variables even when exported" case asserts no call to `cosmic_ray_session.py trim-job`.
-- **R12.** `[PR2]` A bats case runs `mutants-weakening` with `STUB_INIT_SQL`, `MUTANT_SHARD` and no `PLANNED`, and asserts `planned: 3 (from session)`.
+- **R11.** `[PR2]` The bats python3 stub dispatches on `cosmic_ray_session.py` subcommands, runs the real helper for `trim-job`, `keep-jobs` and `count` when `STUB_INIT_SQL` is set, can make `keep-jobs` and `count` each fail by an environment variable, and no assertion in `makefile.bats` matches `ATTACH`, `mutation_specs` or `work_items` in a logged call; the "ignore the weakening-only variables even when exported" case asserts no call to `cosmic_ray_session.py trim-job`.
+- **R12.** `[PR2]` A bats case runs `mutants-weakening` with `STUB_INIT_SQL`, `MUTANT_SHARD` and no `PLANNED`, and asserts `planned: 3 (from session)`; a second makes `keep-jobs` fail and asserts a non-zero status and no `mutation_weakening.py judge` call; a third makes `count` fail with no `PLANNED` and asserts a non-zero status and no `mutation_weakening.py replay` call.
 - **R13.** `[PR2]` `tests/test_cosmic_ray_session.py` covers each subcommand's success, each R6 to R9 failure, and pins specific non-zero counts derived from the committed `tests/fixtures/cosmic_ray/*.sqlite` files.
-- **V1.** PR2, seeded defects: each of these turns a named test red and is then reverted: `trim-job` deletes nothing; `keep-jobs` deletes nothing; `keep-jobs` always prints 0; `count` always prints 0; `-u WEAKENING_JOB` removed from the `mutants` recipe.
-- **V2.** PR2, paired real run on master and on the branch, each with one scratch commit adding the same untested mutable line to `sq/sq.py`: `make -C sq mutants-weakening BASE=<parent>` once with `JOB=` and once with `MUTANT_SHARD=0/1` and no `PLANNED`. Both arms give the same exit status and the same non-zero `planned: N (from session)`, and the shard run is red under R16 on both.
+- **V1.** PR2, seeded defects: each of these turns a named test red and is then reverted: `trim-job` deletes nothing; `keep-jobs` deletes nothing; `keep-jobs` always prints 0; `count` always prints 0; `-u WEAKENING_JOB` removed from the `mutants` recipe; `|| exit 1` removed after `keep-jobs`; `|| exit 1` removed after `count`.
+- **V2.** PR2, paired real run on master and on the branch, each with one scratch commit adding the same untested mutable line to `sq/sq.py`: `make -C sq mutants-weakening BASE=<parent>` once with `JOB=` naming a `core/NumberReplacer` mutant on the added line and once with `MUTANT_SHARD=0/1` and no `PLANNED`. Master and branch give the same exit status on each run; the shard run prints the same non-zero `planned: N (from session)` and is red under R16 on both.
 - **V3.** PR1: CI's root pyright test, at the pinned engine, passes on the branch, including its files-analysed equality.
 - **V4.** After each merge its Backlog row is removed and the ai-config follow-up named in Design is sent.
 - **N1.** `scripts/cosmic_ray_prune.py`, `scripts/mutation_gate_items.py` and `scripts/cosmic_ray_shard.py` are not edited.
-- **N2.** The recipe's control flow, exit codes and printed messages do not change, other than the two fail-closed cases named in Design.
+- **N2.** The recipe's control flow, exit codes and printed messages do not change, other than the two fail-closed cases named in Design and the text printed on a failure that is red both before and after.
 - **N3.** No new dependencies.
 
 ## Multi-Lens Review
@@ -119,3 +119,21 @@ Disposition:
 ### Adversarial Spec Review (comparison/judge designs only)
 
 N/A. Spec has no comparison/evaluator/ambiguous-criteria trigger.
+
+## External Review
+
+### Round 1 (reviewed at `604f954063b1cfd00d1ac1d0f8751cb28ac8a2d1`)
+
+Report: [round1.md](2026-11-29-session-helper-and-triage-retirement-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | R11 failure variables, two R12 bats cases, two V1 seeded defects | unjudged | |
+| F1.2 | Fixed | N2 and the Design paragraph cover failure text | unjudged | |
+| F1.3 | Fixed | R6 oversized occurrence gives the message (R13 covers each R6 failure) | unjudged | |
+| F1.4 | Fixed | R3 names the exact regex alternatives | unjudged | |
+| F1.5 | Fixed | V2 names the `JOB=` mutant | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
