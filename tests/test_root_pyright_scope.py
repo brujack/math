@@ -5,7 +5,7 @@ Independent assertions, each with a distinct failure mode:
 1. Mode — a parse of the JSON config, asserting typeCheckingMode/reportMissingImports
    have not been silently downgraded. A file-count check alone cannot see this.
 2. Coverage — an equality between pyright's own reported filesAnalyzed and an
-   independently-derived count of tracked-plus-untracked .py files under the three
+   independently-derived count of tracked-plus-untracked .py files under the
    include roots. This is deliberately an equality, not `>=` or a Python glob
    reimplementation of pyright's include/exclude semantics — see ai-config/docs/knowledge/math-testing-policy.md § Root-scope pyright and the
    design notes for why those alternatives were tried and refuted.
