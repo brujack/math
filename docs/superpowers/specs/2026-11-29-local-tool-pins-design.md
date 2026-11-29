@@ -1,57 +1,88 @@
-# Local tool pins: ruff from install-deps, and a pyright remedy that names the venv
+# Local tool pins: ruff from install-deps, a pyright remedy that names the venv, and an install-deps guard
 
 - **Date:** 2026-11-29
-- **Status:** Draft
+- **Status:** Draft (revision 2)
 - **Backlog rows:** "`make install-deps` installs no ruff, so local lint skips it" and "shared pyright shim drifts from the pin, so root `make test` is red outside the venv"
 
 ## Problem
 
 Measured 2026-11-29 on `claude` at `513586a`:
 
-1. `requirements-dev.txt` has no ruff. A venv built by `make install-deps` with no other ruff on `PATH` makes `lint-python` print `ruff not found, skipping (install: pip install ruff==0.17.4)` and exit 0, so the pre-commit hook and `make lint` check no Python. CI installs ruff itself (`scripts.yml`), so CI is unaffected. The fault was seen in use on 2026-11-24 (Backlog row).
-2. Outside the venv, `pyright` resolves to `/home/bruce/.pyenv/shims/pyright`, version 1.1.414, against the pin 1.1.411. `test_engine_version_matches_pin` fails, as it should. The message it prints ends ``run `make install-deps` to install the pinned version``. The pyenv interpreter is not PEP 668 externally managed, so `install-deps` does not refuse it, and following the message pip-installs into the interpreter every repo on the machine shares. Inside `.venv` (pyright 1.1.411) the module passes.
+1. `requirements-dev.txt` has no ruff. A venv built by `make install-deps` with no other ruff on `PATH` makes `lint-python` print `ruff not found, skipping (install: pip install ruff==0.17.4)` and exit 0, so the pre-commit hook and `make lint` check no Python. CI installs ruff itself (`scripts.yml`), so CI is unaffected. Seen in use on 2026-11-24 (Backlog row).
+2. Without the repo's `.venv` active, the session `python3` is the pyenv virtualenv `ansible` (`PYENV_VERSION=ansible`, set in six live Claude sessions on `claude`; `sys.prefix` is `~/.pyenv/versions/ansible`). That environment has pyright 1.1.414 against the pin 1.1.411, so `test_engine_version_matches_pin` fails, as it should. Its message ends ``run `make install-deps` to install the pinned version``, which pip-installs math's pins into another project's environment. `.venv` already holds pyright 1.1.411: what is missing is activation, and a separate shell call does not keep it.
+3. `install-deps` refuses only a PEP 668 interpreter outside a venv. The `ansible` environment is a venv, so nothing refuses it. The same advice, `make install-deps`, is also printed by `SKIP_LINE`, `scripts/zeta_results.py`, `tests/test_zeta_results.py`, the actionlint warning and the setup docs. The write has happened once: a comment in `tests/scripts/makefile.bats` records a review probe that wrote `defusedxml` and `PyYAML` into a live pyenv environment.
 
-The Backlog row also reports `test_files_analyzed_equals_tracked_plus_untracked` failing outside the venv. Today only the version test failed (20 tests, 1 failure). That second failure is not explained here and nothing here depends on it.
+The Backlog row also reports `test_files_analyzed_equals_tracked_plus_untracked` failing. Today only the version test failed (20 tests, 1 failure). Nothing here depends on that second failure.
 
 ## Design
 
-**ruff.** Add `ruff==0.17.4` to `requirements-dev.txt`. `tests/test_tool_pins.py` already reads that file and requires one version per tool across the repo. A new test there requires ruff to be present in it, because a removed line would leave the agreement test green.
+**ruff.** Add `ruff==0.17.4` to `requirements-dev.txt`. The ruff agreement check in `tests/test_tool_pins.py` does not read that file today (only `pyright_installs()` does; a scratch copy with `ruff==0.16.0` appended passed all 24 tests). A new test requires the file's one ruff pin to equal the ruff pin in `.github/workflows/scripts.yml`.
 
-**The mismatch message.** `version_problem` in `tests/test_root_pyright_scope.py` keeps its version and missing-version behaviour and takes the resolved pyright path and a remedy. The remedy comes from a new function that looks at where the resolved pyright lives:
+ADR-0027 says the file holds only modules root-scope Python imports and that `ruff`, `pyright` and `pip-audit` stay on the workflow's install line, because a missing ruff is a designed skip and not an error. Pyright left that rule in math#185. This change takes ruff out too, with a dated note in the ADR: the designed skip hid unlinted commits (Problem 1). `pip-audit` stays on the workflow line.
 
-| State | Remedy |
-| --- | --- |
-| `<dir of pyright>/../pyvenv.cfg` exists, so pyright is from a venv | `make install-deps` |
-| otherwise, and `<main checkout>/.venv/bin/activate` exists | `. <main checkout>/.venv/bin/activate && make install-deps` |
-| otherwise | `python3 -m venv <main checkout>/.venv && . <main checkout>/.venv/bin/activate && make install-deps` |
+**The mismatch message.** One fixed remedy, with no environment detection. `version_problem` in `tests/test_root_pyright_scope.py` takes the resolved pyright path and returns the R3 text. Revision 1 chose among three remedies by whether pyright came from a venv; that rule printed plain `make install-deps` in exactly the environment it was meant to protect.
 
-The test is the location of pyright and not `sys.prefix`: running `.venv/bin/python3 -m unittest` without activating has a venv `sys.prefix` while `PATH` still resolves pyright and `python3` to the shims, and a bare `make install-deps` there would write the shared interpreter. The main checkout is the parent of `git rev-parse --git-common-dir`, so a worktree, which has no `.venv` of its own, gets the path that exists. Paths are shell-quoted. The environment is stripped of `GIT_*` location variables as the file's other git calls are.
+**The guard.** After the PEP 668 probe, `install-deps` refuses a Python whose `sys.prefix` is not inside the main checkout. The main checkout is the parent of the absolute git common dir, so the main `.venv` and a `.venv` inside a worktree under `.worktrees/` both pass. Where git cannot answer (an exported tree) it is the directory of the Makefile. Both sides are compared after `realpath`. Predicate probed on this machine: the `ansible` environment and `PYENV_VERSION=system` are refused, `.venv` is accepted. A dangling `.venv/bin/python3` (it links to a Homebrew 3.15) lets `python3` fall through to another interpreter with `activate` succeeding; the guard refuses that too. Like the PEP 668 probe, an empty stderr with a non-zero status is the refusal and anything on stderr is a broken probe, reported as such. CI does not run `install-deps` (`scripts.yml` pip-installs directly).
 
-**Documentation.** README's description of `install-deps` says the file is "not a tool list"; it already holds pyright, and will hold ruff. CLAUDE.md gains one sentence saying to run gates with `.venv` active (the file is 29,721 of 30,000 bytes). Both Backlog rows are removed.
+**Documentation.** README's "not a tool list" line, ADR-0027's dated note, and one CLAUDE.md sentence naming the main checkout's `.venv` and the same-command rule (29,721 of 30,000 bytes today). Both Backlog rows are removed.
+
+**Shared cost, accepted.** One `.venv` in the main checkout serves every worktree. A branch that bumps a pin and runs `install-deps` changes it for the other sessions, which then see the mismatch message. A worktree may have its own `.venv`.
 
 ## Rejected
 
 - **Hooks or make put `.venv/bin` on `PATH`.** Operator decision 2026-11-29: a hook that picks its own tools hides which version ran.
-- **`install-deps` refuses every non-venv Python.** It stops the shared write at its source but changes the command for CI and every non-venv user. Not needed for either row.
-- **A ruff version check.** The shim and `.venv` are both 0.17.4 today; no drift has been observed.
+- **Choosing the remedy by detecting a venv.** See above.
+- **A ruff version check in `lint-python`.** The `ansible` environment and `.venv` both have 0.17.4 today; no drift observed.
+- **Changing the `lint-python` skip text** (`pip install ruff==0.17.4`). It is bare-pip advice the guard does not cover, but it only shows when ruff is absent, which R1 makes unlikely in a repo venv.
 
 ## Verification
 
-Commands are run by hand and their output goes in the PR body. `make test` in the venv is the gate for the change.
+V items are run by hand and their output goes in the PR body.
 
 ## Requirements
 
-- **R1.** `requirements-dev.txt` contains the line `ruff==0.17.4`, and a test in `tests/test_tool_pins.py` fails if the file has no `ruff==X.Y.Z` line.
-- **R2.** When the engine version differs from the pin, the message names the resolved pyright path, the engine version, the pin, and the remedy of R3, in the form ``pyright engine is <version> (<path>) but requirements-dev.txt pins <pin>; run `<remedy>` ``.
-- **R3.** The remedy is `make install-deps` when `<parent of pyright's directory>/pyvenv.cfg` exists; else `. <main>/.venv/bin/activate && make install-deps` when `<main>/.venv/bin/activate` exists; else `python3 -m venv <main>/.venv && . <main>/.venv/bin/activate && make install-deps`. `<main>` is the parent of the absolute git common dir, and each path is shell-quoted when it needs it.
-- **R4.** Each of the three remedies in R3, a path containing a space, and the worktree case (`<main>` is not the worktree) has a test asserting the exact string.
-- **R5.** A report with no version field still yields the `no version field` message without any remedy, and a matching version still yields None.
-- **R6.** README no longer says `requirements-dev.txt` is "not a tool list"; CLAUDE.md says to run gates with `.venv` active and stays at or below 30,000 bytes.
-- **R7.** Both Backlog rows named in the header are removed from `docs/superpowers/README.md`.
-- **V1.** In a fresh venv with only `make install-deps` run, and `PATH` holding no other ruff, `make lint-python` runs `ruff check` and does not print `ruff not found`.
-- **V2.** Outside the venv, the failing test prints the second remedy; running that command in a subshell and rerunning the module passes.
-- **V3.** With the venv active, `make test` passes.
+- **R1.** `requirements-dev.txt` contains exactly one ruff line, `ruff==0.17.4`, and a test in `tests/test_tool_pins.py` fails when that file has no `ruff==X.Y.Z` line, more than one, or one whose version differs from the ruff pin in `.github/workflows/scripts.yml`.
+- **R2.** `docs/adr/0027-root-scope-python-dependency-and-type-check.md` gains a dated note that ruff now sits in `requirements-dev.txt`, why, that pyright did so in math#185, and that `install-deps` now refuses an interpreter outside the repo; its existing text is unchanged.
+- **R3.** When the engine version differs from the pin, the message is exactly ``pyright engine is <version> (<path>) but requirements-dev.txt pins <pin>; rerun with the main checkout's .venv active in the same command: `. <main checkout>/.venv/bin/activate && make test` (to create or update it: README, install-deps)`` where `<version>`, `<path>` and `<pin>` are filled in and `<main checkout>` is literal text. `<path>` is `shutil.which` output with no symlink resolution.
+- **R4.** A report with no version field still yields the `no version field` message with no remedy, and a matching version still yields None.
+- **R5.** `make install-deps` exits non-zero, before any pip command, when the realpath of `sys.prefix` is not strictly below the realpath of the main checkout, and prints to stderr a message containing the `sys.prefix`, the main checkout path and the line `. <main checkout>/.venv/bin/activate && make install-deps` with the real path filled in, preceded by `python3 -m venv <main checkout>/.venv` for the case where it does not exist.
+- **R6.** The main checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir` with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR` and `GIT_INDEX_FILE` removed from the environment, or the Makefile's directory when git fails.
+- **R7.** When the guard's probe fails with output on stderr, `install-deps` exits non-zero and prints that the probe itself failed, with that output, and not the R5 message.
+- **R8.** Tests execute the predicate, not only its exit code: a prefix inside the root is accepted; a prefix outside, a prefix equal to the root, a sibling directory whose name starts with the root's name, and a symlink inside the root pointing outside are refused; a decoy `GIT_DIR` does not change the result; the stub tests show pip is never reached on refusal and is reached on acceptance. No test can reach a real pip install.
+- **R9.** README no longer says `requirements-dev.txt` is "not a tool list"; CLAUDE.md says to run gates with the main checkout's `.venv` active in the same command and stays at or below 30,000 bytes.
+- **R10.** Both Backlog rows named in the header are removed from `docs/superpowers/README.md`.
+- **V1.** In a fresh venv inside the checkout with only `make install-deps` run, and `PATH` holding no other ruff, `make lint-python` runs `ruff check` and does not print `ruff not found`.
+- **V2.** From a worktree with `.venv` not active, the mismatch test prints the R3 message; then, as a separate command, the module run with the main checkout's `.venv` active in that command passes.
+- **V3.** From a worktree with `.venv` not active, `make install-deps` refuses and the `ansible` environment's package list is unchanged.
+- **V4.** With the venv active, `make test` passes.
 - **N1.** No hook, Makefile recipe or script changes `PATH` or chooses an interpreter.
 - **N2.** No file under `.github/workflows/` changes.
-- **N3.** `SKIP_LINE` (pyright absent) and the `lint-python` skip text do not change.
-- **N4.** `install-deps` behaviour does not change other than what it installs.
+- **N3.** `SKIP_LINE` (pyright absent), the `lint-python` skip text and the PEP 668 message and predicate do not change.
+
+## Multi-Lens Review
+
+### Round 1
+
+Reviewed at commit: `c09a367ca9379d7f2b8760bb60dc6bcc6089a801` (revision 1)
+
+#### Goal-Fit
+
+Finding: Build the ruff line; the three-state remedy is oversized. The shared interpreter is itself a venv, so "pyright is in a venv" does not mean "safe to write". The harmful advice has other emitters that a message change leaves in place. The stated reason for rejecting an `install-deps` guard (CI) is false.
+Assumption: A pyright located in a venv means a venv this repo may write to. Refuted by a run with `ansible/bin` first on `PATH`.
+Disposition:
+
+#### Ergonomics
+
+Finding: The remedy does not persist across separate shell calls, so the next gate fails with the same message; it installs when nothing needs installing. One venv serves worktrees with different pins. "Run gates with `.venv` active" reads as a relative path that does not exist in a worktree.
+Assumption: A caller who reads the remedy also runs the next gate with the venv active; settled by running the remedy and the gate as two separate calls.
+Disposition:
+
+#### Risk
+
+Finding: Under `pyenv exec` the remedy printed here would be the harmful one, and V2 would fail. The claimed ruff agreement check does not read `requirements-dev.txt`. The remedies do not leave the next run green. A dangling `.venv/bin/python3` falls through to the shared environment.
+Assumption: A `pyvenv.cfg` beside the resolved pyright means bare `make install-deps` is safe. Refuted in this session's environment.
+Disposition:
+
+#### Adversarial Spec Review (comparison/judge designs only)
+
+N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
