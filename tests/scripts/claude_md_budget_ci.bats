@@ -102,6 +102,20 @@ run_ci() {
     [[ "$output" == *"::error::HEAD is not a merge commit"* ]]
 }
 
+@test "git diff failure is an error, not an unchanged CLAUDE.md" {
+    make_pr edit_other
+    local stubs="${BATS_TEST_TMPDIR}/stubs" real_git
+    real_git="$(command -v git)"
+    mkdir -p "${stubs}"
+    printf '#!/usr/bin/env bash\n[[ "$1" == diff ]] && exit 128\nexec "%s" "$@"\n' "${real_git}" > "${stubs}/git"
+    chmod +x "${stubs}/git"
+    cd "${FIX}" || return 1
+    PATH="${stubs}:${PATH}" run bash "${SCRIPT}"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"::error::git diff HEAD^1 HEAD failed (exit 128)"* ]]
+    [[ "$output" != *"PR does not change CLAUDE.md"* ]]
+}
+
 @test "budget script failure other than over-ceiling is an error" {
     make_pr edit_other
     printf 'import sys\nsys.exit(2)\n' > "${FIX}/scripts/claude_md_budget.py"
