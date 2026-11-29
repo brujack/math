@@ -32,7 +32,7 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "pyrightconfig.json"
-INCLUDE_PATHSPECS = ["tests/*.py", "scripts/*.py", ".claude/scripts/*.py"]
+INCLUDE_PATHSPECS = ["tests/*.py", "scripts/*.py"]
 
 
 def _load_config() -> dict:
@@ -78,15 +78,9 @@ class TestRootPyrightMode(unittest.TestCase):
         self.assertIs(config.get("reportMissingImports"), True)
 
     def test_include_and_exclude_are_pinned_by_identity(self):
-        # A count-only check (assertion 2 below) pins CARDINALITY, not IDENTITY: it
-        # would not notice pyright's default `**/.*` exclude being restored on a day
-        # `.claude/scripts` happens to hold as many files as it drops. Pin the actual
-        # lists. `**/.*` is deliberately absent from exclude — measured: 10 files
-        # analysed with the default exclude absent (today's config), 9 with it
-        # restored — because exclude beats include and `.claude/scripts` starts with
-        # a dot, so the whole directory (currently one file) would be dropped.
+        # A count-only check pins cardinality, not identity, so pin the lists themselves.
         config = _load_config()
-        self.assertEqual(config.get("include"), ["scripts", "tests", ".claude/scripts"])
+        self.assertEqual(config.get("include"), ["scripts", "tests"])
         self.assertEqual(config.get("exclude"), ["**/node_modules", "**/__pycache__"])
 
 

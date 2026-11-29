@@ -1,7 +1,7 @@
 """Guard every unguarded third-party import in root-scope Python against a stale
 `requirements-dev.txt`.
 
-Population: `git ls-files 'tests/*.py' 'scripts/*.py' '.claude/scripts/*.py'` — the
+Population: `git ls-files 'tests/*.py' 'scripts/*.py'` — the
 same scope `pyrightconfig.json` type-checks at the repo root.
 
 Classification is derived by `ast`, never by importing the modules — a runtime
@@ -40,7 +40,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REQUIREMENTS_PATH = REPO_ROOT / "requirements-dev.txt"
-POPULATION_PATHSPECS = ["tests/*.py", "scripts/*.py", ".claude/scripts/*.py"]
+POPULATION_PATHSPECS = ["tests/*.py", "scripts/*.py"]
 
 # Import name -> PyPI distribution name, for the rare case they differ. Keep this
 # mapping tiny and comment each entry: an import name that already matches its
