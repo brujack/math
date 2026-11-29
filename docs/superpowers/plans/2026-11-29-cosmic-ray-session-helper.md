@@ -5,6 +5,8 @@ scope: PR2
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status: DONE** (math#280)
+
 **Goal:** The three inline sqlite programs in the Python Makefile template become a tested `scripts/cosmic_ray_session.py`.
 
 **Architecture:** One standard-library script, three subcommands. The template calls it; the ten Makefiles are re-rendered; the bats python3 stub dispatches on the subcommand and runs the real script in `STUB_INIT_SQL` mode.

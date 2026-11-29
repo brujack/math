@@ -75,7 +75,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-11-28 | [mutants-term-trap-race](plans/2026-11-28-mutants-term-trap-race.md) | [spec](specs/2026-11-28-mutants-term-trap-race-design.md) | Done (math#268) |
 | 2026-11-28 | [rust-layout-items](plans/2026-11-28-rust-layout-items.md) | [spec](specs/2026-11-28-rust-layout-guard-design.md) | Done (math#272) |
 | 2026-11-29 | [retire-triage-log](plans/2026-11-29-retire-triage-log.md) | [spec](specs/2026-11-29-session-helper-and-triage-retirement-design.md) | Done (math#279) |
-| 2026-11-29 | [cosmic-ray-session-helper](plans/2026-11-29-cosmic-ray-session-helper.md) | [spec](specs/2026-11-29-session-helper-and-triage-retirement-design.md) | In progress |
+| 2026-11-29 | [cosmic-ray-session-helper](plans/2026-11-29-cosmic-ray-session-helper.md) | [spec](specs/2026-11-29-session-helper-and-triage-retirement-design.md) | Done (math#280) |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
 
 ---
