@@ -30,6 +30,29 @@ STUB_GH = """#!/usr/bin/env bash
 if [ "${GH_FAIL:-}" = "1" ]; then
   exit 1
 fi
+if [ "$1" = "api" ]; then
+  # Without --paginate the REST call returns only the first 30 files.
+  paginated=0
+  for a in "$@"; do
+    [ "$a" = "--paginate" ] && paginated=1
+  done
+  if [ "${paginated}" != "1" ]; then
+    echo "stub: unpaginated files query" >&2
+    exit 1
+  fi
+  expr=""
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--jq" ]; then
+      expr="$2"
+      break
+    fi
+    shift
+  done
+  jq -r ".api_files | ${expr}" "${GH_FIXTURE}" || exit 1
+  # A later page failing after earlier pages printed: partial list, then non-zero.
+  [ "${GH_FAIL_FILES:-}" = "1" ] && exit 1
+  exit 0
+fi
 if [ "${GH_FAIL_LABELS:-}" = "1" ]; then
   for a in "$@"; do
     if [ "$a" = "labels" ]; then
@@ -81,7 +104,7 @@ def extract_hold_run(path):
     return text + "\n"
 
 
-def run_guard(fixture, gh_fail=False, labels_fail=False):
+def run_guard(fixture, gh_fail=False, labels_fail=False, files_fail=False):
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         stub_dir = tmp_path / "bin"
@@ -103,6 +126,8 @@ def run_guard(fixture, gh_fail=False, labels_fail=False):
             "GH_FIXTURE": str(fixture_file),
             "GH_FAIL": "1" if gh_fail else "0",
             "GH_FAIL_LABELS": "1" if labels_fail else "0",
+            "GH_FAIL_FILES": "1" if files_fail else "0",
+            "GITHUB_REPOSITORY": "brujack/math",
         }
         proc = subprocess.run(
             ["bash", "-e", "-c", extract_hold_run(WORKFLOW)],
@@ -115,11 +140,16 @@ def run_guard(fixture, gh_fail=False, labels_fail=False):
         return proc.returncode, out_file.read_text()
 
 
-def fx(is_bot, login, labels=(), draft=False):
+ITEMS_GATE = ".github/workflows/mutation-gate-items.yml"
+
+
+def fx(is_bot, login, labels=(), draft=False, files=(".github/workflows/pi-rs.yml",)):
     return {
         "author": {"is_bot": is_bot, "login": login},
         "labels": [{"name": n} for n in labels],
         "isDraft": draft,
+        # `gh api --paginate` pages concatenated into one list for the stub.
+        "api_files": [{"filename": f} for f in files],
     }
 
 
@@ -186,6 +216,67 @@ CASES = [
         "merge=false\n",
     ),
     ("15-unreadable-draft", {**fx(False, "human"), "isDraft": None}, False, 1, ""),
+    # mutation-gate-items.yml runs on pull_request_target, so an action bump there
+    # changes code that runs with base-repo privileges: a labelled bot PR touching
+    # it is held for a human, who also re-binds ai-config's workflow_security
+    # exception in the same review.
+    (
+        "16-labelled-bot-touching-items-gate",
+        fx(
+            True,
+            "app/renovate",
+            ["renovate", "automerge-ok"],
+            files=(".github/workflows/pi-rs.yml", ITEMS_GATE, "scripts/x.sh"),
+        ),
+        False,
+        0,
+        "merge=false\n",
+    ),
+    (
+        "17-labelled-bot-items-gate-only-file",
+        fx(True, "app/renovate", ["automerge-ok"], files=(ITEMS_GATE,)),
+        False,
+        0,
+        "merge=false\n",
+    ),
+    (
+        "18-near-miss-paths-still-merge",
+        fx(
+            True,
+            "app/renovate",
+            ["automerge-ok"],
+            files=(
+                ITEMS_GATE + ".bak",
+                "x/" + ITEMS_GATE,
+                ".github/workflows/mutation-gate-items.yaml",
+            ),
+        ),
+        False,
+        0,
+        "merge=true\n",
+    ),
+    (
+        "19-human-touching-items-gate-merges",
+        fx(False, "human", files=(ITEMS_GATE,)),
+        False,
+        0,
+        "merge=true\n",
+    ),
+    (
+        "20-unlabelled-bot-touching-items-gate-held",
+        fx(True, "app/renovate", files=(ITEMS_GATE,)),
+        False,
+        0,
+        "merge=false\n",
+    ),
+    # A PR always changes at least one file, so an empty list is a broken query.
+    (
+        "21-labelled-bot-empty-file-list",
+        fx(True, "app/renovate", ["automerge-ok"], files=()),
+        False,
+        1,
+        "",
+    ),
 ]
 
 
@@ -204,6 +295,20 @@ class HoldGuardTest(unittest.TestCase):
         )
         self.assertEqual(got_rc, 1)
         self.assertNotIn("merge=", got_out)
+
+    def test_file_query_failure_exits_1_without_a_merge_line(self):
+        """Labels pass, the changed-file query fails: broken instrument, not a merge."""
+        got_rc, got_out = run_guard(
+            fx(True, "app/renovate", ["automerge-ok"]), files_fail=True
+        )
+        self.assertEqual(got_rc, 1)
+        self.assertNotIn("merge=", got_out)
+
+    def test_human_pr_never_queries_files(self):
+        """Humans merge as before, so a broken file query cannot block them."""
+        got_rc, got_out = run_guard(fx(False, "human"), files_fail=True)
+        self.assertEqual(got_rc, 0)
+        self.assertEqual(got_out, "merge=true\n")
 
 
 class CiGateBudget(unittest.TestCase):
