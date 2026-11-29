@@ -121,7 +121,7 @@ floats with whatever `pip install pyright` resolves.
 
 ## Note (2026-11-29)
 
-`.claude/scripts` held only a vendored `triage_log.py`; the copy was deleted and the directory left the scope (`include` is `["scripts", "tests"]`). The `exclude` list stays and is still pinned, but no longer decides what is analysed.
+`.claude/scripts` held only a vendored `triage_log.py`; the copy was deleted and the directory left the scope (`include` is `["scripts", "tests"]`). The `exclude` list stays and is still pinned, but omitting `**/.*` from it no longer changes what is analysed.
 
 ## Related
 
