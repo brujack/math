@@ -1,7 +1,7 @@
 # Local tool pins: ruff from install-deps, a pyright remedy that names the venv, and an install-deps guard
 
 - **Date:** 2026-11-29
-- **Status:** Draft (revision 2)
+- **Status:** Draft (revision 3)
 - **Backlog rows:** "`make install-deps` installs no ruff, so local lint skips it" and "shared pyright shim drifts from the pin, so root `make test` is red outside the venv"
 
 ## Problem
@@ -22,7 +22,7 @@ ADR-0027 says the file holds only modules root-scope Python imports and that `ru
 
 **The mismatch message.** One fixed remedy, with no environment detection. `version_problem` in `tests/test_root_pyright_scope.py` takes the resolved pyright path and returns the R3 text. Revision 1 chose among three remedies by whether pyright came from a venv; that rule printed plain `make install-deps` in exactly the environment it was meant to protect.
 
-**The guard.** After the PEP 668 probe, `install-deps` refuses a Python whose `sys.prefix` is not inside the main checkout. The main checkout is the parent of the absolute git common dir, so the main `.venv` and a `.venv` inside a worktree under `.worktrees/` both pass. Where git cannot answer (an exported tree) it is the directory of the Makefile. Both sides are compared after `realpath`. Predicate probed on this machine: the `ansible` environment and `PYENV_VERSION=system` are refused, `.venv` is accepted. A dangling `.venv/bin/python3` (it links to a Homebrew 3.15) lets `python3` fall through to another interpreter with `activate` succeeding; the guard refuses that too. Like the PEP 668 probe, an empty stderr with a non-zero status is the refusal and anything on stderr is a broken probe, reported as such. CI does not run `install-deps` (`scripts.yml` pip-installs directly).
+**The guard.** After the PEP 668 probe, `install-deps` refuses a Python whose `sys.prefix` is not inside the main checkout. The main checkout is the parent of the absolute git common dir, so the main `.venv` and a `.venv` inside a worktree under `.worktrees/` both pass. Where git cannot answer (an exported tree) it is the directory of the Makefile. Both sides are compared after `realpath`. Predicate probed on this machine: the `ansible` environment and `PYENV_VERSION=system` are refused, `.venv` is accepted. A dangling `.venv/bin/python3` (it links to a Homebrew 3.15) lets `python3` fall through to another interpreter with `activate` succeeding; the guard refuses that too. The refusal prints only the activate line and points at README for creating or repairing the venv. It must not print a `python3 -m venv` line: on a refusal `python3` is the wrong interpreter, and probes showed that running it over a healthy 3.15 venv rewrites `pyvenv.cfg` to 3.14.8 with rc 0, and over a dangling one exits 0 and repairs nothing. Like the PEP 668 probe, an empty stderr with a non-zero status is the refusal and anything on stderr is a broken probe, reported as such. CI does not run `install-deps` (`scripts.yml` pip-installs directly).
 
 **Documentation.** README's "not a tool list" line, ADR-0027's dated note, and one CLAUDE.md sentence naming the main checkout's `.venv` and the same-command rule (29,721 of 30,000 bytes today). Both Backlog rows are removed.
 
@@ -32,6 +32,8 @@ ADR-0027 says the file holds only modules root-scope Python imports and that `ru
 
 - **Hooks or make put `.venv/bin` on `PATH`.** Operator decision 2026-11-29: a hook that picks its own tools hides which version ran.
 - **Choosing the remedy by detecting a venv.** See above.
+- **Guarding `<project>/install_deps.sh`.** The ten Python installers run an unguarded `python3 -m pip install` of the same pins, so the write stays reachable through them. They are rendered from one template and need their own design; a Backlog row records it.
+- **Printing the venv create or repair command in the refusal.** See the guard section.
 - **A ruff version check in `lint-python`.** The `ansible` environment and `.venv` both have 0.17.4 today; no drift observed.
 - **Changing the `lint-python` skip text** (`pip install ruff==0.17.4`). It is bare-pip advice the guard does not cover, but it only shows when ruff is absent, which R1 makes unlikely in a repo venv.
 
@@ -43,18 +45,19 @@ V items are run by hand and their output goes in the PR body.
 
 - **R1.** `requirements-dev.txt` contains exactly one ruff line, `ruff==0.17.4`, and a test in `tests/test_tool_pins.py` fails when that file has no `ruff==X.Y.Z` line, more than one, or one whose version differs from the ruff pin in `.github/workflows/scripts.yml`.
 - **R2.** `docs/adr/0027-root-scope-python-dependency-and-type-check.md` gains a dated note that ruff now sits in `requirements-dev.txt`, why, that pyright did so in math#185, and that `install-deps` now refuses an interpreter outside the repo; its existing text is unchanged.
-- **R3.** When the engine version differs from the pin, the message is exactly ``pyright engine is <version> (<path>) but requirements-dev.txt pins <pin>; rerun with the main checkout's .venv active in the same command: `. <main checkout>/.venv/bin/activate && make test` (to create or update it: README, install-deps)`` where `<version>`, `<path>` and `<pin>` are filled in and `<main checkout>` is literal text. `<path>` is `shutil.which` output with no symlink resolution.
+- **R3.** When the engine version differs from the pin, the message is exactly ``pyright engine is <version> (<path>) but requirements-dev.txt pins <pin>; run the same command again (git push included) with the main checkout's .venv active: `. <main checkout>/.venv/bin/activate && <command>` (to create, update or repair it: README, install-deps)`` where `<version>`, `<path>` and `<pin>` are filled in and `<main checkout>` and `<command>` are literal text. `<path>` is `shutil.which` output with no symlink resolution.
 - **R4.** A report with no version field still yields the `no version field` message with no remedy, and a matching version still yields None.
-- **R5.** `make install-deps` exits non-zero, before any pip command, when the realpath of `sys.prefix` is not strictly below the realpath of the main checkout, and prints to stderr a message containing the `sys.prefix`, the main checkout path and the line `. <main checkout>/.venv/bin/activate && make install-deps` with the real path filled in, preceded by `python3 -m venv <main checkout>/.venv` for the case where it does not exist.
+- **R5.** `make install-deps` exits non-zero, before any pip command, when the realpath of `sys.prefix` is not strictly below the realpath of the main checkout, and prints to stderr a message containing the `sys.prefix`, the main checkout path, the line `. <main checkout>/.venv/bin/activate && make install-deps` with the real path filled in, and `README, install-deps` as the place for creating or repairing the venv. The message contains no `python3 -m venv` command.
 - **R6.** The main checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir` with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR` and `GIT_INDEX_FILE` removed from the environment, or the Makefile's directory when git fails.
 - **R7.** When the guard's probe fails with output on stderr, `install-deps` exits non-zero and prints that the probe itself failed, with that output, and not the R5 message.
 - **R8.** Tests execute the predicate, not only its exit code: a prefix inside the root is accepted; a prefix outside, a prefix equal to the root, a sibling directory whose name starts with the root's name, and a symlink inside the root pointing outside are refused; a decoy `GIT_DIR` does not change the result; the stub tests show pip is never reached on refusal and is reached on acceptance. No test can reach a real pip install.
-- **R9.** README no longer says `requirements-dev.txt` is "not a tool list"; CLAUDE.md says to run gates with the main checkout's `.venv` active in the same command and stays at or below 30,000 bytes.
-- **R10.** Both Backlog rows named in the header are removed from `docs/superpowers/README.md`.
+- **R9.** README no longer says `requirements-dev.txt` is "not a tool list"; its install-deps section says to create the venv in the main checkout when there is none (`python3 -m venv .venv`, run there), to rebuild it with `python3 -m venv --clear .venv` only when `.venv/bin/python3` does not run, never to run `python3 -m venv` over a working one, and that `install-deps` refuses an interpreter outside the checkout. CLAUDE.md says to run gates and `git push` with the main checkout's `.venv` active in the same command and stays at or below 30,000 bytes.
+- **R10.** Both Backlog rows named in the header are removed from `docs/superpowers/README.md`, and a row is added saying the ten `<project>/install_deps.sh` run an unguarded `python3 -m pip install` into whatever interpreter is active.
 - **V1.** In a fresh venv inside the checkout with only `make install-deps` run, and `PATH` holding no other ruff, `make lint-python` runs `ruff check` and does not print `ruff not found`.
 - **V2.** From a worktree with `.venv` not active, the mismatch test prints the R3 message; then, as a separate command, the module run with the main checkout's `.venv` active in that command passes.
 - **V3.** From a worktree with `.venv` not active, `make install-deps` refuses and the `ansible` environment's package list is unchanged.
-- **V4.** With the venv active, `make test` passes.
+- **V4.** In a disposable clone, following the README text repairs a venv whose `bin/python3` dangles and creates a missing one, and the R5 activate line then lets `make install-deps` reach pip in both and in a healthy inactive venv.
+- **V5.** With the venv active, `make test` passes.
 - **N1.** No hook, Makefile recipe or script changes `PATH` or chooses an interpreter.
 - **N2.** No file under `.github/workflows/` changes.
 - **N3.** `SKIP_LINE` (pyright absent), the `lint-python` skip text and the PEP 668 message and predicate do not change.
@@ -82,6 +85,30 @@ Disposition:
 Finding: Under `pyenv exec` the remedy printed here would be the harmful one, and V2 would fail. The claimed ruff agreement check does not read `requirements-dev.txt`. The remedies do not leave the next run green. A dangling `.venv/bin/python3` falls through to the shared environment.
 Assumption: A `pyvenv.cfg` beside the resolved pyright means bare `make install-deps` is safe. Refuted in this session's environment.
 Disposition:
+
+### Round 2
+
+Reviewed at commit: `424d5553b7d7ba8a7bbf38f0f79f954a50fcf360` (revision 2)
+
+#### Goal-Fit
+
+Finding: The remedy printed by the guard is wrong in the two states it exists for (healthy inactive, dangling): it runs the refused interpreter's `python3 -m venv` over the shared venv. The same write remains through ten `<project>/install_deps.sh`, unmentioned.
+Assumption: A reader refused with a healthy `.venv` skips the printed `python3 -m venv` line.
+Disposition:
+
+#### Ergonomics
+
+Finding: Same remedy flaw, reproduced. R3's message names `make test` although the failure often surfaces inside `git push`. README still gives a conflicting remedy.
+Assumption: A session that gets the text prefixes activation on every later gate command, `git push` included.
+Disposition:
+
+#### Risk
+
+Finding: Same remedy flaw, reproduced; no R or V item executes the remedy. Ten installers stay unguarded.
+Assumption: A reader refused while `.venv` exists skips the printed `python3 -m venv` line.
+Disposition:
+
+Revision 3 answers round 2 by removing the create line from the refusal, moving creation and repair to README, adding V4 and adding the installers' Backlog row. The lenses were not run a third time; the external review is the fresh read of revision 3.
 
 #### Adversarial Spec Review (comparison/judge designs only)
 
