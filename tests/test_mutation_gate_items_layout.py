@@ -101,11 +101,15 @@ class OutsideCrateTest(RepoCase):
             "pi/pi-rs/core/lib.rs",
             "pi/pi-rs/build.rs",
             ":x.rs",
+            # N2: only tests/fixtures/cargo-deny/ is exempt, not its parents.
+            "tests/fixtures/other/x.rs",
+            "tests/x.rs",
         ):
             with self.subTest(path=path):
                 found = [i for i in self.stray(path) if i.target == path]
                 self.assertEqual(len(found), 1)
-                self.assertEqual(found[0].key[0], "outside-crate")
+                blob = self.git("rev-parse", f"HEAD:{path}")
+                self.assertEqual(found[0].key, ("outside-crate", blob))
 
     def test_nested_crate_source_edit_gives_an_item(self) -> None:
         self.write("pi/pi-rs/benches/shared/Cargo.toml", "[package]\n")
@@ -334,7 +338,8 @@ class RealTreeTest(unittest.TestCase):
     """The repo's own tracked Rust is in layout."""
 
     def test_real_tree_yields_no_items(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k not in mgi.GIT_ENV_VARS}
+        drop = (*mgi.GIT_ENV_VARS, *mgi.GIT_PATHSPEC_ENV_VARS)
+        env = {k: v for k, v in os.environ.items() if k not in drop}
         listed = subprocess.run(
             ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "*.rs", "*Cargo.toml"],
             capture_output=True,
@@ -343,7 +348,12 @@ class RealTreeTest(unittest.TestCase):
             check=True,
         ).stdout
         changed = [p.decode() for p in listed.split(b"\0") if p]
-        self.assertTrue(changed)
+        crate_manifests = [p for p in changed if mgi.LAYOUT_MANIFEST_RE.match(p)]
+        self.assertGreaterEqual(len(crate_manifests), len(_crates()))
+        self.assertTrue(
+            any(p.startswith(mgi.LAYOUT_EXEMPT_PREFIX) for p in changed),
+            "the real tree must include an exempt fixture path",
+        )
         with tempfile.TemporaryDirectory() as scratch:
             ctx = mgi.Context(REPO_ROOT, EMPTY_TREE, "HEAD", changed, Path(scratch))
             with mock.patch.object(
