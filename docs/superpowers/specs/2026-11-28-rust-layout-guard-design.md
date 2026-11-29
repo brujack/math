@@ -1,7 +1,8 @@
 # Rust layout items: no crate escapes the mutation gates unseen
 
 - **Date:** 2026-11-28
-- **Status:** Draft (revision 5)
+- **Status:** Approved (revision 5)
+- **Approved:** 2026-11-28
 - **Backlog row:** "mutation gate: new crate outside `*/*-rs/` is neither an item nor mutated" (P2)
 
 ## Problem
@@ -105,19 +106,19 @@ Keys carry the content they approve, the blob id or the key and value, so editin
 
 Finding: the guard never runs on the PR it exists to catch. `scripts.yml` paths have no `lib/**`, `**/Cargo.toml` or `**/*.rs`. The pre-push root trigger has no `Cargo.toml` or `.rs`. A skipped `scripts` job blocks nothing. The red would land on the next unrelated PR. The lens recommends putting the check in `mutation_gate_items.py`: never skipped, required, and already holding `RUST_CRATE_RE`. (It also claimed widening `scripts.yml` would be a gate item; the risk lens and the source, `_gate_item` and `GATE_NAMES`, show it is not.)
 Assumption: a stray crate would arrive in a PR that also touches `tests/`, `scripts/`, a workflow or a `*/*-rs/Cargo.toml`, so the test would run in time. To settle it, open a draft PR that adds only `lib/shared/Cargo.toml` and check `gh pr checks`.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 2 moved the check into the items gate (operator choice).
 
 #### Ergonomics
 
 Finding: the same trigger gap. The guard fires only on a later, unrelated PR, so blame lands on the wrong author. The `path =` case is covered only by accident, through `*/*-rs/Cargo.toml`. The minor finding is that a hardcoded floor of 13 turns red when a crate is deleted.
 Assumption: whether a standalone crate, never wired into an existing crate, is in scope. The Problem section's `lib/shared` example says yes.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 2 moved the check into the items gate (operator choice).
 
 #### Risk
 
 Finding: the same trigger gap. `scripts.yml` is not a gate item, so widening its paths needs no admin merge. Secondary findings: `[workspace.dependencies]`, `[patch.*]` and `[replace]` path keys escaped `path_dep_problems`, and the `tests/fixtures/` exemption was broader than the cargo-deny fixtures.
 Assumption: at least one path in the offending PR matches the `scripts.yml` filters. This is predicted false from the filter list.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 2 moved the check into the items gate; exemption narrowed; whole-TOML path walk.
 
 Revision 2 (operator choice, 2026-11-28): the guard moves to a `rust-layout` collector in the items gate. Every `path` key is walked, except the target tables. The exemption is narrowed to `tests/fixtures/cargo-deny/`. The floor comes from `CRATES`.
 
@@ -127,19 +128,19 @@ Revision 2 (operator choice, 2026-11-28): the guard moves to a `rust-layout` col
 
 Finding: the outside-crate rule (R2) is worth building. It is about 15 lines in a required, never-skipped check, and it is the only signal any check gives for a stray crate. The `path`-key walk adds unique value only for a path dependency into the exempt fixtures and for wiring after an admin merge. Revision 2's R4 (not-regular/unparseable) duplicated `_proc_macro_items`. The spec omitted the items-gate ritual its own PR triggers through `ITEMS_GATE_LINE`.
 Assumption: none genuinely uncertain. Whether R4 is redundant can be confirmed by running `collect_rust_hidden` on a symlinked `lib/shared/Cargo.toml`.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 3 dropped the duplicate R4 and stated the items-gate ritual.
 
 #### Ergonomics
 
 Finding: R3 reported every `path` key at head, not only new ones. So after one admitted path dependency, every later PR touching that manifest, including grouped Renovate bumps of 11 manifests, would need an admin merge. Every other collector compares against base. The minor finding is that the item line carried no remedy.
 Assumption: whether, after one admitted path dependency, later Renovate bumps of that manifest should auto-merge. If so, compare against base.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 3 compares path keys against base.
 
 #### Risk
 
 Finding: the `[lib]`/`[[bin]]` exemption plus a layout prefix wider than the mutation trigger (`src/`, `tests/`, `.cargo/`, `build.rs`) let `pi/pi-rs/core/lib.rs` or `[lib] path = "../../tools/lib.txt"` through, unmutated and with no item. Separately, `Context.entry` runs `ls-tree` without `--literal-pathspecs`, so a `:`-prefixed name reads as absent, which counts as deleted under R5.
 Assumption: cargo builds a `[lib] path` with no `.rs` extension or outside the crate. If false, the finding shrinks to the in-crate non-`src/` case, which still stands.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 3 narrowed the layout and exemptions and added --literal-pathspecs.
 
 Revision 3:
 - The `.rs` layout is narrowed to `src|tests|benches|examples` plus `build.rs`.
@@ -153,19 +154,19 @@ Revision 3:
 
 Finding: worth building, and it solves the stated problem; no load-bearing defect. The design grew again, mostly in R3, which now adds coverage in only three cases: a path dependency into `tests/fixtures/cargo-deny/`, one into another in-layout crate, and later wiring to admitted stray code. A simpler alternative would replace R3 with one rule for any new path-valued key that leaves `<a>/<b>-rs/`.
 Assumption: none genuinely uncertain. The premise counts, `tomllib` availability, Renovate bumps staying silent and unparseable manifests being covered by `rust-hidden` were all checked by command or source.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Accepted, reason: operator chose to keep R3 as written.
 
 #### Ergonomics
 
 Finding: minor. Ordinary PRs raise no false items; Renovate bumps, `math-new-cli` crates, tests, benches, examples, `build.rs` and fixture edits were all traced. The remedy line misdirects for `path-key` items, because "move it there" is not an action for a path dependency between in-layout crates or for `package.workspace`.
 Assumption: index-keyed arrays stay stable. Inserting a `[[bin]]` before an admitted non-exempt one would re-raise it.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 4 prints one remedy line per key kind.
 
 #### Risk
 
 Finding: a nested crate inside a crate's own `src/`, `tests/`, `benches/` or `examples/` raised one item when admitted, then was never flagged or mutated again. The lens probed it with `cargo metadata` and `cargo mutants --list`, which listed 0 of its mutants. A gitlink used as a path dependency is a similar route, with 0 gitlinks today. `--literal-pathspecs` changes only `:` magic; `materialise_tree` makes its own `ls-tree` call.
 Assumption: whether a submodule pointer bump stays silent depends on the `*-rs.yml` path filters and submodule checkout.
-Disposition:
+Disposition: operator approved 2026-11-28 ("Approved"), as suggested: Addressed: revision 4 adds the nearest-ancestor-manifest rule (operator choice).
 
 Revision 4 (operator choices, 2026-11-28):
 - R3 is kept as written.
@@ -184,11 +185,11 @@ Report: [round1.md](2026-11-28-rust-layout-guard-design.external-review/round1.m
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | The R2 and rule 1 `build.rs` alternative is removed, so `build.rs` is an `outside-crate` item. R6 moves `pi/pi-rs/build.rs` to the item list. The Known-limits `build.rs` line is removed. | unjudged | |
-| F1.2 | Fixed | The Problem text notes that `*` crosses `/` in `mutation-pr-detect.sh`'s pathspec. The `outside-crate` remedy and R5 now say "may not be mutated". | unjudged | |
-| F1.3 | Fixed | A Known-limits line now covers a path dependency into `tests/fixtures/cargo-deny/<x>`. | unjudged | |
-| F1.4 | Fixed | The nearest-manifest lookup uses `git --literal-pathspecs ls-tree -r` through a `Context` helper that raises on git failure (R2, rule 1). | unjudged | |
-| F1.5 | Fixed | R4: `Context.entry` raises `RuntimeError` on a non-zero git exit and returns None only for an absent path. A design note records it. The R6 case is added. | unjudged | |
-| F1.6 | Fixed | R8 and Docs rewrite the list as "gate edits, stray Rust", a net 7 bytes with 9 left. | unjudged | |
+| F1.1 | Fixed | The R2 and rule 1 `build.rs` alternative is removed, so `build.rs` is an `outside-crate` item. R6 moves `pi/pi-rs/build.rs` to the item list. The Known-limits `build.rs` line is removed. | unjudged | approved 2026-11-28 ("Approved") |
+| F1.2 | Fixed | The Problem text notes that `*` crosses `/` in `mutation-pr-detect.sh`'s pathspec. The `outside-crate` remedy and R5 now say "may not be mutated". | unjudged | approved 2026-11-28 ("Approved") |
+| F1.3 | Fixed | A Known-limits line now covers a path dependency into `tests/fixtures/cargo-deny/<x>`. | unjudged | approved 2026-11-28 ("Approved") |
+| F1.4 | Fixed | The nearest-manifest lookup uses `git --literal-pathspecs ls-tree -r` through a `Context` helper that raises on git failure (R2, rule 1). | unjudged | approved 2026-11-28 ("Approved") |
+| F1.5 | Fixed | R4: `Context.entry` raises `RuntimeError` on a non-zero git exit and returns None only for an absent path. A design note records it. The R6 case is added. | unjudged | approved 2026-11-28 ("Approved") |
+| F1.6 | Fixed | R8 and Docs rewrite the list as "gate edits, stray Rust", a net 7 bytes with 9 left. | unjudged | approved 2026-11-28 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
