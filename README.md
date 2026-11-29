@@ -464,14 +464,14 @@ See [`zeta/README.md`](zeta/README.md) for full details.
 
 ## Development Setup
 
-After cloning, install the git hooks and root-scope Python dependencies:
+After cloning, install the git hooks, create and activate the venv (below), then install the root-scope Python dependencies:
 
 ```bash
 make install-hooks   # symlinks pre-commit, pre-push and commit-msg
-make install-deps    # installs what tests/ and scripts/ import
+make install-deps    # installs the pinned packages and tools the root gates need
 ```
 
-`install-deps` reads `requirements-dev.txt`: the third-party modules and tools the root-scope Python gates need (`defusedxml`, `pyyaml`, `pyright`, `ruff`), each pinned. Without them, `make test` fails at import. `scripts/pre-push` runs the root suite on any push touching `scripts/` or `tests/`.
+`install-deps` reads `requirements-dev.txt`: the third-party modules and tools the root-scope Python gates need (for example `pyyaml`, `pyright` and `ruff`), each pinned. Without them, `make test` fails at import. `scripts/pre-push` runs the root suite on any push touching `scripts/` or `tests/`.
 
 The venv lives in the main checkout, at `.venv`. A worktree under the main checkout may have its own `.venv`. `install-deps` refuses a Python whose `sys.prefix` is outside the main checkout, so it never writes into another project's environment. Run every gate and every push with that venv active in the same command, because a separate shell call does not keep the activation:
 

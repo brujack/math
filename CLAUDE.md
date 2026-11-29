@@ -43,7 +43,7 @@ make install-hooks   # installs pre-commit and pre-push hooks
 make install-deps    # Python deps + actionlint
 ```
 
-`make install-deps` refuses a Python outside the main checkout; run gates and pushes with the main checkout's `.venv` active in the same command (`. <main checkout>/.venv/bin/activate && <command>`); create or repair it per README, install-deps. → ai-config/docs/knowledge/math-quick-reference.md § Setup
+`make install-deps` refuses a Python outside the main checkout; run gates and `git push` with the main checkout's `.venv` active in the same command (`. <main checkout>/.venv/bin/activate && <command>`); create or repair it per README, install-deps. → ai-config/docs/knowledge/math-quick-reference.md § Setup
 
 ### Python (`<project>/`)
 
