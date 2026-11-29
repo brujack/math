@@ -89,14 +89,23 @@ def _carries_guard_label(scope):
     return _AUTOMERGE_LABEL in scope.get("labels", []) + scope.get("addLabels", [])
 
 
+def _scopes(config, name="root"):
+    """Yield (dotted name, block) for the root and every dict nested in it.
+
+    packageRules is a list and is checked by _negation_gaps, so it is not walked.
+    """
+    yield name, config
+    for key, value in config.items():
+        if isinstance(value, dict):
+            yield from _scopes(value, key if name == "root" else f"{name}.{key}")
+
+
 def _scope_gaps(config):
     """Gaps from automerge or the guard label set outside packageRules."""
     gaps = []
-    if config.get("automerge") is True:
-        gaps.append("scope root: automerge is true")
-    scopes = {"root": config}
-    scopes.update({k: v for k, v in config.items() if isinstance(v, dict)})
-    for name, scope in scopes.items():
+    for name, scope in _scopes(config):
+        if scope.get("automerge") is True:
+            gaps.append(f"scope {name}: automerge is true")
         if _carries_guard_label(scope):
             gaps.append(f"scope {name}: carries {_AUTOMERGE_LABEL}")
     return gaps
@@ -134,10 +143,13 @@ def python_hold_gaps(config):
     automerges or carries the guard label (labels/addLabels) excludes the Python
     interpreter by depName and packageName and excludes the terraform/gomod managers;
     the two hold rules exist exactly (same entries, automerge false, no other match*
-    key); the root does not turn on automerge; and neither the root nor a top-level
-    manager block adds the guard label. A manager block's own ``automerge: true`` is
-    not checked: the hold rules override it. It cannot see presets pulled in by ``extends``
-    or any behaviour Renovate adds at run time.
+    key); and neither the root nor any block at any depth (``lockFileMaintenance``, a
+    manager, an update-type block nested in a manager) turns on automerge or adds the
+    guard label. A block-level automerge is a
+    gap even where a hold rule overrides it: Renovate's platform automerge merges once
+    the required checks pass, and the automerge-ok label job is not one of them, so it
+    would land held updateTypes such as lockFileMaintenance. It cannot see presets
+    pulled in by ``extends`` or any behaviour Renovate adds at run time.
     """
     rules = config.get("packageRules", [])
     gaps = _scope_gaps(config) + _negation_gaps(rules)
@@ -307,6 +319,46 @@ class TestPythonHold(unittest.TestCase):
         mutated = copy.deepcopy(self.config)
         mutated["automerge"] = True
         self.assertNotEqual(self._scope_gaps(mutated), [])
+
+    def test_bug_block_automerge_true_is_detected(self):
+        # Renovate's own platform automerge merges once the required checks pass,
+        # and the automerge-ok label job is not one of them, so a block-level
+        # automerge bypasses every per-updateType hold.
+        for key in ("lockFileMaintenance", "github-actions", "cargo"):
+            with self.subTest(key=key):
+                mutated = copy.deepcopy(self.config)
+                mutated[key] = {**mutated.get(key, {}), "automerge": True}
+                self.assertIn(
+                    f"scope {key}: automerge is true", self._scope_gaps(mutated)
+                )
+
+    def test_nested_block_automerge_and_label_are_detected(self):
+        # Update-type options (lockFileMaintenance, major, ...) nest inside a
+        # manager block, and Renovate merges them into that manager's config.
+        cases = (
+            ("cargo", "lockFileMaintenance", {"automerge": True}, "automerge is true"),
+            ("github-actions", "major", {"automerge": True}, "automerge is true"),
+            ("cargo", "major", {"addLabels": [_AUTOMERGE_LABEL]}, "carries"),
+        )
+        for outer, inner, block, message in cases:
+            with self.subTest(outer=outer, inner=inner):
+                mutated = copy.deepcopy(self.config)
+                mutated[outer] = {**mutated.get(outer, {}), inner: block}
+                self.assertTrue(
+                    any(
+                        g.startswith(f"scope {outer}.{inner}: {message}")
+                        for g in self._scope_gaps(mutated)
+                    ),
+                    self._scope_gaps(mutated),
+                )
+
+    def test_block_automerge_false_is_not_flagged(self):
+        mutated = copy.deepcopy(self.config)
+        mutated["lockFileMaintenance"] = {
+            **mutated["lockFileMaintenance"],
+            "automerge": False,
+        }
+        self.assertEqual(self._scope_gaps(mutated), [])
 
     def test_unrelated_root_labels_and_blocks_are_not_flagged(self):
         mutated = copy.deepcopy(self.config)
