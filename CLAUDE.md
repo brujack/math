@@ -184,7 +184,7 @@ Pre-push suites trigger on `.py`/`.rs` source changes only (not Makefile, workfl
 
 `make test-python` runs `python3 -m unittest discover` with hook-exported `GIT_*` stripped, and `make test` runs `test-hooks` then `test-python`; `scripts.yml` runs `bats --jobs 8 --recursive tests/` and `make test-python` directly. → ai-config/docs/knowledge/math-ci.md § Repo-level Python tests
 
-`.claude/scripts/triage_log.py` is vendored because `.resolve()` follows the `~/.claude/scripts/` symlink and would write this repo's triage log into ai-config; invoke the vendored copy. → ai-config/docs/knowledge/math-ci.md § triage_log.py
+`.claude/scripts/triage_log.py` is a vendored copy; the shared `~/.claude/scripts/triage_log.py` now also writes this repo's `.claude/triage-log/` (`telemetry_path.py`), so either works. → ai-config/docs/knowledge/math-ci.md § triage_log.py
 
 Test helpers: `tests/helpers/common.bash` (REPO_ROOT, `load_mocks()`), PATH-injected mocks in `tests/mocks/` (`make`, `git`, `ggshield`, `gh`, `syft`, `cosign`), BATS files in `tests/scripts/` (one per script tested). → ai-config/docs/knowledge/math-ci.md § Test helpers and mocks
 `tests/mocks/*` are extensionless and linted via `$(wildcard tests/mocks/*)` in `SHELL_SOURCES`; verify a lint change by seeding a defect and watching `make lint-hooks` fail. → ai-config/docs/knowledge/math-ci.md § Test helpers and mocks
