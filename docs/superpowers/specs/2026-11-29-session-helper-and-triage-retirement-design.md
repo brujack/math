@@ -138,3 +138,26 @@ Report: [round1.md](2026-11-29-session-helper-and-triage-retirement-design.exter
 | F1.5 | Fixed | V2 names the `JOB=` mutant | unjudged | |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-11-29, PR1)
+
+- spec: docs/superpowers/specs/2026-11-29-session-helper-and-triage-retirement-design.md
+- anchor: 5e3c3c45ea0165f2482643f67debd73e56588f25
+- in scope: R1, R2, R3, R4, R5
+- out of scope: R6, R7, R8, R9, R10, R11, R12, R13
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
