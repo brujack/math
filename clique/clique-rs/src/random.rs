@@ -22,6 +22,7 @@ impl SplitMix64 {
     }
 }
 
+/// `density` is a percentage in 0..=100 (values above 100 behave as 100).
 /// Graph where each pair `u < v` (visited ascending) is an edge when a draw modulo 100 is below `density`.
 pub fn random_graph(n: usize, density: u64, seed: u64) -> Graph {
     let mut rng = SplitMix64::new(seed);
@@ -55,6 +56,13 @@ mod tests {
         assert_eq!(random_graph(300, 2, 1).edge_count(), 862);
         assert_eq!(random_graph(50, 0, 3).edge_count(), 0);
         assert_eq!(random_graph(10, 100, 3).edge_count(), 45);
+    }
+
+    #[test]
+    fn random_graph_visit_order_is_pinned() {
+        let g = random_graph(10, 50, 1);
+        let rows: Vec<u64> = (0..10).map(|v| g.row(v)[0]).collect();
+        assert_eq!(rows, vec![980, 456, 217, 470, 109, 16, 31, 527, 523, 385]);
     }
 
     #[test]

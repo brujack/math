@@ -19,15 +19,19 @@ impl Graph {
         self.n
     }
 
-    /// Number of `u64` words in each row.
+    /// Number of `u64` words in each row. Bits at or past `n` are always zero.
     pub fn words(&self) -> usize {
         self.words
+    }
+
+    /// Panics for a vertex at or past `n`: an unchecked index would alias another row's bits.
+    fn check(&self, v: usize) {
+        assert!(v < self.n, "vertex out of range");
     }
 
     /// Adds the edge; returns false when it was already present.
     /// Panics on a self-loop or an index at or past `n`: callers validate input first.
     pub fn add_edge(&mut self, u: usize, v: usize) -> bool {
-        assert!(u < self.n && v < self.n, "vertex out of range");
         assert!(u != v, "self-loop");
         if self.has(u, v) {
             return false;
@@ -38,14 +42,21 @@ impl Graph {
         true
     }
 
+    /// Whether `u` and `v` are adjacent. Panics with "vertex out of range" for an index at or past `n`.
     pub fn has(&self, u: usize, v: usize) -> bool {
+        self.check(u);
+        self.check(v);
         self.rows[u * self.words + v / 64] >> (v % 64) & 1 == 1
     }
 
+    /// Adjacency bits of `v`; bits at or past `n` are always zero.
+    /// Panics with "vertex out of range" for `v >= n`.
     pub fn row(&self, v: usize) -> &[u64] {
+        self.check(v);
         &self.rows[v * self.words..(v + 1) * self.words]
     }
 
+    /// Number of neighbours of `v`. Panics with "vertex out of range" for `v >= n`.
     pub fn degree(&self, v: usize) -> usize {
         self.row(v).iter().map(|w| w.count_ones() as usize).sum()
     }
@@ -87,17 +98,18 @@ mod tests {
     #[test]
     fn add_edge_is_symmetric_and_idempotent() {
         let mut g = Graph::new(5);
+        assert!(g.add_edge(1, 4));
+        assert!(!g.has(1, 3) && !g.has(3, 1));
         assert!(g.add_edge(1, 3));
         assert!(g.has(1, 3) && g.has(3, 1));
+        assert!(g.has(1, 4));
         assert!(!g.has(1, 2));
+        assert!(!g.add_edge(1, 3));
         assert!(!g.add_edge(3, 1));
-        assert_eq!(g.edge_count(), 1);
-        assert_eq!(g.degree(1), 1);
+        assert_eq!(g.edge_count(), 2);
+        assert_eq!(g.degree(1), 2);
         assert_eq!(g.degree(3), 1);
         assert_eq!(g.degree(0), 0);
-        assert!(g.add_edge(1, 4));
-        assert_eq!(g.degree(1), 2);
-        assert_eq!(g.edge_count(), 2);
     }
 
     #[test]
@@ -131,15 +143,107 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "out of range")]
+    #[should_panic(expected = "vertex out of range")]
     fn out_of_range_u_panics() {
         Graph::new(3).add_edge(3, 0);
     }
 
     #[test]
-    #[should_panic(expected = "out of range")]
+    #[should_panic(expected = "vertex out of range")]
     fn out_of_range_v_panics() {
         Graph::new(3).add_edge(0, 3);
+    }
+
+    fn aliasing_graph() -> Graph {
+        // Edge (1, 2) sets bit 2 of row 1, which is where an unchecked has(0, 130) would read.
+        let mut g = Graph::new(100);
+        g.add_edge(1, 2);
+        g
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn has_v_aliasing_other_row_panics() {
+        aliasing_graph().has(0, 130);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn has_v_equal_n_panics() {
+        aliasing_graph().has(0, 100);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn has_u_equal_n_panics() {
+        aliasing_graph().has(100, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn has_u_far_out_panics() {
+        aliasing_graph().has(130, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn row_equal_n_panics() {
+        aliasing_graph().row(100);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn row_far_out_panics() {
+        aliasing_graph().row(130);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn degree_equal_n_panics() {
+        aliasing_graph().degree(100);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn empty_graph_has_panics() {
+        Graph::new(0).has(0, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn empty_graph_row_panics() {
+        let _ = Graph::new(0).row(0);
+    }
+
+    #[test]
+    #[should_panic(expected = "vertex out of range")]
+    fn empty_graph_degree_panics() {
+        Graph::new(0).degree(0);
+    }
+
+    #[test]
+    fn last_valid_vertex_is_accepted() {
+        let g = aliasing_graph();
+        assert!(!g.has(99, 99 - 1));
+        assert_eq!(g.row(99), &[0, 0][..]);
+        assert_eq!(g.degree(99), 0);
+        assert_eq!(g.degree(1), 1);
+    }
+
+    #[test]
+    fn bits_at_or_past_n_stay_zero() {
+        let mut g = Graph::new(65);
+        for u in 0..65 {
+            for v in u + 1..65 {
+                g.add_edge(u, v);
+            }
+        }
+        for v in 0..65 {
+            let r = g.row(v);
+            assert_eq!(r[1] >> 1, 0, "padding bits of row {v}");
+            assert_eq!(g.degree(v), 64);
+        }
+        assert_eq!(g.row(64), &[u64::MAX, 0][..]);
     }
 
     #[test]
