@@ -77,7 +77,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-11-29 | [retire-triage-log](plans/2026-11-29-retire-triage-log.md) | [spec](specs/2026-11-29-session-helper-and-triage-retirement-design.md) | Done (math#279) |
 | 2026-11-29 | [cosmic-ray-session-helper](plans/2026-11-29-cosmic-ray-session-helper.md) | [spec](specs/2026-11-29-session-helper-and-triage-retirement-design.md) | Done (math#280) |
 | 2026-11-29 | [local-tool-pins](plans/2026-11-29-local-tool-pins.md) | [spec](specs/2026-11-29-local-tool-pins-design.md) | Done (math#281) |
-| 2026-11-30 | clique (plan not written) | [spec](specs/2026-11-30-clique-design.md) | Pending |
+| 2026-11-30 | [clique-pr1](plans/2026-11-30-clique-pr1.md) (PR1 of 3) | [spec](specs/2026-11-30-clique-design.md) | In Progress |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
 
 ---
