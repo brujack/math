@@ -1,7 +1,8 @@
 # clique: exact maximum clique, independent set and vertex cover
 
 - **Date:** 2026-11-30
-- **Status:** Draft, revision 6 (design approved in conversation 2026-11-30; sparse-graph reductions chosen by the operator after Step 8 round 1; round 2 and 3 findings applied; degree-2 folding inside the search chosen by the operator after external review round 1; external review round 2 findings applied)
+- **Status:** Approved (revision 6)
+- **Approved:** 2026-11-30
 
 ## Problem
 
