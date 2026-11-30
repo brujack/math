@@ -1,7 +1,7 @@
 # clique: exact maximum clique, independent set and vertex cover
 
 - **Date:** 2026-11-30
-- **Status:** Draft (design approved in conversation 2026-11-30, spec awaiting review)
+- **Status:** Draft, revision 2 (design approved in conversation 2026-11-30; sparse-graph reductions chosen by the operator after Step 8 round 1)
 
 ## Problem
 
@@ -9,99 +9,165 @@ The repo has no graph tool. The operator asked for a program that solves NP-comp
 
 Premise check, 2026-11-30 at `0ab6bba`: `grep -rliE 'clique|vertex cover|independent set|graph colou?ring|np-complete'` over `docs`, `README.md` and the sub-project `CLAUDE.md` files returned nothing, and `memory_query.py --query clique` returned nothing. No earlier design was rejected.
 
+## What was measured
+
+Three reviewers each built a throwaway Rust prototype of the colouring-bound search (2026-11-30, `claude`, other sessions possibly running). None is this crate. Figures are from the reviewer named.
+
+Six DIMACS graphs, all proven at the sizes shown (goal-fit prototype, seconds):
+
+| Graph       | Size | 1 thread | 48 threads |
+| ----------- | ---- | -------- | ---------- |
+| brock200_4  | 17   | 0.04     | 0.01       |
+| p_hat300-3  | 36   | 0.75     | 0.04       |
+| keller4     | 11   | 0.01     | 0.00       |
+| C125.9      | 34   | 0.03     | 0.00       |
+| sanr200_0.9 | 42   | 17.73    | 0.61       |
+| MANN_a27    | 126  | 0.17     | 0.03       |
+
+The other prototypes gave 23.56 s (ergonomics) and 32.57 s (risk) for `sanr200_0.9` on one thread, so one-thread times vary by implementation. Random graphs at 48 threads: 400 vertices at 50% took 0.02 s, 300 at 80% took 6.3 s, and 300 at 90% was not proven in 30 s.
+
+Independent set through the complement, 300 vertices, 48 threads, 60 s limit, with no reductions (goal-fit prototype): 60 disjoint 5-cycles were not proven after 577 million nodes; a random graph of 900 edges was not proven (best 120, bound 156); 750 edges took 1.5 to 3.9 s; 600 edges took under 0.1 s.
+
+Binary DIMACS files from `archive.dimacs.rutgers.edu` (five of the six; `C125.9` is not there): the author decoded all five, and every edge count equalled the header, with no diagonal bit set and no trailing byte. `C125.9` is available as text at `raw.githubusercontent.com/dynaroars/npbench/master/instances/clique/Additional_cliques/C125.9.clq`.
+
 ## Design
 
 **Crate.** `clique/clique-rs`, binary `clique`, Rust only, rendered from `scripts/crate_templates/` like every other crate. Dependencies: `clap` and `rayon`. Dev-dependencies: `tempfile`, `proptest` and `criterion`.
 
 **Units.** Each is a module in the library, testable alone.
 
-| Module | Purpose | Depends on |
-| --- | --- | --- |
-| `graph` | vertex count and adjacency bit rows; edge insertion; complement; edge count | nothing |
-| `dimacs` | text to `Graph`, with line-numbered errors | `graph` |
-| `random` | SplitMix64 generator, `(n, density, seed)` to `Graph` | `graph` |
-| `bound` | greedy colouring of a candidate set; the one replaceable bound function | `graph` |
-| `search` | serial and parallel branch and bound, deadline, node count | `graph`, `bound` |
-| `problem` | maps the three problems to a clique search and back; maps the bound | `graph`, `search` |
-| `check` | tests a vertex set against the original edges | `graph` |
-| `svg` | `Graph` plus result to SVG text | `graph` |
-| `main` | arguments, output, exit codes, injected writers | all |
+| Module    | Purpose                                                                       | Depends on                  |
+| --------- | ----------------------------------------------------------------------------- | --------------------------- |
+| `graph`   | vertex count and adjacency bit rows; edge insertion; complement; edge count   | nothing                     |
+| `dimacs`  | text or binary bytes to `Graph`                                               | `graph`                     |
+| `random`  | SplitMix64 generator, `(n, density, seed)` to `Graph`                         | `graph`                     |
+| `bound`   | greedy colouring of a candidate set; the one replaceable bound function       | `graph`                     |
+| `search`  | seed, node step, serial and parallel drivers, deadline, incumbent, node count | `graph`, `bound`            |
+| `reduce`  | degree-0 and degree-1 rules and connected components, for independent set     | `graph`                     |
+| `problem` | maps the three problems to clique searches and back; combines bounds          | `graph`, `search`, `reduce` |
+| `check`   | tests a vertex set and its claimed size against the original edges            | `graph`                     |
+| `svg`     | `Graph` plus result to SVG text                                               | `graph`                     |
+| `main`    | arguments, output, exit codes, injected writers                               | all                         |
 
 The graph model and the search are separate so that a local-search engine for larger graphs can be added later without changing parsing, checking or drawing.
 
-**One engine.** Maximum independent set is maximum clique on the complement. Minimum vertex cover is every vertex outside a maximum independent set.
+**Search.** Vertices are renumbered by a degeneracy order. A greedy clique seeds the best size, and the root candidate set is coloured; both always run, whatever the time limit. A node colours its candidate set greedily. A vertex is branched on only if current size plus its colour number exceeds the best size; vertices are taken in descending colour order. The search is exact because a clique uses at most one vertex per colour class.
 
-**Search.** Vertices are renumbered by a degeneracy order. A greedy clique seeds the best size. A node colours its candidate set greedily. A vertex is branched on only if current size plus its colour number exceeds the best size; vertices are taken in descending colour order. The search is exact because a clique uses at most one vertex per colour class.
+**One node step.** One function takes a candidate set, a current size and the best size, and yields the branches. The serial driver and the two parallel levels all call it, and no other code compares against the bound. The risk reviewer removed the pruning from separately written parallel levels: every answer stayed right and only the node counts moved, so an answer test cannot kill such a mutant and separate code would fail the mutation gate.
 
-**Parallel.** The default thread count is every core. The first two levels of the tree become rayon parallel iterations, and a child's candidate set is computed when its task starts rather than stored, so memory does not grow with the number of pending tasks. Threads share the best size through an atomic that is read before each branch. The pool is built explicitly and never falls through to rayon's global pool (ADR-0045). A refused pool falls back to serial with a message.
+**Explicit stack.** Below the parallel levels the search is a loop over a heap-allocated stack of frames, not recursion. Depth can reach the clique size, up to 4,096. A recursive debug prototype overflowed a 2 MiB stack at depth 4,093, and serial runs execute on the main thread or a test thread, whose stack the crate does not set. Each frame holds at most its candidate count in (vertex, colour) u16 pairs plus one bit row, so at depth 4,096 a thread's frames hold at most about 36 MiB (arithmetic).
 
-More threads give at most a constant factor. The tree grows faster than any polynomial on hard graphs, so pruning matters more than cores. The bound sits behind one function so a MaxSAT-style bound can replace it if measurement shows the bound is the limit.
+**Parallel.** The default thread count is every core. The first two levels of the tree are rayon parallel iterations, and a child's candidate set is computed when its task starts rather than stored. Threads share the best size through an atomic read before each branch. The pool is built explicitly and never falls through to rayon's global pool (ADR-0045). A refused pool falls back to serial with a message.
 
-**Proof status.** `proven optimal` means the search finished, or the best size reached the root colouring bound. There is no machine-checkable optimality certificate. `check` proves only that the printed set is a valid clique, independent set or cover. Optimality rests on the search code and its tests against brute force and known families.
+**Incumbent.** The best size and the best set live behind one mutex. An update takes the lock, compares again inside it, and then writes the set and the atomic. Without the second comparison a slower thread could replace an 11-vertex set by a 10-vertex set while the size stays 11.
 
-**Time limit.** Default 60 seconds, 0 for none, measured from the start of the search. Every node tests the clock, so the overrun is one node per thread. Without a limit, Ctrl-C on a hard graph would lose the answer, because std Rust has no signal handler.
+**Independent set and vertex cover.** A minimum vertex cover is every vertex outside a maximum independent set. An independent set on a sparse graph is a clique on a dense complement, which is the colouring bound's worst case. `reduce` therefore runs first on the original graph: repeatedly take every degree-0 vertex, and take a degree-1 vertex while removing its neighbour; then split what remains into connected components. Each component is searched on its own complement. All component seeds and root bounds are computed before any component is searched; components are then searched in ascending vertex count, sharing one deadline. This fixes structure such as disjoint cycles and trees. It does not fix dense cores: random graphs near average degree 6 at 300 vertices are still expected to end as `best found`. The rules run once, not at every node. The goal-fit reviewer's sketch that solved 60 pentagons in 180 nodes applied the same rules at every node, so this version is unmeasured; on disjoint 5-cycles the split alone gives 60 searches of 5 vertices.
 
-**Ties.** With more than one thread, the size of a proven answer is the same on every run, but which optimal set is printed may differ. `--threads 1` gives a repeatable set when the search finishes inside the limit.
+**Proof status.** `proven optimal` means the search finished, or the best size reached the root bound. There is no machine-checkable optimality certificate. `check` proves only that the printed set is valid and has the printed size. Optimality rests on the search code and its tests against brute force and known families.
 
-**Memory.** At 4,096 vertices, the adjacency rows take 2 MiB, and the complement takes as much again. The search is recursive with depth at most the clique size, so a dense 4,096-vertex graph could recurse 4,096 deep with per-depth buffers in each worker. The greedy seed ends complete graphs at once, pool threads get a 64 MiB stack, and V4 measures the peak.
+**The printed bound is weak.** It is the root colouring bound, summed over components where there are several, with proven components counted exactly. Within one component it does not improve with time: at 500 vertices and 90% density the prototype's best was 47 against a bound of 174. The README says so.
+
+**Time limit.** Default 60 seconds, 0 for none, measured from the start of the first component's search. The first act of every node and every parallel task is to test a shared stop flag and then the clock, so the overrun is one node per thread. Each improvement prints to stderr, so a Ctrl-C under `--time-limit 0` still leaves the best size on the terminal, though not the set.
+
+**Ties.** With more than one thread, the size of a proven answer is the same on every run, but which optimal set is printed may differ. `--threads 1` gives a repeatable set when the search finishes inside the limit. Stdout carries nothing that depends on time or thread count except the set itself, so a finished `--threads 1` run is byte-identical.
+
+**Input.** The official DIMACS files are binary, so both forms are read. Binary is recognised by a first line that is only digits, which no text file's first line can be.
 
 **SVG.** Vertices sit on one circle, with solution vertices on a contiguous arc. A clique of 400 vertices has 79,800 internal edges, so both the highlighted and the faint edges are limited to 2,000 each. Above the limit an evenly spaced sample is drawn, rather than the first 2,000, which would show only low-numbered vertices. The result is printed before the file is written, so a failed write never loses the answer.
 
-**Mutation gate.** Breaking a pruning rule often gives the right answer more slowly, so an answer-only test cannot kill that mutant. Tests pin exact node counts from single-threaded runs. Node counts from multi-threaded runs are never asserted.
-
-**Delivery.** PR1: engine, CLI, registration, ADR. PR2: SVG.
+**Delivery.** PR1: clique engine, input, CLI, registration, ADR. PR2: independent set and vertex cover. PR3: SVG.
 
 ## Rejected alternatives
 
 - **External SAT or ILP solver:** a large dependency, and usually weaker than a dedicated clique search on dense random graphs.
-- **MaxSAT-style bounds now:** much more code to get right before any measurement shows the bound is the limit.
+- **MaxSAT-style bounds now:** the six benchmark graphs do not need them. Independent set on sparse cores shows the bound is the limit there; a dedicated engine would be the better answer, and is a later spec.
+- **A dedicated independent-set engine now, or clique only:** offered to the operator, who chose the reductions.
 - **A canonical optimal set on every run:** needs extra search to settle ties.
 - **Force-directed SVG layout:** iterative floating-point work for a result that only looks better on sparse graphs.
-
-## Verification
-
-Figures below that name a time are predictions, not measurements. No prototype was built.
 
 ## Requirements
 
 - **R1.** `[PR1]` `clique/clique-rs` builds a binary `clique` whose only runtime dependencies are `clap` and `rayon`.
-- **R2.** `[PR1]` `clique FILE` reads DIMACS text: `c` lines and blank lines are ignored, one `p edge N M` or `p col N M` line precedes every `e U V` line, vertices are numbered from 1, and duplicate or reversed edges are merged.
-- **R3.** `[PR1]` A missing or second `p` line, a malformed line, an unknown line type, a self-loop, a vertex outside 1..N, or N above 4096 exits 1 with a message on stderr that starts `Error: ` and, for a line fault, names the 1-based line number; M different from the number of distinct edges is accepted without a message.
-- **R4.** `[PR1]` `--random N` (1 to 4096) with `--density P` (0 to 100, whole percent, default 50) and `--seed S` (u64, default 1) builds a graph by visiting pairs u < v in ascending order and adding the edge when the next SplitMix64 output modulo 100 is below P.
-- **R5.** `[PR1]` Exactly one of `FILE` and `--random` is required, and `--density` or `--seed` without `--random` is refused; each violation exits 2.
-- **R6.** `[PR1]` `--problem` accepts `clique` (default), `independent-set` and `vertex-cover`.
-- **R7.** `[PR1]` `--threads T` is 1 to 1024 and defaults to `std::thread::available_parallelism()`; `--threads 1` runs without building a rayon pool.
-- **R8.** `[PR1]` With more than one thread, the search runs inside a pool built by `rayon::ThreadPoolBuilder` with the requested thread count and a 64 MiB stack, and the first two tree levels are parallel iterations.
-- **R9.** `[PR1]` When the pool cannot be built, stderr gets `Parallel mode unavailable (<error>); falling back to serial.`, the search runs serially, and the exit code is what the serial result gives.
-- **R10.** `[PR1]` `--time-limit SECONDS` is a whole number from 0 to 1000000 and defaults to 60; 0 means no limit; the limit counts from the start of the search and is tested at every search node.
-- **R11.** `[PR1]` Stdout is, in order: `Graph: <n> vertices, <m> edges`; `Problem: maximum clique`, `Problem: maximum independent set` or `Problem: minimum vertex cover`; the size line; `Vertices: ` and the 1-based vertices ascending, separated by single spaces (`Vertices: none` when empty); `Search nodes: <count>`; `Elapsed: <seconds with two decimals>s`.
-- **R12.** `[PR1]` The size line is `Size: <k> (proven optimal)` when the search finished or the best size reached the root colouring bound; otherwise it is `Size: <k> (best found, at most <b>)` for clique and independent set, where b is the root colouring bound, and `Size: <k> (best found, at least <b>)` for vertex cover, where b is n minus that bound.
-- **R13.** `[PR1]` Exit codes are 0 for proven, 1 for an input, output or failed-check error, 2 for usage, and 3 for best found.
-- **R14.** `[PR1]` Before anything is printed, `check` tests the set against the original graph's edges; a failure prints `Error: internal check failed: result is not a valid <problem>` on stderr and exits 1, printing no size line.
-- **R15.** `[PR1]` A graph with 0 vertices gives size 0, `Vertices: none`, proven optimal, for all three problems.
-- **R16.** `[PR1]` Property tests compare all three problems with brute force on random graphs of at most 14 vertices, for 1 thread and for 4 threads.
-- **R17.** `[PR1]` Tests prove the clique numbers of generated families: `johnson8-2-4` is 4, `hamming6-2` is 32 and `hamming6-4` is 4.
-- **R18.** `[PR1]` At least three tests on fixed graphs assert the exact single-thread search-node count, and no test asserts a multi-thread node count.
-- **R19.** `[PR1]` Tests cover a refused thread pool through an injected builder, an expired time limit through an injected deadline (exit 3, and a set that passes `check`), and every error in R3.
-- **R20.** `[PR1]` The crate is in the `CRATES` list of `scripts/render_crate_files.py` and its rendered files exist, it is named in `scripts/pre-commit`, `scripts/pre-push`, `tests/scripts/crate_build_target.bats`, `tests/test_mutants_exclusions.py`, `.github/workflows/benchmarks.yml` and `.github/workflows/release-sbom-monitor-schedule.yml`, every exact crate count in `scripts/cargo-deny-all.sh` and `tests/` includes it, root `README.md`, `AGENTS.md` and `CLAUDE.md` name it, and `CLAUDE.md` is at most 30000 bytes.
-- **R21.** `[PR1]` `tests/scripts/clique.bats` covers no argument, a missing file, a malformed file and an out-of-range `--random`, and skips when the binary is absent.
-- **R22.** `[PR1]` ADR-0050 records the bitset branch and bound with a colouring bound, the proof-status meaning and the tie behaviour.
-- **R23.** `[PR1]` A Criterion benchmark measures a proven single-thread solve of one fixed random graph.
-- **R24.** `[PR2]` `--svg PATH` is checked before the search: a missing parent directory exits 1 with `Error: cannot write SVG '<path>': directory '<dir>' does not exist`, and an existing directory exits 1 with `Error: cannot write SVG '<path>': it is a directory`; no file is created or truncated by the check.
-- **R25.** `[PR2]` The SVG is written after the R11 lines are printed; success prints `Saved SVG to <path>`, and a failure prints `Error: cannot write SVG '<path>': <reason>` on stderr and exits 1.
-- **R26.** `[PR2]` The SVG is 1000 by 1000 with a white background; every vertex is a circle of equal radius on one ring, solution vertices first in ascending order and then the rest ascending, starting at the top and going clockwise; solution vertices are `#d62728`, other vertices `#7f7f7f`, and each has a `<title>` holding its 1-based number.
-- **R27.** `[PR2]` For a clique, edges inside the solution are drawn in `#d62728` and all other edges in `#cccccc`; for the other problems every edge is `#cccccc`; faint edges are drawn first, then solution edges, then vertices.
-- **R28.** `[PR2]` Each of the two edge groups draws at most 2000 edges; a group of m > 2000 edges in ascending (u, v) order draws the edges at indices floor(i*m/2000) for i from 0 to 1999.
-- **R29.** `[PR2]` Stdout after the `Saved SVG` line and a `<text>` element in the SVG both state `Edges drawn: <d> of <m>`, counting both groups.
-- **R30.** `[PR2]` The SVG text is a pure function of the graph, the problem and the vertex set, and two calls with the same inputs return identical bytes.
-- **V1.** On `claude` with no other suite running, download `brock200_4`, `p_hat300-3`, `keller4`, `C125.9`, `sanr200_0.9` and `MANN_a27`; each is proven within 60 s at 48 threads (predicted) with sizes 17, 36, 11, 34, 42 and 126; record 1-thread and 48-thread times and the speedup in the PR body.
-- **V2.** On those six graphs, 1 thread and 48 threads report the same size wherever both are proven.
-- **V3.** `clique --random 500 --density 90 --time-limit 5` exits 3 within 10 s of wall time (predicted) and prints a bound.
-- **V4.** `/usr/bin/time -v clique --random 4096 --density 99 --time-limit 20` does not crash, and its peak resident memory is below 8 GiB (predicted).
-- **V5.** Open one SVG of a clique, one of an independent set and one of a vertex cover from a graph with more than 2000 edges, and confirm the solution arc is visible and the omitted count matches stdout.
+- **R2.** `[PR1]` `clique FILE` reads text DIMACS: `c` lines and blank lines are ignored, one `p edge N M` or `p col N M` line precedes every `e U V` line, vertices are numbered from 1, and duplicate or reversed edges are merged.
+- **R3.** `[PR1]` A file whose first line is only ASCII digits is read as binary DIMACS: the number is the byte length of a text preamble that follows that line and holds the `p` line; then for each vertex i from 0 come floor((i+8)/8) bytes in which bit j, most significant first, is the edge (i, j) for j < i; a preamble over 1 MiB, missing or extra bytes, or a set diagonal bit is an error.
+- **R4.** `[PR1]` A missing or second `p` line, a malformed line, non-UTF-8 text, an unknown line type, a self-loop, a vertex outside 1..N, or N above 4096 exits 1 with a message on stderr that starts `Error: ` and, for a fault in a text line, names the 1-based line number.
+- **R5.** `[PR1]` When the header's M differs from the number of distinct edges, stderr gets `Warning: header says <M> edges, read <m>` and the run continues.
+- **R6.** `[PR1]` `--random N` (1 to 4096) with `--density P` (0 to 100, whole percent, default 50) and `--seed S` (u64, default 1) builds a graph by visiting pairs u < v in ascending order and adding the edge when the next SplitMix64 output modulo 100 is below P; tests pin the first three outputs for seed 1234567 as 6457827717110365317, 3203168211198807973 and 9817491932198370423, and the edge counts of (200, 90, 7) as 17933, (10, 50, 1) as 22 and (300, 2, 1) as 862.
+- **R7.** `[PR1]` Exactly one of `FILE` and `--random` is required, and `--density` or `--seed` without `--random` is refused; each violation exits 2.
+- **R8.** `[PR1]` `--threads T` is 1 to 1024 and defaults to `std::thread::available_parallelism()`; `--threads 1` runs without building a rayon pool; no test starts a search with more than 4 threads.
+- **R9.** `[PR1]` With more than one thread, the search runs inside a pool built by `rayon::ThreadPoolBuilder` with the requested thread count, and the first two tree levels are parallel iterations.
+- **R10.** `[PR1]` When the pool cannot be built, stderr gets `Parallel mode unavailable (<error>); falling back to serial.` and `Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.`, the search runs serially, and the exit code is what the serial result gives.
+- **R11.** `[PR1]` One node-step function makes every pruning comparison and branch choice, and both the serial driver and the parallel levels call it.
+- **R12.** `[PR1]` Below the parallel levels the search keeps its frames on the heap; a test runs it without a seed to depth at least 1000 on a thread with a 256 KiB stack.
+- **R13.** `[PR1]` The best size and set are updated under one lock, with the size compared again inside it.
+- **R14.** `[PR1]` The greedy seed and the root colouring always complete before the time limit is first tested; after that, testing the stop flag and the clock is the first act of every node and every parallel task.
+- **R15.** `[PR1]` `--time-limit SECONDS` is a whole number from 0 to 1000000 and defaults to 60; 0 means no limit.
+- **R16.** `[PR1]` Stdout is, in order: `Graph: <n> vertices, <m> edges`; `Problem: maximum clique`; the size line; `Vertices: ` and the 1-based vertices ascending, separated by single spaces (`Vertices: none` when empty).
+- **R17.** `[PR1]` The size line is `Size: <k> (proven optimal)` when the search finished or the best size reached the root bound; otherwise it is `Size: <k> (best found, at most <b>)`, where b is the root colouring bound.
+- **R18.** `[PR1]` Stderr gets `Best so far: <k>` for the seed and for every improvement, in increasing order of k, then `Search nodes: <count>` and `Elapsed: <seconds with two decimals>s` after the search.
+- **R19.** `[PR1]` Exit codes are 0 for proven, 1 for an input, output or failed-check error, 2 for usage, and 3 for best found.
+- **R20.** `[PR1]` Before stdout gets a size line, `check` requires distinct in-range vertices, as many as the claimed size, that satisfy the problem on the original graph; a failure prints `Error: internal check failed: result is not a valid <problem>` on stderr and exits 1.
+- **R21.** `[PR1]` A graph with 0 vertices gives size 0, `Vertices: none`, proven optimal.
+- **R22.** `[PR1]` Property tests compare the clique size with brute force on random graphs of at most 14 vertices, for 1 thread and for 4 threads.
+- **R23.** `[PR1]` Tests prove the clique numbers of generated families: `johnson8-2-4` is 4, `hamming6-2` is 32, `hamming6-4` is 4 and the 64-vertex Keller graph of dimension 3 is 5; at least one test has a seed strictly smaller than the proven size.
+- **R24.** `[PR1]` At least three tests on fixed graphs assert the exact node count of the serial driver, and at least two assert the exact node count of the parallel driver inside a one-thread pool; no test asserts a node count from more than one thread.
+- **R25.** `[PR1]` Tests cover a refused thread pool through an injected builder; an already-expired deadline on the 5-cycle, which gives `Size: 2 (best found, at most 3)` and exit 3; and every error in R3 and R4.
+- **R26.** `[PR1]` The crate is in the `CRATES` list of `scripts/render_crate_files.py` and its rendered files exist, it is named in `scripts/pre-commit`, `scripts/pre-push`, `tests/scripts/crate_build_target.bats`, `tests/test_mutants_exclusions.py`, `.github/workflows/benchmarks.yml` and `.github/workflows/release-sbom-monitor-schedule.yml`, every exact crate count in `scripts/cargo-deny-all.sh`, `benchmarks.yml` (comments included) and `tests/` includes it, root `AGENTS.md` and `CLAUDE.md` name it, `CLAUDE.md` is at most 30000 bytes, and root `README.md` has its badge, CLI, CI and Coverage entries.
+- **R27.** `[PR1]` `clique/CLAUDE.md`, `clique/README.md`, `clique/clique-rs/CLAUDE.md` and `clique/clique-rs/tests/cli.rs` exist, and `clique/README.md` gives the two benchmark sources named in this spec and says the printed bound does not improve with time.
+- **R28.** `[PR1]` `tests/scripts/clique.bats` covers no argument, a missing file, a malformed file and an out-of-range `--random`, and skips when the binary is absent.
+- **R29.** `[PR1]` ADR-0050 records the bitset branch and bound with a colouring bound, the proof-status meaning and the tie behaviour, and `docs/adr/README.md` lists it.
+- **R30.** `[PR1]` A Criterion benchmark measures a proven single-thread solve of one fixed random graph.
+- **R31.** `[PR2]` `--problem` accepts `clique` (default), `independent-set` and `vertex-cover`; R16's second line becomes `Problem: maximum independent set` or `Problem: minimum vertex cover` for those two, and R14, R18, R20 and R21 hold for them.
+- **R32.** `[PR2]` For those two problems, degree-0 vertices are taken, and a degree-1 vertex is taken while its neighbour is removed, repeatedly until neither rule applies; the rest is split into connected components, each searched on its own complement, in ascending vertex count, after every component's seed and root bound are computed.
+- **R33.** `[PR2]` The bound b for an independent set is the vertices taken by reduction plus, per component, its size when proven and its root colouring bound otherwise; a vertex cover that is not proven prints `Size: <k> (best found, at least <b>)`, with b equal to n minus that bound, and its `Best so far` values decrease.
+- **R34.** `[PR2]` Property tests compare both problems with brute force on random graphs of at most 14 vertices at densities 10, 30 and 70, for 1 thread and for 4 threads.
+- **R35.** `[PR2]` Tests prove 60 disjoint 5-cycles have independence number 120 and cover number 180 in fewer than 1000 search nodes, and that a path of 300 vertices has independence number 150 in 0 search nodes.
+- **R36.** `[PR2]` With an already-expired deadline, the 5-cycle gives independent set `Size: 2 (best found, at most 3)` and vertex cover `Size: 3 (best found, at least 2)`, each exit 3.
+- **R37.** `[PR3]` `--svg PATH` is checked before the search: a missing parent directory exits 1 with `Error: cannot write SVG '<path>': directory '<dir>' does not exist`, and an existing directory exits 1 with `Error: cannot write SVG '<path>': it is a directory`; no file is created or truncated by the check.
+- **R38.** `[PR3]` The SVG is written after the R16 lines are printed; success prints `Saved SVG to <path>`, and a failure prints `Error: cannot write SVG '<path>': <reason>` on stderr and exits 1.
+- **R39.** `[PR3]` The SVG is 1000 by 1000 with a white background; every vertex is a circle of equal radius on one ring, solution vertices first in ascending order and then the rest ascending, starting at the top and going clockwise; solution vertices are `#d62728`, other vertices `#7f7f7f`, and each has a `<title>` holding its 1-based number.
+- **R40.** `[PR3]` For a clique, edges inside the solution are drawn in `#d62728` and all other edges in `#cccccc`; for the other problems every edge is `#cccccc`; faint edges are drawn first, then solution edges, then vertices.
+- **R41.** `[PR3]` Each of the two edge groups draws at most 2000 edges; a group of m > 2000 edges in ascending (u, v) order draws the edges at indices floor(i*m/2000) for i from 0 to 1999.
+- **R42.** `[PR3]` Stdout after the `Saved SVG` line and a `<text>` element in the SVG both state `Edges drawn: <d> of <m>`, counting both groups.
+- **R43.** `[PR3]` The SVG text is a pure function of the graph, the problem and the vertex set, and two calls with the same inputs return identical bytes.
+- **V1.** `[PR1]` On `claude`, with the load average recorded, download the five binary files from `https://archive.dimacs.rutgers.edu/pub/challenge/graph/benchmarks/clique/` and `C125.9.clq` from the npbench URL; each graph is proven at 48 threads within 60 s with sizes 17, 36, 11, 34, 42 and 126 (predicted from prototypes); any graph not proven adds a bound row to the Backlog.
+- **V2.** `[PR1]` On `sanr200_0.9`, 48 threads are at least 10 times as fast as 1 thread (predicted; the prototype's ratio was 29).
+- **V3.** `[PR1]` `clique --random 500 --density 90 --time-limit 5` exits 3 within 10 s of wall time with a size of at least 35 (predicted).
+- **V4.** `[PR1]` `/usr/bin/time -v clique --random 4096 --density 99 --time-limit 20`, and the same on a file holding the complement of one 5-cycle plus 4091 isolated vertices, both end without a crash and with peak resident memory below 4 GiB; the second prints a proven size of 4093 (predicted).
+- **V5.** `[PR2]` Time `--random 300 --density 2` (862 edges) with `--problem independent-set` at 48 threads, and record the outcome; either exit code is acceptable.
+- **V6.** `[PR3]` Open one SVG of each problem, at least one with more than 2000 edges, and confirm the solution arc is visible and the drawn count matches stdout.
 - **N1.** No graph colouring, Hamiltonian cycle or travelling salesman solver.
-- **N2.** No MaxSAT-style bound and no local search.
-- **N3.** No graphs above 4096 vertices, and no binary DIMACS input.
+- **N2.** No MaxSAT-style bound, no local search, and no reduction rule applied inside the search tree.
+- **N3.** No graphs above 4096 vertices, and no input format other than text and binary DIMACS.
 - **N4.** No downloaded benchmark graph is committed to the repo.
 - **N5.** No Python implementation.
 - **N6.** No claim that a printed set is optimal unless the search finished or met the root bound.
+- **N7.** No export of a generated graph.
+
+## Multi-Lens Review
+
+### Round 1
+
+Reviewed at commit: `c69f00fe4131d651f16823e108836e8198ea5f2d` (Step 7 self-review commit, before Step 8 dispatch). Requirement numbers below are that commit's.
+
+### Goal-Fit
+
+Finding: F1 (HIGH) independent set and vertex cover fail on natural sparse graphs inside the target size, measured. F2 (MEDIUM) no scale case for those two problems. F3 (MEDIUM) V1 names no source; the official files are binary. F4 (MEDIUM) the parallel levels are uncovered by node-count tests.
+Assumption: the operator's independent-set and cover inputs are dense enough, or structured enough, for a colouring bound on the complement to finish in 60 s. Refuted if `--problem independent-set` on a 300-vertex graph of average degree 6 exits 3; the prototype timed out on one.
+Disposition:
+
+### Ergonomics
+
+Finding: F1 (HIGH) the official files are binary and rejected. F2 (HIGH) an empty best-found result passes every listed case. F3 (MEDIUM) the printed bound is weak and never improves. F4 (MEDIUM) no progress output; Ctrl-C loses everything. F5 (LOW-MEDIUM) stdout is not reproducible; the fallback remedy line is missing. F6 (LOW) registration list incomplete. F7 (LOW) V5 contradicts R29. F8 (LOW) generated graphs cannot be exported and the generator is not pinned.
+Assumption: the operator's graphs arrive as plain-text DIMACS with only c, p, e and blank lines. Settled by naming the source of the first real graph.
+Disposition:
+
+### Risk
+
+Finding: F1 (HIGH) separately written parallel pruning cannot be killed by the permitted tests. F2 (MEDIUM-HIGH) the best-set handoff is unspecified and the check cannot see it fail. F3 (MEDIUM) stack and memory reasoning covers the wrong threads, and V4 the wrong graph. F4 (MEDIUM) V1 and V2 do not measure that parallelism helps. F5 (LOW-MEDIUM) expired-deadline order is unstated. F6 (LOW) 1024 stacks of 64 MiB exceed the mutation memory cap. F7 (LOW) weak family and generator cases. F8 (LOW) a wrong M is accepted silently.
+Assumption: exact node counts from single-threaded runs can kill every mutant in `search`. Settled by whether the serial and pool paths share one node-step function.
+Disposition:
+
+### Adversarial Spec Review (comparison/judge designs only)
+
+N/A: the spec has no comparison, evaluator or ambiguous-criteria trigger.
