@@ -197,19 +197,19 @@ Reviewed at commit: `c69f00fe4131d651f16823e108836e8198ea5f2d` (Step 7 self-revi
 
 Finding: F1 (HIGH) independent set and vertex cover fail on natural sparse graphs inside the target size, measured. F2 (MEDIUM) no scale case for those two problems. F3 (MEDIUM) V1 names no source; the official files are binary. F4 (MEDIUM) the parallel levels are uncovered by node-count tests.
 Assumption: the operator's independent-set and cover inputs are dense enough, or structured enough, for a colouring bound on the complement to finish in 60 s. Refuted if `--problem independent-set` on a 300-vertex graph of average degree 6 exits 3; the prototype timed out on one.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30).
 
 ### Ergonomics
 
 Finding: F1 (HIGH) the official files are binary and rejected. F2 (HIGH) an empty best-found result passes every listed case. F3 (MEDIUM) the printed bound is weak and never improves. F4 (MEDIUM) no progress output; Ctrl-C loses everything. F5 (LOW-MEDIUM) stdout is not reproducible; the fallback remedy line is missing. F6 (LOW) registration list incomplete. F7 (LOW) V5 contradicts R29. F8 (LOW) generated graphs cannot be exported and the generator is not pinned.
 Assumption: the operator's graphs arrive as plain-text DIMACS with only c, p, e and blank lines. Settled by naming the source of the first real graph.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30); F3 (weak bound), the Ctrl-C half of F4 and the export half of F8: Accepted, reason: outside the first version and disclosed.
 
 ### Risk
 
 Finding: F1 (HIGH) separately written parallel pruning cannot be killed by the permitted tests. F2 (MEDIUM-HIGH) the best-set handoff is unspecified and the check cannot see it fail. F3 (MEDIUM) stack and memory reasoning covers the wrong threads, and V4 the wrong graph. F4 (MEDIUM) V1 and V2 do not measure that parallelism helps. F5 (LOW-MEDIUM) expired-deadline order is unstated. F6 (LOW) 1024 stacks of 64 MiB exceed the mutation memory cap. F7 (LOW) weak family and generator cases. F8 (LOW) a wrong M is accepted silently.
 Assumption: exact node counts from single-threaded runs can kill every mutant in `search`. Settled by whether the serial and pool paths share one node-step function.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30).
 
 ### Round 2
 
@@ -219,19 +219,19 @@ Reviewed at commit: `4e7ba334139b70542843944cf4f091eac02770b9`. Requirement numb
 
 Finding: F1 (MEDIUM) the spec misdescribes where the reductions help: connected cubic graphs and tori fail, and the degree-6 expectation was too pessimistic. F2 (MEDIUM) no independent-set case at scale can fail. F3 (LOW) V2 has no consequence. F4 (LOW) `Best so far` leaves no set.
 Assumption: the operator's independent-set and cover inputs are disconnected or tree-like enough for the root rules to matter, or easy enough for the plain bound in 60 s. Settled by naming the first real graph and checking its minimum degree and component count after degree-0 and degree-1 removal.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30); F4 (Ctrl-C loses the set): Accepted, reason: outside the first version and disclosed.
 
 #### Ergonomics (round 2)
 
 Finding: F1 (MEDIUM) the edge-count warning fires on correct files (6 of 9 fetched `.col` files). F2 (MEDIUM) `Best so far` is undefined across components. F3 (MEDIUM) the registration list is wrong for `tests/test_mutants_exclusions.py` and misses README and template sites. F4 (LOW-MEDIUM) `tests/cli.rs` could be empty and the bats file always skips in CI. F5 (LOW) exit codes, read errors, thread count and the random recipe are unstated.
 Assumption: the operator's sparse inputs finish in 60 s after one pass of reductions. Settled by `--random 300 --density 2` over ten seeds and the first real sparse graph.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30).
 
 #### Risk (round 2)
 
 Finding: F1 (HIGH) the node-step text allowed pruning at the wrong time, 92.5 s against 0.22 s. F2 (MEDIUM-HIGH) two masking comparisons in the incumbent update. F3 (MEDIUM-HIGH) no test stops a search midway, so a false `proven optimal` could ship. F4 (MEDIUM) the two parallel levels are untestable as a depth comparison. F5 (LOW-MEDIUM) node counting is undefined. F6 (LOW-MEDIUM) V4's second graph is shallow. F7 (LOW) binary edge cases.
 Assumption: exactly one comparison decides each prune and runs when the branch is taken. Settled by the 1,000-vertex complete graph (about 1,001 nodes) and cargo-mutants on `search`.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30).
 
 ### Round 3 (risk lens only, scoped to the text revision 3 rewrote)
 
@@ -239,7 +239,7 @@ Reviewed at commit: `ac1d38b771b0ec147045e50d677d6d2d06cbc9d3`. Requirement numb
 
 Finding: no exactness defect and no path to a false `proven optimal`. F1 (MEDIUM) the call site of `offer` is unstated, and calling it per node halves the speedup. F2 (MEDIUM) testing expiry before `admits` can print `best found` for a finished search. F3 (LOW-MEDIUM) R11 read literally forbids the root comparisons. F4 (LOW-MEDIUM) the progress line must be printed inside the lock to stay ordered. F5 (LOW) R31 does not say which PR1 items it inherits.
 Assumption: one mutex-guarded `offer` with no comparison before the lock does not limit 48-thread scaling. Confirmed by V2 with a count of `offer` calls in the tens.
-Disposition:
+Disposition: Addressed (operator, 2026-11-30).
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -271,13 +271,13 @@ Report: [round2.md](2026-11-30-clique-design.external-review/round2.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | --- | --- | --- | --- | --- |
-| F2.1 | Fixed | R44: no budget at average degree at most 4, 16000000 nodes above it; V5 gains a 350-vertex cubic graph. | unjudged | |
-| F2.2 | Fixed | R36 stops `fold` midway at 1 and 4 threads; R45 makes a stopped run return no result; R46 bounds the injected budget. | unjudged | |
-| F2.3 | Fixed | R45 defines a `fold` node as the reviewer proposed. | unjudged | |
-| F2.4 | Fixed | R46 says inside the R9 pool only; R31 names R8 to R10. | unjudged | |
-| F2.5 | Fixed | R31 limits R14 to the colouring search; the Design sentence is limited the same way. | unjudged | |
-| F2.6 | Fixed | R44 puts the start-meets-bound test first. | unjudged | |
-| F2.7 | Fixed | R35 pins the torus by its known value 36 and checks `fold` against the colouring search on a 40-vertex cubic graph. | unjudged | |
-| F2.8 | Fixed | V5 gives the cubic construction and seed; V7 uses it. | unjudged | |
+| F2.1 | Fixed | R44: no budget at average degree at most 4, 16000000 nodes above it; V5 gains a 350-vertex cubic graph. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.2 | Fixed | R36 stops `fold` midway at 1 and 4 threads; R45 makes a stopped run return no result; R46 bounds the injected budget. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.3 | Fixed | R45 defines a `fold` node as the reviewer proposed. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.4 | Fixed | R46 says inside the R9 pool only; R31 names R8 to R10. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.5 | Fixed | R31 limits R14 to the colouring search; the Design sentence is limited the same way. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.6 | Fixed | R44 puts the start-meets-bound test first. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.7 | Fixed | R35 pins the torus by its known value 36 and checks `fold` against the colouring search on a 40-vertex cubic graph. | unjudged  | accepted as Fixed (2026-11-30) |
+| F2.8 | Fixed | V5 gives the cubic construction and seed; V7 uses it. | unjudged  | accepted as Fixed (2026-11-30) |
 
 Stopped: reviewer recommended stopping in round 2
