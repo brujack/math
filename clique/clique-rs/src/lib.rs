@@ -1,4 +1,7 @@
-//! Placeholder replaced by the graph, search and check modules in later tasks.
+//! Placeholder replaced by the search and check modules in later tasks.
+
+pub mod graph;
+pub mod random;
 
 use rayon::prelude::*;
 
