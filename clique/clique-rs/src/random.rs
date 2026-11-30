@@ -22,8 +22,8 @@ impl SplitMix64 {
     }
 }
 
-/// `density` is a percentage in 0..=100 (values above 100 behave as 100).
 /// Graph where each pair `u < v` (visited ascending) is an edge when a draw modulo 100 is below `density`.
+/// `density` is a percentage in 0..=100 (values above 100 behave as 100).
 pub fn random_graph(n: usize, density: u64, seed: u64) -> Graph {
     let mut rng = SplitMix64::new(seed);
     let mut g = Graph::new(n);
