@@ -4,6 +4,8 @@ spec: docs/superpowers/specs/2026-11-29-local-tool-pins-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Status: DONE** (math#281)
+
 **Goal:** `make install-deps` installs ruff and refuses an interpreter outside the checkout, and the pyright mismatch message names the right remedy.
 
 **Architecture:** One pin line with an agreement test, one fixed message in an existing test module, one guard in the root Makefile that replaces the PEP 668 probe, and the docs.
