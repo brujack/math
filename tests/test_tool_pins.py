@@ -105,6 +105,38 @@ def pyright_installs():
             yield requirements.relative_to(REPO_ROOT).as_posix(), token
 
 
+_DEV_RUFF_LINE = re.compile(r"^ruff(?![\w.-])", re.IGNORECASE)
+_DEV_RUFF_PIN = re.compile(r"^ruff==(\d+\.\d+\.\d+)$")
+_WORKFLOW_RUFF_PIN = re.compile(r"\bruff==(\d+\.\d+\.\d+)")
+
+
+def dev_ruff_problem(requirements_text: str, workflow_text: str) -> str | None:
+    """Return why requirements-dev.txt and the workflow disagree on ruff, or None.
+
+    requirements-dev.txt must carry exactly one ruff line, pinned, and its version
+    must equal every ruff pin on the workflow's `pip install` lines.
+    """
+    lines = [raw.split("#")[0].strip() for raw in requirements_text.splitlines()]
+    ruff_lines = [line for line in lines if _DEV_RUFF_LINE.match(line)]
+    if len(ruff_lines) != 1:
+        return (
+            f"requirements-dev.txt needs exactly one ruff line, found {len(ruff_lines)}"
+        )
+    pinned = _DEV_RUFF_PIN.match(ruff_lines[0])
+    if pinned is None:
+        return f"requirements-dev.txt ruff line is not pinned ruff==X.Y.Z: {ruff_lines[0]!r}"
+    workflow_pins = {
+        m[1]
+        for install in _PIP_INSTALL.finditer(workflow_text)
+        for m in _WORKFLOW_RUFF_PIN.finditer(install.group("rest"))
+    }
+    if not workflow_pins:
+        return "the workflow has no ruff pin on a pip install line"
+    if workflow_pins != {pinned[1]}:
+        return f"ruff pins differ: requirements-dev.txt {pinned[1]}, workflow {sorted(workflow_pins)}"
+    return None
+
+
 PYTHON_INSTALLERS = sorted(REPO_ROOT.glob("*/install_deps.sh"))
 PYTHON_WORKFLOWS = sorted((REPO_ROOT / ".github" / "workflows").glob("*-py.yml"))
 _REQUIREMENT = re.compile(r"^(?P<name>[A-Za-z0-9_.-]+)==(?P<version>\d+\.\d+\.\d+)$")
@@ -316,6 +348,63 @@ class TestPyrightPins(unittest.TestCase):
         self.assertEqual(len(pins), 1, f"pyright pinned inconsistently: {sorted(pins)}")
         (pin,) = pins
         self.assertRegex(pin, r"^pyright==\d+\.\d+\.\d+$")
+
+
+class TestDevRuffPin(unittest.TestCase):
+    WORKFLOW = "      run: pip install -r requirements-dev.txt ruff==0.17.4 pip-audit==2.10.1\n"
+
+    def test_real_files_agree(self):
+        requirements = (REPO_ROOT / "requirements-dev.txt").read_text()
+        workflow = (REPO_ROOT / ".github" / "workflows" / "scripts.yml").read_text()
+        self.assertIsNone(dev_ruff_problem(requirements, workflow))
+
+    def test_matching_pin_is_clean_with_comment_and_trailing_space(self):
+        self.assertIsNone(
+            dev_ruff_problem("a==1.0.0\nruff==0.17.4  # why\n", self.WORKFLOW)
+        )
+
+    def test_no_ruff_line(self):
+        self.assertIn(
+            "exactly one", dev_ruff_problem("a==1.0.0\n", self.WORKFLOW) or ""
+        )
+
+    def test_two_ruff_lines(self):
+        text = "ruff==0.17.4\nruff==0.17.4\n"
+        self.assertIn("exactly one", dev_ruff_problem(text, self.WORKFLOW) or "")
+
+    def test_unpinned_ruff_line(self):
+        self.assertIn("not pinned", dev_ruff_problem("ruff\n", self.WORKFLOW) or "")
+        for line in ("ruff>=0.17.4", "ruff==0.17.4rc1", "ruff==0.17.4.1"):
+            with self.subTest(line=line):
+                problem = dev_ruff_problem(line + "\n", self.WORKFLOW)
+                self.assertIn("not pinned", problem or "")
+
+    def test_differing_version(self):
+        problem = dev_ruff_problem("ruff==0.16.0\n", self.WORKFLOW)
+        self.assertIn("differ", problem or "")
+
+    def test_every_workflow_pin_must_agree(self):
+        workflow = self.WORKFLOW + "run: pip install ruff==0.16.0\n"
+        problem = dev_ruff_problem("ruff==0.17.4\n", workflow)
+        self.assertIn("differ", problem or "")
+
+    def test_pin_outside_a_pip_install_line_does_not_count(self):
+        workflow = self.WORKFLOW + "# was ruff==0.16.0 once\n"
+        self.assertIsNone(dev_ruff_problem("ruff==0.17.4\n", workflow))
+
+    def test_ruff_name_is_case_insensitive(self):
+        text = "ruff==0.17.4\nRuff==0.16.0\n"
+        self.assertIn("exactly one", dev_ruff_problem(text, self.WORKFLOW) or "")
+
+    def test_workflow_without_ruff_pin(self):
+        problem = dev_ruff_problem(
+            "ruff==0.17.4\n", "run: pip install pyright==1.1.411\n"
+        )
+        self.assertIn("no ruff pin", problem or "")
+
+    def test_ruff_lsp_is_not_ruff(self):
+        problem = dev_ruff_problem("ruff-lsp==0.17.4\n", self.WORKFLOW)
+        self.assertIn("exactly one", problem or "")
 
 
 class TestPythonInstallerPins(unittest.TestCase):
