@@ -120,8 +120,8 @@ class TestMutantsCleanupTraps(unittest.TestCase):
             with self.subTest(makefile=str(path.relative_to(REPO_ROOT))):
                 self.assertEqual(trap_problems(path.read_text(), RUST_RECIPES), [])
             checked += len(RUST_RECIPES)
-        # A literal floor (13 crates x 2 recipes), so an emptied crate list cannot pass.
-        self.assertGreaterEqual(checked, 26)
+        # A literal floor (14 crates x 2 recipes), so an emptied crate list cannot pass.
+        self.assertGreaterEqual(checked, 28)
 
     def test_python_makefiles_pin_signal_traps(self):
         files = _python_makefiles()

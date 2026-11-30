@@ -1,0 +1,110 @@
+name: release-clique-rs
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number without the v prefix (e.g. 1.2.0)"
+        required: true
+        type: string
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release clique-rs
+    # Sign and publish only from master (audit 2026-11-16 F6).
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          checked=$(scripts/check-release-version.sh clique/clique-rs "${VERSION}")
+          echo "version=${checked}" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
+
+      # No rust-cache here: a cache restored in a job holding contents: write and
+      # id-token: write can be poisoned by an earlier run (zizmor cache-poisoning).
+      # A release is rare, so a cold build costs minutes, not correctness.
+      # Prebuilt, checksum-verified binaries; fallback: none makes an unknown tool
+      # fail instead of downloading unverified.
+      - name: Install cargo-nextest and cargo-machete
+        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-nextest@0.9.148,cargo-machete@0.9.2
+          fallback: none
+
+      - name: Run tests
+        run: make test
+        working-directory: clique/clique-rs
+
+      - name: Install cargo-auditable
+        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        with:
+          tool: cargo-auditable@0.7.5
+          fallback: none
+
+      - name: Build release binary
+        run: cargo auditable build --release
+        working-directory: clique/clique-rs
+
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff  # v4
+        with:
+          config: cliff.toml
+          args: --unreleased --tag "clique-v${{ steps.version.outputs.version }}" --strip all --include-path "clique/**" --tag-pattern "^clique-v.*"
+        env:
+          OUTPUT: /tmp/release-notes.md
+          GITHUB_REPO: ${{ github.repository }}
+
+      - name: Generate SHA256 checksum
+        run: |
+          (cd clique/clique-rs/target/release && sha256sum clique) > clique/clique-rs/target/release/clique.sha256
+          cat clique/clique-rs/target/release/clique.sha256
+
+      - name: Write third-party notices
+        run: |
+          mkdir -p "${RUNNER_TEMP}/notices"
+          scripts/third-party-notices.sh clique/clique-rs "${RUNNER_TEMP}/notices"
+
+      - uses: ./.github/actions/sbom-sign
+        with:
+          binary_path: clique/clique-rs/target/release
+          binary_name: clique
+
+      - name: Create and push tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "clique-v${VERSION}"
+          git push origin "clique-v${VERSION}"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        with:
+          tag_name: "clique-v${{ steps.version.outputs.version }}"
+          name: "clique v${{ steps.version.outputs.version }}"
+          body_path: /tmp/release-notes.md
+          files: |
+            clique/clique-rs/target/release/clique
+            clique/clique-rs/target/release/clique.sha256
+            clique/clique-rs/target/release/clique.sbom.spdx.json
+            clique/clique-rs/target/release/clique.bundle
+            ${{ runner.temp }}/notices/THIRD-PARTY-NOTICES.txt
+          fail_on_unmatched_files: true

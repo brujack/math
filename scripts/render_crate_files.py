@@ -22,6 +22,7 @@ import sys
 
 CRATES = [
     "amicable",
+    "clique",
     "collatz",
     "descartes",
     "e",
