@@ -132,3 +132,27 @@ Report: [round1.md](2026-11-29-local-tool-pins-design.external-review/round1.md)
 | F1.5 | Fixed | R9 covers the CLAUDE.md description of `requirements-dev.txt`. | unjudged | Accepted as Fixed ("All good", 2026-11-29) |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-11-30)
+
+- spec: docs/superpowers/specs/2026-11-29-local-tool-pins-design.md
+- anchor: 9b9ba0dc211aeaedd547840c7a5f3e0e1699136c
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: disposable clone at 429ffcd, fresh 3.15 venv with only install-deps run, PATH=/usr/bin:/bin plus that venv: lint-python ran ruff check and format, All checks passed, no skip line
+- V2: worktree of the clone, ansible env first on PATH: 21 tests, 1 failure with the R3 message; main venv active in a separate command: OK; stale active venv (pyright 1.1.414): 1 failure, then make install-deps rc 0, then OK
+- V3: ansible env and PATH=/usr/bin:/bin both refused with the R5 message; ansible pip list sha256 unchanged
+- V4: dangling venv refused, --clear then install rc 0; healthy inactive venv reached pip (45 requirements already satisfied); missing venv created and installed
+- V5: make test at 429ffcd: 1168 bats ok, 1545 Python OK (2 skipped), rc 0
