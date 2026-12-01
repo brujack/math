@@ -737,6 +737,11 @@ mod tests {
         let comps = w.components();
         assert_eq!(comps.len(), 1);
         assert_eq!(comps[0].map.len(), 4096);
+        assert_eq!(comps[0].graph.edge_count(), 4095);
+        // order[110] = 4070 and order[111] = 11 are joined and far apart in number and past 255 in position.
+        assert_eq!((order[110], order[111]), (4070, 11));
+        let pos = |v: usize| comps[0].map.binary_search(&v).unwrap();
+        assert!(comps[0].graph.has(pos(4070), pos(11)));
         w.reduce();
         assert_eq!(w.taken(), 2048);
         assert!(w.components().is_empty());
