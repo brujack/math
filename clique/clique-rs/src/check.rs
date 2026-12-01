@@ -20,7 +20,7 @@ fn members(g: &Graph, set: &[usize], size: usize) -> Option<Vec<bool>> {
     }
     let mut seen = vec![false; g.n()];
     for &v in set {
-        // Range before indexing: both `seen` and Graph::has would panic or alias on an index at or past n.
+        // Range before indexing: `seen` has length n, so an index at or past n would panic.
         if v >= g.n() || seen[v] {
             return None;
         }
@@ -183,7 +183,7 @@ mod tests {
         assert!(!is_independent_set(&Graph::new(0), &[0], 1));
         let mut big = Graph::new(100);
         big.add_edge(1, 2);
-        // Unchecked, (0, 130) would read vertex 1's row bit 2, which edge (1, 2) sets.
+        // Unchecked, 130 would index past the end of `seen` and panic.
         assert!(!is_independent_set(&big, &[0, 130], 2));
         assert!(!is_independent_set(&big, &[130, 0], 2));
         // The boundary: n - 1 is valid, n is not.
@@ -258,7 +258,7 @@ mod tests {
         assert!(!is_vertex_cover(&Graph::new(0), &[0], 1));
         let mut big = Graph::new(100);
         big.add_edge(1, 2);
-        // Unchecked, 130 would alias an in-range vertex.
+        // Unchecked, 130 would index past the end of `seen` and panic.
         assert!(!is_vertex_cover(&big, &[1, 130], 2));
         // The boundary: n - 1 is valid, n is not.
         assert!(is_vertex_cover(&big, &[1, 99], 2));
