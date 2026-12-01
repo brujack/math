@@ -16,6 +16,7 @@ Cursor agent instructions for this repo.
   - `perfect-numbers/CLAUDE.md`, `perfect-numbers/perfect-numbers-rs/CLAUDE.md`
   - `collatz/CLAUDE.md`, `collatz/collatz-rs/CLAUDE.md`
   - `goldbach/CLAUDE.md`, `goldbach/goldbach-rs/CLAUDE.md`
+  - `clique/CLAUDE.md`, `clique/clique-rs/CLAUDE.md`
   - `amicable/CLAUDE.md`, `amicable/amicable-rs/CLAUDE.md`
   - `triangle/CLAUDE.md`
   - `descartes/CLAUDE.md`, `descartes/descartes-rs/CLAUDE.md`
