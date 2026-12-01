@@ -882,4 +882,38 @@ mod tests {
         assert_eq!(both.nodes, solo[0].nodes + solo[1].nodes);
         assert_eq!(both.offers, solo[0].offers + solo[1].offers);
     }
+
+    fn refusal() -> rayon::ThreadPoolBuildError {
+        rayon::ThreadPoolBuilder::new()
+            .spawn_handler(|_| Err(std::io::Error::other("no threads here")))
+            .build()
+            .unwrap_err()
+    }
+
+    #[test]
+    fn two_threads_ask_for_two_and_report_the_pools_own_count() {
+        let asked = std::sync::Mutex::new(Vec::new());
+        let build = |n| {
+            asked.lock().unwrap().push(n);
+            build_pool(1)
+        };
+        let out = solve(&path(10), Problem::IndependentSet, 2, &Probe::default(), build, &quiet);
+        assert_eq!(*asked.lock().unwrap(), vec![2]);
+        assert_eq!((out.threads, out.fallback), (1, None));
+    }
+
+    #[test]
+    fn a_refusal_is_reported_in_its_display_form() {
+        let want = refusal().to_string();
+        assert_ne!(want, format!("{:?}", refusal()), "the test needs the two forms to differ");
+        let out = solve(
+            &path(10),
+            Problem::IndependentSet,
+            3,
+            &Probe::default(),
+            |_| Err(refusal()),
+            &quiet,
+        );
+        assert_eq!(out.fallback, Some(want));
+    }
 }
