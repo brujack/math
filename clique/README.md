@@ -106,7 +106,7 @@ Edges drawn: 5 of 5
 - **Colours:** for a clique, edges with both ends in the set are red and every other edge is light grey. For an independent set or a vertex cover the set marks vertices only and every edge is light grey.
 - **Limit:** each colour group draws at most 2000 edges. A larger group is drawn as an even sample of its edges, so `Edges drawn: 2435 of 4473` for `clique --random 100 --density 90 --threads 1 --svg big.svg` (2000 grey, the 435 edges of the 30-clique red). Below the limit the two numbers are equal.
 - **Order:** the result is printed first, then the file is written, then the two `Saved SVG` lines are printed, so they never describe a file that is not there.
-- **Replacing files:** an existing file at PATH is replaced without asking, the graph file itself included (`clique c5.clq --svg c5.clq` overwrites `c5.clq` with the drawing). The drawing is written straight to PATH with no temporary file, so a write that fails part way can leave a partial file. PATH is opened like any file, so `--svg /dev/stdout` with stdout redirected to a file replaces the result lines already in it with the drawing.
+- **Replacing files:** an existing file at PATH is replaced without asking, the graph file itself included (`clique c5.clq --svg c5.clq` overwrites `c5.clq` with the drawing). The drawing is written straight to PATH with no temporary file, so a write that fails part way can leave a partial file. PATH is opened like any file, so `--svg /dev/stdout` with stdout redirected to a file leaves neither intact: the drawing replaces the result lines and the `Saved SVG` lines are then written into it.
 - **Errors:** only two cases are refused before the search, with nothing read and nothing created, exit 1 and empty stdout. A directory:
 
   ```text
