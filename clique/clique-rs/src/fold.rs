@@ -393,4 +393,126 @@ pub(crate) mod tests {
             prop_assert_eq!(Some(set), run(&g, None).set);
         });
     }
+
+    /// Random cubic graph by V5's recipe: three stubs per vertex in vertex order, shuffled by Fisher-Yates
+    /// from the last index down with `j` the next SplitMix64 output modulo `i + 1`, paired in order, and
+    /// redrawn from the same stream (fresh stubs, same generator) on a loop or a repeated edge.
+    pub(crate) fn cubic(n: usize, seed: u64) -> Graph {
+        let mut rng = crate::random::SplitMix64::new(seed);
+        loop {
+            let mut stubs: Vec<usize> = (0..n).flat_map(|v| [v; 3]).collect();
+            for i in (1..stubs.len()).rev() {
+                let j = (rng.next_u64() % (i as u64 + 1)) as usize;
+                stubs.swap(i, j);
+            }
+            let mut g = Graph::new(n);
+            if stubs.chunks(2).all(|pair| pair[0] != pair[1] && g.add_edge(pair[0], pair[1])) {
+                return g;
+            }
+        }
+    }
+
+    /// Whether every vertex is reachable from vertex 0, by a plain search that shares nothing with `reduce`.
+    fn connected(g: &Graph) -> bool {
+        let mut seen = vec![false; g.n()];
+        let mut stack = vec![0];
+        seen[0] = true;
+        while let Some(u) = stack.pop() {
+            let fresh: Vec<usize> = (0..g.n()).filter(|&v| g.has(u, v) && !seen[v]).collect();
+            for v in fresh {
+                seen[v] = true;
+                stack.push(v);
+            }
+        }
+        seen.iter().all(|&s| s)
+    }
+
+    #[test]
+    fn the_helper_graphs_have_the_shapes_the_pins_assume() {
+        for (n, seed) in [(40, 1), (100, 1), (200, 1), (300, 1), (350, 1)] {
+            let g = cubic(n, seed);
+            assert!((0..n).all(|v| g.degree(v) == 3), "cubic({n}, {seed})");
+            assert_eq!(g.edge_count(), 3 * n / 2);
+            assert!(connected(&g), "cubic({n}, {seed})");
+        }
+        // The recipe itself: the same stream gives the same neighbours, so a changed shuffle shows here.
+        let g = cubic(40, 1);
+        assert_eq!((0..40).filter(|&v| g.has(0, v)).collect::<Vec<_>>(), vec![4, 5, 12]);
+        assert_eq!((0..40).filter(|&v| g.has(39, v)).collect::<Vec<_>>(), vec![9, 20, 21]);
+        let t = torus(9, 9);
+        assert!((0..81).all(|v| t.degree(v) == 4));
+        assert_eq!(t.edge_count(), 162);
+        assert!(connected(&t));
+        // Wrap-around in both directions, from the far corner.
+        assert!(t.has(80, 8) && t.has(80, 72) && t.has(80, 79) && t.has(80, 71));
+    }
+
+    /// Runs `g` at 1 thread (no pool) and in a 4-thread pool, and requires the same answer.
+    fn serial_and_pooled(g: &Graph, budget: Option<u64>) -> (Folded, Folded) {
+        let serial = run(g, budget);
+        let pooled = run_in(g, budget, &Probe::default(), &pool(4));
+        assert_eq!((&serial.set, serial.nodes), (&pooled.set, pooled.nodes));
+        (serial, pooled)
+    }
+
+    #[test]
+    fn the_9_by_9_torus_has_independence_number_36_in_pinned_nodes() {
+        let (serial, pooled) = serial_and_pooled(&torus(9, 9), None);
+        assert_eq!(serial.set.as_ref().map(Vec::len), Some(36));
+        assert_eq!((serial.nodes, serial.forks, pooled.forks), (129, 0, 43));
+    }
+
+    #[test]
+    fn a_connected_cubic_graph_of_100_vertices_has_pinned_nodes_and_forks() {
+        let (serial, pooled) = serial_and_pooled(&cubic(100, 1), None);
+        assert_eq!(serial.set.as_ref().map(Vec::len), Some(44));
+        assert_eq!((serial.nodes, serial.forks, pooled.forks), (195, 0, 48));
+    }
+
+    #[test]
+    fn a_budget_of_one_below_the_count_gives_nothing_and_the_count_or_more_gives_a_set() {
+        let g = cubic(100, 1);
+        for (budget, found) in [(194, false), (195, true), (196, true)] {
+            let (serial, pooled) = serial_and_pooled(&g, Some(budget));
+            assert_eq!(
+                (serial.set.is_some(), pooled.set.is_some()),
+                (found, found),
+                "budget {budget}"
+            );
+            // Over budget the report is clamped to the budget, the same at every thread count.
+            assert_eq!(serial.nodes, if found { 195 } else { budget });
+        }
+    }
+
+    #[test]
+    fn a_budget_between_1_and_the_count_stops_the_40_vertex_cubic_graph() {
+        let g = cubic(40, 1);
+        assert_eq!(run(&g, None).nodes, 13);
+        for budget in [2, 5, 12] {
+            let (serial, pooled) = serial_and_pooled(&g, Some(budget));
+            assert_eq!((serial.set, pooled.set, serial.nodes), (None, None, budget));
+        }
+    }
+
+    #[test]
+    fn fold_and_the_colouring_search_agree_on_a_connected_cubic_graph_of_40() {
+        let g = cubic(40, 1);
+        let by_colour = crate::search::solve_serial(&g.complement(), &Probe::default(), &|_| {});
+        assert!(by_colour.proven);
+        let (serial, _) = serial_and_pooled(&g, None);
+        assert_eq!(serial.set.as_ref().map(Vec::len), Some(by_colour.size));
+        assert_independent(&g, serial.set.as_ref().unwrap());
+    }
+
+    #[test]
+    fn a_graph_past_64_vertices_matches_the_colouring_search() {
+        let g = crate::random::random_graph(80, 6, 3);
+        let by_colour = crate::search::solve_serial(&g.complement(), &Probe::default(), &|_| {});
+        assert!(by_colour.proven);
+        let (serial, _) = serial_and_pooled(&g, None);
+        let set = serial.set.unwrap();
+        assert_independent(&g, &set);
+        assert_eq!(set.len(), by_colour.size);
+        assert!(set.iter().any(|&v| v >= 64));
+    }
 }
