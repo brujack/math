@@ -657,6 +657,18 @@ mod tests {
     }
 
     #[test]
+    fn components_of_equal_size_keep_their_order_of_lowest_vertex() {
+        // Both have 7 vertices. The 7-cycle's complement has alpha 2 and bound 3, the other alpha 3 and
+        // bound 3, so the answer shows which of them the clock left unproven.
+        let other = random_graph(7, 50, 114);
+        assert_eq!((alpha_by_colouring(&c7c()), alpha_by_colouring(&other)), (2, 3));
+        let first = assert_settled_first(&[c7c(), other.clone()], &c7c(), &other);
+        assert_eq!((first.size, first.bound), (4, 5));
+        let second = assert_settled_first(&[other.clone(), c7c()], &other, &c7c());
+        assert_eq!((second.size, second.bound), (5, 6));
+    }
+
+    #[test]
     fn a_stop_inside_fold_leaves_the_start_on_a_cubic_graph_of_100() {
         let g = cubic(100, 1);
         let start = peel(&g);
