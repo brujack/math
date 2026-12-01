@@ -9,6 +9,7 @@ pub mod dimacs;
 pub mod extend;
 pub mod fold;
 pub mod graph;
+pub mod interrupt;
 pub mod parallel;
 pub mod problem;
 pub mod random;
