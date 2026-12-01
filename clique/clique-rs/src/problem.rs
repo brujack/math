@@ -4,10 +4,11 @@
 use clap::ValueEnum;
 use rayon::{ThreadPool, ThreadPoolBuildError};
 
+use crate::fold::fold;
 use crate::graph::Graph;
 use crate::parallel;
 use crate::reduce::{Component, Work, peel};
-use crate::search::{Clock, Outcome, Prepared, all_vertices, prepare_seeded, skips_search};
+use crate::search::{Clock, Outcome, Prepared, Stop, all_vertices, prepare_seeded, skips_search};
 
 /// What to find. A vertex cover is every vertex outside a maximum independent set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
@@ -111,7 +112,16 @@ struct Done {
     offers: u64,
 }
 
-fn solve_component(part: &Part) -> Done {
+/// Settles one component. `others` is the whole-graph size without this component's share, so a report
+/// from here is `others` plus the component's own best.
+fn solve_component(
+    part: &Part,
+    router: &Router,
+    stop: &Stop,
+    pool: Option<&ThreadPool>,
+    others: usize,
+    improved: &(dyn Fn(usize) + Sync),
+) -> Done {
     let size = part.start.len();
     if part.proven_by_start() {
         return Done {
@@ -122,6 +132,24 @@ fn solve_component(part: &Part) -> Done {
             nodes: 0,
             offers: 0,
         };
+    }
+    let g = &part.comp.graph;
+    if let Route::Fold { budget } = router(g.n(), g.edge_count()) {
+        let run = fold(g, budget, stop, pool);
+        if let Some(set) = run.set {
+            // The start is a valid answer already; only a better set is news.
+            if set.len() > size {
+                improved(others + set.len());
+            }
+            return Done {
+                size: set.len(),
+                bound: set.len(),
+                set,
+                proven: true,
+                nodes: run.nodes,
+                offers: 0,
+            };
+        }
     }
     Done {
         set: part.start.clone(),
@@ -140,16 +168,32 @@ fn independent_set(
     clock: &dyn Clock,
     build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
     improved: &(dyn Fn(usize) + Sync),
-    _router: &Router,
+    router: &Router,
 ) -> Outcome {
     let (pool, fallback) = make_pool(threads, build);
     let mut work = Work::new(g, &all_vertices(g));
     work.reduce();
     let mut parts: Vec<Part> = work.components().into_iter().map(Part::new).collect();
     parts.sort_by_key(|p| p.comp.graph.n());
-    let _ = clock;
-    improved(work.taken() + parts.iter().map(|p| p.start.len()).sum::<usize>());
-    let dones: Vec<Done> = parts.iter().map(solve_component).collect();
+    let stop = Stop::new(clock);
+    let mut current = work.taken() + parts.iter().map(|p| p.start.len()).sum::<usize>();
+    improved(current);
+    if parts.iter().any(|p| !p.proven_by_start()) {
+        stop.start();
+    }
+    let mut dones = Vec::new();
+    for part in &parts {
+        let done = solve_component(
+            part,
+            router,
+            &stop,
+            pool.as_ref(),
+            current - part.start.len(),
+            improved,
+        );
+        current = current - part.start.len() + done.size;
+        dones.push(done);
+    }
     let chosen: Vec<usize> =
         parts.iter().zip(&dones).flat_map(|(p, d)| d.set.iter().map(|&i| p.comp.map[i])).collect();
     Outcome {
@@ -170,6 +214,7 @@ mod tests {
 
     use super::*;
     use crate::check::is_independent_set;
+    use crate::fold::tests::{cubic, torus};
     use crate::parallel::build_pool;
     use crate::search::tests::{Probe, quiet, recorder};
 
@@ -333,5 +378,34 @@ mod tests {
         assert_eq!((out.size, out.threads), (5, 1));
         let text = out.fallback.expect("the refusal is reported");
         assert!(text.contains("no threads here"), "{text}");
+    }
+
+    #[test]
+    fn a_sparse_component_goes_to_fold_and_its_nodes_are_the_same_at_every_thread_count() {
+        // The pinned fold counts of `fold::tests`: 129 for the 9x9 torus, 13 and 195 for the cubic graphs.
+        for (g, size, nodes) in
+            [(torus(9, 9), 36, 129), (cubic(40, 1), 0, 13), (cubic(100, 1), 44, 195)]
+        {
+            for threads in [1, 4] {
+                let out = independent(&g, threads, &Probe::default());
+                assert_eq!(
+                    (out.proven, out.nodes, out.offers, out.bound),
+                    (true, nodes, 0, out.size)
+                );
+                assert!(is_independent_set(&g, &out.set, out.size));
+                if size != 0 {
+                    assert_eq!(out.size, size);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fold_and_the_colouring_search_agree_on_a_cubic_graph_of_40() {
+        let g = cubic(40, 1);
+        let by_colour = crate::search::solve_serial(&g.complement(), &Probe::default(), &quiet);
+        assert!(by_colour.proven);
+        let out = independent(&g, 1, &Probe::default());
+        assert_eq!(out.size, by_colour.size);
     }
 }
