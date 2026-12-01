@@ -669,6 +669,16 @@ mod tests {
     }
 
     #[test]
+    fn a_stop_inside_the_colouring_search_keeps_the_set_it_had_improved_to() {
+        let g = random_graph(26, 60, 14);
+        assert_eq!(peel(&g).len(), 4);
+        assert_eq!(alpha_by_colouring(&g), 5);
+        let out = independent(&g, 1, &Probe::tripping_at(7));
+        assert_eq!((out.size, out.bound, out.proven), (5, 6, false));
+        assert!(is_independent_set(&g, &out.set, 5));
+    }
+
+    #[test]
     fn a_stop_inside_fold_leaves_the_start_on_a_cubic_graph_of_100() {
         let g = cubic(100, 1);
         let start = peel(&g);

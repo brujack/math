@@ -358,6 +358,32 @@ pub(crate) mod tests {
         }
     }
 
+    /// A `Meeting` that lets the root step through alone: until it forks there is nothing for a second worker.
+    #[derive(Debug, Default)]
+    struct MeetingAfterTheRoot {
+        rooted: std::sync::atomic::AtomicBool,
+        meeting: crate::parallel::tests::Meeting,
+    }
+
+    impl crate::search::Clock for MeetingAfterTheRoot {
+        fn start(&self) {}
+        fn expired(&self) -> bool {
+            let first = !self.rooted.swap(true, std::sync::atomic::Ordering::SeqCst);
+            !first && self.meeting.expired()
+        }
+    }
+
+    #[test]
+    fn two_branches_run_at_the_same_time_in_a_4_thread_pool() {
+        let clock = MeetingAfterTheRoot::default();
+        let out = fold(&cubic(100, 1), None, &Stop::new(&clock), Some(&pool(4)));
+        assert!(out.set.is_some());
+        assert!(
+            !clock.meeting.timed_out.load(std::sync::atomic::Ordering::SeqCst),
+            "no second worker joined a branch in 10 s"
+        );
+    }
+
     #[test]
     fn without_a_pool_every_call_is_on_the_callers_thread() {
         let clock = ThreadClock::default();

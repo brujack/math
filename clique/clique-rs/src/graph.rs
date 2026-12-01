@@ -279,7 +279,8 @@ mod tests {
 
     #[test]
     fn complement_flips_every_pair_at_word_boundaries() {
-        for n in [0, 1, 2, 63, 64, 65] {
+        // 520 is past 512, where every component is coloured on its complement.
+        for n in [0, 1, 2, 63, 64, 65, 520] {
             let g = path(n);
             let c = g.complement();
             assert_eq!(c.n(), n, "n={n}");

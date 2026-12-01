@@ -162,7 +162,7 @@ fn second_level(shared: &Shared, list: &[(u16, u16)], path: &[u16]) -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
@@ -508,10 +508,10 @@ mod tests {
     /// Clock whose first calls from pool workers wait for a second worker to call too, so a run that never
     /// has two workers in a task at once ends in the timeout instead of hanging.
     #[derive(Debug, Default)]
-    struct Meeting {
+    pub(crate) struct Meeting {
         workers: std::sync::Mutex<Vec<std::thread::ThreadId>>,
         met: std::sync::Condvar,
-        timed_out: std::sync::atomic::AtomicBool,
+        pub(crate) timed_out: std::sync::atomic::AtomicBool,
     }
 
     impl Clock for Meeting {
