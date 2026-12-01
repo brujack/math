@@ -8,4 +8,5 @@ pub mod dimacs;
 pub mod graph;
 pub mod parallel;
 pub mod random;
+pub mod reduce;
 pub mod search;
