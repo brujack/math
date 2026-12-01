@@ -77,6 +77,23 @@ pub fn solve(
     finish(&prepared, &incumbent, &stop, nodes, pool.current_num_threads(), None)
 }
 
+/// Searches one prepared, externally seeded component, the seed being the incumbent to beat. Tests
+/// `stop.expired()` once at the root and searches serially without a pool, or with the first two levels inside
+/// `pool`; it never starts the clock and never tests whether the seed meets the bound, which the caller does.
+/// Improvements are reported through `improved` as they are found; the seed is not reported.
+pub fn search_seeded(
+    prepared: &Prepared,
+    stop: &Stop,
+    pool: Option<&ThreadPool>,
+    improved: &(dyn Fn(usize) + Sync),
+) -> Outcome {
+    let incumbent = Incumbent::new(&prepared.seed);
+    let nodes =
+        if stop.expired() { 0 } else { search_root(prepared, &incumbent, stop, pool, improved) };
+    let threads = pool.map_or(1, ThreadPool::current_num_threads);
+    finish(prepared, &incumbent, stop, nodes, threads, None)
+}
+
 /// Searches a prepared component whose root the caller has already cleared with `expired()`, and returns the
 /// nodes counted, the root included. Without a pool the serial driver does it all; with one, the root is
 /// counted here once as the serial driver counts it and its children are the first-level tasks.
@@ -159,6 +176,7 @@ mod tests {
 
     use super::*;
     use crate::random::random_graph;
+    use crate::search::prepare_seeded;
     use crate::search::tests::{
         Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, quiet, recorder,
     };
@@ -548,6 +566,53 @@ mod tests {
             );
             assert_eq!(calls.load(Ordering::SeqCst), 1, "threads={threads}");
             assert_eq!((out.nodes, out.threads), (8, 1), "threads={threads}");
+        }
+    }
+
+    /// A component prepared with the greedy seed of `prepare`, given as original vertices.
+    fn greedy_seeded(g: &Graph) -> Prepared {
+        let plain = prepare(g, &quiet);
+        prepare_seeded(g, &plain.relabelled.original(&plain.seed))
+    }
+
+    #[test]
+    fn a_greedy_seeded_search_counts_what_the_serial_driver_counts() {
+        for (n, density, seed, nodes, offers) in
+            [(20, 50, 30, 8, 2), (30, 70, 12, 27, 2), (30, 80, 14, 28, 2)]
+        {
+            let g = random_graph(n, density, seed);
+            let want = solve_serial(&g, &Probe::default(), &quiet);
+            assert_eq!((want.nodes, want.offers), (nodes, offers), "serial pin n={n}");
+            let prepared = greedy_seeded(&g);
+            let clock = Probe::default();
+            let out = search_seeded(&prepared, &Stop::new(&clock), None, &quiet);
+            assert_eq!(out, want, "no pool n={n}");
+            assert_eq!(clock.starts(), 0, "the caller starts the clock");
+            let one = ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+            let out = search_seeded(&prepared, &Stop::new(&Probe::default()), Some(&one), &quiet);
+            assert_eq!(out, want, "one-worker pool n={n}");
+        }
+    }
+
+    #[test]
+    fn an_expired_stop_gives_the_seed_with_no_nodes_and_is_polled_once() {
+        let g = random_graph(20, 50, 30);
+        let prepared = greedy_seeded(&g);
+        assert_eq!((prepared.seed.len(), prepared.bound), (3, 6));
+        let one = ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        for pool in [None, Some(&one)] {
+            let (seen, improved) = recorder();
+            let clock = Probe::tripping_at(1);
+            let out = search_seeded(&prepared, &Stop::new(&clock), pool, &improved);
+            assert_eq!(
+                (out.size, out.proven, out.nodes, out.offers, out.bound),
+                (3, false, 0, 0, 6),
+                "pool {}",
+                pool.is_some()
+            );
+            assert_eq!(out.set.len(), 3);
+            assert_eq!((clock.starts(), clock.polls()), (0, 1));
+            assert!(seen.lock().unwrap().is_empty());
         }
     }
 }

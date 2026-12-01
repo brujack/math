@@ -950,7 +950,7 @@ pub(crate) mod tests {
 
     /// 300 vertices: a path through the low numbers and a 10-clique on 290..=299, so the clique has the
     /// highest degrees and the relabelling moves it to the lowest labels.
-    fn path_and_high_clique() -> Graph {
+    pub(crate) fn path_and_high_clique() -> Graph {
         let mut g = Graph::new(300);
         for v in 0..289 {
             g.add_edge(v, v + 1);
