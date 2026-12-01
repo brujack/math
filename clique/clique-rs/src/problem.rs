@@ -63,11 +63,34 @@ fn solve_routed(
     improved: &(dyn Fn(usize) + Sync),
     router: &Router,
 ) -> Outcome {
-    match problem {
-        Problem::Clique => parallel::solve(g, threads, clock, build, improved),
-        Problem::IndependentSet => independent_set(g, threads, clock, build, improved, router),
-        Problem::VertexCover => vertex_cover(g, threads, clock, build, improved, router),
+    let n = g.n();
+    // Every report, the final pass's included, is in the problem's own units: a cover is `n` minus the set.
+    let turned = |k: usize| improved(if problem == Problem::VertexCover { n - k } else { k });
+    let out = match problem {
+        Problem::Clique => parallel::solve(g, threads, clock, build, &turned),
+        Problem::IndependentSet | Problem::VertexCover => {
+            independent_set(g, threads, clock, build, &turned, router)
+        }
+    };
+    let out = finished(g, out, problem == Problem::Clique, &turned);
+    if problem == Problem::VertexCover { cover_of(n, out) } else { out }
+}
+
+/// One last greedy pass over an unproven result (a search stopped by its limit leaves a set that may still
+/// grow). A proven result is returned as it is. Otherwise every vertex that fits is added (`extend`), the
+/// gain is reported once, and the result is proven when the grown size reaches the bound. The size moves by
+/// the number added and nothing else, so a size that already disagreed with the set still disagrees.
+fn finished(g: &Graph, out: Outcome, joined: bool, improved: &(dyn Fn(usize) + Sync)) -> Outcome {
+    if out.proven {
+        return out;
     }
+    let (set, added) = extend(g, &out.set, joined);
+    if added == 0 {
+        return out;
+    }
+    let size = out.size + added;
+    improved(size);
+    Outcome { proven: size == out.bound, size, set, ..out }
 }
 
 /// The pool for `threads`, or none (with the refusal's text) when one thread is asked for or the build fails.
@@ -169,19 +192,9 @@ fn solve_component(
     }
 }
 
-/// A minimum vertex cover of `g`: every vertex outside a maximum independent set. Its size and bound are
-/// `n` minus the independent set's, so a bound that holds for the one holds for the other; the engines'
-/// reports are turned the same way.
-fn vertex_cover(
-    g: &Graph,
-    threads: usize,
-    clock: &dyn Clock,
-    build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
-    improved: &(dyn Fn(usize) + Sync),
-    router: &Router,
-) -> Outcome {
-    let n = g.n();
-    let out = independent_set(g, threads, clock, build, &|k| improved(n - k), router);
+/// The minimum vertex cover that goes with a maximum independent set: every vertex outside it. Its size and
+/// bound are `n` minus the independent set's, so a bound that holds for the one holds for the other.
+fn cover_of(n: usize, out: Outcome) -> Outcome {
     let mut inside = vec![false; n];
     for &v in &out.set {
         inside[v] = true;
@@ -943,5 +956,179 @@ mod tests {
             &quiet,
         );
         assert_eq!(out.fallback, Some(want));
+    }
+
+    fn made(set: &[usize], size: usize, bound: usize, proven: bool) -> Outcome {
+        Outcome {
+            set: set.to_vec(),
+            size,
+            bound,
+            proven,
+            nodes: 11,
+            offers: 5,
+            threads: 3,
+            fallback: Some("fb".to_string()),
+        }
+    }
+
+    /// `finished` on `out`, with the reports it made.
+    fn finish_with(g: &Graph, out: Outcome, joined: bool) -> (Outcome, Vec<usize>) {
+        let (seen, improved) = recorder();
+        let done = finished(g, out, joined, &improved);
+        let reports = seen.lock().unwrap().clone();
+        (done, reports)
+    }
+
+    #[test]
+    fn a_proven_outcome_is_returned_unchanged_even_when_a_vertex_would_fit() {
+        let g = Graph::new(3);
+        let out = made(&[0], 1, 1, true);
+        let (done, reports) = finish_with(&g, out.clone(), false);
+        assert_eq!(done, out);
+        assert!(reports.is_empty());
+    }
+
+    #[test]
+    fn a_pass_that_adds_nothing_gives_the_same_outcome_and_no_report() {
+        let mut g = Graph::new(2);
+        g.add_edge(0, 1);
+        let out = made(&[0], 1, 2, false);
+        let (done, reports) = finish_with(&g, out.clone(), false);
+        assert_eq!(done, out);
+        assert!(reports.is_empty());
+        let (done, reports) = finish_with(&Graph::new(0), made(&[], 0, 1, false), false);
+        assert_eq!((done.size, done.proven, reports), (0, false, vec![]));
+    }
+
+    #[test]
+    fn the_size_moves_by_the_number_added_and_keeps_any_disagreement_with_the_set() {
+        let g = Graph::new(4);
+        // The set is one longer than the size, then one shorter: the gap survives the pass.
+        let (done, reports) = finish_with(&g, made(&[0], 0, 9, false), false);
+        assert_eq!((done.set, done.size, reports), (vec![0, 1, 2, 3], 3, vec![3]));
+        let (done, reports) = finish_with(&g, made(&[0], 3, 9, false), false);
+        assert_eq!((done.set, done.size, reports), (vec![0, 1, 2, 3], 6, vec![6]));
+    }
+
+    #[test]
+    fn two_added_make_one_report_with_the_total_and_the_other_fields_are_kept() {
+        let g = Graph::new(3);
+        let (done, reports) = finish_with(&g, made(&[0], 1, 9, false), false);
+        assert_eq!(reports, vec![3]);
+        assert_eq!((done.set, done.size, done.bound), (vec![0, 1, 2], 3, 9));
+        assert_eq!((done.nodes, done.offers, done.threads), (11, 5, 3));
+        assert_eq!(done.fallback.as_deref(), Some("fb"));
+    }
+
+    #[test]
+    fn reaching_the_bound_proves_and_one_below_it_does_not() {
+        let g = Graph::new(3);
+        let (done, _) = finish_with(&g, made(&[0], 1, 3, false), false);
+        assert_eq!((done.size, done.bound, done.proven), (3, 3, true));
+        let (done, _) = finish_with(&g, made(&[0], 1, 4, false), false);
+        assert_eq!((done.size, done.bound, done.proven), (3, 4, false));
+        let (done, _) = finish_with(&g, made(&[0, 1], 2, 4, false), false);
+        assert_eq!((done.size, done.bound, done.proven), (3, 4, false));
+    }
+
+    #[test]
+    fn a_clique_pass_adds_the_vertices_adjacent_to_every_member() {
+        let mut g = Graph::new(4);
+        for (u, v) in [(0, 1), (0, 2), (1, 2)] {
+            g.add_edge(u, v);
+        }
+        let (done, reports) = finish_with(&g, made(&[0], 1, 3, false), true);
+        assert_eq!((done.set, done.size, done.proven, reports), (vec![0, 1, 2], 3, true, vec![3]));
+    }
+
+    #[derive(Debug)]
+    struct AfterTwoReports<'a> {
+        polls: AtomicUsize,
+        reports: &'a AtomicUsize,
+    }
+
+    impl Clock for AfterTwoReports<'_> {
+        fn start(&self) {}
+        fn expired(&self) -> bool {
+            let poll = self.polls.fetch_add(1, Ordering::SeqCst) + 1;
+            if poll == 2 {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                while self.reports.load(Ordering::SeqCst) < 2 {
+                    assert!(std::time::Instant::now() < deadline, "no second report in 10 s");
+                    std::thread::yield_now();
+                }
+            }
+            poll >= 2 && self.reports.load(Ordering::SeqCst) >= 2
+        }
+    }
+
+    /// `solve` on 2 threads, stopped by `AfterTwoReports`; the outcome and every report it made.
+    fn stopped_in_parallel(g: &Graph, problem: Problem) -> (Outcome, Vec<usize>) {
+        let count = AtomicUsize::new(0);
+        let seen = std::sync::Mutex::new(Vec::new());
+        let clock = AfterTwoReports { polls: AtomicUsize::new(0), reports: &count };
+        let improved = |k: usize| {
+            seen.lock().unwrap().push(k);
+            count.fetch_add(1, Ordering::SeqCst);
+        };
+        let out = solve(g, problem, 2, &clock, build_pool, &improved);
+        (out, seen.into_inner().unwrap())
+    }
+
+    #[test]
+    fn a_stopped_parallel_search_is_extended_for_the_clique() {
+        let g = random_graph(12, 80, 125);
+        let (out, reports) = stopped_in_parallel(&g, Problem::Clique);
+        assert!(crate::check::is_clique(&g, &out.set, out.size));
+        assert_eq!((out.size, out.proven), (7, true));
+        assert_eq!(out.bound, 7);
+        assert_eq!(extend(&g, &out.set, true).1, 0);
+        assert_eq!(reports.last(), Some(&7));
+    }
+
+    #[test]
+    fn a_stopped_parallel_search_is_extended_for_the_independent_set() {
+        let g = random_graph(50, 50, 3);
+        let (out, reports) = stopped_in_parallel(&g, Problem::IndependentSet);
+        assert!(is_independent_set(&g, &out.set, out.size));
+        assert_eq!((out.size, out.bound, out.proven), (9, 13, false));
+        assert_eq!(extend(&g, &out.set, false).1, 0);
+        assert_eq!(reports.last(), Some(&9));
+    }
+
+    #[test]
+    fn a_stopped_parallel_search_is_extended_for_the_vertex_cover() {
+        let g = random_graph(50, 50, 3);
+        let (out, reports) = stopped_in_parallel(&g, Problem::VertexCover);
+        assert!(is_vertex_cover(&g, &out.set, out.size));
+        assert_eq!((out.size, out.bound, out.proven), (41, 37, false));
+        assert_eq!(reports.last(), Some(&41));
+    }
+
+    #[test]
+    fn a_stopped_search_of_any_graph_is_a_valid_maximal_set() {
+        use proptest::prelude::*;
+        let config = ProptestConfig { cases: 100, ..ProptestConfig::default() };
+        proptest!(config, |(n in 0usize..40, density in 0u64..=100, seed in 1u64..=1000,
+                            trip in 0usize..50, which in 0usize..3, threads in prop_oneof![Just(1usize), Just(4usize)])| {
+            let g = random_graph(n, density, seed);
+            let problem = [Problem::Clique, Problem::IndependentSet, Problem::VertexCover][which];
+            let out = solve(&g, problem, threads, &Probe::tripping_at(trip), build_pool, &quiet);
+            match problem {
+                Problem::Clique => {
+                    prop_assert!(crate::check::is_clique(&g, &out.set, out.size));
+                    prop_assert!(out.proven || extend(&g, &out.set, true).1 == 0);
+                }
+                Problem::IndependentSet => {
+                    prop_assert!(is_independent_set(&g, &out.set, out.size));
+                    prop_assert!(out.proven || extend(&g, &out.set, false).1 == 0);
+                }
+                Problem::VertexCover => {
+                    prop_assert!(is_vertex_cover(&g, &out.set, out.size));
+                    let inside: Vec<usize> = (0..n).filter(|v| !out.set.contains(v)).collect();
+                    prop_assert!(out.proven || extend(&g, &inside, false).1 == 0);
+                }
+            }
+        });
     }
 }
