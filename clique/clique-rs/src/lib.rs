@@ -1,5 +1,7 @@
 //! Placeholder replaced by the search and check modules in later tasks.
 
+pub mod bound;
+pub mod check;
 pub mod dimacs;
 pub mod graph;
 pub mod random;
