@@ -640,4 +640,113 @@ mod tests {
         assert!(![70, 72, 73].iter().any(|v| set.contains(v)));
         assert!(is_independent(&g, &set));
     }
+
+    #[test]
+    fn reducing_twice_changes_nothing() {
+        let g = double_fold();
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        let (taken, lifted, comps) = (w.taken(), w.lift(&[5]), w.components());
+        w.reduce();
+        assert_eq!(w.taken(), taken);
+        assert_eq!(w.lift(&[5]), lifted);
+        let again = w.components();
+        assert_eq!(again.len(), comps.len());
+        assert_eq!(again[0].map, comps[0].map);
+        assert_eq!(again[0].graph.edge_count(), comps[0].graph.edge_count());
+    }
+
+    #[test]
+    fn disjoint_five_cycles_reduce_to_nothing() {
+        let mut g = Graph::new(300);
+        for c in 0..60 {
+            for i in 0..5 {
+                g.add_edge(c * 5 + i, c * 5 + (i + 1) % 5);
+            }
+        }
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 120);
+        assert!(w.components().is_empty());
+        let set = w.lift(&[]);
+        assert_eq!(set.len(), 120);
+        assert!(is_independent(&g, &set));
+    }
+
+    #[test]
+    fn a_path_of_300_reduces_to_nothing() {
+        let edges: Vec<(usize, usize)> = (0..299).map(|i| (i, i + 1)).collect();
+        let g = from_edges(300, &edges);
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 150);
+        assert!(w.components().is_empty());
+        assert!(is_independent(&g, &w.lift(&[])));
+    }
+
+    #[test]
+    fn a_4096_vertex_path_in_scrambled_order_needs_no_recursion() {
+        // 37 is odd, so i * 37 mod 4096 visits every vertex once; consecutive path vertices are far apart,
+        // which forces many passes and, unreduced, one component as deep as the whole graph.
+        let order: Vec<usize> = (0..4096).map(|i| i * 37 % 4096).collect();
+        let edges: Vec<(usize, usize)> = order.windows(2).map(|p| (p[0], p[1])).collect();
+        let g = from_edges(4096, &edges);
+        let mut w = Work::new(&g, &all(&g));
+        let comps = w.components();
+        assert_eq!(comps.len(), 1);
+        assert_eq!(comps[0].map.len(), 4096);
+        w.reduce();
+        assert_eq!(w.taken(), 2048);
+        assert!(w.components().is_empty());
+        let set = w.lift(&[]);
+        assert!(is_independent(&g, &set));
+        assert_eq!(peel(&g).len(), 2048);
+    }
+
+    /// Size of a largest independent set, by trying every subset; for graphs of at most 12 vertices.
+    fn brute_force(g: &Graph) -> (usize, Vec<usize>) {
+        let n = g.n();
+        let mut best: (usize, Vec<usize>) = (0, Vec::new());
+        for mask in 0u32..1 << n {
+            let set: Vec<usize> = (0..n).filter(|&v| mask >> v & 1 == 1).collect();
+            if set.len() > best.0
+                && set.iter().enumerate().all(|(i, &u)| set[i + 1..].iter().all(|&v| !g.has(u, v)))
+            {
+                best = (set.len(), set);
+            }
+        }
+        best
+    }
+
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            /// Reduction, solving each component by brute force, and lifting give a maximum independent set.
+            #[test]
+            fn reduce_then_solve_components_then_lift_is_optimal(
+                n in 0usize..=12,
+                density in prop_oneof![Just(10u64), Just(30u64), Just(70u64)],
+                seed in 1u64..=1000,
+            ) {
+                let g = crate::random::random_graph(n, density, seed);
+                let (best, _) = brute_force(&g);
+                let mut w = Work::new(&g, &all(&g));
+                w.reduce();
+                let mut set = Vec::new();
+                for c in w.components() {
+                    let (_, local) = brute_force(&c.graph);
+                    set.extend(local.iter().map(|&i| c.map[i]));
+                }
+                let lifted = w.lift(&set);
+                prop_assert_eq!(lifted.len(), best);
+                prop_assert_eq!(lifted.len(), set.len() + w.taken());
+                prop_assert!(crate::check::is_independent_set(&g, &lifted, lifted.len()));
+                let start = peel(&g);
+                prop_assert!(start.len() <= best);
+                prop_assert!(crate::check::is_independent_set(&g, &start, start.len()));
+            }
+        }
+    }
 }
