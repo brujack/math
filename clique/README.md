@@ -36,7 +36,7 @@ Exactly one of `FILE` and `--random <N>` is required.
 
 `--density` and `--seed` with a file are refused (exit 2), and so is a `--problem` value other than the three names (exit 2, empty stdout). A random graph is the same on every platform for the same `N`, density and seed.
 
-Ctrl-C loses the set: nothing is printed. Use `--time-limit` to stop a search and keep the best set found.
+Ctrl-C keeps the set. The first one stops the search as the time limit does: the best set found is made maximal, checked and printed (and the `--svg` file is written), and the program then ends by SIGINT, so a shell reports 130 and a `for` loop stops. A second Ctrl-C ends the program at once, without a set. See "Stopping a search".
 
 ## Input
 
@@ -78,7 +78,7 @@ Vertices: 2 4 5
 
 The vertices are the file's own numbers (from 1), ascending, or `none` for a graph with no vertices. The set is checked against the graph's edges by code that shares nothing with the search before it is printed; a failed check prints `Error: internal check failed: result is not a valid clique` (`independent set` or `vertex cover` for the other problems) on stderr and exits 1.
 
-stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<s>` (with `--random`), `Warning: ...` (see above), `Threads: <k>`, one `Best so far: <size> at <seconds>s` line for the greedy start and for every improvement (for the two new problems, the whole-graph size that would be printed if the run stopped then: once after every component's start is made, then on each improvement; it only grows for an independent set and only shrinks for a vertex cover), `Search nodes: <count>` (for the two new problems, the sum over both engines; 0 when reduction and the starts settle everything) and `Elapsed: <seconds>s`. If the pool cannot be built (for example under `ulimit -u`), the search runs on one thread and stderr says `Parallel mode unavailable (<reason>); falling back to serial.` followed by `Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.`
+stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<s>` (with `--random`), `Warning: ...` (see above), `Threads: <k>`, one `Best so far: <size> at <seconds>s` line for the greedy start and for every improvement (for the two new problems, the whole-graph size at that moment: once after every component's start is made, then on each improvement; it only grows for an independent set and only shrinks for a vertex cover), `Search nodes: <count>` (for the two new problems, the sum over both engines; 0 when reduction and the starts settle everything) and `Elapsed: <seconds>s`. In a stopped run the last `Best so far` line is the size printed on stdout; a set made maximal after the stop is reported as one more improvement. A result that is not proven then gets one more line after `Elapsed`, saying why the search stopped: `Stopped at the <N>s time limit; a larger --time-limit searches longer (0: no limit).` or `Interrupted; the set is the best found so far.` A proven result prints neither. If the pool cannot be built (for example under `ulimit -u`), the search runs on one thread and stderr says `Parallel mode unavailable (<reason>); falling back to serial.` followed by `Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.`
 
 ### Exit codes
 
@@ -88,6 +88,7 @@ stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<
 | 1    | An input or output error (unreadable file, bad DIMACS, a failed write to stdout, an unusable or failed `--svg` path) or a failed internal check |
 | 2    | A usage error (missing or conflicting arguments, a value out of range); `--help` and `--version` exit 0     |
 | 3    | The time limit stopped the search: the set is the best found, not proven                                    |
+| 130  | Ctrl-C stopped the search: the set is the best found, not proven; the process ends by SIGINT, not by `exit` |
 
 ## SVG drawing
 
@@ -125,9 +126,30 @@ Edges drawn: 5 of 5
 
 `Size: 34 (proven optimal)` means the search finished, or the best size reached the root bound. There is no machine-checkable certificate of optimality: the check proves only that the printed set is a clique of the printed size. Optimality rests on the search code and its tests against brute force and known graph families.
 
-`Size: 45 (best found, at most 114)` means the time limit stopped the search. The set is a real clique of that size; a larger one may exist, and none is larger than the bound. For a clique the bound is the greedy colouring of the whole graph taken at the start. It is not updated as the search goes, so it does not improve with time and can stay far above the best found on a dense graph that is not finished. Exit code 3.
+`Size: 45 (best found, at most 114)` means the time limit or Ctrl-C stopped the search. The set is a real clique of that size; a larger one may exist, and none is larger than the bound. For a clique the bound is the greedy colouring of the whole graph taken at the start. It is not updated as the search goes, so it does not improve with time and can stay far above the best found on a dense graph that is not finished. Exit code 3 for the time limit; for Ctrl-C the process ends by SIGINT (130 in a shell).
+
+A stopped search does not print the set it stopped on. It adds every vertex that fits, once, in ascending order (for a clique, a vertex joined to every member; for an independent set, one joined to none; a cover is made from the independent set), so the printed set has no vertex left to add. For an independent set or a cover, each component's peeling start is extended the same way before the search begins. Nothing else changes the set: there is no local search.
 
 The time limit counts from the start of the search, after the graph is read, the greedy start is made and the root is coloured. The limit is checked once per branch, so a run can overrun it by about one node per thread. If the greedy start already meets the bound, no search runs and the clock never starts.
+
+### Stopping a search
+
+A search ends early for two reasons, and stderr says which, after `Elapsed`:
+
+```text
+Stopped at the 1s time limit; a larger --time-limit searches longer (0: no limit).
+Interrupted; the set is the best found so far.
+```
+
+The first is the time limit and exits 3. The second is Ctrl-C (SIGINT): the first one stops the search, the result is printed as above, and the program then ends by SIGINT, so a shell reports 130 and a loop stops. Exit 3 is the time limit alone. A second Ctrl-C ends the program at once by the same signal, with no set. `--time-limit 0` can be interrupted too, and a run that is already proven when it is stopped prints neither line and exits 0.
+
+Five limits:
+
+- The flag is polled, so the reductions, the greedy start and the colouring of the root do not stop early; a Ctrl-C there waits until the search first polls.
+- In a pipeline or a command substitution Ctrl-C reaches every program and the shell. `clique ... | tee log` and `x=$(clique ...)` lose the set; `tee -i log` or `clique ... > file` keeps it. With `--svg` the file may or may not be written.
+- `timeout -s INT` can signal the program twice and lose the set; `timeout --foreground -s INT` keeps it. A plain `timeout` sends SIGTERM, which is not handled.
+- Arming replaces an inherited "ignore SIGINT" (a background job in a script), so such a job is stopped by Ctrl-C too.
+- After the search has ended, one Ctrl-C changes nothing and a second one ends the program, so a drawing being written can be cut short.
 
 ### Independent set and vertex cover
 
