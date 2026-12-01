@@ -178,7 +178,8 @@ mod tests {
     use crate::random::random_graph;
     use crate::search::prepare_seeded;
     use crate::search::tests::{
-        Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, quiet, recorder,
+        Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, path_and_high_clique,
+        quiet, recorder,
     };
 
     #[test]
@@ -613,6 +614,85 @@ mod tests {
             assert_eq!(out.set.len(), 3);
             assert_eq!((clock.starts(), clock.polls()), (0, 1));
             assert!(seen.lock().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_stop_set_by_an_earlier_component_leaves_this_one_unproven_without_a_poll() {
+        let prepared = greedy_seeded(&random_graph(20, 50, 30));
+        let clock = Probe::tripping_at(1);
+        let stop = Stop::new(&clock);
+        assert!(stop.expired());
+        let out = search_seeded(&prepared, &stop, None, &quiet);
+        assert_eq!((out.proven, out.nodes, out.size), (false, 0, 3));
+        // The flag was already up, so the clock was not read again.
+        assert_eq!(clock.polls(), 1);
+    }
+
+    #[test]
+    fn the_clock_is_polled_once_per_node_and_offer_including_the_root() {
+        // R14: the root test counts as the poll of the root node, so polls are nodes + offers exactly; a
+        // missing root test gives one fewer, a second one gives one more.
+        let one = ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        for (n, density, seed) in [(20, 50, 30), (30, 70, 12), (30, 80, 14)] {
+            let prepared = greedy_seeded(&random_graph(n, density, seed));
+            for pool in [None, Some(&one)] {
+                let clock = Probe::default();
+                let out = search_seeded(&prepared, &Stop::new(&clock), pool, &quiet);
+                let polls = clock.polls() as u64;
+                assert_eq!(polls, out.nodes + out.offers, "n={n} pool {}", pool.is_some());
+                assert_eq!((clock.starts(), clock.early_polls()), (0, polls as usize));
+            }
+        }
+    }
+
+    #[test]
+    fn a_larger_seed_gives_no_more_nodes_and_improves_strictly_above_it() {
+        let g = random_graph(20, 50, 30);
+        let full = solve_serial(&g, &Probe::default(), &quiet);
+        assert_eq!(full.set.len(), 5);
+        let greedy = search_seeded(&greedy_seeded(&g), &Stop::new(&Probe::default()), None, &quiet);
+        for take in 0..=5 {
+            let seed = &full.set[..take];
+            let prepared = prepare_seeded(&g, seed);
+            let (seen, improved) = recorder();
+            let out = search_seeded(&prepared, &Stop::new(&Probe::default()), None, &improved);
+            assert_eq!((out.size, out.proven), (5, true), "seed {take}");
+            assert_valid(&g, &out);
+            let seen = seen.lock().unwrap().clone();
+            // Nothing is reported for the seed, and each report beats the one before it and the seed.
+            assert!(seen.first().is_none_or(|&first| first > take), "seed {take}: {seen:?}");
+            assert!(seen.windows(2).all(|w| w[0] < w[1]), "seed {take}: {seen:?}");
+            assert_eq!(seen.len() as u64, out.offers, "seed {take}: one report per taken offer");
+            // Recorded from this driver: a seed one short of the answer prunes one node, the answer itself
+            // leaves the root and one child.
+            assert_eq!(out.nodes, [8, 8, 8, 8, 7, 2][take], "seed {take}");
+            assert!(out.nodes <= greedy.nodes, "seed {take}");
+            if take == 5 {
+                assert_eq!((seen.len(), out.offers), (0, 0));
+            }
+        }
+    }
+
+    #[test]
+    fn a_seed_past_255_that_the_relabelling_moves_is_searched_and_returned_whole() {
+        let g = path_and_high_clique();
+        let prepared = prepare_seeded(&g, &[299, 290, 295]);
+        assert!(prepared.seed.iter().all(|&l| l < 10), "the clique takes the lowest labels");
+        let two = ThreadPoolBuilder::new().num_threads(2).build().unwrap();
+        for (pool, threads) in [(None, 1), (Some(&two), 2)] {
+            let (seen, improved) = recorder();
+            let out = search_seeded(&prepared, &Stop::new(&Probe::default()), pool, &improved);
+            // Bound 10 is met by the answer, so it is proven; the answer is in original vertices.
+            assert_eq!(out.set, (290..300).collect::<Vec<_>>());
+            assert_eq!((out.size, out.bound, out.proven), (10, 10, true));
+            assert_valid(&g, &out);
+            assert_eq!((out.threads, out.fallback), (threads, None));
+            // A seed of 3 is improved to 10 on the way, each report above the last.
+            let seen = seen.lock().unwrap().clone();
+            assert_eq!(seen.last(), Some(&10), "{seen:?}");
+            assert!(seen.first().is_some_and(|&f| f > 3), "{seen:?}");
+            assert!(seen.windows(2).all(|w| w[0] < w[1]), "{seen:?}");
         }
     }
 }
