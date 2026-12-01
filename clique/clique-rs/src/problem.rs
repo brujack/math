@@ -65,7 +65,7 @@ fn solve_routed(
     match problem {
         Problem::Clique => parallel::solve(g, threads, clock, build, improved),
         Problem::IndependentSet => independent_set(g, threads, clock, build, improved, router),
-        Problem::VertexCover => unimplemented!(),
+        Problem::VertexCover => vertex_cover(g, threads, clock, build, improved, router),
     }
 }
 
@@ -168,6 +168,31 @@ fn solve_component(
     }
 }
 
+/// A minimum vertex cover of `g`: every vertex outside a maximum independent set. Its size and bound are
+/// `n` minus the independent set's, so a bound that holds for the one holds for the other; the engines'
+/// reports are turned the same way.
+fn vertex_cover(
+    g: &Graph,
+    threads: usize,
+    clock: &dyn Clock,
+    build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+    improved: &(dyn Fn(usize) + Sync),
+    router: &Router,
+) -> Outcome {
+    let n = g.n();
+    let out = independent_set(g, threads, clock, build, &|k| improved(n - k), router);
+    let mut inside = vec![false; n];
+    for &v in &out.set {
+        inside[v] = true;
+    }
+    Outcome {
+        set: (0..n).filter(|&v| !inside[v]).collect(),
+        size: n - out.size,
+        bound: n - out.bound,
+        ..out
+    }
+}
+
 /// A maximum independent set of `g`: reduce the whole graph, then handle the components in ascending size.
 fn independent_set(
     g: &Graph,
@@ -220,7 +245,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
-    use crate::check::is_independent_set;
+    use crate::check::{is_independent_set, is_vertex_cover};
     use crate::fold::tests::{cubic, torus};
     use crate::parallel::build_pool;
     use crate::random::random_graph;
@@ -459,5 +484,69 @@ mod tests {
                 assert!(out.nodes > 5);
             }
         }
+    }
+
+    fn cover(g: &Graph, threads: usize, clock: &Probe) -> Outcome {
+        solve(g, Problem::VertexCover, threads, clock, build_pool, &quiet)
+    }
+
+    #[test]
+    fn sixty_disjoint_5_cycles_have_cover_number_180_and_a_path_of_300_has_150() {
+        let g = union(&vec![cycle(5); 60]);
+        let clock = Probe::default();
+        let out = cover(&g, 1, &clock);
+        assert_eq!((out.size, out.bound, out.proven, out.nodes), (180, 180, true, 0));
+        assert!(is_vertex_cover(&g, &out.set, 180));
+        assert_eq!((clock.starts(), clock.polls()), (0, 0));
+        let p = path(300);
+        let out = cover(&p, 4, &clock);
+        assert_eq!(
+            (out.size, out.bound, out.proven, out.nodes, out.threads),
+            (150, 150, true, 0, 4)
+        );
+        assert!(is_vertex_cover(&p, &out.set, 150));
+    }
+
+    #[test]
+    fn a_cover_is_every_vertex_outside_the_independent_set_in_ascending_order() {
+        let g = random_graph(26, 60, 3);
+        let set = independent(&g, 1, &Probe::default());
+        let out = cover(&g, 1, &Probe::default());
+        let rest: Vec<usize> = (0..g.n()).filter(|v| !set.set.contains(v)).collect();
+        assert_eq!(out.set, rest);
+        assert_eq!((out.size, out.bound), (g.n() - set.size, g.n() - set.bound));
+        assert_eq!(
+            (out.nodes, out.offers, out.proven, out.threads),
+            (set.nodes, set.offers, true, 1)
+        );
+    }
+
+    #[test]
+    fn a_cover_of_nothing_is_empty_and_a_cover_of_isolated_vertices_is_empty_too() {
+        let out = cover(&Graph::new(0), 1, &Probe::default());
+        assert_eq!((out.set, out.size, out.bound, out.proven), (vec![], 0, 0, true));
+        let out = cover(&Graph::new(70), 1, &Probe::default());
+        assert_eq!((out.set, out.size, out.bound, out.proven), (vec![], 0, 0, true));
+    }
+
+    #[test]
+    fn a_cover_reports_n_minus_the_independent_set_and_carries_the_fallback() {
+        let (seen, improved) = recorder();
+        let refuse = |_| {
+            Err(rayon::ThreadPoolBuilder::new()
+                .spawn_handler(|_| Err(std::io::Error::other("no threads here")))
+                .build()
+                .unwrap_err())
+        };
+        let out = solve(&path(300), Problem::VertexCover, 4, &Probe::default(), refuse, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![150]);
+        assert_eq!(out.threads, 1);
+        assert!(out.fallback.is_some_and(|t| t.contains("no threads here")));
+        let (seen, improved) = recorder();
+        solve(&Graph::new(0), Problem::VertexCover, 1, &Probe::default(), build_pool, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![0]);
+        let (seen, improved) = recorder();
+        solve(&Graph::new(70), Problem::VertexCover, 1, &Probe::default(), build_pool, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![0]);
     }
 }
