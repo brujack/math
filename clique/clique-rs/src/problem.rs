@@ -2,6 +2,12 @@
 //! vertex cover is reduced, split into components and routed to the engine that suits each piece.
 
 use clap::ValueEnum;
+use rayon::{ThreadPool, ThreadPoolBuildError};
+
+use crate::graph::Graph;
+use crate::parallel;
+use crate::reduce::{Component, Work, peel};
+use crate::search::{Clock, Outcome, Prepared, all_vertices, prepare_seeded, skips_search};
 
 /// What to find. A vertex cover is every vertex outside a maximum independent set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
@@ -28,9 +34,144 @@ pub fn route(n: usize, m: usize) -> Route {
     Route::Fold { budget: if 2 * m <= 4 * n { None } else { Some(16_000_000) } }
 }
 
+/// Chooses the engine for a component from its vertex and edge counts; tests substitute their own.
+type Router = dyn Fn(usize, usize) -> Route;
+
+/// Solves `problem` on `g` with the parameters of `parallel::solve`. A clique is that function; the other two
+/// problems reduce first (see `independent_set`), and a cover is the vertices outside the independent set.
+pub fn solve(
+    g: &Graph,
+    problem: Problem,
+    threads: usize,
+    clock: &dyn Clock,
+    build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+    improved: &(dyn Fn(usize) + Sync),
+) -> Outcome {
+    solve_routed(g, problem, threads, clock, build, improved, &route)
+}
+
+/// `solve` with the router injected, so a test can send a component to an engine the real router would not.
+fn solve_routed(
+    g: &Graph,
+    problem: Problem,
+    threads: usize,
+    clock: &dyn Clock,
+    build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+    improved: &(dyn Fn(usize) + Sync),
+    router: &Router,
+) -> Outcome {
+    match problem {
+        Problem::Clique => parallel::solve(g, threads, clock, build, improved),
+        Problem::IndependentSet => independent_set(g, threads, clock, build, improved, router),
+        Problem::VertexCover => unimplemented!(),
+    }
+}
+
+/// The pool for `threads`, or none (with the refusal's text) when one thread is asked for or the build fails.
+fn make_pool(
+    threads: usize,
+    build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+) -> (Option<ThreadPool>, Option<String>) {
+    if threads == 1 {
+        return (None, None);
+    }
+    match build(threads) {
+        Ok(pool) => (Some(pool), None),
+        Err(e) => (None, Some(e.to_string())),
+    }
+}
+
+/// A reduced component with the start its engine would be seeded with.
+struct Part {
+    comp: Component,
+    start: Vec<usize>,
+    /// The component's complement, seeded with `start`: a clique there is an independent set here.
+    prepared: Prepared,
+}
+
+impl Part {
+    fn new(comp: Component) -> Part {
+        let start = peel(&comp.graph);
+        let prepared = prepare_seeded(&comp.graph.complement(), &start);
+        Part { comp, start, prepared }
+    }
+
+    fn proven_by_start(&self) -> bool {
+        skips_search(self.start.len(), self.prepared.bound)
+    }
+}
+
+/// What one component came to, in its own labels.
+struct Done {
+    set: Vec<usize>,
+    size: usize,
+    bound: usize,
+    proven: bool,
+    nodes: u64,
+    offers: u64,
+}
+
+fn solve_component(part: &Part) -> Done {
+    let size = part.start.len();
+    if part.proven_by_start() {
+        return Done {
+            set: part.start.clone(),
+            size,
+            bound: size,
+            proven: true,
+            nodes: 0,
+            offers: 0,
+        };
+    }
+    Done {
+        set: part.start.clone(),
+        size,
+        bound: part.prepared.bound,
+        proven: false,
+        nodes: 0,
+        offers: 0,
+    }
+}
+
+/// A maximum independent set of `g`: reduce the whole graph, then handle the components in ascending size.
+fn independent_set(
+    g: &Graph,
+    threads: usize,
+    clock: &dyn Clock,
+    build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+    improved: &(dyn Fn(usize) + Sync),
+    _router: &Router,
+) -> Outcome {
+    let (pool, fallback) = make_pool(threads, build);
+    let mut work = Work::new(g, &all_vertices(g));
+    work.reduce();
+    let mut parts: Vec<Part> = work.components().into_iter().map(Part::new).collect();
+    parts.sort_by_key(|p| p.comp.graph.n());
+    let _ = clock;
+    improved(work.taken() + parts.iter().map(|p| p.start.len()).sum::<usize>());
+    let dones: Vec<Done> = parts.iter().map(solve_component).collect();
+    let chosen: Vec<usize> =
+        parts.iter().zip(&dones).flat_map(|(p, d)| d.set.iter().map(|&i| p.comp.map[i])).collect();
+    Outcome {
+        set: work.lift(&chosen),
+        size: work.taken() + dones.iter().map(|d| d.size).sum::<usize>(),
+        bound: work.taken() + dones.iter().map(|d| d.bound).sum::<usize>(),
+        proven: dones.iter().all(|d| d.proven),
+        nodes: dones.iter().map(|d| d.nodes).sum(),
+        offers: dones.iter().map(|d| d.offers).sum(),
+        threads: pool.as_ref().map_or(1, ThreadPool::current_num_threads),
+        fallback,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
+    use crate::check::is_independent_set;
+    use crate::parallel::build_pool;
+    use crate::search::tests::{Probe, quiet, recorder};
 
     #[test]
     fn small_sparse_components_fold_and_everything_else_is_coloured() {
@@ -68,5 +209,129 @@ mod tests {
             assert_eq!(Problem::from_str(name, false), Ok(want));
         }
         assert!(Problem::from_str("independent_set", false).is_err());
+    }
+
+    /// Disjoint union of `parts`, numbered in the order given.
+    fn union(parts: &[Graph]) -> Graph {
+        let mut g = Graph::new(parts.iter().map(Graph::n).sum());
+        let mut base = 0;
+        for part in parts {
+            for u in 0..part.n() {
+                for v in (u + 1..part.n()).filter(|&v| part.has(u, v)) {
+                    g.add_edge(base + u, base + v);
+                }
+            }
+            base += part.n();
+        }
+        g
+    }
+
+    fn cycle(n: usize) -> Graph {
+        let mut g = Graph::new(n);
+        for v in 0..n {
+            g.add_edge(v, (v + 1) % n);
+        }
+        g
+    }
+
+    fn path(n: usize) -> Graph {
+        let mut g = Graph::new(n);
+        for v in 1..n {
+            g.add_edge(v - 1, v);
+        }
+        g
+    }
+
+    fn independent(g: &Graph, threads: usize, clock: &Probe) -> Outcome {
+        solve(g, Problem::IndependentSet, threads, clock, build_pool, &quiet)
+    }
+
+    #[test]
+    fn a_path_of_300_is_settled_by_reduction_alone() {
+        let g = path(300);
+        for threads in [1, 4] {
+            let clock = Probe::default();
+            let out = independent(&g, threads, &clock);
+            assert_eq!(
+                (out.size, out.bound, out.proven, out.nodes, out.offers),
+                (150, 150, true, 0, 0)
+            );
+            assert!(is_independent_set(&g, &out.set, 150));
+            assert_eq!((clock.starts(), clock.polls()), (0, 0));
+            assert_eq!(out.threads, threads);
+            assert_eq!(out.fallback, None);
+        }
+    }
+
+    #[test]
+    fn sixty_disjoint_5_cycles_have_independence_number_120() {
+        let g = union(&vec![cycle(5); 60]);
+        let clock = Probe::default();
+        let out = independent(&g, 1, &clock);
+        assert_eq!((out.size, out.bound, out.proven, out.nodes), (120, 120, true, 0));
+        assert!(is_independent_set(&g, &out.set, 120));
+        assert_eq!((clock.starts(), clock.polls()), (0, 0));
+    }
+
+    #[test]
+    fn the_empty_graph_and_a_graph_without_edges() {
+        let clock = Probe::default();
+        let out = independent(&Graph::new(0), 1, &clock);
+        assert_eq!(
+            out,
+            Outcome {
+                set: vec![],
+                size: 0,
+                bound: 0,
+                proven: true,
+                nodes: 0,
+                offers: 0,
+                threads: 1,
+                fallback: None
+            }
+        );
+        let g = Graph::new(70);
+        let out = independent(&g, 1, &clock);
+        assert_eq!((out.set, out.size, out.bound, out.proven), ((0..70).collect(), 70, 70, true));
+        assert_eq!((clock.starts(), clock.polls()), (0, 0));
+    }
+
+    #[test]
+    fn the_whole_graph_size_is_reported_once_when_nothing_is_searched() {
+        let (seen, improved) = recorder();
+        solve(&path(300), Problem::IndependentSet, 1, &Probe::default(), build_pool, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![150]);
+        let (seen, improved) = recorder();
+        solve(&Graph::new(0), Problem::IndependentSet, 1, &Probe::default(), build_pool, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![0]);
+    }
+
+    #[test]
+    fn one_thread_never_builds_a_pool_and_more_build_one_once() {
+        let builds = AtomicUsize::new(0);
+        let build = |threads| {
+            builds.fetch_add(1, Ordering::SeqCst);
+            build_pool(threads)
+        };
+        solve(&path(10), Problem::IndependentSet, 1, &Probe::default(), build, &quiet);
+        assert_eq!(builds.load(Ordering::SeqCst), 0);
+        solve(&path(10), Problem::IndependentSet, 3, &Probe::default(), build, &quiet);
+        assert_eq!(builds.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_refused_pool_falls_back_to_one_thread_with_the_error_text() {
+        let refuse = |_| {
+            Err(rayon::ThreadPoolBuilder::new()
+                .num_threads(1)
+                .spawn_handler(|_| Err(std::io::Error::other("no threads here")))
+                .build()
+                .unwrap_err())
+        };
+        let g = path(10);
+        let out = solve(&g, Problem::IndependentSet, 4, &Probe::default(), refuse, &quiet);
+        assert_eq!((out.size, out.threads), (5, 1));
+        let text = out.fallback.expect("the refusal is reported");
+        assert!(text.contains("no threads here"), "{text}");
     }
 }
