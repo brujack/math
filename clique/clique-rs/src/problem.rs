@@ -820,4 +820,55 @@ mod tests {
         assert_eq!((out.size, out.bound, out.proven, out.nodes), (3, 4, false, 0));
         assert!(is_independent_set(&g, &out.set, 3));
     }
+
+    /// What `parallel::solve` gives for `g`, with every pool it asks for built by `build_pool(workers)`.
+    /// The pool builder is counted, and the reports are collected.
+    fn clique_through(
+        f: impl Fn(&Graph, usize, &Probe, &(dyn Fn(usize) + Sync), &AtomicUsize) -> Outcome,
+        g: &Graph,
+        request: usize,
+    ) -> (Outcome, Vec<usize>, usize) {
+        let builds = AtomicUsize::new(0);
+        let (seen, improved) = recorder();
+        let out = f(g, request, &Probe::default(), &improved, &builds);
+        let reports = seen.lock().unwrap().clone();
+        (out, reports, builds.load(Ordering::SeqCst))
+    }
+
+    #[test]
+    fn the_clique_problem_is_the_colouring_search_itself() {
+        let g = random_graph(40, 40, 4);
+        // One thread, and a request for 3 that a one-worker pool answers: the counts are exact.
+        for (request, workers) in [(1, 1), (3, 1)] {
+            let direct = clique_through(
+                |g, t, clock, improved, builds| {
+                    let build = |n| {
+                        builds.fetch_add(1, Ordering::SeqCst);
+                        build_pool(workers.min(n))
+                    };
+                    parallel::solve(g, t, clock, build, improved)
+                },
+                &g,
+                request,
+            );
+            let routed = clique_through(
+                |g, t, clock, improved, builds| {
+                    let build = |n| {
+                        builds.fetch_add(1, Ordering::SeqCst);
+                        build_pool(workers.min(n))
+                    };
+                    solve(g, Problem::Clique, t, clock, build, improved)
+                },
+                &g,
+                request,
+            );
+            assert_eq!(routed, direct, "request {request}");
+            assert!(direct.0.nodes > 0 && !direct.1.is_empty());
+            assert_eq!((direct.0.threads, direct.2), (1, usize::from(request > 1)));
+        }
+        // A real pool: the thread count reaches the builder and the outcome.
+        let out = solve(&g, Problem::Clique, 4, &Probe::default(), build_pool, &quiet);
+        assert_eq!(out.threads, 4);
+        assert!(crate::check::is_clique(&g, &out.set, out.size));
+    }
 }
