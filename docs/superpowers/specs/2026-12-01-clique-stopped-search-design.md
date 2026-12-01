@@ -1,7 +1,8 @@
 # clique: what a stopped search gives back
 
 - **Date:** 2026-12-01
-- **Status:** awaiting operator review
+- **Status:** approved
+- **Approved:** 2026-12-01
 - **Asked by:** the operator, 2026-12-01, after two 60 s runs of `clique --random 1500 --density 90 --threads 10`
 
 ## Problem
@@ -125,19 +126,19 @@ Reviewed at commit: `3e130ce` (Step 7 self-review commit, before Step 8 dispatch
 
 Finding: F1 (HIGH) the independent set is repaired only at the end, while its start is the weak point. F2 (HIGH) V2 cannot fail. F3 (HIGH) `--help` would stay false. F4 (MEDIUM) R8 has no test. F5 (MEDIUM) SIGINT after the search and between the limit and the message are not described. F6 (MEDIUM) two README paragraphs stay false. F7 (LOW) V1 covers only the clique.
 Assumption: the non-maximality is mostly an end-of-run race, so a final pass loses nothing. Refuted for independent set by the measurement in row 3; the start is now extended (R17).
-Disposition:
+Disposition: Addressed (operator, 2026-12-01: "spec good").
 
 ### Ergonomics
 
 Finding: 1 (HIGH) `--help` would stay false. 2 (HIGH) `exit(130)` on the second SIGINT does not stop a shell loop; the default action does. 3 (MEDIUM) `| tee` contradicts R7. 4 (MEDIUM) R8 has no test. 5 (LOW) the limit line omits `0`.
 Assumption: ending normally with exit 3 on the first SIGINT is acceptable to whatever launches clique; a loop goes on. Round 2 showed the operator's first answer rested on a wrong measurement; asked again, the operator chose ending by SIGINT (2026-12-01).
-Disposition:
+Disposition: Addressed; Accepted, documented README limit, for pipelines, command substitution and `timeout` (operator, 2026-12-01: "spec good" to that proposal).
 
 ### Risk
 
 Finding: 1 (HIGH) a doubled SIGINT (`timeout -s INT`) loses the set. 2 (HIGH) R8 has no test. 3 (HIGH) the multithreaded clique is pinned by no deterministic test. 4 (MEDIUM) V2 cannot fail. 5 (MEDIUM) `--help` stays false. 6 (MEDIUM) the signal test can hang and leak a process. 7 (LOW) the registration order is in no R. 8 (LOW) nothing says the set stays ascending. 9 (LOW) R6 can name the wrong reason. 10 (LOW) operators in `format!` are items.
 Assumption: one interrupt reaches the process as exactly one SIGINT. True for a terminal, refuted for `timeout -s INT`; stated as a README limit, not handled.
-Disposition:
+Disposition: Addressed; Accepted, documented README limit, for the doubled SIGINT of `timeout -s INT` (operator, 2026-12-01: "spec good" to that proposal).
 
 ### Round 2 (reviewed at commit `30396d0`, all three lenses, fresh)
 
@@ -145,7 +146,7 @@ Goal-Fit: 1 (HIGH) the start's wiring test passes without the start. 2 (MEDIUM) 
 Ergonomics: 1 (HIGH) a double Ctrl-C does not stop a loop. 2, 3 (MEDIUM) the pipeline and `timeout` limits are too strong. 4 (MEDIUM) command substitution is missing. 5 (MEDIUM) V2. 6 (LOW) the final pass and the flag. Assumption: exit 3 stays acceptable; answered by the operator, who chose to end by SIGINT.
 Risk: 1 and 2 (HIGH) the same two test holes. 3 (MEDIUM) V2. 4 (LOW) no BATS case. Assumption: the items gate lists nothing for `main.rs`; confirmed in a disposable clone, no uncleared items.
 Every finding changed the text above.
-Disposition:
+Disposition: Addressed; Accepted, documented README limit, for pipelines, command substitution and `timeout` (operator, 2026-12-01: "spec good" to that proposal).
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
