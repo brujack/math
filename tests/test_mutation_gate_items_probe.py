@@ -1,0 +1,239 @@
+"""R24: a std macro whose arguments cargo-mutants would mutate anyway is not an item.
+
+cargo-mutants never looks inside a macro, so an operator in `vec![0; n + 1]` is hidden.
+Arguments the allow-set refuses are therefore sliced verbatim into a probe function and
+listed with the real tool: no mutant besides the function replacement means nothing is
+hidden by the macro. Every case here runs the real `cargo mutants --list`.
+"""
+
+import tempfile
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from tests.test_mutation_gate_items_hidden import LIB, HiddenFixtureCase, mgi
+from tests.test_mutation_gate_items_rust import CRATE
+
+SIGNATURE = (
+    "pub fn t(n: usize, u: usize, v: usize, x: i32, a: u32, b: &u32, f: &[u32],"
+    " g: &mut Vec<u8>) -> usize {\n"
+)
+
+
+def wrapped(expr: str) -> str:
+    """A function with a mutant of its own, so only the macro can raise an item."""
+    return f"{SIGNATURE}    let _unused = {expr};\n    7\n}}\n"
+
+
+CLEARED = {
+    "vec_repeat_false": "vec![false; n]",
+    "vec_repeat_call": "vec![u64::MAX; n.div_ceil(64)]",
+    "vec_struct_literal": "vec![Frame { a, b }]",
+    "writeln_deref": 'writeln!(*g, "x")',
+    "format_index": 'format!("{}", f[1])',
+    "slice_range": 'format!("{:?}", &f[1..3])',
+    "try_operator": 'format!("{}", a.checked_mul(2)?)',
+    "comment_at_end": "vec![false; n // trailing\n]",
+    "block_comment_slash": "vec![false; n /* a / b */]",
+    "assert_index": "assert_eq!(f[0], *b)",
+    "panic_struct": 'panic!("{}", Frame { a, b })',
+}
+STAYS = {
+    "vec_len_plus": "vec![0; n + 1]",
+    "vec_division": "vec![0; 64 / n]",
+    "format_plus": 'format!("{}", u + 1)',
+    "assert_not_equal": "assert!(u != v)",
+    "debug_assert_not": "debug_assert!(!g.is_empty())",
+    "vec_negation": "vec![-x; n]",
+    "path_qualified_vec": "foo::vec![0; n]",
+    "unlisted_macro_semicolon": "mymac!(a; b)",
+    "item_in_braces": "vec![{ fn h() {} ; 1 }; n]",
+    "division_by_deref": "vec![a / *b, 1]",
+    "closure_operator": 'format!("{}", (|c: u32| c + 1)(2))',
+    "nested_opaque_macro": 'format!("{}", mymac!(a + 1))',
+    "operator_after_comment": "vec![n // x\n + 1]",
+    "attribute_in_args": "vec![#[cfg(any())] 1]",
+    "matches_is_not_probed": "matches!(a, 1 | 2)",
+    "unparseable_probe": 'format!("{}", a;)',
+}
+SIX_ITEMS = (
+    "vec![0; n + 1]",
+    "vec![0; 64 / n]",
+    'format!("{}", u + 1)',
+    "assert!(u != v)",
+    "debug_assert!(!g.is_empty())",
+    "vec![-x; n]",
+)
+
+
+def flat(found: dict[str, list[str | None]]) -> list[str | None]:
+    return [s for slices in found.values() for s in slices]
+
+
+class ProbeCase(HiddenFixtureCase):
+    def macro_items(self) -> list[Any]:
+        return [i for i in self.hidden() if not i.key[2].startswith("fn ")]
+
+    def macro_texts_for(self, expr: str) -> list[str]:
+        self.setUp()
+        self.append_lib(wrapped(expr))
+        return [i.key[2] for i in self.macro_items()]
+
+
+class ProbeVerdictTest(ProbeCase):
+    def test_arguments_without_a_mutable_operator_are_cleared(self) -> None:
+        for name, expr in CLEARED.items():
+            with self.subTest(case=name):
+                self.assertEqual(self.macro_texts_for(expr), [])
+
+    def test_arguments_with_a_mutable_operator_stay_items(self) -> None:
+        for name, expr in STAYS.items():
+            with self.subTest(case=name):
+                self.assertNotEqual(self.macro_texts_for(expr), [])
+
+    def test_item_key_text_is_the_normalised_invocation(self) -> None:
+        self.assertEqual(
+            self.macro_texts_for("vec![0; n + 1]"), ["vec ! [ 0 ; n + 1 ]"]
+        )
+
+    def test_nested_opaque_macro_is_judged_on_its_own(self) -> None:
+        got = self.macro_texts_for('format!("{}", mymac!(a + 1))')
+        self.assertEqual(got, ["mymac ! ( a + 1 )"])
+
+    def test_several_items_in_one_file_are_judged_one_by_one(self) -> None:
+        self.append_lib(wrapped(f"({', '.join(SIX_ITEMS)}, vec![false; n])"))
+        got = [i.key[2] for i in self.macro_items()]
+        self.assertEqual(len(got), len(SIX_ITEMS))
+
+    def test_a_probe_that_does_not_parse_does_not_spoil_the_others(self) -> None:
+        self.append_lib(
+            wrapped('(format!("{}", a;), vec![false; n], format!("{}", f[1]))')
+        )
+        self.assertEqual(
+            [i.key[2] for i in self.macro_items()], ['format ! ( "{}" , a ; )']
+        )
+
+    def test_same_text_twice_clears_only_when_every_slice_passes(self) -> None:
+        self.append_lib(wrapped("(vec![false; n], vec![false;n // c\n])"))
+        self.assertEqual(self.macro_items(), [])
+
+    def test_a_listing_failure_keeps_every_item(self) -> None:
+        self.append_lib(wrapped("(vec![false; n], vec![0; n + 1])"))
+        with mock.patch.object(mgi, "_list_mutants", return_value=None):
+            found = [i for i in self.macro_items() if " ! " in i.key[2]]
+        self.assertEqual(len(found), 2)
+
+
+class ProbeSliceTest(ProbeCase):
+    """`hidden_probes`: the verbatim source of each refused std macro's arguments."""
+
+    def slices(self, text: str) -> dict[str, list[str | None]]:
+        return mgi.hidden_probes(text)
+
+    def test_arguments_are_sliced_verbatim_with_their_comments(self) -> None:
+        got = self.slices("fn t() { format!(a /* c */ != b // x\n); }")
+        self.assertEqual(got, {"format ! ( a ! = b )": ["a /* c */ != b // x\n"]})
+
+    def test_vec_semicolon_at_depth_zero_becomes_a_comma(self) -> None:
+        got = self.slices("fn t() { vec![f(1; 2) + 1, x; n]; }")
+        (slice_,) = next(iter(got.values()))
+        self.assertEqual(slice_, "f(1; 2) + 1, x, n")
+
+    def test_other_macros_keep_their_semicolon(self) -> None:
+        (slice_,) = next(iter(self.slices("fn t() { format!(a + 1; b); }").values()))
+        self.assertEqual(slice_, "a + 1; b")
+
+    def test_unlisted_qualified_and_refused_macros_have_no_slice(self) -> None:
+        for text in (
+            "mymac!(a + 1)",
+            "foo::vec![a + 1]",
+            "matches!(a + 1, _)",
+            "vec![{ fn h() {} }, a + 1]",
+            "vec![a + 1, unsafe { b }]",
+            "vec![a + 1, #[x] b]",
+            'include!("x.rs")',
+        ):
+            with self.subTest(text=text):
+                got = self.slices(text)
+                self.assertTrue(got)
+                self.assertEqual(set(flat(got)), {None})
+
+    def test_masked_test_code_has_no_probe(self) -> None:
+        self.assertEqual(
+            self.slices("#[cfg(test)] mod t { fn f() { vec![a + 1]; } }"), {}
+        )
+
+    def test_unbalanced_arguments_have_no_slice(self) -> None:
+        got = self.slices("fn t() { vec![a + 1, ")
+        self.assertEqual(set(flat(got)), {None})
+
+
+class ClearProbedUnitTest(ProbeCase):
+    """`_clear_probed` on hand-made items and a stubbed listing."""
+
+    def ctx(self) -> Any:
+        scratch = Path(tempfile.mkdtemp(dir=self.tmp))
+        return mgi.Context(self.repo, self.base, self.base, [], scratch)
+
+    def item(self, text: str) -> Any:
+        return mgi.Item(CRATE, "rust-hidden", (CRATE, LIB, text))
+
+    def test_nothing_to_probe_never_lists(self) -> None:
+        items = [self.item("dbg ! ( a + 1 )"), self.item("macro_rules ! m")]
+        probes: dict[tuple[str, str], list[str | None]] = {
+            (LIB, "dbg ! ( a + 1 )"): [None]
+        }
+        with mock.patch.object(mgi, "_list_mutants") as listing:
+            kept = mgi._clear_probed(self.ctx(), CRATE, items, probes)
+        listing.assert_not_called()
+        self.assertEqual(kept, items)
+
+    def test_a_probe_with_an_extra_mutant_keeps_its_item_among_clean_ones(self) -> None:
+        names = {0: "src/p0.rs", 1: "src/p1.rs"}
+
+        def fn_value(k: int) -> dict[str, Any]:
+            return {
+                "file": names[k],
+                "genre": "FnValue",
+                "function": {"function_name": f"mgi_probe_{k}"},
+            }
+
+        extra = {**fn_value(1), "genre": "BinaryOperator"}
+        items = [self.item("a ! ( 1 )"), self.item("b ! ( 2 )")]
+        probes: dict[tuple[str, str], list[str | None]] = {
+            (LIB, "a ! ( 1 )"): ["1"],
+            (LIB, "b ! ( 2 )"): ["2"],
+        }
+        with mock.patch.object(
+            mgi, "_list_mutants", return_value=[fn_value(0), fn_value(1), extra]
+        ):
+            kept = mgi._clear_probed(self.ctx(), CRATE, items, probes)
+        self.assertEqual(kept, [items[1]])
+
+    def test_a_missing_or_renamed_probe_function_keeps_its_item(self) -> None:
+        items = [self.item("a ! ( 1 )")]
+        probes: dict[tuple[str, str], list[str | None]] = {(LIB, "a ! ( 1 )"): ["1"]}
+        renamed = {
+            "file": "src/p0.rs",
+            "genre": "FnValue",
+            "function": {"function_name": "other"},
+        }
+        for listing in ([], [renamed]):
+            with self.subTest(listing=listing):
+                with mock.patch.object(mgi, "_list_mutants", return_value=listing):
+                    kept = mgi._clear_probed(self.ctx(), CRATE, items, probes)
+                self.assertEqual(kept, items)
+
+    def test_two_slices_of_one_text_need_both_to_pass(self) -> None:
+        good = {
+            "file": "src/p0.rs",
+            "genre": "FnValue",
+            "function": {"function_name": "mgi_probe_0"},
+        }
+        items = [self.item("a ! ( 1 )")]
+        probes: dict[tuple[str, str], list[str | None]] = {
+            (LIB, "a ! ( 1 )"): ["1", "1 // other spelling"]
+        }
+        with mock.patch.object(mgi, "_list_mutants", return_value=[good]):
+            kept = mgi._clear_probed(self.ctx(), CRATE, items, probes)
+        self.assertEqual(kept, items)

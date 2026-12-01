@@ -33,7 +33,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -804,6 +804,19 @@ EXPRESSION_KEYWORDS = frozenset(
     {"as", "match", "if", "else", "loop", "while", "for", "in", "let", "return"}
     | {"break", "continue", "move", "unsafe", "async", "await", "yield", "fn", "impl"}
 )
+# Std macros whose arguments are probed by listing (R24); `matches!` is not one.
+PROBE_MACROS = frozenset(
+    {"format", "print", "println", "eprint", "eprintln", "write", "writeln", "panic"}
+    | {"unreachable", "todo", "unimplemented", "vec", "assert", "assert_eq"}
+    | {"assert_ne", "debug_assert", "debug_assert_eq", "debug_assert_ne"}
+)
+# Tokens that make arguments more than an expression: an item or attribute could hide.
+PROBE_REFUSED = frozenset(
+    {"#", "fn", "impl", "mod", "trait", "macro_rules", "unsafe", "async", "const"}
+    | {"static", "use", "extern"}
+)
+PROBE_MANIFEST = '[package]\nname = "mgi-probe"\nversion = "0.0.0"\nedition = "2024"\n'
+NEW_FN_RE = re.compile(r"(\bfn\s+)new\b")
 CONTAINER_KEYWORDS = frozenset({"mod", "impl", "trait"})
 CONTAINER_PREV = frozenset(
     {"}", "{", ";", "]", ")", "pub", "unsafe", "default", "auto"}
@@ -818,6 +831,9 @@ class RustTok:
 
     kind: str
     text: str
+    # Offset of the token in the source; outside equality so token lists still compare
+    # by spelling alone.
+    pos: int = field(default=0, compare=False)
 
 
 def _skip_block_comment(text: str, i: int) -> int:
@@ -902,9 +918,10 @@ def rust_tokens(text: str) -> list[RustTok]:
     toks: list[RustTok] = []
     i = 0
     while i < len(text):
+        start = i
         tok, i = _lex_one(text, i)
         if tok is not None:
-            toks.append(tok)
+            toks.append(replace(tok, pos=start))
     return toks
 
 
@@ -1177,18 +1194,62 @@ def _skip_texts(toks: list[RustTok], mask: list[bool]) -> list[str]:
     return found
 
 
-def _macro_texts(toks: list[RustTok], mask: list[bool]) -> list[str]:
+def _probe_source(toks: list[RustTok], text: str, i: int, close: int) -> str | None:
+    """Source of the arguments of the macro call at `i`, as a probe expression body.
+
+    Only a bare std macro from `PROBE_MACROS` qualifies, with balanced delimiters and
+    none of `PROBE_REFUSED` among its tokens. The slice is verbatim; for `vec!` a
+    depth-0 `;` becomes `,` by offset. None means the call cannot be probed.
+    """
+    opener = toks[i + 2]
+    if toks[i].text not in PROBE_MACROS or (i and toks[i - 1].text == "::"):
+        return None
+    if toks[close].text != OPENERS[opener.text] or toks[close].kind != "punct":
+        return None
+    args = toks[i + 3 : close]
+    if any(t.kind in ("ident", "punct") and t.text in PROBE_REFUSED for t in args):
+        return None
+    start = opener.pos + 1
+    chars = list(text[start : toks[close].pos])
+    if toks[i].text == "vec":
+        for k in _depth_zero_semicolons(args):
+            chars[k.pos - start] = ","
+    return "".join(chars)
+
+
+def _depth_zero_semicolons(args: list[RustTok]) -> list[RustTok]:
     found = []
+    depth = 0
+    for tok in args:
+        if tok.kind != "punct":
+            continue
+        if tok.text in OPENERS:
+            depth += 1
+        elif tok.text in CLOSERS:
+            depth -= 1
+        elif tok.text == ";" and depth == 0:
+            found.append(tok)
+    return found
+
+
+def _macro_entries(
+    toks: list[RustTok], mask: list[bool], text: str
+) -> list[tuple[str, str | None, bool]]:
+    """(item text, probe source or None, is a macro call) of every hidden macro (R24)."""
+    found: list[tuple[str, str | None, bool]] = []
     for i in range(len(toks)):
         if mask[i]:
             continue
         if _is_macro_rules(toks, i):
-            found.append(_joined(toks, i, min(i + 3, len(toks))))
+            found.append((_joined(toks, i, min(i + 3, len(toks))), None, False))
         if not _is_macro_call(toks, i):
             continue
         close = _match(toks, i + 2)
-        if toks[i].text == "include" or not _args_ok(toks, i + 3, close):
-            found.append(_joined(toks, i, close + 1))
+        if toks[i].text == "include":
+            found.append((_joined(toks, i, close + 1), None, True))
+        elif not _args_ok(toks, i + 3, close):
+            probe = _probe_source(toks, text, i, close)
+            found.append((_joined(toks, i, close + 1), probe, True))
     return found
 
 
@@ -1218,8 +1279,18 @@ def hidden_texts(text: str) -> list[str]:
     """Normalised texts of the hidden-code occurrences in `text`, outside test modules."""
     toks = rust_tokens(text)
     mask = test_mask(toks)
-    found = _skip_texts(toks, mask) + _macro_texts(toks, mask)
-    return sorted(found + _path_attr_texts(toks, mask))
+    macros = [t for t, _, _ in _macro_entries(toks, mask, text)]
+    return sorted(_skip_texts(toks, mask) + macros + _path_attr_texts(toks, mask))
+
+
+def hidden_probes(text: str) -> dict[str, list[str | None]]:
+    """Per macro-call item text, the probe source of each occurrence (None: no probe)."""
+    toks = rust_tokens(text)
+    found: dict[str, list[str | None]] = {}
+    for item, probe, is_call in _macro_entries(toks, test_mask(toks), text):
+        if is_call:
+            found.setdefault(item, []).append(probe)
+    return found
 
 
 def _container_label(toks: list[RustTok], i: int, body: int) -> str:
@@ -1288,17 +1359,21 @@ def _unqualified(mutant: Mutant) -> str:
 
 def _head_listed_functions(
     ctx: Context, crate: str
-) -> tuple[set[tuple[str, str]], Item | None]:
-    """(file, function) pairs with a mutant in the head `--no-config` listing."""
+) -> tuple[set[tuple[str, str]], Item | None, Path]:
+    """(file, function) pairs with a mutant in the head `--no-config` listing.
+
+    Also the scratch tree that was listed, for the checks that rewrite a copy of it.
+    """
     root = ctx.scratch / f"{crate.replace('/', '_')}-head"
     try:
         tree = ctx.materialise_tree(ctx.head, crate, root, is_cargo_control_file)
     except NotRegularError as exc:
-        return set(), _rust_marker(crate, "tree-not-regular", exc.blob)
+        return set(), _rust_marker(crate, "tree-not-regular", exc.blob), root
     listing = _list_mutants(tree, True)
     if listing is None:
-        return set(), _rust_marker(crate, "list-failed", ctx.blob_id(ctx.head, crate))
-    return {(str(m.get("file", "")), _unqualified(m)) for m in listing}, None
+        marker = _rust_marker(crate, "list-failed", ctx.blob_id(ctx.head, crate))
+        return set(), marker, tree
+    return {(str(m.get("file", "")), _unqualified(m)) for m in listing}, None, tree
 
 
 def _text_at(ctx: Context, sha: str, path: str) -> str:
@@ -1307,8 +1382,8 @@ def _text_at(ctx: Context, sha: str, path: str) -> str:
 
 def _hidden_for_file(
     ctx: Context, crate: str, file: str
-) -> tuple[list[Item], set[tuple[str, ...]]]:
-    """Added hidden-code items of one file, and its functions new in the head."""
+) -> tuple[list[Item], set[tuple[str, ...]], dict[str, list[str | None]]]:
+    """Added hidden-code items of one file, its new functions and its macro probes."""
     path = f"{crate}/{file}"
     head = _text_at(ctx, ctx.head, path)
     base = _text_at(ctx, ctx.base, path)
@@ -1319,9 +1394,131 @@ def _hidden_for_file(
             remaining.remove(text)
         else:
             items.append(Item(crate, HIDDEN_KIND, (crate, file, text)))
+    probes = hidden_probes(head)
     if not file.startswith("src/"):
-        return items, set()
-    return items, function_ids(head) - function_ids(base)
+        return items, set(), probes
+    return items, function_ids(head) - function_ids(base), probes
+
+
+def _probe_tree(root: Path, bodies: dict[int, str]) -> Path:
+    """A scratch package of one `mgi_probe_<k>` function per file `src/p<k>.rs`."""
+    (root / "src").mkdir(parents=True)
+    (root / "Cargo.toml").write_text(PROBE_MANIFEST, encoding="utf-8")
+    mods = "".join(f"mod p{k};\n" for k in bodies)
+    (root / "src" / "lib.rs").write_text(mods, encoding="utf-8")
+    for k, body in bodies.items():
+        source = f"fn mgi_probe_{k}() {{ let _ = ({body}\n); }}\n"
+        (root / "src" / f"p{k}.rs").write_text(source, encoding="utf-8")
+    return root
+
+
+def _probe_passes(listing: list[Mutant], k: int) -> bool:
+    """At least one mutant for probe `k`, every one of them the function replacement."""
+    own = [m for m in listing if m.get("file") == f"src/p{k}.rs"]
+    name = f"mgi_probe_{k}"
+    return bool(own) and all(
+        m.get("genre") == "FnValue"
+        and (m.get("function") or {}).get("function_name") == name
+        for m in own
+    )
+
+
+def _probe_verdicts(scratch: Path, bodies: dict[int, str]) -> dict[int, bool]:
+    """Whether each probe lists nothing but its own function replacement.
+
+    One listing for all probes. A probe that does not parse fails the whole listing
+    (measured: cargo-mutants exits non-zero), so then each is listed alone and only the
+    unparseable ones fail.
+    """
+    listing = _list_mutants(_probe_tree(scratch / "all", bodies), True)
+    if listing is not None:
+        return {k: _probe_passes(listing, k) for k in bodies}
+    verdicts = {}
+    for k, body in bodies.items():
+        alone = _list_mutants(_probe_tree(scratch / f"alone-{k}", {k: body}), True)
+        verdicts[k] = alone is not None and _probe_passes(alone, k)
+    return verdicts
+
+
+def _clear_probed(
+    ctx: Context,
+    crate: str,
+    items: list[Item],
+    probes: dict[tuple[str, str], list[str | None]],
+) -> list[Item]:
+    """Drop the macro items whose arguments cargo-mutants would mutate anyway (R24).
+
+    An item clears only when every source slice of its text has a probe and every probe
+    passes. Nothing is listed when no item has a probe.
+    """
+    bodies: dict[int, str] = {}
+    owners: dict[tuple[str, str], list[int]] = {}
+    for key in sorted({(i.key[1], i.key[2]) for i in items}):
+        slices = probes.get(key, [None])
+        if None in slices:
+            continue
+        for source in slices:
+            owners.setdefault(key, []).append(len(bodies))
+            bodies[len(bodies)] = str(source)
+    if not bodies:
+        return items
+    scratch = ctx.scratch / f"{crate.replace('/', '_')}-probe"
+    verdicts = _probe_verdicts(scratch, bodies)
+    cleared = {key for key, ks in owners.items() if all(verdicts[k] for k in ks)}
+    return [i for i in items if (i.key[1], i.key[2]) not in cleared]
+
+
+def _rename_new(text: str) -> tuple[str, list[str]]:
+    """`text` with every `fn new` renamed to a name no token uses, and those names."""
+    prefix = "mgi_new"
+    idents = [t.text for t in rust_tokens(text) if t.kind == "ident"]
+    while any(name.startswith(prefix) for name in idents):
+        prefix += "_"
+    names: list[str] = []
+
+    def rename(found: re.Match[str]) -> str:
+        names.append(f"{prefix}_{len(names)}")
+        return found.group(1) + names[-1]
+
+    return NEW_FN_RE.sub(rename, text), names
+
+
+def _only_replacements(listing: list[Mutant], file: str, name: str) -> bool:
+    own = [m for m in listing if m.get("file") == file and _unqualified(m) == name]
+    return bool(own) and all(m.get("genre") == "FnValue" for m in own)
+
+
+def _cleared_new_functions(
+    ctx: Context,
+    crate: str,
+    tree: Path,
+    file: str,
+    unlisted: list[tuple[str, ...]],
+) -> set[tuple[str, ...]]:
+    """The unlisted `new` functions whose body holds no mutant but the replacement.
+
+    cargo-mutants skips every `impl X { fn new }` completely, operators inside included,
+    so the head listing cannot tell. A copy of the head tree with each `fn new` renamed is
+    listed instead and each function is judged alone (two types may both have `new`).
+    Anything not mapped, not listed or not listed in full stays an item.
+    """
+    wanted = [ident for ident in unlisted if ident[-1] == "new"]
+    if not wanted:
+        return set()
+    renamed, names = _rename_new(_text_at(ctx, ctx.head, f"{crate}/{file}"))
+    copy = ctx.scratch / f"{crate.replace('/', '_')}-new" / file.replace("/", "_")
+    shutil.copytree(tree, copy)
+    _write_under(copy, file, renamed.encode("utf-8", errors="surrogateescape"))
+    listing = _list_mutants(copy, True)
+    if listing is None:
+        return set()
+    ids = function_ids(renamed)
+    cleared = set()
+    for ident in wanted:
+        mine = [n for n in names if (*ident[:-1], n) in ids]
+        if mine and all(_only_replacements(listing, file, n) for n in mine):
+            cleared.add(ident)
+    return cleared
 
 
 def _hidden_for_crate(ctx: Context, crate: str) -> list[Item]:
@@ -1332,21 +1529,26 @@ def _hidden_for_crate(ctx: Context, crate: str) -> list[Item]:
     )
     items: list[Item] = []
     new_functions: dict[str, set[tuple[str, ...]]] = {}
+    probes: dict[tuple[str, str], list[str | None]] = {}
     for file in files:
-        added, fresh = _hidden_for_file(ctx, crate, file)
+        added, fresh, head_probes = _hidden_for_file(ctx, crate, file)
         items += added
+        probes.update({(file, text): found for text, found in head_probes.items()})
         if fresh:
             new_functions[file] = fresh
+    items = _clear_probed(ctx, crate, items, probes)
     if not new_functions:
         return items
-    listed, marker = _head_listed_functions(ctx, crate)
+    listed, marker, tree = _head_listed_functions(ctx, crate)
     if marker is not None:
         return [*items, marker]
     for file, fresh in new_functions.items():
+        unlisted = [i for i in sorted(fresh) if (file, i[-1]) not in listed]
+        cleared = _cleared_new_functions(ctx, crate, tree, file, unlisted)
         items += [
             _function_item(crate, file, ident)
-            for ident in sorted(fresh)
-            if (file, ident[-1]) not in listed
+            for ident in unlisted
+            if ident not in cleared
         ]
     return items
 
