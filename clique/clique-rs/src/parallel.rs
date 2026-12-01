@@ -6,7 +6,8 @@ use rayon::{ThreadPool, ThreadPoolBuildError, ThreadPoolBuilder};
 use crate::bound::colour;
 use crate::graph::Graph;
 use crate::search::{
-    Clock, Incumbent, Outcome, Stop, admits, begin, finish, prepare, run_serial, solve_serial,
+    Clock, Incumbent, Outcome, Prepared, Stop, admits, all_vertices, begin, finish, prepare,
+    run_coloured, run_serial, solve_serial,
 };
 
 /// The pool the binary uses: exactly `threads` named workers. Naming them lets a test tell them from rayon's
@@ -69,14 +70,39 @@ pub fn solve(
     let stop = Stop::new(clock);
     let incumbent = Incumbent::new(&prepared.seed);
     let nodes = if begin(&prepared, &stop) {
-        let shared =
-            Shared { g: &prepared.relabelled.graph, incumbent: &incumbent, stop: &stop, improved };
-        // The root is a node, counted here once as the serial driver counts it; its children are the tasks.
-        1 + pool.install(|| first_level(&shared, &prepared.root))
+        search_root(&prepared, &incumbent, &stop, Some(&pool), improved)
     } else {
         0
     };
     finish(&prepared, &incumbent, &stop, nodes, pool.current_num_threads(), None)
+}
+
+/// Searches a prepared component whose root the caller has already cleared with `expired()`, and returns the
+/// nodes counted, the root included. Without a pool the serial driver does it all; with one, the root is
+/// counted here once as the serial driver counts it and its children are the first-level tasks.
+pub(crate) fn search_root(
+    prepared: &Prepared,
+    incumbent: &Incumbent,
+    stop: &Stop,
+    pool: Option<&ThreadPool>,
+    improved: &(dyn Fn(usize) + Sync),
+) -> u64 {
+    let graph = &prepared.relabelled.graph;
+    match pool {
+        None => run_coloured(
+            graph,
+            prepared.root.clone(),
+            all_vertices(graph),
+            &[],
+            incumbent,
+            stop,
+            improved,
+        ),
+        Some(pool) => {
+            let shared = Shared { g: graph, incumbent, stop, improved };
+            1 + pool.install(|| first_level(&shared, &prepared.root))
+        }
+    }
 }
 
 /// One task per root branch, highest colour first as the serial loop takes them.

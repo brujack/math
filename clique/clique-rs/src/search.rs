@@ -342,16 +342,7 @@ pub fn solve_serial(g: &Graph, clock: &dyn Clock, improved: &(dyn Fn(usize) + Sy
     let stop = Stop::new(clock);
     let incumbent = Incumbent::new(&prepared.seed);
     let nodes = if begin(&prepared, &stop) {
-        let graph = &prepared.relabelled.graph;
-        run_coloured(
-            graph,
-            prepared.root.clone(),
-            all_vertices(graph),
-            &[],
-            &incumbent,
-            &stop,
-            improved,
-        )
+        crate::parallel::search_root(&prepared, &incumbent, &stop, None, improved)
     } else {
         0
     };
