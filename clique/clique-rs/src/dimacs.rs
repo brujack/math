@@ -197,7 +197,7 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, DimacsError> {
         return parse_binary(first, rest).map_err(DimacsError);
     }
     if is_digits(first.trim_ascii_end()) {
-        return Err(DimacsError("binary files need digits only on the first line".to_string()));
+        return Err(DimacsError("line 1: binary files need digits only on this line".to_string()));
     }
     parse_text(bytes)
 }
@@ -541,7 +541,7 @@ mod tests {
 
     #[test]
     fn digits_with_trailing_whitespace_on_the_first_line_explain_the_binary_rule() {
-        let msg = "binary files need digits only on the first line";
+        let msg = "line 1: binary files need digits only on this line";
         assert_eq!(err(b"12 \np edge 1 0\n"), msg);
         assert_eq!(err(b"12\t\np edge 1 0\n"), msg);
         assert_eq!(err(b"12\r\np edge 1 0\n"), msg);
