@@ -417,7 +417,7 @@ mod tests {
     fn a_sparse_component_goes_to_fold_and_its_nodes_are_the_same_at_every_thread_count() {
         // The pinned fold counts of `fold::tests`: 129 for the 9x9 torus, 13 and 195 for the cubic graphs.
         for (g, size, nodes) in
-            [(torus(9, 9), 36, 129), (cubic(40, 1), 0, 13), (cubic(100, 1), 44, 195)]
+            [(torus(9, 9), 36, 129), (cubic(40, 1), 17, 13), (cubic(100, 1), 44, 195)]
         {
             for threads in [1, 4] {
                 let out = independent(&g, threads, &Probe::default());
@@ -426,9 +426,7 @@ mod tests {
                     (true, nodes, 0, out.size)
                 );
                 assert!(is_independent_set(&g, &out.set, out.size));
-                if size != 0 {
-                    assert_eq!(out.size, size);
-                }
+                assert_eq!(out.size, size);
             }
         }
     }
@@ -693,5 +691,88 @@ mod tests {
             let want: Vec<usize> = (g.n() - alpha..=g.n() - alpha + 3).rev().collect();
             assert_eq!(*seen.lock().unwrap(), want);
         }
+    }
+
+    #[test]
+    fn both_problems_match_brute_force_at_1_and_4_threads_on_small_graphs() {
+        use proptest::prelude::*;
+        let config = ProptestConfig { cases: 100, ..ProptestConfig::default() };
+        proptest!(config, |(n in 0usize..=14, density in prop_oneof![Just(10u64), Just(30u64), Just(70u64)], seed in 1u64..=1000)| {
+            let g = random_graph(n, density, seed);
+            let alpha = brute_omega(&g.complement());
+            for threads in [1, 4] {
+                let set = independent(&g, threads, &Probe::default());
+                prop_assert_eq!((set.size, set.bound, set.proven), (alpha, alpha, true));
+                prop_assert!(is_independent_set(&g, &set.set, alpha));
+                let cov = cover(&g, threads, &Probe::default());
+                prop_assert_eq!((cov.size, cov.bound, cov.proven), (n - alpha, n - alpha, true));
+                prop_assert!(is_vertex_cover(&g, &cov.set, n - alpha));
+            }
+        });
+    }
+
+    #[test]
+    fn a_component_whose_start_meets_its_bound_goes_to_no_engine_and_starts_no_clock() {
+        // K4 survives reduction (every degree is 3) and its start of one vertex equals its bound.
+        let g = complete(4);
+        for threads in [1, 4] {
+            let clock = Probe::tripping_at(1);
+            let out = independent(&g, threads, &clock);
+            assert_eq!((out.size, out.bound, out.proven, out.nodes), (1, 1, true, 0));
+            assert_eq!((clock.starts(), clock.polls()), (0, 0));
+        }
+    }
+
+    /// A clock that never expires and records the name of the thread that polled it.
+    #[derive(Debug, Default)]
+    struct NamedPolls {
+        names: std::sync::Mutex<Vec<Option<String>>>,
+    }
+
+    impl Clock for NamedPolls {
+        fn start(&self) {}
+        fn expired(&self) -> bool {
+            self.names.lock().unwrap().push(std::thread::current().name().map(str::to_owned));
+            false
+        }
+    }
+
+    impl NamedPolls {
+        fn pool_polls(&self) -> usize {
+            let names = self.names.lock().unwrap();
+            names.iter().flatten().filter(|n| n.starts_with("clique-")).count()
+        }
+    }
+
+    #[test]
+    fn both_engines_run_inside_the_pool_only_when_there_is_one() {
+        // Fold polls from its own nodes, the colouring search from the tasks below its root.
+        for g in [cubic(100, 1), random_graph(26, 60, 3)] {
+            let clock = NamedPolls::default();
+            solve(&g, Problem::IndependentSet, 4, &clock, build_pool, &quiet);
+            assert!(clock.pool_polls() > 0);
+            let clock = NamedPolls::default();
+            solve(&g, Problem::IndependentSet, 1, &clock, build_pool, &quiet);
+            assert_eq!(clock.pool_polls(), 0);
+            assert!(!clock.names.lock().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn the_colouring_searchs_offers_are_carried_into_the_outcome() {
+        // Seed 7 improves on its start, so the search offers at least once; seed 3 only confirms it.
+        let out = independent(&random_graph(26, 60, 7), 1, &Probe::default());
+        assert!(out.offers > 0);
+        let out = independent(&random_graph(26, 60, 3), 1, &Probe::default());
+        assert_eq!(out.offers, 0);
+    }
+
+    #[test]
+    fn one_unproven_component_leaves_the_whole_unproven_even_when_a_later_one_is_proven() {
+        // The 7-vertex piece is settled first and stopped; the K8 after it meets its bound by its start.
+        let g = union(&[c7c(), complete(8)]);
+        let out = independent(&g, 1, &Probe::tripping_at(1));
+        assert_eq!((out.size, out.bound, out.proven, out.nodes), (3, 4, false, 0));
+        assert!(is_independent_set(&g, &out.set, 3));
     }
 }
