@@ -1,9 +1,10 @@
-"""R24: a std macro whose arguments cargo-mutants would mutate anyway is not an item.
+"""R24: a std macro whose arguments hold nothing cargo-mutants would mutate is no item.
 
 cargo-mutants never looks inside a macro, so an operator in `vec![0; n + 1]` is hidden.
 Arguments the allow-set refuses are therefore sliced verbatim into a probe function and
 listed with the real tool: no mutant besides the function replacement means nothing is
-hidden by the macro. Every case here runs the real `cargo mutants --list`.
+hidden by the macro. Most cases run the real `cargo mutants --list`; the
+listing-failure and `_clear_probed` unit cases stub it.
 """
 
 import tempfile
@@ -281,6 +282,10 @@ class NonAsciiProbeTest(ProbeCase):
         for expr in ('vec!["é"; n]', "vec!['é'; n]", 'vec![r#"é"#; n]'):
             with self.subTest(expr=expr):
                 self.assertEqual(self.macro_texts_for(expr), [])
+
+    def test_non_ascii_elsewhere_in_the_file_does_not_matter(self) -> None:
+        self.append_lib("// é before\n" + wrapped("vec![false; n]") + "// é after\n")
+        self.assertEqual(self.macro_items(), [])
 
     def test_non_ascii_outside_a_literal_has_no_slice(self) -> None:
         for text in (

@@ -191,6 +191,49 @@ class NestedItemsInNewTest(HiddenFixtureCase):
         self.assertEqual(self.hidden(), [])
 
 
+class UnrenamedNewTest(HiddenFixtureCase):
+    """A nested `new` the rename misses stays skipped, so it must not clear the outer one.
+
+    `fn` and `new` can be split by characters rustc treats as blank but the rename does not.
+    The base already holds a nested `L::new`, so the nested one is never new by itself.
+    """
+
+    BASE = (
+        TIMER + "impl Timer {\n    pub fn f(&self) -> u32 {\n        struct L;\n"
+        "        impl L { fn new(a: u32) -> u32 { a } }\n"
+        "        L::new(self.t)\n    }\n}\n"
+    )
+
+    def new_texts_with(self, header: str) -> list[str]:
+        self.setUp()
+        self.append_lib(self.BASE)
+        self.commit("a nested L::new that already exists")
+        self.base = self.rev("HEAD")
+        self.append_lib(
+            "impl Timer {\n    pub fn new(n: u32) -> Self {\n        struct L;\n"
+            f"        impl L {{ {header}(a: u32) -> u32 {{ a * 3 - 1 }} }}\n"
+            "        Timer { t: L::new(n) }\n    }\n}\n"
+        )
+        return [i.key[2] for i in self.hidden() if i.key[2].startswith("fn ")]
+
+    def test_a_nested_new_the_rename_misses_keeps_the_outer_item(self) -> None:
+        for header in (
+            "fn /* c */ new",
+            "fn // c\n new",
+            "fn\u200enew",
+            "fn \u200e new",
+            "fn\u200fnew",
+        ):
+            with self.subTest(header=header):
+                self.assertEqual(self.new_texts_with(header), ["fn impl Timer::new"])
+
+    def test_a_path_or_method_called_new_is_not_a_missed_rename(self) -> None:
+        self.append_lib(
+            TIMER + impl_new("Timer", "let _v = Vec::<u32>::new(); Timer { t: 0 }")
+        )
+        self.assertEqual(self.hidden(), [])
+
+
 def listed(name: str, genre: str, span: Any, at: tuple[int, int], fn: str) -> Any:
     line, column = at
     return {
@@ -298,6 +341,13 @@ class NewFunctionEdgeTest(HiddenFixtureCase):
     def test_a_new_holding_only_a_unary_operator_stays(self) -> None:
         self.append_lib(TIMER + impl_new("Timer", "Timer { t: !0 }"))
         self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+
+    def test_an_operator_in_a_module_constant_does_not_matter(self) -> None:
+        # cargo-mutants lists that operator with a null `function`.
+        self.append_lib(
+            "pub const N9: u32 = 1 + 2;\n" + TIMER + impl_new("Timer", "Timer { t: 0 }")
+        )
+        self.assertEqual(self.hidden(), [])
 
     def test_the_base_config_does_not_hide_an_operator(self) -> None:
         self.edit(".cargo/mutants.toml", 'exclude_re = ["replace \\\\+ with"]\n')

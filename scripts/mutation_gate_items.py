@@ -1561,6 +1561,22 @@ def _starts_inside(mutant: Mutant, spans: list[Any]) -> bool:
     return any(lo <= start <= hi for lo, hi in spans)
 
 
+def _has_unrenamed_new(renamed: str) -> bool:
+    """Whether a `new` is left that could be a function the rename missed.
+
+    A `new` after `::` or `.` is a path or a call. Any other one may be a function whose
+    `fn` is split from its name by a comment or by a character rustc treats as blank, and
+    cargo-mutants would still skip it.
+    """
+    toks = rust_tokens(renamed)
+    return any(
+        tok.kind == "ident"
+        and tok.text == "new"
+        and (not i or toks[i - 1].text not in ("::", "."))
+        for i, tok in enumerate(toks)
+    )
+
+
 def _cleared_new_functions(
     ctx: Context,
     crate: str,
@@ -1573,12 +1589,15 @@ def _cleared_new_functions(
     cargo-mutants skips every `impl X { fn new }` completely, operators inside included,
     so the head listing cannot tell. A copy of the head tree with each `fn new` renamed is
     listed instead and each function is judged alone (two types may both have `new`).
-    Anything not mapped, not listed or not listed in full stays an item.
+    Anything not mapped, not listed or not listed in full stays an item, and nothing
+    clears while a `new` is left unrenamed in the file.
     """
     wanted = [ident for ident in unlisted if ident[-1] == "new"]
     if not wanted:
         return set()
     renamed, names = _rename_new(_text_at(ctx, ctx.head, f"{crate}/{file}"))
+    if _has_unrenamed_new(renamed):
+        return set()
     copy = Path(tempfile.mkdtemp(dir=ctx.scratch)) / "tree"
     shutil.copytree(tree, copy)
     _write_under(copy, file, renamed.encode("utf-8", errors="surrogateescape"))

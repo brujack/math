@@ -114,12 +114,13 @@ class RenderedMakefileTest(RepoCase):
         (self.repo / RS_PATH).unlink()
         self.assertEqual(self.gate_paths(), [RS_PATH])
 
-    def test_an_empty_makefile_with_no_base_template_hides_nothing(self) -> None:
+    def test_emptying_a_makefile_with_no_base_template_stays_an_item(self) -> None:
         self.git("rm", "-q", "scripts/crate_templates/Makefile")
-        self.commit("drop template")
+        self.write(RS_PATH, render_rs("perfect-numbers"))
+        self.commit("a rendered Makefile but no template")
         self.base = self.rev("HEAD")
         self.write(RS_PATH, "")
-        self.assertEqual(self.gate_paths(), [])
+        self.assertEqual(self.gate_paths(), [RS_PATH])
 
     def test_odd_names_stay_items(self) -> None:
         for path, text in (
