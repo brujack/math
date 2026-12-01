@@ -3,6 +3,9 @@
 use crate::graph::Graph;
 
 /// Greedy sequential colouring of `candidates`; every candidate appears once as (vertex, colour), colours from 1, ascending.
+///
+/// Contract: bits of `candidates` at or past `g.n()` must be zero, and `candidates` must be `g.words()` words long.
+/// Vertices and colours are `u16`, so `g.n()` must be at most 65536; the DIMACS reader caps it at 4096.
 pub fn colour(g: &Graph, candidates: &[u64]) -> Vec<(u16, u16)> {
     let mut uncoloured = candidates.to_vec();
     let mut remaining: usize = uncoloured.iter().map(|w| w.count_ones() as usize).sum();
@@ -87,6 +90,26 @@ mod tests {
     }
 
     #[test]
+    fn vertices_and_colours_past_the_narrow_integer_limits() {
+        // Edgeless: one class. Vertices straddle 8-bit, word, 11-bit and 12-bit edges, and the last word of 64.
+        let g = Graph::new(4096);
+        assert_eq!(
+            colour(&g, &words(4096, &[0, 255, 256, 2048, 4095])),
+            vec![(0, 1), (255, 1), (256, 1), (2048, 1), (4095, 1)]
+        );
+        // Complete: colour v + 1 for vertex v, so the colour passes 255.
+        let mut k = Graph::new(300);
+        for u in 0..300 {
+            for v in u + 1..300 {
+                k.add_edge(u, v);
+            }
+        }
+        let all: Vec<usize> = (0..300).collect();
+        let want: Vec<(u16, u16)> = (0..300).map(|v| (v, v + 1)).collect();
+        assert_eq!(colour(&k, &words(300, &all)), want);
+    }
+
+    #[test]
     fn five_cycle_needs_three_colours() {
         // Worked by hand: class 1 takes 0 (drops 1, 4) then 2 (drops 3); class 2 takes 1 then 3; class 3 is 4.
         let g = graph(5, &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 0)]);
@@ -116,14 +139,6 @@ mod tests {
             colour(&eight(), &words(8, &[1, 2, 4, 5, 7])),
             vec![(1, 1), (4, 1), (7, 1), (2, 2), (5, 2)]
         );
-    }
-
-    #[test]
-    fn caller_candidates_are_not_modified() {
-        let c = words(8, &[1, 2, 4]);
-        let before = c.clone();
-        colour(&eight(), &c);
-        assert_eq!(c, before);
     }
 
     /// Plain Vec<bool> statement of the greedy rule, kept apart from the word-parallel code.

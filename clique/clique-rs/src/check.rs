@@ -37,6 +37,8 @@ mod tests {
         let g = triangle_plus();
         assert!(!is_clique(&g, &[0, 1, 1], 3));
         assert!(!is_clique(&g, &[2, 2], 2));
+        // Repeat of a vertex on a real edge: the pair (1, 0) is adjacent but (1, 1) is not.
+        assert!(!is_clique(&g, &[1, 0, 1], 3));
     }
 
     #[test]
@@ -67,7 +69,7 @@ mod tests {
         let g = triangle_plus();
         assert!(!is_clique(&g, &[0, 3], 2));
         assert!(!is_clique(&g, &[0, 1, 2, 3], 4));
-        // Only the last pair is missing.
+        // (1, 2) and (2, 3) are edges; only the pair (1, 3) is missing.
         assert!(!is_clique(&g, &[1, 2, 3], 3));
     }
 
@@ -79,5 +81,28 @@ mod tests {
         assert!(is_clique(&g, &[3], 1));
         assert!(is_clique(&g, &[2, 3], 2));
         assert!(is_clique(&g, &[2, 0, 1], 3));
+    }
+
+    #[test]
+    fn every_pair_of_a_larger_set_is_examined() {
+        let all: Vec<usize> = (0..6).collect();
+        let k6 = |skip: Option<(usize, usize)>| {
+            let mut g = Graph::new(6);
+            for u in 0..6 {
+                for v in u + 1..6 {
+                    if skip != Some((u, v)) {
+                        g.add_edge(u, v);
+                    }
+                }
+            }
+            g
+        };
+        assert!(is_clique(&k6(None), &all, 6));
+        // Missing edge in each of the 15 positions, so no pair position can go unchecked.
+        for u in 0..6 {
+            for v in u + 1..6 {
+                assert!(!is_clique(&k6(Some((u, v))), &all, 6), "missing ({u}, {v})");
+            }
+        }
     }
 }
