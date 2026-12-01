@@ -4,6 +4,8 @@
 //! renumbers. A `Component` is a separate graph numbered `0..k`, and its `map` gives each of its vertices
 //! the label in the `Work`'s graph. `Work::lift` takes and returns labels of that graph.
 
+use std::collections::{BTreeSet, HashMap, HashSet};
+
 use crate::graph::{Graph, ones};
 
 /// One reduction, recorded so that a solution of the reduced graph can be lifted back.
@@ -23,7 +25,7 @@ enum Step {
 /// the rules take, and those standing for a fold, form the set. It is independent in `g`, ascending, in
 /// the labels of `g`, and the same every time for the same graph.
 pub fn peel(g: &Graph) -> Vec<usize> {
-    let mut work = Work::new(g, &vec![u64::MAX; g.words()]);
+    let mut work = Work::whole(g);
     loop {
         work.reduce();
         // After a reduction every live vertex has degree 3 or more, so each deletion shrinks the graph.
@@ -58,22 +60,35 @@ impl Work {
     /// The subgraph of `g` induced by the vertices whose bit is set in `alive` (bit `v` of the slice is
     /// vertex `v`). Bits at or past `g.n()` are ignored, and words missing from a short slice count as zero.
     pub fn new(g: &Graph, alive: &[u64]) -> Work {
+        Self::build(g, |v| alive.get(v / 64).is_some_and(|word| word >> (v % 64) & 1 == 1))
+    }
+
+    /// The whole of `g`.
+    fn whole(g: &Graph) -> Work {
+        Self::build(g, |_| true)
+    }
+
+    /// Rows, degrees and liveness are derived from `g` and `is_live` rather than allocated at a size,
+    /// so no length here can be wrong without a vertex or a bit going missing.
+    fn build(g: &Graph, is_live: impl Fn(usize) -> bool) -> Work {
         let n = g.n();
         let words = g.words();
-        let mut live = vec![false; n];
-        for v in ones(alive).filter(|&v| v < n) {
-            live[v] = true;
-        }
-        let mut rows = vec![0u64; n * words];
-        let mut deg = vec![0usize; n];
-        for v in (0..n).filter(|&v| live[v]) {
+        let alive: Vec<bool> = (0..n).map(is_live).collect();
+        let masks: Vec<u64> = (0..words)
+            .map(|w| {
+                (0..64).filter(|b| w * 64 + b < n && alive[w * 64 + b]).map(|b| 1u64 << b).sum()
+            })
+            .collect();
+        let mut rows = Vec::new();
+        for (v, &live) in alive.iter().enumerate() {
             for (w, bits) in g.row(v).iter().enumerate() {
-                let kept = bits & alive.get(w).copied().unwrap_or(0);
-                rows[v * words + w] = kept;
-                deg[v] += kept.count_ones() as usize;
+                rows.push(if live { bits & masks[w] } else { 0 });
             }
         }
-        Work { n, words, rows, alive: live, deg, log: Vec::new() }
+        let deg = (0..n)
+            .map(|v| rows[v * words..(v + 1) * words].iter().map(|w| w.count_ones() as usize).sum())
+            .collect();
+        Work { n, words, rows, alive, deg, log: Vec::new() }
     }
 
     /// Number of vertices the reductions have put in the independent set so far (one per logged step).
@@ -192,35 +207,32 @@ impl Work {
 
     /// The connected components of what is left, in order of their lowest vertex. Does not change the work.
     pub fn components(&self) -> Vec<Component> {
-        let mut seen = vec![false; self.n];
-        // Position of a vertex inside its component's map; read only for vertices of the current component.
-        let mut index = vec![0usize; self.n];
+        let mut seen = HashSet::new();
         let mut out = Vec::new();
         for start in (0..self.n).filter(|&v| self.alive[v]) {
-            if seen[start] {
+            if !seen.insert(start) {
                 continue;
             }
             // An explicit stack: a component can span the whole 4096-vertex graph, so no recursion.
             let mut map = Vec::new();
             let mut stack = vec![start];
-            seen[start] = true;
             while let Some(u) = stack.pop() {
                 map.push(u);
                 for x in ones(self.row(u)) {
-                    if !seen[x] {
-                        seen[x] = true;
+                    if seen.insert(x) {
                         stack.push(x);
                     }
                 }
             }
             map.sort_unstable();
-            for (i, &u) in map.iter().enumerate() {
-                index[u] = i;
-            }
+            // Position of each vertex inside this component's map.
+            let index: HashMap<usize, usize> =
+                map.iter().enumerate().map(|(i, &u)| (u, i)).collect();
             let mut graph = Graph::new(map.len());
             for (i, &u) in map.iter().enumerate() {
-                for x in ones(self.row(u)).filter(|&x| x > u) {
-                    graph.add_edge(i, index[x]);
+                for x in ones(self.row(u)) {
+                    // Each edge is met from both ends; the second add is a no-op.
+                    graph.add_edge(i, index[&x]);
                 }
             }
             out.push(Component { graph, map });
@@ -231,27 +243,24 @@ impl Work {
     /// Turns an independent set of the reduced graph into one of the graph given to `new`.
     /// `set` holds labels of that graph and must name live vertices only; the result is ascending, in
     /// the same labels, independent in the induced subgraph, and larger than `set` by `taken()`.
-    /// Panics for a label at or past `n`.
     pub fn lift(&self, set: &[usize]) -> Vec<usize> {
-        let mut member = vec![false; self.n];
-        for &v in set {
-            member[v] = true;
-        }
+        let mut member: BTreeSet<usize> = set.iter().copied().collect();
         for step in self.log.iter().rev() {
             match *step {
-                Step::Take(v) => member[v] = true,
+                Step::Take(v) => {
+                    member.insert(v);
+                }
                 Step::Fold { v, p, q } => {
-                    if member[v] {
-                        member[v] = false;
-                        member[p] = true;
-                        member[q] = true;
+                    if member.remove(&v) {
+                        member.insert(p);
+                        member.insert(q);
                     } else {
-                        member[v] = true;
+                        member.insert(v);
                     }
                 }
             }
         }
-        (0..self.n).filter(|&v| member[v]).collect()
+        member.into_iter().collect()
     }
 }
 
@@ -410,6 +419,23 @@ mod tests {
         assert_eq!(w.lift(&[]), vec![1, 3]);
     }
 
+    /// The bookkeeping `reduce` relies on: a dead vertex has an empty row and degree 0, a live row has
+    /// no dead or out-of-range bit, adjacency is symmetric and without loops, and each degree is its row's count.
+    fn assert_consistent(w: &Work) {
+        for v in 0..w.n {
+            if !w.alive[v] {
+                assert!(w.row(v).iter().all(|&b| b == 0), "dead {v} has a row");
+                assert_eq!(w.deg[v], 0, "dead {v} has a degree");
+                continue;
+            }
+            assert_eq!(w.deg[v], ones(w.row(v)).count(), "degree of {v}");
+            for x in ones(w.row(v)) {
+                assert!(x < w.n && w.alive[x] && x != v, "bad bit {x} in row {v}");
+                assert!(w.adjacent(x, v), "{v}-{x} is not symmetric");
+            }
+        }
+    }
+
     fn is_independent(g: &Graph, set: &[usize]) -> bool {
         crate::check::is_independent_set(g, set, set.len())
     }
@@ -435,6 +461,7 @@ mod tests {
         let g = fold_into_k4();
         let mut w = Work::new(&g, &all(&g));
         w.reduce();
+        assert_consistent(&w);
         assert_eq!(w.taken(), 1);
         // The folded vertex 0 is in the set: it stands for both 1 and 2.
         assert_eq!(w.lift(&[0]), vec![1, 2]);
@@ -469,6 +496,7 @@ mod tests {
             }
             let mut w = Work::new(&g, &bits(300, &map));
             w.reduce();
+            assert_consistent(&w);
             assert_eq!(w.taken(), 1, "{map:?}");
             assert_eq!(
                 w.lift(&[map[0]]),
@@ -511,6 +539,7 @@ mod tests {
         let g = double_fold();
         let mut w = Work::new(&g, &all(&g));
         w.reduce();
+        assert_consistent(&w);
         assert_eq!(w.taken(), 2);
         // 0 in the set: the outer fold gives 3 and 4, and the inner one, with 0 now absent, gives 0 back.
         assert_eq!(w.lift(&[0]), vec![0, 3, 4]);
@@ -666,6 +695,7 @@ mod tests {
         }
         let mut w = Work::new(&g, &all(&g));
         w.reduce();
+        assert_consistent(&w);
         assert_eq!(w.taken(), 120);
         assert!(w.components().is_empty());
         let set = w.lift(&[]);
@@ -734,6 +764,7 @@ mod tests {
                 let (best, _) = brute_force(&g);
                 let mut w = Work::new(&g, &all(&g));
                 w.reduce();
+                assert_consistent(&w);
                 let mut set = Vec::new();
                 for c in w.components() {
                     let (_, local) = brute_force(&c.graph);
