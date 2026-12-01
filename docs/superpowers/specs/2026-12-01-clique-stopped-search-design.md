@@ -192,6 +192,6 @@ Stopped: reviewer recommended stopping in round 1
 
 ### Verifications
 
-- V1: no evidence recorded
-- V2: no evidence recorded
-- V3: no evidence recorded
+- V1: Built head binary, 10 threads: two 60 s clique runs gave 59 and 59 (exit 3, limit line); three SIGINT runs after 5 s gave 59, 57, 59, each ended by signal 2 with the interrupt line; 4000/1% 2 s gave independent set 477 and vertex cover 3523 (exit 3). Every set checked against an independently generated graph: valid, none extendable (cover: none droppable).
+- V2: clique --random 300 --density 70 --threads 1, 5 alternating runs: base 2.11 2.01 1.99 2.01 2.02 s, head 2.00 2.02 2.02 2.00 2.03 s; median ratio 1.005 (limit 1.05).
+- V3: Before the PR: a disposable-clone commit of main.rs, interrupt.rs and the dependency gave `mutation-gate-items: no uncleared items`; CI result recorded on the PR.
