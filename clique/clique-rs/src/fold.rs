@@ -28,10 +28,17 @@ pub fn forks(depth: usize) -> bool {
 }
 
 /// A maximum independent set of `g`, ascending, in the labels of `g`.
-pub fn fold(g: &Graph, _budget: Option<u64>, _stop: &Stop, _pool: Option<&ThreadPool>) -> Folded {
-    let run = Run { nodes: AtomicU64::new(0) };
+///
+/// A stop or a budget of `budget` nodes ends the run with no set. `fold` never starts the clock: its caller
+/// has already done that.
+pub fn fold(g: &Graph, budget: Option<u64>, stop: &Stop, _pool: Option<&ThreadPool>) -> Folded {
+    let run = Run { stop, budget, nodes: AtomicU64::new(0) };
     let set = run.step(g, &full_mask(g.n()), 0);
-    Folded { set, nodes: run.nodes.load(Ordering::Relaxed), forks: 0 }
+    let counted = run.nodes.load(Ordering::Relaxed);
+    // A step that is refused for being over budget has already counted itself, and with several threads
+    // others can count after it. Clamping makes the reported figure depend on the budget alone.
+    let nodes = budget.map_or(counted, |b| counted.min(b));
+    Folded { set, nodes, forks: 0 }
 }
 
 /// A mask with bits `0..n` set and no bit past `n`, so an empty set is exactly an all-zero mask.
@@ -48,18 +55,26 @@ fn clear(mask: &mut [u64], v: usize) {
 }
 
 /// State shared by every step of one run.
-struct Run {
+struct Run<'a> {
+    stop: &'a Stop<'a>,
+    budget: Option<u64>,
     nodes: AtomicU64,
 }
 
-impl Run {
+impl Run<'_> {
     /// One node: reduce the subgraph of `g` on `alive`, split it, and solve each component. Returns a
     /// maximum independent set of that subgraph in labels of `g`. An empty subgraph is not a node.
     fn step(&self, g: &Graph, alive: &[u64], depth: usize) -> Option<Vec<usize>> {
         if alive.iter().all(|&w| w == 0) {
             return Some(Vec::new());
         }
-        self.nodes.fetch_add(1, Ordering::Relaxed);
+        if self.stop.expired() {
+            return None;
+        }
+        let seen = self.nodes.fetch_add(1, Ordering::Relaxed) + 1;
+        if self.budget.is_some_and(|budget| seen > budget) {
+            return None;
+        }
         let mut work = Work::new(g, alive);
         work.reduce();
         let mut chosen = Vec::new();
@@ -198,5 +213,56 @@ pub(crate) mod tests {
             assert_independent(&g, &set);
             prop_assert_eq!(set.len(), brute_omega(&g.complement()));
         });
+    }
+
+    fn k4() -> Graph {
+        clique_on(4, &[0, 1, 2, 3])
+    }
+
+    fn run_with(g: &Graph, budget: Option<u64>, clock: &Probe) -> Folded {
+        let stop = Stop::new(clock);
+        fold(g, budget, &stop, None)
+    }
+
+    #[test]
+    fn the_budget_admits_exactly_that_many_nodes() {
+        // K4 is 2 nodes: a budget of 2 finishes, 1 and 0 do not.
+        assert_eq!(run(&k4(), Some(3)).set, Some(vec![0]));
+        assert_eq!(run(&k4(), Some(2)).set, Some(vec![0]));
+        assert_eq!(run(&k4(), Some(1)).set, None);
+        assert_eq!(run(&k4(), Some(0)).set, None);
+    }
+
+    #[test]
+    fn nodes_never_exceed_the_budget() {
+        // The over-budget node is counted before it is refused; the report clamps it back.
+        assert_eq!(run(&k4(), Some(1)).nodes, 1);
+        assert_eq!(run(&k4(), Some(0)).nodes, 0);
+        assert_eq!(run(&k4(), Some(2)).nodes, 2);
+        assert_eq!(run(&k4(), Some(3)).nodes, 2);
+    }
+
+    #[test]
+    fn every_node_polls_the_clock_before_it_counts_itself() {
+        // Each poll comes before its node is counted, so a clock that trips on poll k leaves k - 1 nodes.
+        let clock = Probe::tripping_at(1);
+        let out = run_with(&k4(), None, &clock);
+        assert_eq!((out.set, out.nodes, clock.polls()), (None, 0, 1));
+        let clock = Probe::tripping_at(2);
+        let out = run_with(&k4(), None, &clock);
+        assert_eq!((out.set, out.nodes, clock.polls()), (None, 1, 2));
+        let clock = Probe::tripping_at(3);
+        let out = run_with(&k4(), None, &clock);
+        assert_eq!((out.set, out.nodes, clock.polls()), (Some(vec![0]), 2, 2));
+    }
+
+    #[test]
+    fn an_empty_set_does_not_poll_and_fold_never_starts_the_clock() {
+        let clock = Probe::tripping_at(1);
+        let out = run_with(&Graph::new(0), None, &clock);
+        assert_eq!((out.set, clock.polls(), clock.starts()), (Some(vec![]), 0, 0));
+        let clock = Probe::default();
+        run_with(&k4(), None, &clock);
+        assert_eq!(clock.starts(), 0);
     }
 }
