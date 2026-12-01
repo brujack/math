@@ -508,6 +508,108 @@ mod tests {
         }
     }
 
+    /// `g` as DIMACS text.
+    fn dimacs_text(g: &Graph) -> String {
+        let mut text = format!("p edge {} {}\n", g.n(), g.edge_count());
+        for u in 0..g.n() {
+            for v in (u + 1..g.n()).filter(|&v| g.has(u, v)) {
+                text.push_str(&format!("e {} {}\n", u + 1, v + 1));
+            }
+        }
+        text
+    }
+
+    /// Disjoint union of `parts`, numbered in the order given.
+    fn union(parts: &[Graph]) -> Graph {
+        let mut g = Graph::new(parts.iter().map(Graph::n).sum());
+        let mut base = 0;
+        for part in parts {
+            for u in 0..part.n() {
+                for v in (u + 1..part.n()).filter(|&v| part.has(u, v)) {
+                    g.add_edge(base + u, base + v);
+                }
+            }
+            base += part.n();
+        }
+        g
+    }
+
+    /// The complement of the 7-cycle: independence number 2, root colouring bound 3.
+    fn c7c() -> Graph {
+        let mut cycle = Graph::new(7);
+        for v in 0..7 {
+            cycle.add_edge(v, (v + 1) % 7);
+        }
+        cycle.complement()
+    }
+
+    /// Runs `problem` on `g` with `probe` as the clock; returns exit code, stdout and stderr.
+    fn run_problem(
+        g: &Graph,
+        problem: &str,
+        threads: &str,
+        probe: &Probe,
+    ) -> (i32, String, String) {
+        let f = file_with(&dimacs_text(g));
+        let args = [f.path().to_str().unwrap(), "--problem", problem, "--threads", threads];
+        go_with(&args, build_pool, Some(probe))
+    }
+
+    #[test]
+    fn an_expired_deadline_on_the_complement_of_the_7_cycle_reports_each_problems_start_and_bound()
+    {
+        let g = c7c();
+        let (code, out, err) = run_problem(&g, "independent-set", "1", &Probe::tripping_at(1));
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(out.lines().nth(2), Some("Size: 2 (best found, at most 3)"), "{out}");
+        let (code, out, err) = run_problem(&g, "vertex-cover", "1", &Probe::tripping_at(1));
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(out.lines().nth(2), Some("Size: 5 (best found, at least 4)"), "{out}");
+    }
+
+    #[test]
+    fn an_expired_deadline_adds_the_settled_parts_to_the_unproven_one() {
+        // The 7-cycle's complement needs an engine; the K4 and the isolated vertex are settled without one.
+        let g = union(&[c7c(), Graph::new(4).complement(), Graph::new(1)]);
+        let (code, out, err) = run_problem(&g, "independent-set", "1", &Probe::tripping_at(1));
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(out.lines().nth(2), Some("Size: 4 (best found, at most 5)"), "{out}");
+        let (code, out, err) = run_problem(&g, "vertex-cover", "1", &Probe::tripping_at(1));
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(out.lines().nth(2), Some("Size: 8 (best found, at least 7)"), "{out}");
+    }
+
+    #[test]
+    fn a_stop_after_the_first_component_keeps_that_components_proof() {
+        // Poll k + 1 is the first one after the first component's fold run of k nodes.
+        let first = {
+            let clock = Probe::default();
+            crate::fold::fold(&c7c(), None, &crate::search::Stop::new(&clock), None).nodes
+        };
+        let g = union(&[c7c(), c7c()]);
+        let probe = Probe::tripping_at(first as usize + 1);
+        let (code, out, err) = run_problem(&g, "independent-set", "1", &probe);
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(out.lines().nth(2), Some("Size: 4 (best found, at most 5)"), "{out}");
+    }
+
+    #[test]
+    fn a_stop_inside_fold_on_a_cubic_graph_of_100_prints_the_peeling_starts_size() {
+        use crate::fold::tests::cubic;
+        let g = cubic(100, 1);
+        let start = crate::reduce::peel(&g);
+        let bound = crate::search::prepare_seeded(&g.complement(), &start).bound;
+        // The line is the start and its bound, as the literal says and the engines' own functions agree.
+        let want = "Size: 44 (best found, at most 62)";
+        assert_eq!((start.len(), bound), (44, 62));
+        for threads in ["1", "4"] {
+            let probe = Probe::tripping_at(100);
+            let (code, out, err) = run_problem(&g, "independent-set", threads, &probe);
+            assert_eq!(code, 3, "{err}");
+            assert_eq!(out.lines().nth(2), Some(want), "{threads} threads: {out}");
+        }
+    }
+
     #[test]
     fn deadline_never_expires_before_start_or_with_limit_zero() {
         let time = FakeNow::new(0);
