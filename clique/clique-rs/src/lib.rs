@@ -1,11 +1,15 @@
-//! Exact maximum clique search: graph input and generation, colouring bound, checker, and the serial and
-//! parallel branch and bound drivers.
+//! Exact maximum clique, maximum independent set and minimum vertex cover: graph input and generation, the
+//! colouring branch and bound with its serial and parallel drivers, reductions and the folding engine, the
+//! layer that joins them per problem, and the checkers.
 
 pub mod bound;
 pub mod check;
 pub mod cli;
 pub mod dimacs;
+pub mod fold;
 pub mod graph;
 pub mod parallel;
+pub mod problem;
 pub mod random;
+pub mod reduce;
 pub mod search;

@@ -64,6 +64,20 @@ impl Graph {
     pub fn edge_count(&self) -> usize {
         self.edges
     }
+
+    /// The graph on the same vertices whose edges are exactly the pairs this graph lacks.
+    /// Built through `add_edge`, so the edge count and the zero bits past `n` stay true by construction.
+    pub fn complement(&self) -> Graph {
+        let mut c = Graph::new(self.n);
+        for u in 0..self.n {
+            for v in u + 1..self.n {
+                if !self.has(u, v) {
+                    c.add_edge(u, v);
+                }
+            }
+        }
+        c
+    }
 }
 
 /// Indices of the set bits, ascending.
@@ -252,5 +266,68 @@ mod tests {
         assert_eq!(ones(&[0, 0]).count(), 0);
         let got: Vec<usize> = ones(&[0b1010, 1 << 63, 1]).collect();
         assert_eq!(got, vec![1, 3, 127, 128]);
+    }
+
+    /// A path 0-1, 1-2, ... on `n` vertices, so every size has some edges and some non-edges.
+    fn path(n: usize) -> Graph {
+        let mut g = Graph::new(n);
+        for v in 1..n {
+            g.add_edge(v - 1, v);
+        }
+        g
+    }
+
+    #[test]
+    fn complement_flips_every_pair_at_word_boundaries() {
+        // 520 is past 512, where every component is coloured on its complement.
+        for n in [0, 1, 2, 63, 64, 65, 520] {
+            let g = path(n);
+            let c = g.complement();
+            assert_eq!(c.n(), n, "n={n}");
+            assert_eq!(c.words(), g.words(), "n={n}");
+            for u in 0..n {
+                for v in 0..n {
+                    assert_eq!(c.has(u, v), u != v && !g.has(u, v), "n={n} ({u}, {v})");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn complement_edge_count_is_pairs_minus_edges() {
+        for n in [0, 1, 2, 63, 64, 65] {
+            let g = path(n);
+            let pairs = n * n.saturating_sub(1) / 2;
+            assert_eq!(g.complement().edge_count(), pairs - g.edge_count(), "n={n}");
+        }
+        assert_eq!(Graph::new(5).complement().edge_count(), 10);
+        assert_eq!(Graph::new(0).complement().edge_count(), 0);
+    }
+
+    #[test]
+    fn complement_keeps_bits_past_n_zero_and_has_no_diagonal() {
+        for n in [1, 63, 64, 65] {
+            let c = path(n).complement();
+            for v in 0..n {
+                assert!(!c.has(v, v), "n={n} diagonal {v}");
+                // Every set bit must be a real vertex, so ones() never yields one at or past n.
+                assert!(ones(c.row(v)).all(|u| u < n), "n={n} row {v}");
+                assert_eq!(c.degree(v), n - 1 - path(n).degree(v), "n={n} v={v}");
+            }
+        }
+    }
+
+    #[test]
+    fn complement_twice_gives_the_same_rows_and_leaves_the_input_alone() {
+        for n in [0, 1, 63, 64, 65] {
+            let g = path(n);
+            let before: Vec<Vec<u64>> = (0..n).map(|v| g.row(v).to_vec()).collect();
+            let cc = g.complement().complement();
+            assert_eq!(cc.edge_count(), g.edge_count(), "n={n}");
+            for (v, was) in before.iter().enumerate() {
+                assert_eq!(cc.row(v), g.row(v), "n={n} v={v}");
+                assert_eq!(g.row(v), was.as_slice(), "input changed, n={n} v={v}");
+            }
+        }
     }
 }

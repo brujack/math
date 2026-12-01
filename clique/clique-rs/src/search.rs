@@ -112,6 +112,8 @@ impl Incumbent {
 pub struct Relabelled {
     pub graph: Graph,
     map: Vec<usize>,
+    /// Label of each original vertex: the inverse of `map`.
+    inverse: Vec<usize>,
 }
 
 impl Relabelled {
@@ -145,12 +147,17 @@ impl Relabelled {
                 graph.add_edge(inverse[u], inverse[v]);
             }
         }
-        Self { graph, map }
+        Self { graph, map, inverse }
     }
 
     /// Original vertex of each label: `map()[label]`.
     pub fn map(&self) -> &[usize] {
         &self.map
+    }
+
+    /// Labels of a set of original vertices, in the order given; the inverse of `original` up to order.
+    pub fn labels(&self, original: &[usize]) -> Vec<u16> {
+        original.iter().map(|&v| self.inverse[v] as u16).collect()
     }
 
     /// Original vertices of a set of labels, ascending.
@@ -270,10 +277,11 @@ pub(crate) fn run_coloured(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub set: Vec<usize>,
-    /// The incumbent's best size, the number the proof status uses; equal to `set.len()` unless the search is
-    /// broken, which is what the output check is for.
+    /// The size claimed, kept apart from `set` so that the output check can disagree with it: the incumbent's
+    /// best in the colouring search, a sum over the components in `problem`.
     pub size: usize,
-    /// Root colouring bound: no clique is larger, and it does not improve with time.
+    /// No clique or independent set is larger and no cover is smaller. The root colouring bound in the
+    /// colouring search, a sum over the components in `problem`; within one component it does not improve.
     pub bound: usize,
     pub proven: bool,
     pub nodes: u64,
@@ -298,6 +306,19 @@ pub fn prepare(g: &Graph, improved: &(dyn Fn(usize) + Sync)) -> Prepared {
     let relabelled = Relabelled::new(g);
     let seed = greedy_seed(&relabelled.graph);
     improved(seed.len());
+    colour_root(relabelled, seed)
+}
+
+/// `prepare` with a seed the caller already holds, given as original vertices of `g`, and reporting nothing.
+/// The seed must be a clique of `g`; this does not check it, because the caller built it.
+pub fn prepare_seeded(g: &Graph, seed: &[usize]) -> Prepared {
+    let relabelled = Relabelled::new(g);
+    let seed = relabelled.labels(seed);
+    colour_root(relabelled, seed)
+}
+
+/// The part of preparation both entry points share: colour the whole relabelled graph and read the bound.
+fn colour_root(relabelled: Relabelled, seed: Vec<u16>) -> Prepared {
     let root = colour(&relabelled.graph, &all_vertices(&relabelled.graph));
     // Colours ascend along the list, so the last pair holds the largest colour; an empty graph has none.
     let bound = root.last().map_or(0, |&(_, c)| c as usize);
@@ -336,22 +357,25 @@ pub fn finish(
     }
 }
 
+/// Searches a prepared component serially from its coloured root and returns the nodes counted, the root
+/// included. The caller has already cleared `expired()` for the root.
+pub(crate) fn search_serial(
+    prepared: &Prepared,
+    incumbent: &Incumbent,
+    stop: &Stop,
+    improved: &(dyn Fn(usize) + Sync),
+) -> u64 {
+    let graph = &prepared.relabelled.graph;
+    run_coloured(graph, prepared.root.clone(), all_vertices(graph), &[], incumbent, stop, improved)
+}
+
 /// Single-thread search of the whole graph.
 pub fn solve_serial(g: &Graph, clock: &dyn Clock, improved: &(dyn Fn(usize) + Sync)) -> Outcome {
     let prepared = prepare(g, improved);
     let stop = Stop::new(clock);
     let incumbent = Incumbent::new(&prepared.seed);
     let nodes = if begin(&prepared, &stop) {
-        let graph = &prepared.relabelled.graph;
-        run_coloured(
-            graph,
-            prepared.root.clone(),
-            all_vertices(graph),
-            &[],
-            &incumbent,
-            &stop,
-            improved,
-        )
+        search_serial(&prepared, &incumbent, &stop, improved)
     } else {
         0
     };
@@ -617,6 +641,24 @@ pub(crate) mod tests {
         assert_eq!(r.original(&[0, 2]), vec![2, 3]);
         assert_eq!(r.original(&[3, 1, 0]), vec![0, 1, 3]);
         assert_eq!(r.original(&[]), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn labels_inverts_original_and_keeps_the_order_given() {
+        let r = Relabelled::new(&graph(4, &[(0, 1), (0, 2), (0, 3)]));
+        // map is [3, 0, 2, 1]
+        assert_eq!(r.labels(&[3, 2]), vec![0, 2]);
+        assert_eq!(r.labels(&[2, 3]), vec![2, 0]);
+        assert_eq!(r.labels(&[]), Vec::<u16>::new());
+        // Every vertex, past a word boundary and past 255, where a u8 cast would show.
+        for (n, density, seed) in [(130, 10, 7), (300, 5, 1)] {
+            let r = Relabelled::new(&random_graph(n, density, seed));
+            for label in 0..n {
+                assert_eq!(r.labels(&[r.map()[label]]), vec![label as u16], "n={n}");
+            }
+            let every: Vec<usize> = (0..n).collect();
+            assert_eq!(r.original(&r.labels(&every)), every, "n={n}");
+        }
     }
 
     #[test]
@@ -917,6 +959,42 @@ pub(crate) mod tests {
             let tight = Probe::tripping_at(clock.polls());
             assert!(!solve_serial(&g, &tight, &quiet).proven, "n={n} d={density} s={seed}");
         }
+    }
+
+    /// 300 vertices: a path through the low numbers and a 10-clique on 290..=299, so the clique has the
+    /// highest degrees and the relabelling moves it to the lowest labels.
+    pub(crate) fn path_and_high_clique() -> Graph {
+        let mut g = Graph::new(300);
+        for v in 0..289 {
+            g.add_edge(v, v + 1);
+        }
+        for u in 290..300 {
+            for v in u + 1..300 {
+                g.add_edge(u, v);
+            }
+        }
+        g
+    }
+
+    #[test]
+    fn a_seeded_preparation_maps_the_seed_and_colours_like_the_unseeded_one() {
+        let g = path_and_high_clique();
+        let plain = prepare(&g, &quiet);
+        let seed = [299, 290, 295];
+        let seeded = prepare_seeded(&g, &seed);
+        // The seed is in labels now, in the order given, and the relabelling did move every vertex of it.
+        assert_eq!(seeded.seed, seeded.relabelled.labels(&seed));
+        assert!(seeded.seed.iter().zip(seed).all(|(&l, v)| usize::from(l) != v));
+        assert_eq!(seeded.relabelled.original(&seeded.seed), vec![290, 295, 299]);
+        let labels: Vec<usize> = seeded.seed.iter().map(|&l| usize::from(l)).collect();
+        assert!(crate::check::is_clique(&seeded.relabelled.graph, &labels, 3));
+        // Everything but the seed is what `prepare` makes: same graph, same colouring, same bound.
+        assert_eq!(seeded.root, plain.root);
+        assert_eq!(seeded.bound, plain.bound);
+        assert_eq!((seeded.bound, seeded.root.len()), (10, 300));
+        assert_eq!(seeded.relabelled.map(), plain.relabelled.map());
+        // A seed of no vertices is allowed and stays empty.
+        assert!(prepare_seeded(&g, &[]).seed.is_empty());
     }
 
     #[test]

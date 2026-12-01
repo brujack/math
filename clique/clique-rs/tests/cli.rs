@@ -28,6 +28,33 @@ fn a_proven_single_thread_run_prints_exact_stdout_and_exits_0() {
     assert_eq!(out.status.code(), Some(0));
 }
 
+/// A star: vertex 1 joined to 2, 3 and 4. Its only maximum independent set is {2, 3, 4}, its only
+/// minimum vertex cover {1}.
+const STAR: &str = "p edge 4 3\ne 1 2\ne 1 3\ne 1 4\n";
+
+#[test]
+fn a_proven_single_thread_independent_set_run_prints_exact_stdout_and_exits_0() {
+    let f = graph_file(STAR);
+    let out =
+        clique(&[f.path().to_str().unwrap(), "--problem", "independent-set", "--threads", "1"]);
+    assert_eq!(
+        text(&out.stdout),
+        "Graph: 4 vertices, 3 edges\nProblem: maximum independent set\nSize: 3 (proven optimal)\nVertices: 2 3 4\n"
+    );
+    assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn a_proven_single_thread_vertex_cover_run_prints_exact_stdout_and_exits_0() {
+    let f = graph_file(STAR);
+    let out = clique(&[f.path().to_str().unwrap(), "--problem", "vertex-cover", "--threads", "1"]);
+    assert_eq!(
+        text(&out.stdout),
+        "Graph: 4 vertices, 3 edges\nProblem: minimum vertex cover\nSize: 1 (proven optimal)\nVertices: 1\n"
+    );
+    assert_eq!(out.status.code(), Some(0));
+}
+
 #[test]
 fn a_best_found_run_exits_3_with_a_non_zero_size() {
     let out =
