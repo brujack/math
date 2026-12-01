@@ -7,7 +7,9 @@ item carries a key derived from its content, so a later edit is a new item.
 
 N4 is the core constraint: nothing from the PR head is ever built, imported or run.
 PR files are written only with `git show <sha>:<path>` into a scratch tree outside the
-repo; every tool subprocess (`run_tool`) runs in a fresh empty directory with a scrubbed
+repo. PR content also reaches scratch as a transform of such a blob: the argument slices
+of a std macro (probe functions) and a copy of one file with `fn new` renamed; both are
+only listed with `cargo mutants --list`, never built or run. Every tool subprocess (`run_tool`) runs in a fresh empty directory with a scrubbed
 environment, and `git` calls read objects from the repo with GIT_* stripped;
 `cosmic-ray init` runs through its console script on a config this script generates.
 Besides the standard library it imports only the pinned PyYAML and the base checkout's
@@ -249,7 +251,9 @@ def _write_under(root: Path, rel: str, data: bytes) -> Path:
 class Context:
     """What a collector sees: the repo, both shas, changed paths and its own scratch dir.
 
-    PR files reach disk only through `materialise` and `materialise_tree`.
+    PR files reach disk through `materialise` and `materialise_tree`, and as a transform
+    of a `git show` blob: macro-argument probes and a renamed copy of one file (R24),
+    which are only listed, never built.
     """
 
     repo: Path
@@ -1112,7 +1116,9 @@ def _arg_ok(prev: RustTok | None, tok: RustTok, nxt: RustTok | None) -> bool:
     parens after an identifier, and `&` only as a prefix: first in the arguments or right
     after `,`, `(` or another prefix `&`. After a value `&` is the binary operator.
     Everything else is behaviour that cargo-mutants may not see (operators, `match`,
-    braces, `=>`, `?`, `;`, `[`, `-1`) and fails closed.
+    braces, `=>`, `?`, `;`, `[`, `-1`) and fails closed. A refused token is not the end:
+    a bare std macro in `PROBE_MACROS` then goes to the probe (R24), which asks
+    cargo-mutants whether the arguments would be mutated anyway.
     """
     if tok.kind in ARG_LITERALS:
         return True
