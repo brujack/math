@@ -513,6 +513,44 @@ mod tests {
     }
 
     #[test]
+    fn a_signal_during_the_output_changes_neither_the_reason_line_nor_the_exit_code() {
+        // The flag is read once, right after the search; a Ctrl-C that lands while the result is written must
+        // not turn the limit stop into an interrupt.
+        struct SignalOnWrite(Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>);
+        impl Write for SignalOnWrite {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                if let Some(flag) = self.0.lock().unwrap().as_ref() {
+                    flag.store(true, Ordering::Relaxed);
+                }
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let slot = Arc::new(std::sync::Mutex::new(None));
+        let keep = Arc::clone(&slot);
+        let f = file_with(FIVE_CYCLE);
+        let argv = ["clique", f.path().to_str().unwrap(), "--threads", "1"].map(OsString::from);
+        let mut err = Vec::new();
+        let code = run(
+            argv,
+            &mut SignalOnWrite(slot),
+            &mut err,
+            build_pool,
+            move |flag: &Arc<AtomicBool>| {
+                *keep.lock().unwrap() = Some(Arc::clone(flag));
+                Ok(())
+            },
+            Some(&Expired),
+        );
+        let err = String::from_utf8(err).unwrap();
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(lines_after_elapsed(&err), [limit_line(60)]);
+    }
+
+    #[test]
     fn a_proven_result_is_exit_0_without_a_reason_line_even_with_the_flag_set() {
         let f = file_with(TRIANGLE);
         let (code, out, err) =

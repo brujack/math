@@ -100,6 +100,22 @@ mod tests {
     }
 
     #[test]
+    fn a_clique_of_70_members_is_checked_past_its_first_64() {
+        // Members 0..70 are all joined; 70 misses member 69, which sits past the first 64, and 71 is joined to all.
+        let mut g = Graph::new(72);
+        for u in 0..70 {
+            for v in u + 1..72 {
+                if (u, v) != (69, 70) {
+                    g.add_edge(u, v);
+                }
+            }
+        }
+        let members: Vec<usize> = (0..70).collect();
+        let expected: Vec<usize> = (0..70).chain([71]).collect();
+        assert_eq!(extend(&g, &members, true), (expected, 1));
+    }
+
+    #[test]
     fn a_full_set_adds_nothing_and_no_member_is_added_twice() {
         let g = Graph::new(4);
         assert_eq!(extend(&g, &[0, 1, 2, 3], false), (vec![0, 1, 2, 3], 0));
