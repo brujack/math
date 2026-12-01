@@ -682,7 +682,7 @@ mod tests {
     #[test]
     fn a_stop_inside_fold_leaves_the_start_on_a_cubic_graph_of_100() {
         let g = cubic(100, 1);
-        let start = peel(&g);
+        let start = extend(&g, &peel(&g), false).0;
         let bound = prepare_seeded(&g.complement(), &start).bound;
         assert!(start.len() < bound, "the pin needs a start that misses its bound");
         for threads in [1, 4] {
@@ -703,10 +703,13 @@ mod tests {
         let out =
             solve(&g, Problem::IndependentSet, 1, &Probe::tripping_at(1), build_pool, &improved);
         assert!(is_independent_set(&g, &out.set, out.size));
+        assert_eq!((out.size, out.proven), (7, false));
+        assert_eq!(extend(&g, &out.set, false).1, 0);
         assert_eq!(*seen.lock().unwrap(), vec![7]);
         let (seen, improved) = recorder();
         let out = solve(&g, Problem::VertexCover, 1, &Probe::tripping_at(1), build_pool, &improved);
         assert!(is_vertex_cover(&g, &out.set, out.size));
+        assert_eq!((out.size, out.proven), (53, false));
         assert_eq!(*seen.lock().unwrap(), vec![53]);
     }
 

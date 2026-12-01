@@ -5,7 +5,8 @@ use crate::graph::Graph;
 
 /// Adds to `set`, lowest vertex first, every vertex that is adjacent to all current members (`joined`
 /// true, a clique) or to none of them (`joined` false, an independent set). Returns the maximal set in
-/// ascending order and the number of vertices added.
+/// ascending order and the number of vertices added. `set` must hold distinct, in-range vertices that
+/// already form such a set; that is not checked.
 pub fn extend(g: &Graph, set: &[usize], joined: bool) -> (Vec<usize>, usize) {
     let mut inside = vec![false; g.n()];
     for &v in set {
@@ -14,17 +15,13 @@ pub fn extend(g: &Graph, set: &[usize], joined: bool) -> (Vec<usize>, usize) {
     let mut members = set.to_vec();
     let mut added = 0;
     for (v, &taken) in inside.iter().enumerate() {
-        if !taken && members.iter().all(|&w| adjacent(g, v, w) == joined) {
+        if !taken && members.iter().all(|&w| g.has(v, w) == joined) {
             members.push(v);
             added += 1;
         }
     }
     members.sort_unstable();
     (members, added)
-}
-
-fn adjacent(g: &Graph, v: usize, w: usize) -> bool {
-    (g.row(v)[w / 64] >> (w % 64)) & 1 == 1
 }
 
 #[cfg(test)]

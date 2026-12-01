@@ -667,7 +667,7 @@ mod tests {
     fn a_stop_inside_fold_on_a_cubic_graph_of_100_prints_the_peeling_starts_size() {
         use crate::fold::tests::cubic;
         let g = cubic(100, 1);
-        let start = crate::reduce::peel(&g);
+        let start = crate::extend::extend(&g, &crate::reduce::peel(&g), false).0;
         let bound = crate::search::prepare_seeded(&g.complement(), &start).bound;
         // The line is the start and its bound, as the literal says and the engines' own functions agree.
         let want = "Size: 44 (best found, at most 62)";
