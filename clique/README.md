@@ -8,6 +8,8 @@ Only the maximum clique problem is available. Independent set, vertex cover, inp
 
 ## Usage
 
+Build and install it first: `make install` in `clique/clique-rs` (see Build).
+
 ```bash
 clique graph.clq                  # DIMACS file, text or binary
 clique graph.clq --threads 4      # search on 4 threads
@@ -74,7 +76,7 @@ The time limit counts from the start of the search, after the graph is read, the
 
 ### Ties
 
-With more than one thread, the size of a proven answer is the same on every run, but which maximum clique is printed may differ, and so may `Search nodes`. `--threads 1` prints the same set on every run when the search finishes inside the limit; stdout then contains nothing that depends on time or thread count except the set.
+With more than one thread, the size of a proven answer is the same on every run, but which maximum clique is printed may differ, and so may `Search nodes`. `--threads 1` prints the same set on every run when the search finishes inside the limit; its stdout is then the same byte for byte.
 
 ## Benchmarks
 
