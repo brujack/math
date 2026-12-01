@@ -1,8 +1,8 @@
 //! Text and binary DIMACS input.
 //!
 //! The input is untrusted: every count read from it is checked against a fixed limit before it
-//! sizes an allocation or indexes a graph, so no input can panic or allocate more than one
-//! `MAX_VERTICES` graph and the file itself.
+//! sizes an allocation or indexes a graph, and a line keeps at most the four tokens it can use,
+//! so no input can panic or allocate more than one `MAX_VERTICES` graph beside the file itself.
 
 use crate::graph::Graph;
 use std::fmt;
@@ -56,14 +56,22 @@ struct Header {
     m: u64,
 }
 
-/// Quote at most `SHOWN` characters of untrusted input.
+/// Quote at most `SHOWN` characters of untrusted input. Each is escaped, so a control, C1 or
+/// invisible character cannot reach a terminal; plain quotes stay as they are to read clearly.
 fn show(token: &str) -> String {
-    if token.chars().count() > SHOWN {
-        let head: String = token.chars().take(SHOWN).collect();
-        format!("{head}...")
-    } else {
-        token.to_string()
+    let mut out = String::new();
+    let mut chars = token.chars();
+    for c in chars.by_ref().take(SHOWN) {
+        if c == '\'' || c == '"' {
+            out.push(c);
+        } else {
+            out.extend(c.escape_debug());
+        }
     }
+    if chars.next().is_some() {
+        out.push_str("...");
+    }
+    out
 }
 
 /// Digits only: a sign is an error, as is a value past `u64`.
@@ -74,9 +82,10 @@ fn number(token: &str) -> Result<u64, String> {
     token.parse::<u64>().map_err(|_| format!("'{}' is too large", show(token)))
 }
 
-fn header(fields: &[&str]) -> Result<Header, String> {
-    if fields.len() != 4 {
-        return Err(format!("'p' line needs 4 fields, found {}", fields.len()));
+/// `fields` holds at most the first four tokens; `count` is how many the line really has.
+fn header(fields: &[&str], count: usize) -> Result<Header, String> {
+    if count != 4 {
+        return Err(format!("'p' line needs 4 fields, found {count}"));
     }
     if fields[1] != "edge" && fields[1] != "col" {
         return Err(format!("unknown format '{}', expected 'edge' or 'col'", show(fields[1])));
@@ -92,15 +101,19 @@ fn header(fields: &[&str]) -> Result<Header, String> {
 /// Zero-based vertex from a one-based token.
 fn vertex(token: &str, n: usize) -> Result<usize, String> {
     let v = number(token)?;
+    if n == 0 {
+        return Err("the graph has no vertices".to_string());
+    }
     if v == 0 || v > n as u64 {
         return Err(format!("vertex {v} is outside 1..{n}"));
     }
     Ok((v - 1) as usize)
 }
 
-fn edge(fields: &[&str], n: usize) -> Result<(usize, usize), String> {
-    if fields.len() != 3 {
-        return Err(format!("'e' line needs 3 fields, found {}", fields.len()));
+/// `fields` holds at most the first three tokens; `count` is how many the line really has.
+fn edge(fields: &[&str], count: usize, n: usize) -> Result<(usize, usize), String> {
+    if count != 3 {
+        return Err(format!("'e' line needs 3 fields, found {count}"));
     }
     let u = vertex(fields[1], n)?;
     let v = vertex(fields[2], n)?;
@@ -108,6 +121,19 @@ fn edge(fields: &[&str], n: usize) -> Result<(usize, usize), String> {
         return Err(format!("self-loop on vertex {}", u + 1));
     }
     Ok((u, v))
+}
+
+/// The first token and the next `after` tokens of a line, plus the true token count. Counting the
+/// rest without storing it keeps a line of millions of tokens from costing memory per token.
+fn leading<'a>(
+    first: &'a str,
+    mut rest: impl Iterator<Item = &'a str>,
+    after: usize,
+) -> (Vec<&'a str>, usize) {
+    let mut kept = vec![first];
+    kept.extend(rest.by_ref().take(after));
+    let count = kept.len() + rest.count();
+    (kept, count)
 }
 
 /// Line-by-line state shared by the text body and the binary preamble.
@@ -121,33 +147,37 @@ impl Reader {
     fn line(&mut self, raw: &[u8], in_preamble: bool) -> Result<(), String> {
         let text = std::str::from_utf8(raw).map_err(|_| "not valid UTF-8".to_string())?;
         let text = text.strip_suffix('\r').unwrap_or(text);
-        let fields: Vec<&str> = text.split([' ', '\t']).filter(|f| !f.is_empty()).collect();
-        match fields.first() {
-            None | Some(&"c") => Ok(()),
-            Some(&"p") => self.problem(&fields),
-            Some(&"e") => self.edge_line(&fields, in_preamble),
+        let mut tokens = text.split([' ', '\t']).filter(|f| !f.is_empty());
+        match tokens.next() {
+            None | Some("c") => Ok(()),
+            Some("p") => self.problem(&leading("p", tokens, 3)),
+            Some("e") => self.edge_line(&leading("e", tokens, 2), in_preamble),
             Some(other) => Err(format!("unknown line type '{}'", show(other))),
         }
     }
 
-    fn problem(&mut self, fields: &[&str]) -> Result<(), String> {
+    fn problem(&mut self, (fields, count): &(Vec<&str>, usize)) -> Result<(), String> {
         if self.head.is_some() {
             return Err("second 'p' line".to_string());
         }
-        let h = header(fields)?;
+        let h = header(fields, *count)?;
         let graph = Graph::new(h.n);
         self.head = Some((h, graph));
         Ok(())
     }
 
-    fn edge_line(&mut self, fields: &[&str], in_preamble: bool) -> Result<(), String> {
+    fn edge_line(
+        &mut self,
+        (fields, count): &(Vec<&str>, usize),
+        in_preamble: bool,
+    ) -> Result<(), String> {
         if in_preamble {
             return Err("'e' line in the preamble".to_string());
         }
         let Some((h, graph)) = self.head.as_mut() else {
             return Err("'e' line before the 'p' line".to_string());
         };
-        let (u, v) = edge(fields, h.n)?;
+        let (u, v) = edge(fields, *count, h.n)?;
         graph.add_edge(u, v);
         self.edge_lines += 1;
         Ok(())
@@ -162,11 +192,18 @@ impl Reader {
 pub fn parse(bytes: &[u8]) -> Result<Parsed, DimacsError> {
     let newline = bytes.iter().position(|&b| b == b'\n');
     let first = &bytes[..newline.unwrap_or(bytes.len())];
-    if !first.is_empty() && first.iter().all(u8::is_ascii_digit) {
+    if is_digits(first) {
         let rest = &bytes[newline.map_or(bytes.len(), |p| p + 1)..];
         return parse_binary(first, rest).map_err(DimacsError);
     }
+    if is_digits(first.trim_ascii_end()) {
+        return Err(DimacsError("binary files need digits only on the first line".to_string()));
+    }
     parse_text(bytes)
+}
+
+fn is_digits(bytes: &[u8]) -> bool {
+    !bytes.is_empty() && bytes.iter().all(u8::is_ascii_digit)
 }
 
 fn parse_text(bytes: &[u8]) -> Result<Parsed, DimacsError> {
@@ -218,7 +255,9 @@ fn check_body_length(n: usize, found: usize) -> Result<(), String> {
         return Err(format!("binary body is short: expected {expected} bytes, found {found}"));
     }
     if found > expected {
-        return Err(format!("binary body has {} extra bytes", found - expected));
+        let extra = found - expected;
+        let plural = if extra == 1 { "" } else { "s" };
+        return Err(format!("binary body has {extra} extra byte{plural}"));
     }
     Ok(())
 }
@@ -311,7 +350,7 @@ mod tests {
 
     #[test]
     fn text_only_one_trailing_cr_is_dropped() {
-        assert_eq!(err(b"p edge 2 1\r\r\n"), "line 1: '1\r' is not a number");
+        assert_eq!(err(b"p edge 2 1\r\r\n"), "line 1: '1\\r' is not a number");
     }
 
     #[test]
@@ -353,7 +392,7 @@ mod tests {
         assert_eq!(err(b"p edge 2 1\ne 1 3\n"), "line 2: vertex 3 is outside 1..2");
         assert_eq!(err(b"p edge 2 1\ne 3 1\n"), "line 2: vertex 3 is outside 1..2");
         assert_eq!(err(b"p edge 2 1\ne \xff 1\n"), "line 2: not valid UTF-8");
-        assert_eq!(err(b"p edge 0 0\ne 1 1\n"), "line 2: vertex 1 is outside 1..0");
+        assert_eq!(err(b"p edge 0 0\ne 1 1\n"), "line 2: the graph has no vertices");
     }
 
     #[test]
@@ -433,7 +472,8 @@ mod tests {
             err(b"11\np edge 3 2\n\x00\x80"),
             "binary body is short: expected 3 bytes, found 2"
         );
-        assert_eq!(err(b"11\np edge 3 2\n\x00\x80\x40\x00"), "binary body has 1 extra bytes");
+        assert_eq!(err(b"11\np edge 3 2\n\x00\x80\x40\x00"), "binary body has 1 extra byte");
+        assert_eq!(err(b"11\np edge 3 2\n\x00\x80\x40\x00\x00"), "binary body has 2 extra bytes");
         assert_eq!(
             err(b"11\np edge 3 2\n\x00\x40\x40"),
             "binary row 1 sets bit 1, which is not below the diagonal"
@@ -495,8 +535,17 @@ mod tests {
     #[test]
     fn blank_first_line_or_non_digit_first_line_is_text() {
         assert!(!parse(b"\np edge 1 0\n").unwrap().binary);
-        assert_eq!(err(b"12 \np edge 1 0\n"), "line 1: unknown line type '12'");
-        assert_eq!(err(b"12\r\np edge 1 0\n"), "line 1: unknown line type '12'");
+        assert_eq!(err(b"12 x\np edge 1 0\n"), "line 1: unknown line type '12'");
+        assert_eq!(err(b" 12\np edge 1 0\n"), "line 1: unknown line type '12'");
+    }
+
+    #[test]
+    fn digits_with_trailing_whitespace_on_the_first_line_explain_the_binary_rule() {
+        let msg = "binary files need digits only on the first line";
+        assert_eq!(err(b"12 \np edge 1 0\n"), msg);
+        assert_eq!(err(b"12\t\np edge 1 0\n"), msg);
+        assert_eq!(err(b"12\r\np edge 1 0\n"), msg);
+        assert_eq!(err(b"12\r"), msg);
     }
 
     #[test]
@@ -518,6 +567,97 @@ mod tests {
         assert_eq!(
             silent(b"p edge 3 3\ne 1 2\n"),
             Some("Warning: header says 3 edges, read 1".into())
+        );
+    }
+
+    #[test]
+    fn hostile_text_is_escaped_in_messages() {
+        assert_eq!(
+            err(b"p edge 2 1\n\x1b]0;pwn\x07 1\n"),
+            "line 2: unknown line type '\\u{1b}]0;pwn\\u{7}'"
+        );
+        assert_eq!(
+            err("p edge 2 1\ne \u{9b}1 1\n".as_bytes()),
+            "line 2: '\\u{9b}1' is not a number"
+        );
+        assert_eq!(
+            err("\u{feff}p edge 1 0\n".as_bytes()),
+            "line 1: unknown line type '\\u{feff}p'"
+        );
+        assert_eq!(err(b"p edge 2 1\ne a'b 1\n"), "line 2: 'a'b' is not a number");
+        assert_eq!(err(b"p edge 2 1\ne a\"b 1\n"), "line 2: 'a\"b' is not a number");
+        assert_eq!(err(b"p edge 2 1\ne a\\b 1\n"), "line 2: 'a\\\\b' is not a number");
+    }
+
+    #[test]
+    fn escaping_happens_after_truncation() {
+        let token = "\u{1b}".repeat(21);
+        let shown = format!("{}...", "\\u{1b}".repeat(20));
+        assert_eq!(
+            err(format!("p edge 2 1\ne {token} 1\n").as_bytes()),
+            format!("line 2: '{shown}' is not a number")
+        );
+    }
+
+    #[test]
+    fn truncation_counts_characters_not_bytes() {
+        let msg = |t: &str| err(format!("p edge 2 1\ne {t} 1\n").as_bytes());
+        let e20 = "\u{e9}".repeat(20);
+        let e21 = "\u{e9}".repeat(21);
+        assert_eq!(msg(&e20), format!("line 2: '{e20}' is not a number"));
+        assert_eq!(msg(&e21), format!("line 2: '{e20}...' is not a number"));
+        let x19 = format!("x{}", "\u{e9}".repeat(19));
+        assert_eq!(msg(&x19), format!("line 2: '{x19}' is not a number"));
+        let x20 = format!("x{}", "\u{e9}".repeat(20));
+        assert_eq!(msg(&x20), format!("line 2: '{x19}...' is not a number"));
+    }
+
+    #[test]
+    fn line_numbers_count_blank_lines() {
+        assert_eq!(err(b"\n\r\np edge 2 1\nq\n"), "line 4: unknown line type 'q'");
+    }
+
+    #[test]
+    fn field_counts_in_messages_are_exact() {
+        assert_eq!(err(b"p edge 2 1 9 9 9 9\n"), "line 1: 'p' line needs 4 fields, found 8");
+        assert_eq!(err(b"p edge 2 1 9\n"), "line 1: 'p' line needs 4 fields, found 5");
+        assert_eq!(err(b"p edge 2\n"), "line 1: 'p' line needs 4 fields, found 3");
+        assert_eq!(err(b"p\n"), "line 1: 'p' line needs 4 fields, found 1");
+        assert_eq!(
+            err(b"p edge 2 1\ne 1 2 3 4 5 6 7\n"),
+            "line 2: 'e' line needs 3 fields, found 8"
+        );
+        assert_eq!(err(b"p edge 2 1\ne 1 2 3 4\n"), "line 2: 'e' line needs 3 fields, found 5");
+        assert_eq!(err(b"p edge 2 1\ne\n"), "line 2: 'e' line needs 3 fields, found 1");
+    }
+
+    #[test]
+    fn a_huge_comment_line_is_skipped_and_a_huge_field_list_is_counted() {
+        let mut bytes = b"p edge 2 1\nc".to_vec();
+        bytes.extend(" x".repeat(1_000_000).as_bytes());
+        bytes.extend(b"\ne 1 2\n");
+        assert!(parse(&bytes).unwrap().graph.has(0, 1));
+        let mut bad = b"p edge 2 1\ne".to_vec();
+        bad.extend(" 1".repeat(1_000_000).as_bytes());
+        assert_eq!(err(&bad), "line 2: 'e' line needs 3 fields, found 1000001");
+    }
+
+    #[test]
+    fn c_must_stand_alone_to_be_a_comment() {
+        assert_eq!(err(b"cx\np edge 1 0\n"), "line 1: unknown line type 'cx'");
+        assert!(parse(b"c\np edge 1 0\n").is_ok());
+    }
+
+    #[test]
+    fn second_p_line_is_an_error_even_for_an_empty_graph() {
+        assert_eq!(err(b"p edge 0 0\np edge 0 0\n"), "line 2: second 'p' line");
+    }
+
+    #[test]
+    fn warning_binary_header_twice_the_edges() {
+        assert_eq!(
+            parse(b"11\np edge 3 4\n\x00\x80\x40").unwrap().warning(),
+            Some("Warning: header says 4 edges, read 2".into())
         );
     }
 
