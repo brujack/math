@@ -56,9 +56,8 @@ impl Work {
         loop {
             let mut changed = false;
             for v in 0..self.n {
-                if self.alive[v] && self.deg[v] <= 1 {
-                    self.apply(v);
-                    changed = true;
+                if self.alive[v] && self.deg[v] <= 2 {
+                    changed |= self.apply(v);
                 }
             }
             if !changed {
@@ -67,14 +66,27 @@ impl Work {
         }
     }
 
-    /// Applies the rule for live vertex `v` of degree at most 1.
-    fn apply(&mut self, v: usize) {
-        let neighbour = ones(self.row(v)).next();
-        self.log.push(Step::Take(v));
-        self.remove(v);
-        if let Some(u) = neighbour {
-            self.remove(u);
+    /// Applies the rule for live vertex `v` of degree at most 2; returns whether it changed the graph.
+    fn apply(&mut self, v: usize) -> bool {
+        let (p, q) = {
+            let mut nbrs = ones(self.row(v));
+            (nbrs.next(), nbrs.next())
+        };
+        match (p, q) {
+            (Some(p), Some(q)) if !self.adjacent(p, q) => false,
+            _ => {
+                self.log.push(Step::Take(v));
+                self.remove(v);
+                for u in [p, q].into_iter().flatten() {
+                    self.remove(u);
+                }
+                true
+            }
         }
+    }
+
+    fn adjacent(&self, u: usize, v: usize) -> bool {
+        self.row(u)[v / 64] >> (v % 64) & 1 == 1
     }
 
     fn row(&self, v: usize) -> &[u64] {
@@ -237,5 +249,36 @@ mod tests {
         // Leaf 0 taken, 1 removed, then 2-3 is one edge: one more taken.
         assert_eq!(w.taken(), 2);
         assert_eq!(w.lift(&[]), vec![0, 2]);
+    }
+
+    #[test]
+    fn a_triangle_gives_one_vertex() {
+        let g = from_edges(3, &[(0, 1), (1, 2), (0, 2)]);
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 1);
+        assert_eq!(w.lift(&[]), vec![0]);
+    }
+
+    #[test]
+    fn a_degree_2_vertex_with_adjacent_neighbours_in_every_word_layout() {
+        // Triangles with neighbours in word 0 and 1, both in word 1, and all past 255.
+        for tri in [[3, 5, 70], [64, 65, 66], [256, 270, 299]] {
+            let g = from_edges(300, &[(tri[0], tri[1]), (tri[1], tri[2]), (tri[0], tri[2])]);
+            let mut w = Work::new(&g, &bits(300, &tri));
+            w.reduce();
+            assert_eq!(w.taken(), 1, "{tri:?}");
+            assert_eq!(w.lift(&[]), vec![tri[0]], "{tri:?}");
+        }
+    }
+
+    #[test]
+    fn a_triangle_with_a_pendant_keeps_the_pendant_and_one_triangle_vertex() {
+        // 3 hangs on 0: leaf 3 is taken and 0 goes, leaving the edge 1-2.
+        let g = from_edges(4, &[(0, 1), (1, 2), (0, 2), (0, 3)]);
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 2);
+        assert_eq!(w.lift(&[]), vec![1, 3]);
     }
 }
