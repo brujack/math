@@ -1,4 +1,4 @@
-//! Independent check of a reported clique, written without the search's data or its bound.
+//! Independent checks of a reported vertex set, written without the search's data or its bound.
 
 use crate::graph::{Graph, ones};
 
