@@ -128,7 +128,7 @@ Edges drawn: 5 of 5
 
 `Size: 45 (best found, at most 114)` means the time limit or Ctrl-C stopped the search. The set is a real clique of that size; a larger one may exist, and none is larger than the bound. For a clique the bound is the greedy colouring of the whole graph taken at the start. It is not updated as the search goes, so it does not improve with time and can stay far above the best found on a dense graph that is not finished. Exit code 3 for the time limit; for Ctrl-C the process ends by SIGINT (130 in a shell).
 
-A stopped search does not print the set it stopped on. It adds every vertex that fits, once, in ascending order (for a clique, a vertex joined to every member; for an independent set, one joined to none; a cover is made from the independent set), so the printed set has no vertex left to add. For an independent set or a cover, each component's peeling start is extended the same way before the search begins. Nothing else changes the set: there is no local search.
+A stopped search prints the set it stopped on, made maximal: it adds every vertex that fits, once, in ascending order (for a clique, a vertex joined to every member; for an independent set, one joined to none; a cover is made from the independent set), so the printed set has no vertex left to add. For an independent set or a cover, each component's peeling start is extended the same way before the search begins. Nothing else changes the set: there is no local search.
 
 The time limit counts from the start of the search, after the graph is read, the greedy start is made and the root is coloured. The limit is checked once per branch, so a run can overrun it by about one node per thread. If the greedy start already meets the bound, no search runs and the clock never starts.
 
@@ -145,15 +145,15 @@ The first is the time limit and exits 3. The second is Ctrl-C (SIGINT): the firs
 
 Five limits:
 
-- The flag is polled, so the reductions, the greedy start and the colouring of the root do not stop early; a Ctrl-C there waits until the search first polls.
+- The search checks for Ctrl-C as it goes, so the reductions, the greedy start and the colouring of the root do not stop early; a Ctrl-C there waits until the search first checks.
 - In a pipeline or a command substitution Ctrl-C reaches every program and the shell. `clique ... | tee log` and `x=$(clique ...)` lose the set; `tee -i log` or `clique ... > file` keeps it. With `--svg` the file may or may not be written.
 - `timeout -s INT` can signal the program twice and lose the set; `timeout --foreground -s INT` keeps it. A plain `timeout` sends SIGTERM, which is not handled.
-- Arming replaces an inherited "ignore SIGINT" (a background job in a script), so such a job is stopped by Ctrl-C too.
+- `clique` replaces an inherited "ignore SIGINT" (a background job in a script), so such a job is stopped by Ctrl-C too.
 - After the search has ended, one Ctrl-C changes nothing and a second one ends the program, so a drawing being written can be cut short.
 
 ### Independent set and vertex cover
 
-An independent set that is not proven reads `Size: <k> (best found, at most <bound>)`, as a clique does. A vertex cover that is not proven reads `Size: <k> (best found, at least <bound>)`: the cover cannot be smaller than the bound, which is the vertex count minus the independent set's bound. Both exit 3. The bound adds up three things: the vertices reduction settled, each proven component's size, and each unproven component's root colouring bound. For example, on a graph that does not finish:
+An independent set that is not proven reads `Size: <k> (best found, at most <bound>)`, as a clique does. A vertex cover that is not proven reads `Size: <k> (best found, at least <bound>)`: the cover cannot be smaller than the bound, which is the vertex count minus the independent set's bound. Both exit 3 at the time limit; after Ctrl-C the process ends by SIGINT (130 in a shell). The bound adds up three things: the vertices reduction settled, each proven component's size, and each unproven component's root colouring bound. For example, on a graph that does not finish:
 
 ```text
 clique --random 300 --density 3 --threads 4 --time-limit 2 --problem independent-set
