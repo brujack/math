@@ -119,14 +119,20 @@ impl Run<'_> {
         } else {
             (self.step(c, &with, child), self.step(c, &without, child))
         };
-        let (mut taken, skipped) = (taken?, skipped?);
-        // The branch holding `v` wins a tie. Order does not matter here: `lift` sorts the final answer.
-        if skipped.len() > taken.len() + 1 {
-            return Some(skipped);
-        }
-        taken.push(v);
-        Some(taken)
+        pick(v, taken, skipped)
     }
+}
+
+/// The answer of a branch on `v` from its two results: `taken` is the best set without `v`'s neighbours (so
+/// `v` joins it) and `skipped` the best set without `v`. A missing result makes the answer missing, never
+/// the other one alone. The branch holding `v` wins a tie. Order does not matter: `lift` sorts the answer.
+fn pick(v: usize, taken: Option<Vec<usize>>, skipped: Option<Vec<usize>>) -> Option<Vec<usize>> {
+    let (mut taken, skipped) = (taken?, skipped?);
+    if skipped.len() > taken.len() + 1 {
+        return Some(skipped);
+    }
+    taken.push(v);
+    Some(taken)
 }
 
 #[cfg(test)]
@@ -513,5 +519,28 @@ pub(crate) mod tests {
         assert_independent(&g, &set);
         assert_eq!(set.len(), by_colour.size);
         assert!(set.iter().any(|&v| v >= 64));
+    }
+
+    #[test]
+    fn pick_takes_the_larger_branch_and_gives_v_the_tie() {
+        let with = || Some(vec![1, 2]);
+        // Without larger by 2: it wins.
+        assert_eq!(pick(9, with(), Some(vec![3, 4, 5, 6])), Some(vec![3, 4, 5, 6]));
+        // Larger by 1 is the tie, since the branch holding `v` has one more: with wins.
+        assert_eq!(pick(9, with(), Some(vec![3, 4, 5])), Some(vec![1, 2, 9]));
+        // Equal, and smaller.
+        assert_eq!(pick(9, with(), Some(vec![3, 4])), Some(vec![1, 2, 9]));
+        assert_eq!(pick(9, with(), Some(vec![3])), Some(vec![1, 2, 9]));
+        assert_eq!(pick(9, with(), Some(vec![])), Some(vec![1, 2, 9]));
+        assert_eq!(pick(9, Some(vec![]), Some(vec![])), Some(vec![9]));
+    }
+
+    #[test]
+    fn pick_gives_nothing_when_either_branch_is_missing() {
+        assert_eq!(pick(9, None, Some(vec![3, 4, 5, 6])), None);
+        assert_eq!(pick(9, Some(vec![1]), None), None);
+        assert_eq!(pick(9, None, None), None);
+        assert_eq!(pick(9, None, Some(vec![])), None);
+        assert_eq!(pick(9, Some(vec![]), None), None);
     }
 }
