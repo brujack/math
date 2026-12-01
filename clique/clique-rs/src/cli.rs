@@ -60,6 +60,14 @@ struct Cli {
     /// What to find: a maximum clique, a maximum independent set or a minimum vertex cover
     #[arg(long, value_enum, default_value_t = Problem::Clique)]
     problem: Problem,
+    /// Write an SVG drawing of the graph and the printed set to PATH
+    #[arg(long, value_name = "PATH", value_parser = non_empty_path)]
+    svg: Option<PathBuf>,
+}
+
+/// A path argument that is not empty: an empty one names nothing and would pass for the current directory.
+fn non_empty_path(raw: &str) -> Result<PathBuf, String> {
+    if raw.is_empty() { Err("the path is empty".to_string()) } else { Ok(PathBuf::from(raw)) }
 }
 
 /// Source of the current instant, injected so no test depends on wall-clock speed.
@@ -234,6 +242,29 @@ fn report<W: Write, E: Write>(
     if outcome.proven { 0 } else { 3 }
 }
 
+/// Refuses an SVG path whose write could not succeed, before the search spends its time. It opens nothing, so
+/// it creates and truncates nothing. A path ending in `/` is its own directory; a bare file name lives in the
+/// current directory; a parent that is a file counts as a directory that does not exist.
+fn check_svg_path(path: &Path) -> Result<(), String> {
+    let shown = escape(path.to_string_lossy().chars());
+    if path.is_dir() {
+        return Err(format!("cannot write SVG '{shown}': it is a directory"));
+    }
+    let parent = path.parent().unwrap_or(path);
+    let dir = if path.to_string_lossy().ends_with('/') {
+        path
+    } else if parent.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        parent
+    };
+    if dir.is_dir() {
+        return Ok(());
+    }
+    let dir_shown = escape(dir.to_string_lossy().chars());
+    Err(format!("cannot write SVG '{shown}': directory '{dir_shown}' does not exist"))
+}
+
 /// Prints a clap error or help text and returns the exit code. Usage errors go to stderr and keep clap's code
 /// whatever happens to the write; help and version go to stdout, where a failed write is exit 1 (R19).
 fn show_clap_error<W: Write, E: Write>(error: &clap::Error, out: &mut W, err: &mut E) -> i32 {
@@ -292,6 +323,10 @@ fn run_timed<W: Write, E: Write + Send>(
         Err(e) => return show_clap_error(&e, out, err),
     };
     let errm = Mutex::new(err);
+    if let Some(Err(message)) = cli.svg.as_deref().map(check_svg_path) {
+        say(&errm, &format!("Error: {message}"));
+        return 1;
+    }
     let g = match load_graph(&cli, &errm) {
         Ok(g) => g,
         Err(code) => return code,
@@ -1314,5 +1349,133 @@ mod tests {
     fn quotes_in_a_path_stay_readable() {
         let (_, _, err) = go(&["/no/it's \"q\"\t", "--threads", "1"]);
         assert!(err.starts_with("Error: cannot read '/no/it's \"q\"\\t': "), "{err}");
+    }
+
+    /// The directory of the check's fixtures, kept as a string so a test can append to it.
+    fn svg_dir() -> (tempfile::TempDir, String) {
+        let d = tempfile::tempdir().unwrap();
+        let s = d.path().to_str().unwrap().to_string();
+        (d, s)
+    }
+
+    fn listing(dir: &str) -> Vec<std::ffi::OsString> {
+        let mut names: Vec<_> =
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_new_file_in_an_existing_directory_passes_the_check_and_is_not_created() {
+        let (_d, dir) = svg_dir();
+        assert_eq!(check_svg_path(Path::new(&format!("{dir}/a.svg"))), Ok(()));
+        assert!(listing(&dir).is_empty());
+    }
+
+    #[test]
+    fn a_missing_parent_is_named_and_nothing_is_created() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/gone/a.svg");
+        assert_eq!(
+            check_svg_path(Path::new(&path)),
+            Err(format!("cannot write SVG '{path}': directory '{dir}/gone' does not exist"))
+        );
+        assert!(listing(&dir).is_empty());
+    }
+
+    #[test]
+    fn a_parent_that_is_a_file_counts_as_a_missing_directory() {
+        let (_d, dir) = svg_dir();
+        std::fs::write(format!("{dir}/f"), b"x").unwrap();
+        let path = format!("{dir}/f/a.svg");
+        assert_eq!(
+            check_svg_path(Path::new(&path)),
+            Err(format!("cannot write SVG '{path}': directory '{dir}/f' does not exist"))
+        );
+    }
+
+    #[test]
+    fn an_existing_directory_is_refused_with_or_without_a_trailing_slash() {
+        let (_d, dir) = svg_dir();
+        for path in [dir.clone(), format!("{dir}/")] {
+            assert_eq!(
+                check_svg_path(Path::new(&path)),
+                Err(format!("cannot write SVG '{path}': it is a directory"))
+            );
+        }
+        assert_eq!(
+            check_svg_path(Path::new("/")),
+            Err("cannot write SVG '/': it is a directory".to_string())
+        );
+    }
+
+    #[test]
+    fn a_trailing_slash_makes_the_path_its_own_directory() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/missing/");
+        assert_eq!(
+            check_svg_path(Path::new(&path)),
+            Err(format!("cannot write SVG '{path}': directory '{path}' does not exist"))
+        );
+        assert!(listing(&dir).is_empty());
+    }
+
+    #[test]
+    fn a_bare_file_name_means_the_current_directory_and_creates_nothing() {
+        let name = "clique-svg-check-never-created.svg";
+        assert_eq!(check_svg_path(Path::new(name)), Ok(()));
+        assert!(!Path::new(name).exists());
+    }
+
+    #[test]
+    fn an_existing_file_passes_the_check_and_keeps_its_bytes() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/old.svg");
+        std::fs::write(&path, b"keep me").unwrap();
+        assert_eq!(check_svg_path(Path::new(&path)), Ok(()));
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep me");
+    }
+
+    #[test]
+    fn control_characters_in_the_path_and_directory_are_escaped() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/a\nb/c\td.svg");
+        let err = check_svg_path(Path::new(&path)).unwrap_err();
+        assert_eq!(
+            err,
+            format!(
+                "cannot write SVG '{dir}/a\\nb/c\\td.svg': directory '{dir}/a\\nb' does not exist"
+            )
+        );
+    }
+
+    #[test]
+    fn a_bad_svg_path_is_reported_before_a_missing_graph_file() {
+        let (_d, dir) = svg_dir();
+        let svg = format!("{dir}/gone/a.svg");
+        let (code, out, err) = go(&["/nonexistent/x.col", "--svg", &svg]);
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(
+            err,
+            format!("Error: cannot write SVG '{svg}': directory '{dir}/gone' does not exist\n")
+        );
+    }
+
+    #[test]
+    fn an_svg_directory_stops_a_random_run_before_the_search_starts() {
+        let (_d, dir) = svg_dir();
+        let (code, out, err) = go(&["--random", "5", "--svg", &dir]);
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert_eq!(err, format!("Error: cannot write SVG '{dir}': it is a directory\n"));
+    }
+
+    #[test]
+    fn an_empty_svg_path_is_a_usage_error() {
+        let (code, out, err) = go(&["--random", "5", "--svg", ""]);
+        assert_eq!(code, 2);
+        assert!(out.is_empty());
+        assert!(err.contains("invalid value '' for '--svg <PATH>'"), "{err}");
     }
 }
