@@ -371,7 +371,7 @@ pub fn is_proven(stopped: bool, best: usize, bound: usize) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::random::random_graph;
 
@@ -412,7 +412,7 @@ mod tests {
     /// Test clock: counts starts and polls, counts polls that arrive before `start`, and reports expiry from
     /// poll number `trip_at` on (0 never).
     #[derive(Debug, Default)]
-    struct Probe {
+    pub(crate) struct Probe {
         starts: AtomicUsize,
         polls: AtomicUsize,
         early_polls: AtomicUsize,
@@ -420,16 +420,16 @@ mod tests {
     }
 
     impl Probe {
-        fn tripping_at(trip_at: usize) -> Self {
+        pub(crate) fn tripping_at(trip_at: usize) -> Self {
             Self { trip_at, ..Self::default() }
         }
-        fn starts(&self) -> usize {
+        pub(crate) fn starts(&self) -> usize {
             self.starts.load(Ordering::SeqCst)
         }
-        fn polls(&self) -> usize {
+        pub(crate) fn polls(&self) -> usize {
             self.polls.load(Ordering::SeqCst)
         }
-        fn early_polls(&self) -> usize {
+        pub(crate) fn early_polls(&self) -> usize {
             self.early_polls.load(Ordering::SeqCst)
         }
     }
@@ -543,7 +543,7 @@ mod tests {
         assert!(inc.set.try_lock().is_ok());
     }
 
-    fn graph(n: usize, edges: &[(usize, usize)]) -> Graph {
+    pub(crate) fn graph(n: usize, edges: &[(usize, usize)]) -> Graph {
         let mut g = Graph::new(n);
         for &(u, v) in edges {
             g.add_edge(u, v);
@@ -656,7 +656,7 @@ mod tests {
         }
     }
 
-    fn complete(n: usize) -> Graph {
+    pub(crate) fn complete(n: usize) -> Graph {
         let mut g = Graph::new(n);
         for u in 0..n {
             for v in u + 1..n {
@@ -666,7 +666,7 @@ mod tests {
         g
     }
 
-    fn quiet(_: usize) {}
+    pub(crate) fn quiet(_: usize) {}
 
     #[test]
     fn a_complete_graph_is_one_dive_of_n_nodes() {
@@ -813,7 +813,7 @@ mod tests {
     }
 
     /// Clique number by exhaustive include-or-skip recursion on 64-bit masks; for graphs of at most 30 vertices.
-    fn brute_omega(g: &Graph) -> usize {
+    pub(crate) fn brute_omega(g: &Graph) -> usize {
         fn go(adj: &[u64], cands: u64) -> usize {
             if cands == 0 {
                 return 0;
@@ -827,7 +827,7 @@ mod tests {
         go(&adj, all_vertices(g).first().copied().unwrap_or(0))
     }
 
-    fn assert_valid(g: &Graph, out: &Outcome) {
+    pub(crate) fn assert_valid(g: &Graph, out: &Outcome) {
         assert!(crate::check::is_clique(g, &out.set, out.set.len()), "{out:?}");
         assert!(out.set.windows(2).all(|w| w[0] < w[1]), "ascending: {out:?}");
     }
@@ -942,20 +942,20 @@ mod tests {
     }
 
     /// hamming(n, d): all n-bit words, joined at Hamming distance at least d.
-    fn hamming(n: u32, d: u32) -> Graph {
+    pub(crate) fn hamming(n: u32, d: u32) -> Graph {
         let words: Vec<u32> = (0..1u32 << n).collect();
         from_words(&words, |a, b| (a ^ b).count_ones() >= d)
     }
 
     /// johnson8-2-4: the 8-bit words of weight 2, joined at distance at least 4 (disjoint pairs).
-    fn johnson8_2_4() -> Graph {
+    pub(crate) fn johnson8_2_4() -> Graph {
         let words: Vec<u32> = (0..256u32).filter(|w| w.count_ones() == 2).collect();
         from_words(&words, |a, b| (a ^ b).count_ones() >= 4)
     }
 
     /// Keller graph of dimension 3: base-4 words of length 3, joined when they differ in at least two places
     /// and at least one difference is 2 mod 4.
-    fn keller3() -> Graph {
+    pub(crate) fn keller3() -> Graph {
         let words: Vec<u32> = (0..64).collect();
         let digit = |w: u32, i: u32| (w >> (2 * i)) & 3;
         from_words(&words, |a, b| {
