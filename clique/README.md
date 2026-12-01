@@ -1,10 +1,12 @@
 # clique
 
-Find a maximum clique of a graph exactly, in parallel.
+Find a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly, in parallel.
 
 A clique is a set of vertices that are all joined to each other. The search is a bitset branch and bound with a greedy colouring bound, run on a rayon pool. Sparse graphs are the easy case; dense graphs are the hard case, because the colouring bound cuts the tree least there, and a dense graph of a few hundred vertices may not finish inside the time limit (see "What the result means").
 
-Only the maximum clique problem is available. Independent set, vertex cover, input folding and SVG output are planned in `docs/superpowers/specs/2026-11-30-clique-design.md` and are not part of this build.
+An independent set is a set of vertices no two of which are joined, and a vertex cover is a set that touches every edge. A maximum independent set is a maximum clique of the complement graph, and a minimum vertex cover is every vertex outside a maximum independent set. For those two problems the graph is first simplified by three reduction rules (a vertex of degree 0, 1 or 2 is decided locally) and split into connected components. A small sparse component is solved by a folding search that uses only those rules and branches on a vertex; any other component goes to the colouring search on its complement. ADR-0051 has the routing limits.
+
+SVG output is planned in `docs/superpowers/specs/2026-11-30-clique-design.md` and is not part of this build.
 
 ## Usage
 
@@ -15,6 +17,8 @@ clique graph.clq                  # DIMACS file, text or binary
 clique graph.clq --threads 4      # search on 4 threads
 clique --random 150 --density 90  # a seeded random graph instead of a file
 clique graph.clq --time-limit 0   # no time limit
+clique graph.clq --problem independent-set  # a maximum independent set
+clique graph.clq --problem vertex-cover     # a minimum vertex cover
 ```
 
 Exactly one of `FILE` and `--random <N>` is required.
@@ -26,8 +30,9 @@ Exactly one of `FILE` and `--random <N>` is required.
 | `--seed <SEED>`          | Seed of the random graph; only with `--random`                                             | 1                         |
 | `--threads <THREADS>`    | Threads to search on, 1 to 1024                                                            | the available parallelism |
 | `--time-limit <SECONDS>` | Seconds before the search stops with the best set found; 0 means no limit, at most 1000000 | 60                        |
+| `--problem <PROBLEM>`    | What to find: `clique`, `independent-set` or `vertex-cover`                                | `clique`                  |
 
-`--density` and `--seed` with a file are refused (exit 2). A random graph is the same on every platform for the same `N`, density and seed.
+`--density` and `--seed` with a file are refused (exit 2), and so is a `--problem` value other than the three names (exit 2, empty stdout). A random graph is the same on every platform for the same `N`, density and seed.
 
 Ctrl-C loses the set: nothing is printed. Use `--time-limit` to stop a search and keep the best set found.
 
@@ -53,9 +58,25 @@ Size: 34 (proven optimal)
 Vertices: 5 7 9 11 13 19 25 29 34 40 44 49 52 55 66 67 68 70 77 79 80 82 91 93 96 98 103 104 110 111 114 117 122 125
 ```
 
-The vertices are the file's own numbers (from 1), ascending, or `none` for a graph with no vertices. The set is checked against the graph's edges by code that shares nothing with the search before it is printed; a failed check prints `Error: internal check failed: result is not a valid clique` on stderr and exits 1.
+For `--problem independent-set` and `--problem vertex-cover` the second line is `Problem: maximum independent set` or `Problem: minimum vertex cover`. The 5-cycle `c5.clq` (`p edge 5 5` and the edges `e 1 2`, `e 2 3`, `e 3 4`, `e 4 5`, `e 5 1`) gives, for `clique c5.clq --problem independent-set --threads 1` and `--problem vertex-cover`:
 
-stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<s>` (with `--random`), `Warning: ...` (see above), `Threads: <k>`, one `Best so far: <size> at <seconds>s` line for the greedy start and for every improvement, `Search nodes: <count>` and `Elapsed: <seconds>s`. If the pool cannot be built (for example under `ulimit -u`), the search runs on one thread and stderr says `Parallel mode unavailable (<reason>); falling back to serial.` followed by `Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.`
+```text
+Graph: 5 vertices, 5 edges
+Problem: maximum independent set
+Size: 2 (proven optimal)
+Vertices: 1 3
+```
+
+```text
+Graph: 5 vertices, 5 edges
+Problem: minimum vertex cover
+Size: 3 (proven optimal)
+Vertices: 2 4 5
+```
+
+The vertices are the file's own numbers (from 1), ascending, or `none` for a graph with no vertices. The set is checked against the graph's edges by code that shares nothing with the search before it is printed; a failed check prints `Error: internal check failed: result is not a valid clique` (`independent set` or `vertex cover` for the other problems) on stderr and exits 1.
+
+stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<s>` (with `--random`), `Warning: ...` (see above), `Threads: <k>`, one `Best so far: <size> at <seconds>s` line for the greedy start and for every improvement (for the two new problems, the whole-graph size that would be printed if the run stopped then: once after every component's start is made, then on each improvement; it only grows for an independent set and only shrinks for a vertex cover), `Search nodes: <count>` (for the two new problems, the sum over both engines; 0 when reduction and the starts settle everything) and `Elapsed: <seconds>s`. If the pool cannot be built (for example under `ulimit -u`), the search runs on one thread and stderr says `Parallel mode unavailable (<reason>); falling back to serial.` followed by `Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.`
 
 ### Exit codes
 
@@ -74,9 +95,24 @@ stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<
 
 The time limit counts from the start of the search, after the graph is read, the greedy start is made and the root is coloured. The limit is checked once per branch, so a run can overrun it by about one node per thread. If the greedy start already meets the bound, no search runs and the clock never starts.
 
+### Independent set and vertex cover
+
+An independent set that is not proven reads `Size: <k> (best found, at most <bound>)`, as a clique does. A vertex cover that is not proven reads `Size: <k> (best found, at least <bound>)`: the cover cannot be smaller than the bound, which is the vertex count minus the independent set's bound. Both exit 3. The bound adds up three things: the vertices reduction settled, each proven component's size, and each unproven component's root colouring bound. For example, on a graph that does not finish:
+
+```text
+clique --random 300 --density 3 --threads 4 --time-limit 2 --problem independent-set
+Size: 99 (best found, at most 149)         (exit 3)
+clique --random 300 --density 3 --threads 4 --time-limit 2 --problem vertex-cover
+Size: 201 (best found, at least 151)       (exit 3)
+```
+
+Components are settled in ascending vertex count, so a stop keeps every component settled before it as proven and leaves only the component it reached unproven. The clock starts once, after reduction and the starts, and only if some component still needs an engine; if reduction and the peeling starts settle every component, no clock starts and `Search nodes` is 0.
+
 ### Ties
 
 With more than one thread, the size of a proven answer is the same on every run, but which maximum clique is printed may differ, and so may `Search nodes`. `--threads 1` prints the same set on every run when the search finishes inside the limit; its stdout is then the same byte for byte.
+
+For an independent set or a cover, a component settled by reduction or by folding gives the same set and the same node count at every thread count. Only a component that goes to the colouring search can differ between runs above one thread, as above.
 
 ## Benchmarks
 
@@ -86,6 +122,26 @@ Two sources of standard test graphs:
 - `C125.9` as text: `https://raw.githubusercontent.com/dynaroars/npbench/master/instances/clique/Additional_cliques/C125.9.clq`
 
 `C125.9` (125 vertices, 6963 edges) is proven optimal at size 34 in well under a second on 4 threads. A 300-vertex random graph at 90% density (`clique --random 300 --density 90 --threads 4 --time-limit 2`) is not finished in that time and exits 3 with `best found`.
+
+### Independent set and vertex cover
+
+Measured on `claude` (48 threads unless stated, release build of this PR, load average 1.4 before the first run, one run each except the 300-vertex cubic row):
+
+| Graph | Result | Time |
+| ----- | ------ | ---- |
+| `--random 300 --density 2` | 124, proven | 0.46 s |
+| 17x17 torus | 136, proven | 0.02 s |
+| random cubic, 200 vertices | 90, proven | 0.01 s |
+| random cubic, 350 vertices | 156, proven | 1.77 s |
+| `--random 300 --density 3` | 100, at most 149, not proven in 60 s (exit 3) | 60 s |
+| random cubic, 300 vertices, 48 threads | 134, proven | 0.27 to 0.29 s (three runs) |
+| random cubic, 300 vertices, 1 thread | 134, proven | 3.12 to 3.15 s (three runs) |
+
+48 threads are about 11 times as fast as one on the cubic graph of 300 vertices. The torus graph is a 17 by 17 grid with wraparound.
+
+The random cubic graphs are built from a seeded SplitMix64 stream with seed 1: three stubs per vertex, in vertex order, shuffled by Fisher-Yates from the last index down with `j` equal to the next output modulo `(i + 1)`, then paired in order; a pairing with a loop or a repeated edge is redrawn from the same stream. No such graph is stored in the repository.
+
+A graph of 300 vertices with average degree between about 6.5 and 60 is expected to stay unproven within the default limit, as the `--density 3` row does.
 
 `cargo bench` in `clique-rs/` runs the Criterion benchmark of the search.
 
@@ -99,4 +155,4 @@ make lint     # cargo fmt --check + clippy
 make test     # lint + cargo test
 ```
 
-See `clique-rs/CLAUDE.md` for the module layout and the rules an edit must keep, and [ADR-0050](../docs/adr/0050-clique-bitset-branch-and-bound.md) for why the search is built this way.
+See `clique-rs/CLAUDE.md` for the module layout and the rules an edit must keep, [ADR-0050](../docs/adr/0050-clique-bitset-branch-and-bound.md) for why the colouring search is built this way, and [ADR-0051](../docs/adr/0051-clique-folding-for-sparse-components.md) for the reduction and folding engine.

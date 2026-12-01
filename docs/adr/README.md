@@ -54,3 +54,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0048](0048-pr-mutation-gates-see-test-weakening.md) | PR mutation gates see test weakening | 2026-11-26 | Accepted |
 | [0049](0049-snyk-scan-blocks-on-changed-files.md) | snyk-scan blocks auto-merge when a PR changes a file that holds a finding | 2026-11-28 | Accepted |
 | [0050](0050-clique-bitset-branch-and-bound.md) | clique finds a maximum clique by bitset branch and bound with a colouring bound | 2026-11-30 | Accepted |
+| [0051](0051-clique-folding-for-sparse-components.md) | clique solves independent set and vertex cover by reduction, folding and the colouring search | 2026-12-01 | Accepted |
