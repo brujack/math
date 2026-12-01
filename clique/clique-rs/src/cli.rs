@@ -422,6 +422,93 @@ mod tests {
     }
 
     #[test]
+    fn a_vertex_cover_run_prints_its_own_problem_line_and_set() {
+        let f = file_with(PATH3);
+        let (code, out, err) =
+            go(&[f.path().to_str().unwrap(), "--problem", "vertex-cover", "--threads", "1"]);
+        assert_eq!(
+            out,
+            "Graph: 3 vertices, 2 edges\nProblem: minimum vertex cover\nSize: 1 (proven optimal)\nVertices: 2\n",
+            "{err}"
+        );
+        assert_eq!(code, 0);
+    }
+
+    #[test]
+    fn naming_the_clique_problem_is_the_same_as_omitting_it() {
+        let f = file_with(TRIANGLE);
+        let path = f.path().to_str().unwrap();
+        let plain = go(&[path, "--threads", "1"]);
+        let named = go(&[path, "--problem", "clique", "--threads", "1"]);
+        assert_eq!((plain.0, &plain.1), (named.0, &named.1));
+        assert!(plain.1.contains("Problem: maximum clique\n"));
+    }
+
+    #[test]
+    fn an_unknown_problem_exits_2_with_empty_stdout() {
+        let f = file_with(TRIANGLE);
+        for value in ["independent_set", "cover", "Clique", ""] {
+            let (code, out, err) = go(&[f.path().to_str().unwrap(), "--problem", value]);
+            assert_eq!((code, out.as_str()), (2, ""), "{value:?}");
+            assert!(err.starts_with("error: "), "{value:?}: {err}");
+        }
+    }
+
+    /// The path 0-1-2-3, with one set of each kind that is valid for exactly one problem: {0, 1} is a clique
+    /// and misses the edge 2-3, {0, 3} is independent and misses the edge 1-2, {0, 1, 2} covers every edge
+    /// and holds the non-adjacent 0 and 2 beside the adjacent 0 and 1.
+    fn path4() -> Graph {
+        let mut g = Graph::new(4);
+        for (u, v) in [(0, 1), (1, 2), (2, 3)] {
+            g.add_edge(u, v);
+        }
+        g
+    }
+
+    const EACH_PROBLEM: [(Problem, &str, &[usize]); 3] = [
+        (Problem::Clique, "clique", &[0, 1]),
+        (Problem::IndependentSet, "independent set", &[0, 3]),
+        (Problem::VertexCover, "vertex cover", &[0, 1, 2]),
+    ];
+
+    /// How each problem reads the bound of an unproven result, written out rather than derived.
+    const BOUND_WORD: [&str; 3] = ["at most", "at most", "at least"];
+
+    #[test]
+    fn each_problem_accepts_only_its_own_kind_of_set_and_names_itself_when_it_refuses() {
+        for (problem, noun, _) in EACH_PROBLEM {
+            for (_, other, set) in EACH_PROBLEM {
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let code =
+                    report(problem, &path4(), &outcome(set.to_vec(), true), &mut out, &mut err);
+                let (out, err) = (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap());
+                if noun == other {
+                    assert_eq!((code, err.as_str()), (0, ""), "{noun}");
+                    assert!(out.contains("(proven optimal)"), "{out}");
+                } else {
+                    assert_eq!(code, 1, "{noun} given a {other}");
+                    assert_eq!(out, "", "{noun} given a {other}");
+                    assert_eq!(
+                        err,
+                        format!("Error: internal check failed: result is not a valid {noun}\n")
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_unproven_result_reads_its_bound_as_at_most_or_at_least_by_problem() {
+        for ((problem, noun, set), word) in EACH_PROBLEM.into_iter().zip(BOUND_WORD) {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let unproven = Outcome { bound: set.len() + 2, ..outcome(set.to_vec(), false) };
+            assert_eq!(report(problem, &path4(), &unproven, &mut out, &mut err), 3, "{noun}");
+            let want = format!("Size: {} (best found, {word} {})\n", set.len(), set.len() + 2);
+            assert!(String::from_utf8(out).unwrap().contains(&want), "{noun}");
+        }
+    }
+
+    #[test]
     fn deadline_never_expires_before_start_or_with_limit_zero() {
         let time = FakeNow::new(0);
         let unstarted = Deadline::new(1, &time);
