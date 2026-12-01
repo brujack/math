@@ -286,6 +286,7 @@ Stopped: reviewer recommended stopping in round 2
 
 - finding R4 (2026-12-01, PR1, reviewer B): DIFFERS — Every fault in the text format and the unreadable-file case match, but a fault in a line of a binary file's text preamble (second p line, malformed, non-UTF-8, unknown type, N above 4096) is reported as 'Error: binary preamble: ...' with no 1-based line number (src/dimacs.rs:245), although R4 asks for the line number for a fault in a text line and R3 calls the preamble text.
 - R4 -> A missing or second `p` line, a malformed line, non-UTF-8 text, an unknown line type, a self-loop, a vertex outside 1..N, or N above 4096 exits 1 with a message on stderr that starts `Error: ` and, for a fault in a line of a text file, names the 1-based line number; a fault in a line of a binary file's preamble is reported as `Error: binary preamble: <fault>` with no line number; a file that cannot be read exits 1 with `Error: cannot read '<path>': <reason>`. — A binary file is not edited by line, the fault itself is named, and the tests pin these messages.
+- N7 reviewed: PR3 plan check (2026-12-01) read `--svg` on a small generated graph as a possible export; R37 to R43 require the drawing for every input, `--random` included, with a circle per vertex and a line per edge, so N7 excludes a graph file that a solver reads back (DIMACS or similar), not the drawing.
 
 ## Spec alignment (2026-12-01, PR1)
 
