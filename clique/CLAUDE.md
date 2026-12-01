@@ -21,4 +21,4 @@ Run: `make test` in `clique-rs/`. Coverage floor 90%, never lowered.
 
 ## Keeping the docs true
 
-Every command, flag, default, output line and exit code in `README.md` was copied from a run of the built binary or from `--help`. Change one and re-run it; do not edit the text from memory.
+Every command, flag, default, exit code and output line in `README.md` except the internal check failure was copied from a run of the built binary or from `--help`. Change one and re-run it; do not edit the text from memory.

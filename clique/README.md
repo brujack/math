@@ -2,7 +2,7 @@
 
 Find a maximum clique of a graph exactly, in parallel.
 
-A clique is a set of vertices that are all joined to each other. The search is a bitset branch and bound with a greedy colouring bound, run on a rayon pool. Graphs of a few hundred vertices are practical when they are dense enough for the colouring bound to cut the tree; sparse graphs are not (see "What the result means").
+A clique is a set of vertices that are all joined to each other. The search is a bitset branch and bound with a greedy colouring bound, run on a rayon pool. Sparse graphs are the easy case; dense graphs are the hard case, because the colouring bound cuts the tree least there, and a dense graph of a few hundred vertices may not finish inside the time limit (see "What the result means").
 
 Only the maximum clique problem is available. Independent set, vertex cover, input folding and SVG output are planned in `docs/superpowers/specs/2026-11-30-clique-design.md` and are not part of this build.
 
@@ -34,7 +34,7 @@ Ctrl-C loses the set: nothing is printed. Use `--time-limit` to stop a search an
 Both forms of DIMACS graph are read, and the reader tells them apart by the first line.
 
 - **Text:** `c` comment lines, one `p edge <n> <m>` (or `p col <n> <m>`) line, then one `e <u> <v>` line per edge, vertices numbered from 1. A repeated edge is allowed and counts once. A self-loop, a vertex outside `1..n`, an unknown line type or a second `p` line is an error.
-- **Binary:** the format of the official DIMACS challenge files. The first line is the byte length of a text preamble (digits only), the preamble holds the `p` line, and the body is the lower triangle of the adjacency matrix, row `i` holding the bits for `j < i`, padded to whole bytes. A short or long body, or a bit on or above the diagonal, is an error. A text file whose first line is only digits is not valid text, so the two forms cannot be confused.
+- **Binary:** the format of the official DIMACS challenge files. The first line is the byte length of a text preamble (digits only), the preamble holds the `p` line, and the body is the lower triangle of the adjacency matrix. Row `i` takes floor((i + 8) / 8) bytes (row 0 has 1 byte, row 8 has 2); bit `j` of the row is the most significant bit first, and a set bit is an edge between `i` and `j` for `j < i`. Bits for `j >= i` must be zero. A short or long body, or a bit on or above the diagonal, is an error. A text file whose first line is only digits is not valid text, so the two forms cannot be confused.
 - **Limit:** at most 4096 vertices. A `p` line above that is an error naming the limit. A binary preamble is capped at 1048576 bytes.
 - **Edge-count warning:** the `m` of the `p` line is not trusted. If it equals neither the number of `e` lines read nor the number of distinct edges, stderr gets `Warning: header says <m> edges, read <distinct>` and the search carries on with the edges actually read. A file that repeats edges but states its `e` line count, or states its distinct count, is silent.
 
@@ -53,7 +53,7 @@ Vertices: 5 7 9 11 13 19 25 29 34 40 44 49 52 55 66 67 68 70 77 79 80 82 91 93 9
 
 The vertices are the file's own numbers (from 1), ascending, or `none` for a graph with no vertices. The set is checked against the graph's edges by code that shares nothing with the search before it is printed; a failed check prints `Error: internal check failed: result is not a valid clique` on stderr and exits 1.
 
-stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<s>` (with `--random`), `Warning: ...` (see above), `Threads: <k>`, one `Best so far: <size> at <seconds>s` line for the greedy start and for every improvement, `Search nodes: <count>` and `Elapsed: <seconds>s`. If the pool cannot be built (for example under `ulimit -u`), the search runs on one thread and stderr says `Parallel mode unavailable (<reason>); falling back to serial.`
+stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<s>` (with `--random`), `Warning: ...` (see above), `Threads: <k>`, one `Best so far: <size> at <seconds>s` line for the greedy start and for every improvement, `Search nodes: <count>` and `Elapsed: <seconds>s`. If the pool cannot be built (for example under `ulimit -u`), the search runs on one thread and stderr says `Parallel mode unavailable (<reason>); falling back to serial.` followed by `Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.`
 
 ### Exit codes
 
