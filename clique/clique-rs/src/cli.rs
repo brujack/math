@@ -16,6 +16,7 @@ use crate::graph::Graph;
 use crate::problem::{Problem, solve};
 use crate::random::random_graph;
 use crate::search::{Clock, Outcome};
+use crate::svg::draw;
 
 const MAX_THREADS: usize = 1024;
 const FALLBACK_HINT: &str = "Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.";
@@ -214,6 +215,7 @@ fn report<W: Write, E: Write>(
     outcome: &Outcome,
     out: &mut W,
     err: &mut E,
+    svg: Option<&Path>,
 ) -> i32 {
     let words = words(problem);
     if !(words.check)(g, &outcome.set, outcome.size) {
@@ -239,7 +241,36 @@ fn report<W: Write, E: Write>(
     if !emit(out, err, &text) {
         return 1;
     }
+    if let Some(path) = svg
+        && !save_svg(problem, g, &outcome.set, path, out, err)
+    {
+        return 1;
+    }
     if outcome.proven { 0 } else { 3 }
+}
+
+/// Writes the drawing of `set` to `path`, then says so on stdout. The result is already printed, so a failure
+/// here is reported after it and gives false; the file is written before the success lines so they never
+/// describe a file that is not there.
+fn save_svg<W: Write, E: Write>(
+    problem: Problem,
+    g: &Graph,
+    set: &[usize],
+    path: &Path,
+    out: &mut W,
+    err: &mut E,
+) -> bool {
+    let shown = escape(path.to_string_lossy().chars());
+    let drawing = draw(g, problem, set);
+    if let Err(e) = std::fs::write(path, &drawing.text) {
+        let _ = writeln!(err, "Error: cannot write SVG '{shown}': {e}");
+        return false;
+    }
+    emit(
+        out,
+        err,
+        &format!("Saved SVG to {shown}\nEdges drawn: {} of {}\n", drawing.drawn, drawing.total),
+    )
 }
 
 /// Refuses an SVG path whose write could not succeed, before the search spends its time. It opens nothing, so
@@ -358,7 +389,7 @@ fn run_timed<W: Write, E: Write + Send>(
     say(&errm, &format!("Search nodes: {}", outcome.nodes));
     say(&errm, &format!("Elapsed: {:.2}s", timer.seconds()));
     let mut guard = errm.lock().unwrap_or_else(PoisonError::into_inner);
-    report(cli.problem, &g, &outcome, out, &mut **guard)
+    report(cli.problem, &g, &outcome, out, &mut **guard, cli.svg.as_deref())
 }
 
 #[cfg(test)]
@@ -516,8 +547,14 @@ mod tests {
         for (problem, noun, _) in EACH_PROBLEM {
             for (_, other, set) in EACH_PROBLEM {
                 let (mut out, mut err) = (Vec::new(), Vec::new());
-                let code =
-                    report(problem, &path4(), &outcome(set.to_vec(), true), &mut out, &mut err);
+                let code = report(
+                    problem,
+                    &path4(),
+                    &outcome(set.to_vec(), true),
+                    &mut out,
+                    &mut err,
+                    None,
+                );
                 let (out, err) = (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap());
                 if noun == other {
                     assert_eq!((code, err.as_str()), (0, ""), "{noun}");
@@ -539,7 +576,7 @@ mod tests {
         for ((problem, noun, set), word) in EACH_PROBLEM.into_iter().zip(BOUND_WORD) {
             let (mut out, mut err) = (Vec::new(), Vec::new());
             let unproven = Outcome { bound: set.len() + 2, ..outcome(set.to_vec(), false) };
-            assert_eq!(report(problem, &path4(), &unproven, &mut out, &mut err), 3, "{noun}");
+            assert_eq!(report(problem, &path4(), &unproven, &mut out, &mut err, None), 3, "{noun}");
             let want = format!("Size: {} (best found, {word} {})\n", set.len(), set.len() + 2);
             assert!(String::from_utf8(out).unwrap().contains(&want), "{noun}");
         }
@@ -852,8 +889,14 @@ mod tests {
     #[test]
     fn a_set_that_is_not_a_clique_prints_no_size_line() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code =
-            report(Problem::Clique, &path_graph(), &outcome(vec![0, 2], true), &mut out, &mut err);
+        let code = report(
+            Problem::Clique,
+            &path_graph(),
+            &outcome(vec![0, 2], true),
+            &mut out,
+            &mut err,
+            None,
+        );
         assert_eq!(code, 1);
         assert!(out.is_empty());
         assert_eq!(
@@ -865,8 +908,14 @@ mod tests {
     #[test]
     fn a_set_of_the_right_size_with_a_repeated_vertex_is_refused() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code =
-            report(Problem::Clique, &path_graph(), &outcome(vec![1, 1], true), &mut out, &mut err);
+        let code = report(
+            Problem::Clique,
+            &path_graph(),
+            &outcome(vec![1, 1], true),
+            &mut out,
+            &mut err,
+            None,
+        );
         assert_eq!(code, 1);
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
@@ -1134,7 +1183,7 @@ mod tests {
     fn a_claimed_size_larger_than_the_set_is_refused() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let claim = sized(vec![0, 1], 3, true);
-        assert_eq!(report(Problem::Clique, &triangle_graph(), &claim, &mut out, &mut err), 1);
+        assert_eq!(report(Problem::Clique, &triangle_graph(), &claim, &mut out, &mut err, None), 1);
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
     }
@@ -1143,7 +1192,7 @@ mod tests {
     fn a_set_larger_than_the_claimed_size_is_refused() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let claim = sized(vec![0, 1, 2], 2, true);
-        assert_eq!(report(Problem::Clique, &triangle_graph(), &claim, &mut out, &mut err), 1);
+        assert_eq!(report(Problem::Clique, &triangle_graph(), &claim, &mut out, &mut err, None), 1);
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
     }
@@ -1152,7 +1201,14 @@ mod tests {
     fn a_best_found_set_that_is_not_a_clique_is_refused_too() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         assert_eq!(
-            report(Problem::Clique, &path_graph(), &outcome(vec![0, 2], false), &mut out, &mut err),
+            report(
+                Problem::Clique,
+                &path_graph(),
+                &outcome(vec![0, 2], false),
+                &mut out,
+                &mut err,
+                None
+            ),
             1
         );
         assert!(out.is_empty());
@@ -1168,7 +1224,8 @@ mod tests {
                 &triangle_graph(),
                 &outcome(vec![0, 1, 2], false),
                 &mut out,
-                &mut err
+                &mut err,
+                None
             ),
             3
         );
@@ -1477,5 +1534,62 @@ mod tests {
         assert_eq!(code, 2);
         assert!(out.is_empty());
         assert!(err.contains("invalid value '' for '--svg <PATH>'"), "{err}");
+    }
+
+    /// Reports `set` on `path4` for `problem` into an SVG file under a fresh directory; returns the code, stdout,
+    /// stderr, the file's path and its bytes when it exists.
+    fn saved(
+        problem: Problem,
+        set: &[usize],
+        proven: bool,
+    ) -> (i32, String, String, String, Option<String>) {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/out.svg");
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = report(
+            problem,
+            &path4(),
+            &outcome(set.to_vec(), proven),
+            &mut out,
+            &mut err,
+            Some(Path::new(&path)),
+        );
+        let file = std::fs::read_to_string(&path).ok();
+        (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap(), path, file)
+    }
+
+    #[test]
+    fn each_problem_prints_the_saved_lines_after_its_result_and_writes_the_drawing_of_the_printed_set()
+     {
+        for (problem, noun, set) in EACH_PROBLEM {
+            let (code, out, err, path, file) = saved(problem, set, true);
+            let drawing = crate::svg::draw(&path4(), problem, set);
+            assert_eq!((code, err.as_str()), (0, ""), "{noun}");
+            assert_eq!(file.as_deref(), Some(drawing.text.as_str()), "{noun}");
+            let lines: Vec<&str> = out.lines().collect();
+            assert_eq!(lines.len(), 6, "{out}");
+            assert_eq!(
+                lines[3],
+                format!(
+                    "Vertices: {}",
+                    set.iter().map(|v| (v + 1).to_string()).collect::<Vec<_>>().join(" ")
+                )
+            );
+            assert_eq!(lines[4], format!("Saved SVG to {path}"), "{noun}");
+            assert_eq!(
+                lines[5],
+                format!("Edges drawn: {} of {}", drawing.drawn, drawing.total),
+                "{noun}"
+            );
+            assert_eq!((drawing.drawn, drawing.total), (3, 3));
+        }
+    }
+
+    #[test]
+    fn an_unproven_result_still_saves_and_exits_3() {
+        let (code, out, _, _, file) = saved(Problem::Clique, &[0, 1], false);
+        assert_eq!(code, 3);
+        assert!(out.contains("(best found, at most 3)"), "{out}");
+        assert!(file.is_some());
     }
 }
