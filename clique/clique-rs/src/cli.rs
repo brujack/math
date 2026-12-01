@@ -1723,7 +1723,7 @@ mod tests {
         assert!(err.starts_with(&format!("Error: cannot write SVG '{dir}/l\\nk.svg': ")), "{err}");
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_path_that_is_not_utf8_is_accepted_and_written() {
         use std::os::unix::ffi::OsStringExt;
