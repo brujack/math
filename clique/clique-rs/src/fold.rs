@@ -543,4 +543,18 @@ pub(crate) mod tests {
         assert_eq!(pick(9, None, Some(vec![])), None);
         assert_eq!(pick(9, Some(vec![]), None), None);
     }
+
+    #[test]
+    fn two_components_both_contribute_to_the_set() {
+        // Root node, then one node for each K4's K3 remainder: 3 nodes, and each K4 gives its lowest vertex.
+        let g = clique_on(8, &[0, 1, 2, 3]);
+        let mut g2 = g.clone();
+        for (u, v) in [(4, 5), (4, 6), (4, 7), (5, 6), (5, 7), (6, 7)] {
+            g2.add_edge(u, v);
+        }
+        assert_eq!(run(&g2, None), Folded { set: Some(vec![0, 4]), nodes: 3, forks: 0 });
+        // In a pool each component is a fork at depth 0.
+        let out = run_in(&g2, None, &Probe::default(), &pool(4));
+        assert_eq!(out, Folded { set: Some(vec![0, 4]), nodes: 3, forks: 2 });
+    }
 }
