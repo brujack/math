@@ -429,6 +429,7 @@ Finds a maximum clique, a maximum independent set or a minimum vertex cover of a
 
 - Rust implementation (`clique/clique-rs/`) — bitset branch and bound with a greedy colouring bound on an explicit rayon pool; `proven optimal` or `best found, at most N` (exit 0 or 3) when the time limit stops it (`at least N` for an unproven vertex cover)
 - Independent set and vertex cover reduce the graph, split it into components, and send each to a folding search (small, sparse) or to the colouring search on the complement (ADR-0051)
+- `--svg PATH` writes a drawing of the graph and the printed set, at most 2000 edges per colour group
 
 See [`clique/README.md`](clique/README.md) for full details.
 
