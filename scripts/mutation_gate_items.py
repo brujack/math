@@ -1446,7 +1446,7 @@ def _clear_probed(
     items: list[Item],
     probes: dict[tuple[str, str], list[str | None]],
 ) -> list[Item]:
-    """Drop the macro items whose arguments cargo-mutants would mutate anyway (R24).
+    """Drop the macro items whose arguments would yield no mutant outside the macro (R24).
 
     An item clears only when every source slice of its text has a probe and every probe
     passes. Nothing is listed when no item has a probe.
