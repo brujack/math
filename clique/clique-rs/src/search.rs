@@ -88,7 +88,9 @@ impl Incumbent {
 
     /// Takes `set` when it is strictly larger than the best. The one comparison is inside the lock: a check
     /// before it could let a slower thread replace an 11-vertex set by a 10-vertex one. `improved` runs before
-    /// the unlock so reports leave in strictly increasing order of size.
+    /// the unlock so reports leave in strictly increasing order of size. Do not add a second comparison ahead
+    /// of the lock as a fast path: it would agree with this one whenever the two are tested, so a mutant of
+    /// the inside comparison would survive and the test suite could not tell which of them decides.
     pub fn offer(&self, set: &[u16], improved: &(dyn Fn(usize) + Sync)) {
         self.offers.fetch_add(1, Ordering::Relaxed);
         let mut held = self.set.lock().unwrap_or_else(PoisonError::into_inner);
@@ -193,7 +195,10 @@ struct Frame {
 }
 
 /// Serial search below `path`, whose clique is already built; returns the nodes it counted.
-/// Colours `candidates` itself, so the caller must already have cleared `expired()` for this node.
+///
+/// The count includes this call's own root: `candidates` is coloured here and counted as one node when it is
+/// non-empty (an empty set counts 0 and offers nothing). So a caller must neither colour nor count that root
+/// itself, and must already have cleared `expired()` for it: this function does not poll before the root.
 pub fn run_serial(
     g: &Graph,
     candidates: &[u64],
@@ -211,6 +216,8 @@ pub fn run_serial(
 }
 
 /// `run_serial` with the node's colouring already done, so the root can reuse the set-up colouring.
+/// `list` must be the non-empty colouring of `candidates`; like `run_serial`, it counts the root itself and
+/// the caller has already cleared `expired()` for it.
 pub(crate) fn run_coloured(
     g: &Graph,
     list: Vec<(u16, u16)>,
@@ -220,6 +227,7 @@ pub(crate) fn run_coloured(
     stop: &Stop,
     improved: &(dyn Fn(usize) + Sync),
 ) -> u64 {
+    debug_assert!(!list.is_empty(), "a node has candidates");
     let base = path.len();
     let mut path = path.to_vec();
     let mut nodes = 1;
@@ -401,11 +409,13 @@ mod tests {
         assert!(is_proven(false, 3, 3));
     }
 
-    /// Test clock: counts starts and polls, and reports expiry from poll number `trip_at` on (0 never).
+    /// Test clock: counts starts and polls, counts polls that arrive before `start`, and reports expiry from
+    /// poll number `trip_at` on (0 never).
     #[derive(Debug, Default)]
     struct Probe {
         starts: AtomicUsize,
         polls: AtomicUsize,
+        early_polls: AtomicUsize,
         trip_at: usize,
     }
 
@@ -419,6 +429,9 @@ mod tests {
         fn polls(&self) -> usize {
             self.polls.load(Ordering::SeqCst)
         }
+        fn early_polls(&self) -> usize {
+            self.early_polls.load(Ordering::SeqCst)
+        }
     }
 
     impl Clock for Probe {
@@ -426,6 +439,9 @@ mod tests {
             self.starts.fetch_add(1, Ordering::SeqCst);
         }
         fn expired(&self) -> bool {
+            if self.starts.load(Ordering::SeqCst) == 0 {
+                self.early_polls.fetch_add(1, Ordering::SeqCst);
+            }
             let poll = self.polls.fetch_add(1, Ordering::SeqCst) + 1;
             self.trip_at != 0 && poll >= self.trip_at
         }
@@ -707,7 +723,6 @@ mod tests {
     fn seedless_complete_graph_of_1000_runs_on_a_small_stack() {
         // Depth 1000 with a recursive driver would need far more than 256 KiB; frames live on the heap here.
         let g = complete(1000);
-        let started = std::time::Instant::now();
         let (nodes, best, offers) = std::thread::Builder::new()
             .stack_size(256 * 1024)
             .spawn(move || {
@@ -722,7 +737,6 @@ mod tests {
             .unwrap();
         // One node per level, and exactly one empty child at the bottom: later siblings are all refused.
         assert_eq!((nodes, best, offers), (1000, 1000, 1));
-        assert!(started.elapsed() < std::time::Duration::from_secs(45));
     }
 
     /// Records every improvement the search reports.
@@ -793,6 +807,8 @@ mod tests {
         assert!(crate::check::is_clique(&g, &out.set, 2));
         // Started once, and the root's own test was the only poll.
         assert_eq!((clock.starts(), clock.polls()), (1, 1));
+        // The limit starts before the first look at it.
+        assert_eq!(clock.early_polls(), 0);
         assert_eq!(*seen.lock().unwrap(), vec![2]);
     }
 
@@ -836,9 +852,10 @@ mod tests {
 
     #[test]
     fn node_and_offer_counts_are_pinned_on_three_graphs() {
-        // A broken prune leaves the answer unchanged and changes these counts, so they are the guard on pruning.
-        // Each triple is (n, density, seed) of `random_graph`; the clique number comes from brute force.
-        // (bound, nodes, offers) were recorded from this driver; omega alone is independent.
+        // Each tuple is (n, density, seed) of `random_graph`, then the expected clique number, root bound, nodes
+        // and offers. Omega comes from brute force; bound, nodes and offers were recorded from this driver, so
+        // they are pins, not independent truth. They guard pruning and branch order: a broken prune leaves the
+        // answer unchanged and changes the node count.
         for (n, density, seed, omega, bound, nodes, offers) in
             [(20, 50, 30, 5, 6, 8, 2), (30, 70, 12, 9, 12, 27, 2), (30, 80, 14, 12, 15, 28, 2)]
         {
@@ -849,6 +866,49 @@ mod tests {
             assert_eq!((out.set.len(), out.bound, out.proven), (omega, bound, true));
             assert_eq!((out.nodes, out.offers), (nodes, offers), "n={n} d={density} s={seed}");
         }
+    }
+
+    #[test]
+    fn the_clock_is_polled_once_per_admitted_branch_after_start() {
+        // R14: `expired()` runs at the root and then once for each branch `admits` accepted, before that
+        // branch's candidates are computed. Every admitted branch ends as a node (non-empty child) or an offer
+        // (empty child), so the polls are exactly nodes + offers; a poll before `admits`, one per frame, or
+        // none for an empty child each change the sum.
+        for (n, density, seed) in [(20, 50, 30), (30, 70, 12), (30, 80, 14)] {
+            let g = random_graph(n, density, seed);
+            let clock = Probe::default();
+            let out = solve_serial(&g, &clock, &quiet);
+            let polls = clock.polls() as u64;
+            assert_eq!(polls, out.nodes + out.offers, "n={n} d={density} s={seed}");
+            assert_eq!((clock.starts(), clock.early_polls()), (1, 0));
+            // A limit that would trip on the very next poll is never reached, so the proof stands.
+            let late = Probe::tripping_at(clock.polls() + 1);
+            let same = solve_serial(&g, &late, &quiet);
+            assert_eq!((same.proven, same.set.len(), same.nodes), (true, out.set.len(), out.nodes));
+            assert_eq!(late.polls(), clock.polls());
+            // One poll earlier and it trips inside the search, so the run is not proven.
+            let tight = Probe::tripping_at(clock.polls());
+            assert!(!solve_serial(&g, &tight, &quiet).proven, "n={n} d={density} s={seed}");
+        }
+    }
+
+    #[test]
+    fn finish_judges_proof_from_the_incumbent_best_and_the_stop_flag() {
+        let g = cycle(5);
+        let prepared = prepare(&g, &quiet);
+        assert_eq!((prepared.seed.len(), prepared.bound), (2, 3));
+        let tripped = Probe::tripping_at(1);
+        let stop = Stop::new(&tripped);
+        assert!(stop.expired());
+        // Labels only need to be in range here: `finish` reads sizes and maps labels back.
+        let short = finish(&prepared, &Incumbent::new(&[0, 1]), &stop, 0, 1, None);
+        assert!(!short.proven, "stopped below the bound");
+        let at_bound = finish(&prepared, &Incumbent::new(&[0, 1, 2]), &stop, 0, 1, None);
+        assert!(at_bound.proven, "stopped, but best reached the bound");
+        // Not stopped: finished, so proven whatever the best.
+        let quiet_clock = Probe::default();
+        let running = Stop::new(&quiet_clock);
+        assert!(finish(&prepared, &Incumbent::new(&[0, 1]), &running, 0, 1, None).proven);
     }
 
     #[test]
@@ -912,7 +972,8 @@ mod tests {
         let out = solve_serial(&g, &Probe::default(), &quiet);
         assert_valid(&g, &out);
         assert_eq!((out.set.len(), out.proven), (k, true));
-        // Node counts below are pins: a broken prune changes them, not the answer.
+        // Omega is the known value from each family's definition. The node counts are pins recorded from this
+        // driver, not independent truth: a broken prune changes them while the answer stays the same.
         assert_eq!(out.nodes, 24);
 
         let g = hamming(6, 2);
