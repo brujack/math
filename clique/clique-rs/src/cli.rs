@@ -1592,4 +1592,128 @@ mod tests {
         assert!(out.contains("(best found, at most 3)"), "{out}");
         assert!(file.is_some());
     }
+
+    /// A writer that accepts `ok` calls to `write` and refuses every later one. `emit` makes exactly one
+    /// `write_all` call per message here, so this counts messages: `ok` of 1 lets the result lines through and
+    /// refuses the `Saved SVG` lines.
+    struct Refuses {
+        ok: usize,
+        taken: Vec<u8>,
+    }
+
+    impl Write for Refuses {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            if self.ok == 0 {
+                return Err(std::io::Error::other("pipe closed"));
+            }
+            self.ok -= 1;
+            self.taken.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn report_svg(out: &mut impl Write, path: &str, proven: bool) -> (i32, String) {
+        let mut err = Vec::new();
+        let code = report(
+            Problem::Clique,
+            &path4(),
+            &outcome(vec![0, 1], proven),
+            out,
+            &mut err,
+            Some(Path::new(path)),
+        );
+        (code, String::from_utf8(err).unwrap())
+    }
+
+    #[test]
+    fn a_refused_set_writes_no_file() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/out.svg");
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let bad = outcome(vec![0, 2], true);
+        let code =
+            report(Problem::Clique, &path4(), &bad, &mut out, &mut err, Some(Path::new(&path)));
+        assert_eq!(code, 1);
+        assert!(out.is_empty());
+        assert!(listing(&dir).is_empty());
+    }
+
+    #[test]
+    fn an_existing_file_is_replaced_whole_by_a_shorter_drawing() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/out.svg");
+        let long = "x".repeat(1 << 20);
+        std::fs::write(&path, &long).unwrap();
+        let mut out = Vec::new();
+        let (code, _) = report_svg(&mut out, &path, true);
+        let want = crate::svg::draw(&path4(), Problem::Clique, &[0, 1]).text;
+        assert_eq!(code, 0);
+        assert!(want.len() < long.len());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
+    }
+
+    #[test]
+    fn a_write_that_fails_after_the_check_keeps_the_result_and_exits_1_proven_or_not() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/link.svg");
+        std::os::unix::fs::symlink(format!("{dir}/gone/x.svg"), &path).unwrap();
+        assert_eq!(check_svg_path(Path::new(&path)), Ok(()));
+        for proven in [true, false] {
+            let mut out = Vec::new();
+            let (code, err) = report_svg(&mut out, &path, proven);
+            let out = String::from_utf8(out).unwrap();
+            assert_eq!(code, 1, "proven {proven}");
+            assert!(out.ends_with("Vertices: 1 2\n"), "{out}");
+            assert!(!out.contains("Saved SVG"), "{out}");
+            assert!(
+                err.starts_with(&format!(
+                    "Error: cannot write SVG '{path}': No such file or directory"
+                )),
+                "{err}"
+            );
+        }
+    }
+
+    #[test]
+    fn stdout_failing_on_the_first_emit_writes_no_file() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/out.svg");
+        let mut out = Refuses { ok: 0, taken: Vec::new() };
+        let (code, err) = report_svg(&mut out, &path, true);
+        assert_eq!(code, 1);
+        assert_eq!(err, "Error: cannot write output: pipe closed\n");
+        assert!(listing(&dir).is_empty());
+    }
+
+    #[test]
+    fn stdout_failing_on_the_second_emit_exits_1_with_the_file_written() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/out.svg");
+        let mut out = Refuses { ok: 1, taken: Vec::new() };
+        let (code, err) = report_svg(&mut out, &path, true);
+        assert_eq!(code, 1);
+        assert_eq!(err, "Error: cannot write output: pipe closed\n");
+        assert!(String::from_utf8(out.taken).unwrap().ends_with("Vertices: 1 2\n"));
+        assert!(std::fs::metadata(&path).is_ok());
+    }
+
+    #[test]
+    fn a_control_character_in_the_path_is_escaped_in_the_saved_line_and_the_write_error() {
+        let (_d, dir) = svg_dir();
+        let ok = format!("{dir}/a\tb.svg");
+        let mut out = Vec::new();
+        assert_eq!(report_svg(&mut out, &ok, true).0, 0);
+        let out = String::from_utf8(out).unwrap();
+        assert!(out.contains(&format!("Saved SVG to {dir}/a\\tb.svg\n")), "{out}");
+
+        let link = format!("{dir}/l\nk.svg");
+        std::os::unix::fs::symlink(format!("{dir}/gone/x.svg"), &link).unwrap();
+        let (code, err) = report_svg(&mut Vec::new(), &link, true);
+        assert_eq!(code, 1);
+        assert!(err.starts_with(&format!("Error: cannot write SVG '{dir}/l\\nk.svg': ")), "{err}");
+    }
 }
