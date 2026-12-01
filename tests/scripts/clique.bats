@@ -9,7 +9,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
     load "../helpers/common.bash"
-    RUST_BIN="${RUST_BIN:-${REPO_ROOT}/clique/clique-rs/target/debug/clique}"
+    RUST_BIN="${REPO_ROOT}/clique/clique-rs/target/debug/clique"
     [[ -x "${RUST_BIN}" ]] || skip "clique binary not built (run make test in clique/clique-rs)"
     local src
     for src in "${REPO_ROOT}"/clique/clique-rs/src/*.rs; do
@@ -45,12 +45,12 @@ setup() {
     run --separate-stderr "${RUST_BIN}" --random 0 </dev/null
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"0"* ]]
+    [[ "${stderr}" == *"invalid value '0' for '--random"* ]]
 }
 
 @test "--random 4097 exits 2" {
     run --separate-stderr "${RUST_BIN}" --random 4097 </dev/null
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"4097"* ]]
+    [[ "${stderr}" == *"invalid value '4097' for '--random"* ]]
 }
