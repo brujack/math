@@ -41,9 +41,10 @@ pub fn fold(g: &Graph, budget: Option<u64>, stop: &Stop, pool: Option<&ThreadPoo
     };
     let alive = full_mask(g.n());
     // Every rayon call below must run inside the caller's pool, never rayon's global one (ADR-0045).
+    let start = || run.step(g, &alive, 0);
     let set = match pool {
-        Some(pool) => pool.install(|| run.step(g, &alive, 0)),
-        None => run.step(g, &alive, 0),
+        Some(pool) => pool.install(start),
+        None => start(),
     };
     let counted = run.nodes.load(Ordering::Relaxed);
     // A step that is refused for being over budget has already counted itself, and with several threads
@@ -109,23 +110,21 @@ impl Run<'_> {
         for (word, row) in with.iter_mut().zip(c.row(v)) {
             *word &= !row;
         }
+        let child = depth + 1;
+        // Both branches always run, so a stop is seen by whichever reaches it first and the node count
+        // does not depend on which one that is. After a stop the other branch returns at its first poll.
         let (taken, skipped) = if self.pooled && forks(depth) {
             self.forks.fetch_add(1, Ordering::Relaxed);
-            // Both branches always run, so the node count does not depend on which one stops first.
-            rayon::join(|| self.step(c, &with, depth + 1), || self.step(c, &without, depth + 1))
+            rayon::join(|| self.step(c, &with, child), || self.step(c, &without, child))
         } else {
-            let taken = self.step(c, &with, depth + 1);
-            // A missing first branch already decides the result, so the second is not started.
-            let skipped = if taken.is_some() { self.step(c, &without, depth + 1) } else { None };
-            (taken, skipped)
+            (self.step(c, &with, child), self.step(c, &without, child))
         };
         let (mut taken, skipped) = (taken?, skipped?);
-        // The branch holding `v` wins a tie.
+        // The branch holding `v` wins a tie. Order does not matter here: `lift` sorts the final answer.
         if skipped.len() > taken.len() + 1 {
             return Some(skipped);
         }
         taken.push(v);
-        taken.sort_unstable();
         Some(taken)
     }
 }
