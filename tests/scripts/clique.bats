@@ -1,0 +1,56 @@
+#!/usr/bin/env bats
+
+# Input-error failure modes of the clique Rust CLI (spec R28). scripts.yml builds no crate, so CI's
+# gate for the CLI is clique/clique-rs/tests/cli.rs (as zeta.bats explains); these tests run only
+# where `make test` in clique-rs has built the debug binary, and skip when it is missing or older
+# than any source file.
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+    load "../helpers/common.bash"
+    RUST_BIN="${RUST_BIN:-${REPO_ROOT}/clique/clique-rs/target/debug/clique}"
+    [[ -x "${RUST_BIN}" ]] || skip "clique binary not built (run make test in clique/clique-rs)"
+    local src
+    for src in "${REPO_ROOT}"/clique/clique-rs/src/*.rs; do
+        [[ "${RUST_BIN}" -nt "${src}" ]] || skip "clique binary is older than ${src##*/}; rebuild"
+    done
+    WORK_DIR="${BATS_TEST_TMPDIR}/work"
+    mkdir -p "${WORK_DIR}"
+}
+
+@test "no argument exits 2 naming the missing input" {
+    run --separate-stderr "${RUST_BIN}" </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"required"* ]]
+}
+
+@test "a missing file exits 1 with cannot read" {
+    run --separate-stderr "${RUST_BIN}" "${WORK_DIR}/absent.col" </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"Error: cannot read '"*"absent.col'"* ]]
+}
+
+@test "a malformed file exits 1 naming the line" {
+    printf 'p edge 3 1\nbogus 1 2\n' >"${WORK_DIR}/bad.col"
+    run --separate-stderr "${RUST_BIN}" "${WORK_DIR}/bad.col" </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"Error: line 2: "* ]]
+}
+
+@test "--random 0 exits 2" {
+    run --separate-stderr "${RUST_BIN}" --random 0 </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"0"* ]]
+}
+
+@test "--random 4097 exits 2" {
+    run --separate-stderr "${RUST_BIN}" --random 4097 </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"4097"* ]]
+}
