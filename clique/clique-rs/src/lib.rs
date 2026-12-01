@@ -5,6 +5,7 @@ pub mod check;
 pub mod dimacs;
 pub mod graph;
 pub mod random;
+pub mod search;
 
 use rayon::prelude::*;
 
