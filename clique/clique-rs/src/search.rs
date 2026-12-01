@@ -277,10 +277,11 @@ pub(crate) fn run_coloured(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub set: Vec<usize>,
-    /// The incumbent's best size, the number the proof status uses; equal to `set.len()` unless the search is
-    /// broken, which is what the output check is for.
+    /// The size claimed, kept apart from `set` so that the output check can disagree with it: the incumbent's
+    /// best in the colouring search, a sum over the components in `problem`.
     pub size: usize,
-    /// Root colouring bound: no clique is larger, and it does not improve with time.
+    /// No clique or independent set is larger and no cover is smaller. The root colouring bound in the
+    /// colouring search, a sum over the components in `problem`; within one component it does not improve.
     pub bound: usize,
     pub proven: bool,
     pub nodes: u64,

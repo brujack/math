@@ -1,4 +1,4 @@
-//! Exact maximum clique search; all logic lives in the library so it can run against injected writers.
+//! Exact maximum clique, independent set and vertex cover; all logic lives in the library so it can run against injected writers.
 
 use std::io::{self, Write};
 

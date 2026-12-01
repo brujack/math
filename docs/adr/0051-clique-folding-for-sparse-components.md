@@ -24,7 +24,7 @@ The bound for a result that is not proven is the sum over components of the vert
 
 ## Consequences
 
-Measured on `claude` (release build of this PR, 48 threads unless stated, one run each except the 300-vertex row, load average 1.4 before the first run):
+Measured on `claude` (release build of this PR, 48 threads unless stated, one run each except the cubic 300 row, three runs, load average 1.4 before the first run):
 
 | Graph                                  | Result                               | Time                        |
 | -------------------------------------- | ------------------------------------ | --------------------------- |

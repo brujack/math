@@ -91,7 +91,7 @@ stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<
 
 `Size: 34 (proven optimal)` means the search finished, or the best size reached the root bound. There is no machine-checkable certificate of optimality: the check proves only that the printed set is a clique of the printed size. Optimality rests on the search code and its tests against brute force and known graph families.
 
-`Size: 45 (best found, at most 114)` means the time limit stopped the search. The set is a real clique of that size; a larger one may exist, and none is larger than the bound. The bound is the greedy colouring of the whole graph taken at the start. It is not updated as the search goes, so it does not improve with time and can stay far above the best found on a dense graph that is not finished. Exit code 3.
+`Size: 45 (best found, at most 114)` means the time limit stopped the search. The set is a real clique of that size; a larger one may exist, and none is larger than the bound. For a clique the bound is the greedy colouring of the whole graph taken at the start. It is not updated as the search goes, so it does not improve with time and can stay far above the best found on a dense graph that is not finished. Exit code 3.
 
 The time limit counts from the start of the search, after the graph is read, the greedy start is made and the root is coloured. The limit is checked once per branch, so a run can overrun it by about one node per thread. If the greedy start already meets the bound, no search runs and the clock never starts.
 
@@ -106,7 +106,7 @@ clique --random 300 --density 3 --threads 4 --time-limit 2 --problem vertex-cove
 Size: 201 (best found, at least 151)       (exit 3)
 ```
 
-Components are settled in ascending vertex count, so a stop keeps every component settled before it as proven and leaves only the component it reached unproven. The clock starts once, after reduction and the starts, and only if some component still needs an engine; if reduction and the peeling starts settle every component, no clock starts and `Search nodes` is 0.
+Components are settled in ascending vertex count, so a stop keeps every component settled before it as proven and leaves unproven the component it reached and every later one whose start does not meet its bound. The clock starts once, after reduction and the starts, and only if some component still needs an engine; if reduction and the peeling starts settle every component, no clock starts and `Search nodes` is 0.
 
 ### Ties
 
