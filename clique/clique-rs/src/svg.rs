@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use crate::graph::{Graph, ones};
+use crate::graph::Graph;
 use crate::problem::Problem;
 
 /// The SVG text with the number of edges it draws and the number the graph has.
@@ -65,9 +65,10 @@ fn edges<'a>(
     marked: &'a [bool],
     inside: bool,
 ) -> impl Iterator<Item = (usize, usize)> + 'a {
+    // v starts at u, not u + 1: a vertex has no edge to itself, so `has` rejects v == u and each pair is met once.
     (0..g.n()).flat_map(move |u| {
-        ones(g.row(u))
-            .filter(move |&v| u.cmp(&v).is_lt() && (marked[u] && marked[v]) == inside)
+        (u..g.n())
+            .filter(move |&v| g.has(u, v) && (marked[u] && marked[v]) == inside)
             .map(move |v| (u, v))
     })
 }
