@@ -1210,11 +1210,26 @@ def _probe_source(toks: list[RustTok], text: str, i: int, close: int) -> str | N
     if any(t.kind in ("ident", "punct") and t.text in PROBE_REFUSED for t in args):
         return None
     start = opener.pos + 1
+    if not _outside_literals(text, args, start, toks[close].pos).isascii():
+        # rustc reads U+200E and its kin as whitespace, which our lexer reads as punctuation.
+        return None
     chars = list(text[start : toks[close].pos])
     if toks[i].text == "vec":
         for k in _depth_zero_semicolons(args):
             chars[k.pos - start] = ","
     return "".join(chars)
+
+
+def _outside_literals(text: str, args: list[RustTok], start: int, stop: int) -> str:
+    """`text[start:stop]` without its string and char literals (comments stay)."""
+    kept = []
+    at = start
+    for tok in args:
+        if tok.kind in ("str", "char"):
+            kept.append(text[at : tok.pos])
+            at = tok.pos + len(tok.text)
+    kept.append(text[at:stop])
+    return "".join(kept)
 
 
 def _depth_zero_semicolons(args: list[RustTok]) -> list[RustTok]:
@@ -1408,7 +1423,10 @@ def _probe_tree(root: Path, bodies: dict[int, str]) -> Path:
     (root / "src" / "lib.rs").write_text(mods, encoding="utf-8")
     for k, body in bodies.items():
         source = f"fn mgi_probe_{k}() {{ let _ = ({body}\n); }}\n"
-        (root / "src" / f"p{k}.rs").write_text(source, encoding="utf-8")
+        # The slice came from a `git show` blob decoded with surrogateescape.
+        (root / "src" / f"p{k}.rs").write_bytes(
+            source.encode("utf-8", errors="surrogateescape")
+        )
     return root
 
 
@@ -1462,7 +1480,7 @@ def _clear_probed(
             bodies[len(bodies)] = str(source)
     if not bodies:
         return items
-    scratch = ctx.scratch / f"{crate.replace('/', '_')}-probe"
+    scratch = Path(tempfile.mkdtemp(dir=ctx.scratch))
     verdicts = _probe_verdicts(scratch, bodies)
     cleared = {key for key, ks in owners.items() if all(verdicts[k] for k in ks)}
     return [i for i in items if (i.key[1], i.key[2]) not in cleared]
@@ -1483,9 +1501,58 @@ def _rename_new(text: str) -> tuple[str, list[str]]:
     return NEW_FN_RE.sub(rename, text), names
 
 
+Position = tuple[int, int]
+
+
+def _position(node: object) -> Position | None:
+    """(line, column) of a listing position, None when it is missing or malformed."""
+    if not isinstance(node, dict):
+        return None
+    line, column = node.get("line"), node.get("column")
+    if isinstance(line, int) and isinstance(column, int):
+        return line, column
+    return None
+
+
+def _function_span(mutant: Mutant) -> tuple[Position, Position] | None:
+    span = (mutant.get("function") or {}).get("span")
+    if not isinstance(span, dict):
+        return None
+    start, end = _position(span.get("start")), _position(span.get("end"))
+    return (start, end) if start is not None and end is not None else None
+
+
 def _only_replacements(listing: list[Mutant], file: str, name: str) -> bool:
-    own = [m for m in listing if m.get("file") == file and _unqualified(m) == name]
-    return bool(own) and all(m.get("genre") == "FnValue" for m in own)
+    """Whether the renamed function `name` lists its replacement mutants and nothing else.
+
+    cargo-mutants skips an `impl X { fn new }` with everything nested in it, so once the
+    rename exposes it, nested functions, impls and modules list under their own names
+    (`X::<name>::keep`). Judged by span: the function's own mutants must all be FnValue
+    and carry a well-formed function span; any other mutant of the file whose start lies
+    inside that span (edges included), or whose function path holds `name` as a segment
+    before the last, keeps the item. A mutant with no usable start position counts as
+    inside.
+    """
+    mutants = [m for m in listing if m.get("file") == file]
+    own = [m for m in mutants if _unqualified(m) == name]
+    spans = [_function_span(m) for m in own]
+    if not own or None in spans or any(m.get("genre") != "FnValue" for m in own):
+        return False
+    own_ids = {id(m) for m in own}
+    for other in mutants:
+        path = str((other.get("function") or {}).get("function_name") or "")
+        if name in path.split("::")[:-1]:
+            return False
+        if id(other) not in own_ids and _starts_inside(other, spans):
+            return False
+    return True
+
+
+def _starts_inside(mutant: Mutant, spans: list[Any]) -> bool:
+    start = _position((mutant.get("span") or {}).get("start"))
+    if start is None:
+        return True
+    return any(lo <= start <= hi for lo, hi in spans)
 
 
 def _cleared_new_functions(
@@ -1506,7 +1573,7 @@ def _cleared_new_functions(
     if not wanted:
         return set()
     renamed, names = _rename_new(_text_at(ctx, ctx.head, f"{crate}/{file}"))
-    copy = ctx.scratch / f"{crate.replace('/', '_')}-new" / file.replace("/", "_")
+    copy = Path(tempfile.mkdtemp(dir=ctx.scratch)) / "tree"
     shutil.copytree(tree, copy)
     _write_under(copy, file, renamed.encode("utf-8", errors="surrogateescape"))
     listing = _list_mutants(copy, True)

@@ -130,3 +130,151 @@ class NewFunctionTest(HiddenFixtureCase):
             "        Timer { t: 1 + 2 }\n    }\n}\n"
         )
         self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+
+
+BASE_NAMES = (
+    "pub fn keep() -> u32 {\n    5\n}\n"
+    "pub struct Other;\n"
+    "impl fmt::Display for Other {\n"
+    "    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n"
+    '        f.write_str("x")\n    }\n}\n'
+)
+
+
+def timer_with(inner: str) -> str:
+    return (
+        TIMER + "impl Timer {\n    pub fn new() -> Self {\n"
+        f"        {inner}\n        Timer {{ t: 0 }}\n    }}\n}}\n"
+    )
+
+
+NESTED = {
+    "fn": "fn keep() -> u32 { 1 + 2 }",
+    "impl": "struct Q;\n impl Q { fn keep(&self) -> u32 { 3 - 1 } }",
+    "mod": "mod q { pub fn keep() -> u32 { 4 * 2 } }",
+    "display": (
+        "struct L;\n impl fmt::Display for L {\n"
+        "  fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n"
+        '   write!(f, "{}", 1 + 1)\n  }\n }'
+    ),
+    # No operator at all: cargo-mutants lists the nested fn's own replacement mutants
+    # inside `new`'s span, so the rule keeps the item (conservative, pinned here).
+    "fn_without_operator": "fn keep() -> u32 { 1 }",
+}
+
+
+class NestedItemsInNewTest(HiddenFixtureCase):
+    """cargo-mutants skips everything inside `impl X { fn new }`, nested items too.
+
+    Every nested name already exists in the base file, so a nested item never raises an
+    item of its own and only the judgment of `new` decides.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.append_lib(BASE_NAMES)
+        self.commit("names that already exist")
+        self.base = self.rev("HEAD")
+
+    def new_texts(self) -> list[str]:
+        return [i.key[2] for i in self.hidden() if i.key[2].startswith("fn ")]
+
+    def test_a_nested_item_inside_new_keeps_the_item(self) -> None:
+        for name, inner in NESTED.items():
+            with self.subTest(nested=name):
+                self.setUp()
+                self.append_lib(timer_with(inner))
+                self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+
+    def test_the_same_new_without_a_nested_item_clears(self) -> None:
+        self.append_lib(timer_with(""))
+        self.assertEqual(self.hidden(), [])
+
+
+def listed(name: str, genre: str, span: Any, at: tuple[int, int], fn: str) -> Any:
+    line, column = at
+    return {
+        "file": "src/lib.rs",
+        "genre": genre,
+        "name": f"src/lib.rs:{line}:{column}: x",
+        "span": {"start": {"line": line, "column": column}},
+        "function": {"function_name": fn, "span": span},
+    }
+
+
+OUTER_SPAN = {"start": {"line": 4, "column": 5}, "end": {"line": 11, "column": 6}}
+
+
+class OnlyReplacementsTest(unittest.TestCase):
+    """`_only_replacements` judges a renamed function by its span, from a listing."""
+
+    def judge(self, listing: list[Any]) -> bool:
+        return mgi._only_replacements(listing, "src/lib.rs", "mgi_new_0")
+
+    def own(self, span: Any = OUTER_SPAN) -> Any:
+        return listed("a", "FnValue", span, (5, 9), "Timer::mgi_new_0")
+
+    def test_the_replacement_alone_passes(self) -> None:
+        self.assertTrue(self.judge([self.own()]))
+
+    def test_a_mutant_inside_the_span_that_is_not_the_replacement_fails(self) -> None:
+        inner = listed(
+            "b", "BinaryOperator", OUTER_SPAN, (6, 12), "Timer::mgi_new_0::k"
+        )
+        self.assertFalse(self.judge([self.own(), inner]))
+
+    def test_a_nested_replacement_inside_the_span_fails(self) -> None:
+        inner = listed("b", "FnValue", {}, (6, 12), "Timer::mgi_new_0::keep")
+        self.assertFalse(self.judge([self.own(), inner]))
+
+    def test_a_mutant_outside_the_span_is_ignored(self) -> None:
+        after = listed("b", "BinaryOperator", OUTER_SPAN, (12, 3), "Timer::other")
+        before = listed("b", "BinaryOperator", OUTER_SPAN, (3, 3), "Timer::other")
+        self.assertTrue(self.judge([self.own(), after, before]))
+
+    def test_a_mutant_on_the_span_edge_counts_as_inside(self) -> None:
+        edge = listed("b", "BinaryOperator", OUTER_SPAN, (11, 6), "Timer::other")
+        self.assertFalse(self.judge([self.own(), edge]))
+
+    def test_the_renamed_name_as_a_middle_segment_fails(self) -> None:
+        nested = listed(
+            "b", "FnValue", OUTER_SPAN, (30, 1), "Timer::mgi_new_0::<impl X>::f"
+        )
+        self.assertFalse(self.judge([self.own(), nested]))
+
+    def test_a_missing_or_malformed_span_keeps_the_item(self) -> None:
+        for span in (None, {}, {"start": {"line": 4}}, "x", {"start": 1, "end": 2}):
+            with self.subTest(span=span):
+                self.assertFalse(self.judge([self.own(span)]))
+
+    def test_other_files_do_not_matter(self) -> None:
+        elsewhere = {
+            **listed("b", "BinaryOperator", OUTER_SPAN, (6, 12), "T::k"),
+            "file": "src/other.rs",
+        }
+        self.assertTrue(self.judge([self.own(), elsewhere]))
+
+    def test_no_listed_replacement_fails(self) -> None:
+        self.assertFalse(self.judge([]))
+
+
+class ScratchCollisionTest(HiddenFixtureCase):
+    """Distinct paths that flatten to one scratch name must not share a directory."""
+
+    def test_files_that_flatten_alike_each_get_their_own_copy(self) -> None:
+        self.append_lib("mod a_b;\nmod a;\n")
+        clean = TIMER + impl_new("Timer", "Timer { t: 0 }")
+        self.edit("src/a_b.rs", clean)
+        self.edit("src/a.rs", "mod b;\n")
+        self.edit("src/a/b.rs", clean)
+        self.assertEqual(self.hidden(), [])
+
+    def test_crates_whose_paths_flatten_alike_each_get_their_own_probe_tree(
+        self,
+    ) -> None:
+        manifest = '[package]\nname = "z"\nversion = "0.0.0"\nedition = "2024"\n'
+        lib = "pub fn f(n: usize) -> Vec<bool> {\n    vec![false; n]\n}\n"
+        for crate in ("x_y/z-rs", "x/y_z-rs"):
+            self.write(f"{crate}/Cargo.toml", manifest)
+            self.write(f"{crate}/src/lib.rs", lib)
+        self.assertEqual(self.hidden(), [])

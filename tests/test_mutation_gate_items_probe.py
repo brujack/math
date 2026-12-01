@@ -237,3 +237,39 @@ class ClearProbedUnitTest(ProbeCase):
         with mock.patch.object(mgi, "_list_mutants", return_value=[good]):
             kept = mgi._clear_probed(self.ctx(), CRATE, items, probes)
         self.assertEqual(kept, items)
+
+
+class NonAsciiProbeTest(ProbeCase):
+    """rustc reads U+200E as whitespace, so `format<U+200E>!` is a macro our lexer misses."""
+
+    def test_a_hidden_macro_behind_an_invisible_character_stays(self) -> None:
+        got = self.macro_texts_for('vec![format‎!("{}", n + 1); n]')
+        self.assertEqual(len(got), 1)
+
+    def test_non_ascii_in_a_string_or_char_literal_still_clears(self) -> None:
+        for expr in ('vec!["é"; n]', "vec!['é'; n]", 'vec![r#"é"#; n]'):
+            with self.subTest(expr=expr):
+                self.assertEqual(self.macro_texts_for(expr), [])
+
+    def test_non_ascii_outside_a_literal_has_no_slice(self) -> None:
+        for text in (
+            "vec![a[0] ‎, b]",
+            "vec![a[0] /* é */, b]",
+            "vec![a[0], b // é\n]",
+            "vec![é[0], b]",
+        ):
+            with self.subTest(text=text):
+                got = mgi.hidden_probes(f"fn t() {{ {text}; }}")
+                self.assertEqual(flat(got), [None])
+
+    def test_non_ascii_in_a_literal_keeps_its_slice(self) -> None:
+        got = mgi.hidden_probes('fn t() { vec![a[0], "é"]; }')
+        self.assertEqual(flat(got), ['a[0], "é"'])
+
+    def test_a_non_utf8_byte_in_a_string_argument_does_not_crash(self) -> None:
+        raw = self.crate_path(LIB).read_bytes()
+        extra = b'\npub fn t(n: usize) -> usize {\n    let _u = vec!["\xff"; n];\n    7\n}\n'
+        self.crate_path(LIB).write_bytes(raw + extra)
+        # cargo-mutants cannot read the file, so the listing fails and the item stays.
+        found = [i for i in self.macro_items() if " ! " in i.key[2]]
+        self.assertEqual(len(found), 1)
