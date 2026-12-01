@@ -18,6 +18,22 @@ enum Step {
     },
 }
 
+/// A greedy independent set of `g`, a start for a search and not an answer: reduce, and when no rule
+/// applies delete the lowest-numbered vertex of maximum degree, and repeat until nothing is left. Vertices
+/// the rules take, and those standing for a fold, form the set. It is independent in `g`, ascending, in
+/// the labels of `g`, and the same every time for the same graph.
+pub fn peel(g: &Graph) -> Vec<usize> {
+    let mut work = Work::new(g, &vec![u64::MAX; g.words()]);
+    loop {
+        work.reduce();
+        // After a reduction every live vertex has degree 3 or more, so each deletion shrinks the graph.
+        let Some(v) = work.max_degree_vertex() else {
+            return work.lift(&[]);
+        };
+        work.remove(v);
+    }
+}
+
 /// A connected piece of the reduced graph: `graph` is numbered `0..k` and `map[i]` is vertex `i`'s label in
 /// the graph that `Work::new` was given. `map` is ascending.
 #[derive(Debug, Clone)]
@@ -140,6 +156,18 @@ impl Work {
 
     fn adjacent(&self, u: usize, v: usize) -> bool {
         self.row(u)[v / 64] >> (v % 64) & 1 == 1
+    }
+
+    /// The lowest-numbered live vertex among those of maximum degree, or `None` when nothing is live.
+    fn max_degree_vertex(&self) -> Option<usize> {
+        let mut best: Option<usize> = None;
+        for v in (0..self.n).filter(|&v| self.alive[v]) {
+            // Strictly greater, so an equal degree keeps the lower vertex found first.
+            if best.is_none_or(|b| self.deg[v] > self.deg[b]) {
+                best = Some(v);
+            }
+        }
+        best
     }
 
     fn row(&self, v: usize) -> &[u64] {
@@ -567,5 +595,49 @@ mod tests {
         let second = w.components();
         assert_eq!(second[0].map, first[0].map);
         assert_eq!(w.taken(), 1);
+    }
+
+    /// The complement of the 7-cycle: 4-regular, so every vertex ties for maximum degree.
+    fn complement_of_c7() -> Graph {
+        let cycle = from_edges(7, &[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 0)]);
+        cycle.complement()
+    }
+
+    #[test]
+    fn peel_pins_its_set_on_a_graph_where_every_degree_ties() {
+        // Delete 0, then 1 (degree 4 against 3); the rest folds 3 with 5 and 6, and takes 4.
+        let g = complement_of_c7();
+        assert_eq!(peel(&g), vec![3, 4]);
+        assert_eq!(peel(&g), peel(&g));
+    }
+
+    #[test]
+    fn peel_gives_one_vertex_on_a_complete_graph_and_nothing_on_an_empty_one() {
+        let k4 = from_edges(4, &[(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]);
+        assert_eq!(peel(&k4), vec![1]);
+        assert!(peel(&Graph::new(0)).is_empty());
+        assert_eq!(peel(&Graph::new(1)), vec![0]);
+    }
+
+    #[test]
+    fn peel_deletes_the_lowest_vertex_of_the_highest_degree() {
+        // K5 on 2..=6 (degree 4) beside K4 on 7..=10 (degree 3), with 0 and 1 isolated.
+        let mut g = Graph::new(11);
+        clique_on(&mut g, &[2, 3, 4, 5, 6]);
+        clique_on(&mut g, &[7, 8, 9, 10]);
+        // 2 goes first (degree 4), then 3 beats 7 on the tie at degree 3, 4 is taken from the triangle,
+        // and 7 then goes from the K4 so that 8 is taken.
+        assert_eq!(peel(&g), vec![0, 1, 4, 8]);
+    }
+
+    #[test]
+    fn peel_is_independent_when_every_vertex_is_past_the_first_word() {
+        let mut g = Graph::new(80);
+        clique_on(&mut g, &[70, 71, 72, 73]);
+        let set = peel(&g);
+        assert_eq!(set.len(), 77);
+        assert!(set.contains(&71));
+        assert!(![70, 72, 73].iter().any(|v| set.contains(v)));
+        assert!(is_independent(&g, &set));
     }
 }
