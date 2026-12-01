@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use clap::{ArgGroup, Parser, value_parser};
 use rayon::{ThreadPool, ThreadPoolBuildError};
 
-use crate::check::is_clique;
+use crate::check::{is_clique, is_independent_set, is_vertex_cover};
 use crate::dimacs::{escape, parse};
 use crate::graph::Graph;
-use crate::parallel::solve;
+use crate::problem::{Problem, solve};
 use crate::random::random_graph;
 use crate::search::{Clock, Outcome};
 
@@ -55,6 +55,9 @@ struct Cli {
         value_parser = value_parser!(u64).range(0..=1_000_000)
     )]
     time_limit: u64,
+    /// What to find: the largest clique, the largest independent set or the smallest vertex cover
+    #[arg(long, value_enum, default_value_t = Problem::Clique)]
+    problem: Problem,
 }
 
 /// Source of the current instant, injected so no test depends on wall-clock speed.
@@ -162,16 +165,55 @@ fn emit<W: Write, E: Write>(out: &mut W, err: &mut E, text: &str) -> bool {
     }
 }
 
+/// Everything the output says that differs between the problems, kept in one place.
+struct Words {
+    /// The `Problem:` line's name.
+    name: &'static str,
+    /// The noun that ends the failed-check message.
+    noun: &'static str,
+    /// How an unproven result reads its bound: a clique or independent set is at most it, a cover at least.
+    bound: &'static str,
+    /// The check that the set solves this problem, sharing nothing with the search.
+    check: fn(&Graph, &[usize], usize) -> bool,
+}
+
+fn words(problem: Problem) -> Words {
+    match problem {
+        Problem::Clique => {
+            Words { name: "maximum clique", noun: "clique", bound: "at most", check: is_clique }
+        }
+        Problem::IndependentSet => Words {
+            name: "maximum independent set",
+            noun: "independent set",
+            bound: "at most",
+            check: is_independent_set,
+        },
+        Problem::VertexCover => Words {
+            name: "minimum vertex cover",
+            noun: "vertex cover",
+            bound: "at least",
+            check: is_vertex_cover,
+        },
+    }
+}
+
 /// The stdout block for a result, written only when the set passes the independent check, proven or not.
-fn report<W: Write, E: Write>(g: &Graph, outcome: &Outcome, out: &mut W, err: &mut E) -> i32 {
-    if !is_clique(g, &outcome.set, outcome.size) {
-        let _ = writeln!(err, "Error: internal check failed: result is not a valid clique");
+fn report<W: Write, E: Write>(
+    problem: Problem,
+    g: &Graph,
+    outcome: &Outcome,
+    out: &mut W,
+    err: &mut E,
+) -> i32 {
+    let words = words(problem);
+    if !(words.check)(g, &outcome.set, outcome.size) {
+        let _ = writeln!(err, "Error: internal check failed: result is not a valid {}", words.noun);
         return 1;
     }
     let size = if outcome.proven {
         format!("Size: {} (proven optimal)", outcome.size)
     } else {
-        format!("Size: {} (best found, at most {})", outcome.size, outcome.bound)
+        format!("Size: {} (best found, {} {})", outcome.size, words.bound, outcome.bound)
     };
     let vertices = if outcome.set.is_empty() {
         "none".to_string()
@@ -179,9 +221,10 @@ fn report<W: Write, E: Write>(g: &Graph, outcome: &Outcome, out: &mut W, err: &m
         outcome.set.iter().map(|v| (v + 1).to_string()).collect::<Vec<_>>().join(" ")
     };
     let text = format!(
-        "Graph: {} vertices, {} edges\nProblem: maximum clique\n{size}\nVertices: {vertices}\n",
+        "Graph: {} vertices, {} edges\nProblem: {}\n{size}\nVertices: {vertices}\n",
         g.n(),
-        g.edge_count()
+        g.edge_count(),
+        words.name
     );
     if !emit(out, err, &text) {
         return 1;
@@ -270,7 +313,7 @@ fn run_timed<W: Write, E: Write + Send>(
         timer.start();
         say(&errm, "Threads: 1");
     }
-    let outcome = solve(&g, threads, clock, pool_ready, &improved);
+    let outcome = solve(&g, cli.problem, threads, clock, pool_ready, &improved);
     if let Some(reason) = &outcome.fallback {
         say(&errm, &format!("Parallel mode unavailable ({reason}); falling back to serial."));
         say(&errm, FALLBACK_HINT);
@@ -278,7 +321,7 @@ fn run_timed<W: Write, E: Write + Send>(
     say(&errm, &format!("Search nodes: {}", outcome.nodes));
     say(&errm, &format!("Elapsed: {:.2}s", timer.seconds()));
     let mut guard = errm.lock().unwrap_or_else(PoisonError::into_inner);
-    report(&g, &outcome, out, &mut **guard)
+    report(cli.problem, &g, &outcome, out, &mut **guard)
 }
 
 #[cfg(test)]
@@ -357,6 +400,23 @@ mod tests {
         assert_eq!(
             out,
             "Graph: 3 vertices, 3 edges\nProblem: maximum clique\nSize: 3 (proven optimal)\nVertices: 1 2 3\n"
+        );
+        assert_eq!(code, 0);
+    }
+
+    /// Two edges: vertex 2 joins 1 and 3. Its only maximum independent set is {1, 3}, its only minimum
+    /// vertex cover {2}.
+    const PATH3: &str = "p edge 3 2\ne 1 2\ne 2 3\n";
+
+    #[test]
+    fn an_independent_set_run_prints_its_own_problem_line_and_set() {
+        let f = file_with(PATH3);
+        let (code, out, err) =
+            go(&[f.path().to_str().unwrap(), "--problem", "independent-set", "--threads", "1"]);
+        assert_eq!(
+            out,
+            "Graph: 3 vertices, 2 edges\nProblem: maximum independent set\nSize: 2 (proven optimal)\nVertices: 1 3\n",
+            "{err}"
         );
         assert_eq!(code, 0);
     }
@@ -467,7 +527,8 @@ mod tests {
     #[test]
     fn a_set_that_is_not_a_clique_prints_no_size_line() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = report(&path_graph(), &outcome(vec![0, 2], true), &mut out, &mut err);
+        let code =
+            report(Problem::Clique, &path_graph(), &outcome(vec![0, 2], true), &mut out, &mut err);
         assert_eq!(code, 1);
         assert!(out.is_empty());
         assert_eq!(
@@ -479,7 +540,8 @@ mod tests {
     #[test]
     fn a_set_of_the_right_size_with_a_repeated_vertex_is_refused() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = report(&path_graph(), &outcome(vec![1, 1], true), &mut out, &mut err);
+        let code =
+            report(Problem::Clique, &path_graph(), &outcome(vec![1, 1], true), &mut out, &mut err);
         assert_eq!(code, 1);
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
@@ -747,7 +809,7 @@ mod tests {
     fn a_claimed_size_larger_than_the_set_is_refused() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let claim = sized(vec![0, 1], 3, true);
-        assert_eq!(report(&triangle_graph(), &claim, &mut out, &mut err), 1);
+        assert_eq!(report(Problem::Clique, &triangle_graph(), &claim, &mut out, &mut err), 1);
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
     }
@@ -756,7 +818,7 @@ mod tests {
     fn a_set_larger_than_the_claimed_size_is_refused() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let claim = sized(vec![0, 1, 2], 2, true);
-        assert_eq!(report(&triangle_graph(), &claim, &mut out, &mut err), 1);
+        assert_eq!(report(Problem::Clique, &triangle_graph(), &claim, &mut out, &mut err), 1);
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
     }
@@ -764,7 +826,10 @@ mod tests {
     #[test]
     fn a_best_found_set_that_is_not_a_clique_is_refused_too() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        assert_eq!(report(&path_graph(), &outcome(vec![0, 2], false), &mut out, &mut err), 1);
+        assert_eq!(
+            report(Problem::Clique, &path_graph(), &outcome(vec![0, 2], false), &mut out, &mut err),
+            1
+        );
         assert!(out.is_empty());
         assert!(String::from_utf8(err).unwrap().starts_with("Error: internal check failed"));
     }
@@ -773,7 +838,13 @@ mod tests {
     fn the_printed_size_is_the_claimed_size() {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         assert_eq!(
-            report(&triangle_graph(), &outcome(vec![0, 1, 2], false), &mut out, &mut err),
+            report(
+                Problem::Clique,
+                &triangle_graph(),
+                &outcome(vec![0, 1, 2], false),
+                &mut out,
+                &mut err
+            ),
             3
         );
         assert!(String::from_utf8(out).unwrap().contains("Size: 3 (best found, at most 3)\n"));
