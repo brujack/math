@@ -871,4 +871,15 @@ mod tests {
         assert_eq!(out.threads, 4);
         assert!(crate::check::is_clique(&g, &out.set, out.size));
     }
+
+    #[test]
+    fn nodes_and_offers_add_over_the_components() {
+        // Two dense components that each improve on their start, so each searches and each offers.
+        let (a, b) = (random_graph(26, 60, 7), random_graph(26, 60, 12));
+        let solo = [independent(&a, 1, &Probe::default()), independent(&b, 1, &Probe::default())];
+        assert!(solo.iter().all(|o| o.nodes > 0 && o.offers > 0));
+        let both = independent(&union(&[a, b]), 1, &Probe::default());
+        assert_eq!(both.nodes, solo[0].nodes + solo[1].nodes);
+        assert_eq!(both.offers, solo[0].offers + solo[1].offers);
+    }
 }
