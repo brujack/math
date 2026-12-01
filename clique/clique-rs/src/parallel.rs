@@ -43,6 +43,9 @@ fn is_empty(bits: &[u64]) -> bool {
 
 /// Searches `g` on `threads` threads, with the pool construction injected.
 ///
+/// The improvement callback runs under the incumbent's lock, so it must be quick and must not panic or block.
+/// In a pool a panic is only seen when the whole search ends, because the other tasks keep running until then.
+///
 /// `threads == 1` is the serial driver and never calls `build`. If `build` fails the search runs serially and
 /// `fallback` carries the error text.
 pub fn solve(
@@ -126,12 +129,13 @@ fn second_level(shared: &Shared, list: &[(u16, u16)], path: &[u16]) -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
     use crate::random::random_graph;
     use crate::search::tests::{
-        Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, quiet,
+        Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, quiet, recorder,
     };
-    use crate::search::{Incumbent, Stop, solve_serial};
 
     #[test]
     fn one_thread_is_the_serial_driver_and_never_builds_a_pool() {
@@ -145,7 +149,7 @@ mod tests {
     fn refusing(threads: usize) -> Result<ThreadPool, ThreadPoolBuildError> {
         rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .spawn_handler(|_| Err(std::io::Error::other("refused")))
+            .spawn_handler(|t| Err(std::io::Error::other(format!("refused worker {}", t.index()))))
             .build()
     }
 
@@ -154,7 +158,10 @@ mod tests {
         let g = random_graph(20, 50, 30);
         let out = solve(&g, 4, &Probe::default(), refusing, &quiet);
         let want = solve_serial(&g, &Probe::default(), &quiet);
-        assert!(out.fallback.as_deref().is_some_and(|e| e.contains("refused")), "{out:?}");
+        let text = refusing(4).unwrap_err().to_string();
+        // A constant "refused" would not match: the text names the worker the OS refused.
+        assert!(text.contains("refused worker 0"), "{text}");
+        assert_eq!(out.fallback, Some(text));
         assert_eq!(Outcome { fallback: None, ..out }, want);
     }
 
@@ -175,9 +182,28 @@ mod tests {
         assert_eq!(*asked.lock().unwrap(), vec![3]);
     }
 
-    /// A one-thread pool: the parallel code path, but a single worker, so counts are deterministic.
-    fn one_thread(_: usize) -> Result<ThreadPool, ThreadPoolBuildError> {
-        rayon::ThreadPoolBuilder::new().num_threads(1).build()
+    /// Asks `solve` for 3 threads through a builder that hands back a one-worker pool, so the parallel code
+    /// path runs with deterministic counts. Asks for 3, not 2, so a `threads <= 2` test for the serial path
+    /// cannot take it; checks the builder ran exactly once, with the request.
+    fn in_one_worker_pool(
+        g: &Graph,
+        clock: &dyn Clock,
+        improved: &(dyn Fn(usize) + Sync),
+    ) -> Outcome {
+        let calls = AtomicUsize::new(0);
+        let out = solve(
+            g,
+            3,
+            clock,
+            |t| {
+                assert_eq!(t, 3);
+                calls.fetch_add(1, Ordering::SeqCst);
+                ThreadPoolBuilder::new().num_threads(1).build()
+            },
+            improved,
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1, "the builder runs once");
+        out
     }
 
     #[test]
@@ -189,7 +215,7 @@ mod tests {
         {
             let g = random_graph(n, density, seed);
             let serial = solve_serial(&g, &Probe::default(), &quiet);
-            let out = solve(&g, 2, &Probe::default(), one_thread, &quiet);
+            let out = in_one_worker_pool(&g, &Probe::default(), &quiet);
             assert_eq!((serial.nodes, serial.offers), (nodes, offers), "serial pin n={n}");
             assert_eq!(
                 (out.nodes, out.offers),
@@ -207,7 +233,7 @@ mod tests {
     #[test]
     fn a_one_thread_pool_counts_the_generated_families_like_the_serial_driver() {
         for (g, nodes) in [(johnson8_2_4(), 24), (hamming(6, 4), 109), (keller3(), 334)] {
-            let out = solve(&g, 2, &Probe::default(), one_thread, &quiet);
+            let out = in_one_worker_pool(&g, &Probe::default(), &quiet);
             assert_valid(&g, &out);
             assert_eq!((out.nodes, out.proven), (nodes, true));
             assert_eq!(out.nodes, solve_serial(&g, &Probe::default(), &quiet).nodes);
@@ -218,7 +244,7 @@ mod tests {
     fn a_seed_that_meets_the_bound_builds_a_pool_but_searches_nothing() {
         let g = hamming(6, 2);
         let clock = Probe::default();
-        let out = solve(&g, 2, &clock, one_thread, &quiet);
+        let out = in_one_worker_pool(&g, &clock, &quiet);
         assert_eq!((out.set.len(), out.proven, out.nodes, out.threads), (32, true, 0, 1));
         assert_eq!((clock.starts(), clock.polls()), (0, 0));
     }
@@ -230,17 +256,17 @@ mod tests {
         for (n, density, seed) in [(20, 50, 30), (30, 70, 12), (30, 80, 14)] {
             let g = random_graph(n, density, seed);
             let clock = Probe::default();
-            let out = solve(&g, 2, &clock, one_thread, &quiet);
+            let out = in_one_worker_pool(&g, &clock, &quiet);
             assert_eq!(clock.polls() as u64, out.nodes + out.offers, "n={n} d={density} s={seed}");
             assert_eq!((clock.starts(), clock.early_polls()), (1, 0));
             // A limit that would trip on the very next poll is never reached, so the proof stands.
             let late = Probe::tripping_at(clock.polls() + 1);
-            let same = solve(&g, 2, &late, one_thread, &quiet);
+            let same = in_one_worker_pool(&g, &late, &quiet);
             assert_eq!((same.proven, same.nodes, same.offers), (true, out.nodes, out.offers));
             assert_eq!(late.polls(), clock.polls());
             // One poll earlier and it trips inside the search.
             let tight = Probe::tripping_at(clock.polls());
-            assert!(!solve(&g, 2, &tight, one_thread, &quiet).proven, "n={n} d={density} s={seed}");
+            assert!(!in_one_worker_pool(&g, &tight, &quiet).proven, "n={n} d={density} s={seed}");
         }
     }
 
@@ -249,7 +275,7 @@ mod tests {
         // Same graph and trip point as the serial driver's test: seed 7, answer 9, bound 12.
         let g = random_graph(30, 70, 12);
         let clock = Probe::tripping_at(3);
-        let out = solve(&g, 2, &clock, one_thread, &quiet);
+        let out = in_one_worker_pool(&g, &clock, &quiet);
         assert_eq!(clock.polls(), 3);
         assert_eq!(
             (out.proven, out.nodes, out.offers, out.set.len(), out.bound),
@@ -262,7 +288,7 @@ mod tests {
     fn an_already_expired_clock_runs_no_task() {
         let g = random_graph(30, 70, 12);
         let clock = Probe::tripping_at(1);
-        let out = solve(&g, 2, &clock, one_thread, &quiet);
+        let out = in_one_worker_pool(&g, &clock, &quiet);
         assert_eq!((out.proven, out.nodes, out.offers, clock.polls()), (false, 0, 0, 1));
     }
 
@@ -339,7 +365,7 @@ mod tests {
         // A search that improves on its seed calls `improved` from a task; the panic must come out of `solve`.
         let g = random_graph(20, 50, 30);
         let boom = |k: usize| assert!(k <= 3, "improved failed at {k}");
-        let _ = solve(&g, 2, &Probe::default(), one_thread, &boom);
+        let _ = in_one_worker_pool(&g, &Probe::default(), &boom);
     }
 
     // With a non-empty seed the search never reaches a branch that leaves no candidates at these two levels
@@ -378,5 +404,124 @@ mod tests {
             .unwrap()
             .install(|| second_level(&shared, &list, &[0]));
         assert_eq!((nodes, incumbent.offers(), incumbent.snapshot()), (0, 1, vec![0, 1]));
+    }
+
+    #[test]
+    fn a_first_level_list_of_one_entry_is_still_run() {
+        // A range that skipped its first index would pass the three-entry test above, whose first task wins.
+        let g = Graph::new(1);
+        let clock = Probe::default();
+        let stop = Stop::new(&clock);
+        let incumbent = Incumbent::new(&[]);
+        let shared = Shared { g: &g, incumbent: &incumbent, stop: &stop, improved: &quiet };
+        let nodes = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap()
+            .install(|| first_level(&shared, &[(0, 1)]));
+        assert_eq!((nodes, incumbent.offers(), incumbent.snapshot()), (0, 1, vec![0]));
+    }
+
+    /// Reports every improvement and checks the order the caller sees: the seed size first, then strictly
+    /// larger sizes, ending at the size returned.
+    fn assert_reports_seed_then_improvements(out: &Outcome, seen: &[usize]) {
+        assert_eq!(seen.first(), Some(&3), "the seed is reported first: {seen:?}");
+        assert!(seen.windows(2).all(|w| w[0] < w[1]), "strictly increasing: {seen:?}");
+        assert_eq!(seen.last(), Some(&out.set.len()));
+        assert_eq!(out.set.len(), 5);
+    }
+
+    #[test]
+    fn improvements_reach_the_callback_in_order_on_every_path() {
+        // Seed 3, answer 5 (the serial driver's own test graph).
+        let g = random_graph(20, 50, 30);
+        let (seen, improved) = recorder();
+        let out = solve(&g, 4, &Probe::default(), build_pool, &improved);
+        assert_reports_seed_then_improvements(&out, &seen.lock().unwrap());
+        assert_eq!(out.threads, 4);
+
+        let (seen, improved) = recorder();
+        let out = solve(&g, 4, &Probe::default(), refusing, &improved);
+        assert!(out.fallback.is_some());
+        assert_reports_seed_then_improvements(&out, &seen.lock().unwrap());
+
+        let (seen, improved) = recorder();
+        let out = solve(&g, 1, &Probe::default(), |_| panic!("built a pool"), &improved);
+        assert_reports_seed_then_improvements(&out, &seen.lock().unwrap());
+    }
+
+    /// Clock whose first calls from pool workers wait for a second worker to call too, so a run that never
+    /// has two workers in a task at once ends in the timeout instead of hanging.
+    #[derive(Debug, Default)]
+    struct Meeting {
+        workers: std::sync::Mutex<Vec<std::thread::ThreadId>>,
+        met: std::sync::Condvar,
+        timed_out: std::sync::atomic::AtomicBool,
+    }
+
+    impl Clock for Meeting {
+        fn start(&self) {}
+        fn expired(&self) -> bool {
+            let me = std::thread::current();
+            // The root's poll comes from the calling thread, which is not a worker.
+            if !me.name().is_some_and(|n| n.starts_with("clique-")) {
+                return false;
+            }
+            let mut workers = self.workers.lock().unwrap();
+            if !workers.contains(&me.id()) {
+                workers.push(me.id());
+            }
+            if workers.len() < 2 && !self.timed_out.load(Ordering::SeqCst) {
+                let (guard, result) = self
+                    .met
+                    .wait_timeout_while(workers, std::time::Duration::from_secs(10), |w| {
+                        w.len() < 2
+                    })
+                    .unwrap();
+                workers = guard;
+                if result.timed_out() {
+                    self.timed_out.store(true, Ordering::SeqCst);
+                }
+            }
+            if workers.len() >= 2 {
+                self.met.notify_all();
+            }
+            false
+        }
+    }
+
+    #[test]
+    fn two_workers_run_tasks_at_the_same_time_in_a_4_thread_pool() {
+        let g = random_graph(60, 60, 3);
+        let meeting = Meeting::default();
+        let out = solve(&g, 4, &meeting, build_pool, &quiet);
+        assert!(out.proven);
+        assert!(
+            !meeting.timed_out.load(Ordering::SeqCst),
+            "no second worker joined a task in 10 s"
+        );
+        assert!(meeting.workers.lock().unwrap().len() >= 2);
+    }
+
+    #[test]
+    fn every_thread_count_above_one_builds_a_pool_once() {
+        // 2 is the smallest parallel request and the one a `threads <= 2` test would send to the serial driver.
+        let g = random_graph(20, 50, 30);
+        for threads in [2usize, 3, 4] {
+            let calls = AtomicUsize::new(0);
+            let out = solve(
+                &g,
+                threads,
+                &Probe::default(),
+                |t| {
+                    assert_eq!(t, threads);
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    ThreadPoolBuilder::new().num_threads(1).build()
+                },
+                &quiet,
+            );
+            assert_eq!(calls.load(Ordering::SeqCst), 1, "threads={threads}");
+            assert_eq!((out.nodes, out.threads), (8, 1), "threads={threads}");
+        }
     }
 }

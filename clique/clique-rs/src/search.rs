@@ -543,7 +543,7 @@ pub(crate) mod tests {
         assert!(inc.set.try_lock().is_ok());
     }
 
-    pub(crate) fn graph(n: usize, edges: &[(usize, usize)]) -> Graph {
+    fn graph(n: usize, edges: &[(usize, usize)]) -> Graph {
         let mut g = Graph::new(n);
         for &(u, v) in edges {
             g.add_edge(u, v);
@@ -656,7 +656,7 @@ pub(crate) mod tests {
         }
     }
 
-    pub(crate) fn complete(n: usize) -> Graph {
+    fn complete(n: usize) -> Graph {
         let mut g = Graph::new(n);
         for u in 0..n {
             for v in u + 1..n {
@@ -740,7 +740,7 @@ pub(crate) mod tests {
     }
 
     /// Records every improvement the search reports.
-    fn recorder() -> (std::sync::Arc<Mutex<Vec<usize>>>, impl Fn(usize) + Sync) {
+    pub(crate) fn recorder() -> (std::sync::Arc<Mutex<Vec<usize>>>, impl Fn(usize) + Sync) {
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let sink = std::sync::Arc::clone(&seen);
         (seen, move |k: usize| sink.lock().unwrap().push(k))
