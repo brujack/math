@@ -67,13 +67,11 @@ impl Work {
         Self::build(g, vec![u64::MAX; g.words()])
     }
 
-    /// `masks` holds one live-vertex word per row word; the bits past `n` are cleared here, once.
-    fn build(g: &Graph, mut masks: Vec<u64>) -> Work {
+    /// `masks` holds one live-vertex word per row word. Bits past `n` need no clearing: liveness is read
+    /// only for vertices below `n`, and rows have no bits there to keep.
+    fn build(g: &Graph, masks: Vec<u64>) -> Work {
         let n = g.n();
         let words = g.words();
-        if !n.is_multiple_of(64) {
-            masks[words - 1] &= (1u64 << (n % 64)) - 1;
-        }
         let alive: Vec<bool> = (0..n).map(|v| masks[v / 64] >> (v % 64) & 1 == 1).collect();
         let mut rows = Vec::with_capacity(n * words);
         for (v, &live) in alive.iter().enumerate() {
