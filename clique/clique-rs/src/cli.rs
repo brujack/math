@@ -1777,4 +1777,46 @@ mod tests {
             Err(format!("cannot write SVG '{dir}/d\\u{{7}}r': it is a directory"))
         );
     }
+
+    #[test]
+    fn a_vertex_cover_of_a_random_edgeless_graph_is_drawn_through_the_whole_command() {
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/out.svg");
+        let args = [
+            "--random",
+            "5",
+            "--density",
+            "0",
+            "--problem",
+            "vertex-cover",
+            "--threads",
+            "1",
+            "--svg",
+            &path,
+        ];
+        let (code, out, err) = go(&args);
+        assert_eq!((code, err.contains("Random graph: n=5 density=0 seed=1")), (0, true), "{err}");
+        assert_eq!(
+            out,
+            format!(
+                "Graph: 5 vertices, 0 edges\nProblem: minimum vertex cover\nSize: 0 (proven optimal)\nVertices: none\nSaved SVG to {path}\nEdges drawn: 0 of 0\n"
+            )
+        );
+        let want = crate::svg::draw(&random_graph(5, 0, 1), Problem::VertexCover, &[]).text;
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symbolic_link_to_a_directory_is_a_directory_and_a_parent() {
+        let (_d, dir) = svg_dir();
+        std::fs::create_dir(format!("{dir}/real")).unwrap();
+        let link = format!("{dir}/l");
+        std::os::unix::fs::symlink(format!("{dir}/real"), &link).unwrap();
+        assert_eq!(check_svg_path(Path::new(&format!("{link}/a.svg"))), Ok(()));
+        assert_eq!(
+            check_svg_path(Path::new(&link)),
+            Err(format!("cannot write SVG '{link}': it is a directory"))
+        );
+    }
 }
