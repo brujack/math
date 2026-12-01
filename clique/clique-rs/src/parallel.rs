@@ -637,6 +637,16 @@ mod tests {
     }
 
     #[test]
+    fn a_seed_that_meets_the_bound_is_still_searched_from_its_root() {
+        // Meeting the bound is the caller's test: here the seed is the greedy one and the root is a node.
+        let prepared = greedy_seeded(&hamming(6, 2));
+        assert!(prepared.seed.len() >= prepared.bound, "the seed meets the bound");
+        let clock = Probe::default();
+        let out = search_seeded(&prepared, &Stop::new(&clock), None, &quiet);
+        assert_eq!((out.nodes, clock.polls()), (1, 1));
+    }
+
+    #[test]
     fn a_stop_set_by_an_earlier_component_leaves_this_one_unproven_without_a_poll() {
         let prepared = greedy_seeded(&random_graph(20, 50, 30));
         let clock = Probe::tripping_at(1);
