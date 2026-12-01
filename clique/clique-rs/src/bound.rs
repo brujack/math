@@ -5,7 +5,7 @@ use crate::graph::Graph;
 /// Greedy sequential colouring of `candidates`; every candidate appears once as (vertex, colour), colours from 1, ascending.
 ///
 /// Contract: bits of `candidates` at or past `g.n()` must be zero, and `candidates` must be `g.words()` words long.
-/// Vertices and colours are `u16`, so `g.n()` must be at most 65536; the DIMACS reader caps it at 4096.
+/// Vertices and colours are `u16`, so `g.n()` must be at most 65535 (a complete graph has colour n); the DIMACS reader caps it at 4096.
 pub fn colour(g: &Graph, candidates: &[u64]) -> Vec<(u16, u16)> {
     let mut uncoloured = candidates.to_vec();
     let mut remaining: usize = uncoloured.iter().map(|w| w.count_ones() as usize).sum();

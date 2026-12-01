@@ -251,7 +251,7 @@ fn parse_binary(digits: &[u8], rest: &[u8]) -> Result<Parsed, String> {
     Ok(Parsed { graph, header_edges: h.m, edge_lines: edges, binary: true })
 }
 
-/// Row `i` holds the bits for j < i, padded to whole bytes.
+/// Row `i` takes floor(i / 8) + 1 bytes: the bits for j < i and the always-zero diagonal bit, padded to whole bytes.
 fn row_bytes(i: usize) -> usize {
     (i + 8) / 8
 }
@@ -378,6 +378,11 @@ mod tests {
         let p = parse(b"p edge 4096 1\ne 1 4096\n").unwrap();
         assert!(p.graph.has(0, 4095));
         assert_eq!(err(b"p edge 4097 0\n"), "line 1: 4097 vertices is above the limit of 4096");
+        // A graph this size cannot be allocated, so the limit must be tested before any allocation.
+        assert_eq!(
+            err(b"p edge 18446744073709551615 0\n"),
+            "line 1: 18446744073709551615 vertices is above the limit of 4096"
+        );
     }
 
     #[test]

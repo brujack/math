@@ -243,7 +243,7 @@ class TestCheckAndWrite(unittest.TestCase):
 
 
 class TestRepoCratesMatchTemplates(unittest.TestCase):
-    def test_every_kind_covers_all_13_crates(self):
+    def test_every_kind_covers_all_14_crates(self):
         self.assertEqual(len(rcf.CRATES), 14)
         self.assertEqual(
             set(rcf.KINDS),

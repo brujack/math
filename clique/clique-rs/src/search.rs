@@ -644,6 +644,11 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn seed_labels_past_255_are_kept_whole() {
+        assert_eq!(greedy_seed(&complete(300)), (0..300u16).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn seed_is_a_maximal_clique_in_ascending_order() {
         for (n, density, s) in
             [(1, 50, 1), (12, 30, 1), (40, 50, 2), (70, 20, 3), (70, 90, 4), (130, 70, 5)]
