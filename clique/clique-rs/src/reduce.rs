@@ -18,6 +18,14 @@ enum Step {
     },
 }
 
+/// A connected piece of the reduced graph: `graph` is numbered `0..k` and `map[i]` is vertex `i`'s label in
+/// the graph that `Work::new` was given. `map` is ascending.
+#[derive(Debug, Clone)]
+pub struct Component {
+    pub graph: Graph,
+    pub map: Vec<usize>,
+}
+
 /// A graph being reduced: the induced subgraph chosen by `new`, the log of reductions made so far, and
 /// the degree of every live vertex kept current so that a pass costs O(n) plus the work of its removals.
 #[derive(Debug, Clone)]
@@ -152,6 +160,44 @@ impl Work {
         }
         self.deg[u] = 0;
         self.alive[u] = false;
+    }
+
+    /// The connected components of what is left, in order of their lowest vertex. Does not change the work.
+    pub fn components(&self) -> Vec<Component> {
+        let mut seen = vec![false; self.n];
+        // Position of a vertex inside its component's map; read only for vertices of the current component.
+        let mut index = vec![0usize; self.n];
+        let mut out = Vec::new();
+        for start in (0..self.n).filter(|&v| self.alive[v]) {
+            if seen[start] {
+                continue;
+            }
+            // An explicit stack: a component can span the whole 4096-vertex graph, so no recursion.
+            let mut map = Vec::new();
+            let mut stack = vec![start];
+            seen[start] = true;
+            while let Some(u) = stack.pop() {
+                map.push(u);
+                for x in ones(self.row(u)) {
+                    if !seen[x] {
+                        seen[x] = true;
+                        stack.push(x);
+                    }
+                }
+            }
+            map.sort_unstable();
+            for (i, &u) in map.iter().enumerate() {
+                index[u] = i;
+            }
+            let mut graph = Graph::new(map.len());
+            for (i, &u) in map.iter().enumerate() {
+                for x in ones(self.row(u)).filter(|&x| x > u) {
+                    graph.add_edge(i, index[x]);
+                }
+            }
+            out.push(Component { graph, map });
+        }
+        out
     }
 
     /// Turns an independent set of the reduced graph into one of the graph given to `new`.
@@ -448,5 +494,78 @@ mod tests {
             assert_eq!(lifted.len(), set.len() + w.taken());
             assert!(is_independent(&g, &lifted));
         }
+    }
+
+    /// Complete graph on the given labels of a 300-vertex graph.
+    fn clique_on(g: &mut Graph, vs: &[usize]) {
+        for (i, &u) in vs.iter().enumerate() {
+            for &v in &vs[i + 1..] {
+                g.add_edge(u, v);
+            }
+        }
+    }
+
+    #[test]
+    fn components_come_in_order_of_their_lowest_vertex_with_ascending_maps() {
+        let mut g = Graph::new(300);
+        clique_on(&mut g, &[64, 65, 66, 67]);
+        clique_on(&mut g, &[260, 10, 200, 70]);
+        let w = Work::new(&g, &bits(300, &[64, 65, 66, 67, 260, 10, 200, 70]));
+        let comps = w.components();
+        assert_eq!(comps.len(), 2);
+        assert_eq!(comps[0].map, vec![10, 70, 200, 260]);
+        assert_eq!(comps[1].map, vec![64, 65, 66, 67]);
+        for c in &comps {
+            assert_eq!(c.graph.n(), 4);
+            assert_eq!(c.graph.edge_count(), 6);
+        }
+    }
+
+    #[test]
+    fn a_component_graph_keeps_exactly_the_edges_among_its_vertices() {
+        // A path 70-130-260 (no reduction applied): vertex i of the component is map[i].
+        let g = from_edges(300, &[(70, 130), (130, 260)]);
+        let w = Work::new(&g, &bits(300, &[70, 130, 260]));
+        let comps = w.components();
+        assert_eq!(comps.len(), 1);
+        assert_eq!(comps[0].map, vec![70, 130, 260]);
+        assert!(comps[0].graph.has(0, 1) && comps[0].graph.has(1, 2));
+        assert!(!comps[0].graph.has(0, 2));
+        assert_eq!(comps[0].graph.edge_count(), 2);
+    }
+
+    #[test]
+    fn an_unreduced_isolated_vertex_is_a_component_and_a_dead_one_is_not() {
+        let g = from_edges(5, &[(0, 1)]);
+        let w = Work::new(&g, &bits(5, &[0, 1, 4]));
+        let comps = w.components();
+        assert_eq!(
+            comps.iter().map(|c| c.map.clone()).collect::<Vec<_>>(),
+            vec![vec![0, 1], vec![4]]
+        );
+        assert_eq!(comps[1].graph.n(), 1);
+        assert_eq!(comps[1].graph.edge_count(), 0);
+    }
+
+    #[test]
+    fn no_vertices_give_no_components() {
+        let g = Graph::new(0);
+        assert!(Work::new(&g, &all(&g)).components().is_empty());
+        let h = Graph::new(3);
+        assert!(Work::new(&h, &[0]).components().is_empty());
+    }
+
+    #[test]
+    fn components_see_the_reduced_graph_and_leave_the_work_unchanged() {
+        let g = fold_into_k4();
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        let first = w.components();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].map, vec![0, 3, 4, 5]);
+        assert_eq!(first[0].graph.edge_count(), 6);
+        let second = w.components();
+        assert_eq!(second[0].map, first[0].map);
+        assert_eq!(w.taken(), 1);
     }
 }
