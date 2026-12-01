@@ -913,7 +913,7 @@ class RustSetupJobTests(unittest.TestCase):
 
     def test_every_real_tracked_crate_passes_the_input_check(self):
         dirs = tracked_crate_dirs()
-        self.assertEqual(len(dirs), 13)
+        self.assertEqual(len(dirs), 14)
         self.assertFalse([d for d in dirs if d.startswith("tests/")])
         manifests = [f"{d}/Cargo.toml" for d in dirs]
         for d in dirs:

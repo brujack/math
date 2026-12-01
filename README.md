@@ -17,6 +17,7 @@
 [![collatz-py](https://github.com/brujack/math/actions/workflows/collatz-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-py.yml)
 [![collatz-rs](https://github.com/brujack/math/actions/workflows/collatz-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-rs.yml)
 [![goldbach-rs](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml)
+[![clique-rs](https://github.com/brujack/math/actions/workflows/clique-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/clique-rs.yml)
 [![amicable.py](https://github.com/brujack/math/actions/workflows/amicable-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/amicable-py.yml)
 [![amicable-rs](https://github.com/brujack/math/actions/workflows/amicable-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/amicable-rs.yml)
 [![triangle.py](https://github.com/brujack/math/actions/workflows/triangle-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/triangle-py.yml)
@@ -39,6 +40,7 @@ High-performance mathematical computation tools.
 | [`perfect-numbers/`](perfect-numbers/README.md) | Find all perfect numbers up to 10^N (Lucas-Lehmer + sigma)             | Python + Rust  | [![perfect-numbers-py](https://github.com/brujack/math/actions/workflows/perfect-numbers-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/perfect-numbers-py.yml) [![perfect-numbers-rs](https://github.com/brujack/math/actions/workflows/perfect-numbers-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/perfect-numbers-rs.yml) |
 | [`collatz/`](collatz/README.md)                 | Find Collatz chain record-setters up to 10^N                           | Python + Rust  | [![collatz-py](https://github.com/brujack/math/actions/workflows/collatz-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-py.yml) [![collatz-rs](https://github.com/brujack/math/actions/workflows/collatz-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-rs.yml)                                                 |
 | [`goldbach/`](goldbach/README.md)               | Find all Goldbach pairs for even numbers up to 10^N                    | Rust           | [![goldbach-rs](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml)                                                                                                                                                                                                                               |
+| [`clique/`](clique/README.md)                   | Find a maximum clique of a DIMACS graph exactly, in parallel           | Rust           | [![clique-rs](https://github.com/brujack/math/actions/workflows/clique-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/clique-rs.yml)                                                                                                                                                                                                                                     |
 | [`amicable/`](amicable/README.md)               | Find all amicable pairs (a,b) with b ≤ 10^N (proper-divisor sum sieve) | Python + Rust  | [![amicable.py](https://github.com/brujack/math/actions/workflows/amicable-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/amicable-py.yml) [![amicable-rs](https://github.com/brujack/math/actions/workflows/amicable-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/amicable-rs.yml)                                           |
 | [`triangle/`](triangle/README.md)               | Solve a triangle from any three sides/angles; area, perimeter, braille drawing, `--svg` output | Python         | [![triangle.py](https://github.com/brujack/math/actions/workflows/triangle-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/triangle-py.yml)                                                                                                                                                                                                                               |
 | [`descartes/`](descartes/README.md)             | Solve tangent circles to three given circles; enumerate integral Apollonian packings; braille drawing, `--svg` output| Python + Rust  | [![descartes.py](https://github.com/brujack/math/actions/workflows/descartes-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/descartes-py.yml) [![descartes-rs](https://github.com/brujack/math/actions/workflows/descartes-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/descartes-rs.yml)                                                                                                                                                                                                                               |
@@ -49,6 +51,7 @@ High-performance mathematical computation tools.
 | CLI             | Python                                                                                                                                  | Rust                                                                                                                                |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | amicable        | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/amicable/python.json)        | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/amicable/rust.json)        |
+| clique          | —                                                                                                                                       | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/clique/rust.json)          |
 | collatz         | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/collatz/python.json)         | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/collatz/rust.json)         |
 | descartes       | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/descartes/python.json)        | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/descartes/rust.json)        |
 | e               | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/python.json)               | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/rust.json)               |
@@ -331,6 +334,15 @@ make lint      # cargo fmt --check, then cargo clippy --all-targets -- -D warnin
 make test      # lint, then cargo test
 ```
 
+### Rust (`clique/clique-rs/`)
+
+```bash
+cd clique/clique-rs
+make clique    # cargo build --release
+make lint      # cargo fmt --check, then cargo clippy --all-targets -- -D warnings
+make test      # lint, then cargo test
+```
+
 ### Python (`amicable/`)
 
 ```bash
@@ -408,6 +420,16 @@ Finds all Goldbach pairs for even numbers up to 10^N.
 - Rust implementation (`goldbach/goldbach-rs/`) — packed bitset sieve, BufWriter streaming, practical up to N=6 (~20 GB output)
 
 See [`goldbach/README.md`](goldbach/README.md) for full details.
+
+---
+
+## clique
+
+Finds a maximum clique of a graph exactly, in parallel. Reads text or binary DIMACS files (up to 4096 vertices) or a seeded random graph.
+
+- Rust implementation (`clique/clique-rs/`) — bitset branch and bound with a greedy colouring bound on an explicit rayon pool; `proven optimal` or `best found, at most N` (exit 0 or 3) when the time limit stops it
+
+See [`clique/README.md`](clique/README.md) for full details.
 
 ---
 

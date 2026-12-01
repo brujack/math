@@ -281,3 +281,35 @@ Report: [round2.md](2026-11-30-clique-design.external-review/round2.md)
 | F2.8 | Fixed | V5 gives the cubic construction and seed; V7 uses it. | unjudged  | accepted as Fixed (2026-11-30) |
 
 Stopped: reviewer recommended stopping in round 2
+
+## Amendments
+
+- finding R4 (2026-12-01, PR1, reviewer B): DIFFERS — Every fault in the text format and the unreadable-file case match, but a fault in a line of a binary file's text preamble (second p line, malformed, non-UTF-8, unknown type, N above 4096) is reported as 'Error: binary preamble: ...' with no 1-based line number (src/dimacs.rs:245), although R4 asks for the line number for a fault in a text line and R3 calls the preamble text.
+- R4 -> A missing or second `p` line, a malformed line, non-UTF-8 text, an unknown line type, a self-loop, a vertex outside 1..N, or N above 4096 exits 1 with a message on stderr that starts `Error: ` and, for a fault in a line of a text file, names the 1-based line number; a fault in a line of a binary file's preamble is reported as `Error: binary preamble: <fault>` with no line number; a file that cannot be read exits 1 with `Error: cannot read '<path>': <reason>`. — A binary file is not edited by line, the fault itself is named, and the tests pin these messages.
+
+## Spec alignment (2026-12-01, PR1)
+
+- spec: docs/superpowers/specs/2026-11-30-clique-design.md
+- anchor: 007bf5584523f4e863a173001225f16001c9c0be
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27, R28, R29, R30
+- out of scope: R31, R32, R33, R34, R35, R36, R37, R38, R39, R40, R41, R42, R43, R44, R45, R46
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R4 | B | DIFFERS | Every fault in the text format and the unreadable-file case match, but a fault in a line of a binary file's text preamble (second p line, malformed, non-UTF-8, unknown type, N above 4096) is reported as 'Error: binary preamble: ...' with no 1-based line number (src/dimacs.rs:245), although R4 asks for the line number for a fault in a text line and R3 calls the preamble text. | - R4 -> A missing or second `p` line, a malformed line, non-UTF-8 text, an unknown line type, a self-loop, a vertex outside 1..N, or N above 4096 exits 1 with a message on stderr that starts `Error: ` and, for a fault in a line of a text file, names the 1-based line number; a fault in a line of a binary file's preamble is reported as `Error: binary preamble: <fault>` with no line number; a file that cannot be read exits 1 with `Error: cannot read '<path>': <reason>`. — A binary file is not edited by line, the fault itself is named, and the tests pin these messages. |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: 2026-11-30 on claude, release build of PR1, load average 1.4 to 1.6: five binary files from archive.dimacs.rutgers.edu and C125.9.clq from npbench; all proven at 48 threads with sizes 17, 36, 11, 34, 42, 126; slowest 0.21 s (sanr200_0.9)
+- V2: sanr200_0.9: 10.65 s at 1 thread, 0.21 s at 48 threads, ratio about 51, load average 1.4 to 1.6
+- V3: --random 500 --density 90 --time-limit 5: exit 3, size 50, at most 174, 5.00 s wall
+- V4: --random 4096 --density 99 --time-limit 20: exit 3, size 446, 20.12 s wall, peak RSS 46256 kB
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded

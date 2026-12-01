@@ -165,7 +165,7 @@ class TestCheckAndWrite(unittest.TestCase):
             self.assertEqual(
                 (root / "pi" / "pi-rs" / "Makefile").read_text(), "build pi\n"
             )
-        self.assertEqual(len(first), 13)
+        self.assertEqual(len(first), 14)
         self.assertEqual(second, [])
 
     def test_write_creates_missing_parent_directories(self):
@@ -174,7 +174,7 @@ class TestCheckAndWrite(unittest.TestCase):
             kinds = {"Makefile": "{crate}/{crate}-rs/.config/Makefile"}
             written = rcf.write(root, kinds)
             self.assertEqual(rcf.check(root, kinds), [])
-        self.assertEqual(len(written), 13)
+        self.assertEqual(len(written), 14)
 
     def _sh_tree(self, tmp):
         root = pathlib.Path(tmp)
@@ -243,8 +243,8 @@ class TestCheckAndWrite(unittest.TestCase):
 
 
 class TestRepoCratesMatchTemplates(unittest.TestCase):
-    def test_every_kind_covers_all_13_crates(self):
-        self.assertEqual(len(rcf.CRATES), 13)
+    def test_every_kind_covers_all_14_crates(self):
+        self.assertEqual(len(rcf.CRATES), 14)
         self.assertEqual(
             set(rcf.KINDS),
             {
@@ -358,7 +358,7 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
 
 
 class TestCargoTomlShape(unittest.TestCase):
-    """R1: the 13 Cargo.toml files differ only in name, description and extra deps."""
+    """R1: the 14 Cargo.toml files differ only in name, description and extra deps."""
 
     # Sections every crate must carry identically (tomllib-parsed values).
     SHARED_TABLES = ("lints", "dev-dependencies")
