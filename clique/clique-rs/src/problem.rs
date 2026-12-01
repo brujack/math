@@ -7,6 +7,7 @@ use rayon::{ThreadPool, ThreadPoolBuildError};
 use crate::fold::fold;
 use crate::graph::Graph;
 use crate::parallel;
+use crate::parallel::search_seeded;
 use crate::reduce::{Component, Work, peel};
 use crate::search::{Clock, Outcome, Prepared, Stop, all_vertices, prepare_seeded, skips_search};
 
@@ -134,8 +135,10 @@ fn solve_component(
         };
     }
     let g = &part.comp.graph;
+    let mut folded_nodes = 0;
     if let Route::Fold { budget } = router(g.n(), g.edge_count()) {
         let run = fold(g, budget, stop, pool);
+        folded_nodes = run.nodes;
         if let Some(set) = run.set {
             // The start is a valid answer already; only a better set is news.
             if set.len() > size {
@@ -151,13 +154,17 @@ fn solve_component(
             };
         }
     }
+    // A fold run that gave nothing (budget or stop) goes on unconditionally: `search_seeded` returns at once
+    // when the stop is set, so no separate time test is needed here.
+    let out = search_seeded(&part.prepared, stop, pool, &|k| improved(others + k));
     Done {
-        set: part.start.clone(),
-        size,
-        bound: part.prepared.bound,
-        proven: false,
-        nodes: 0,
-        offers: 0,
+        size: out.size,
+        // A component's share of the bound is its size once it is settled, its root bound until then.
+        bound: if out.proven { out.size } else { out.bound },
+        set: out.set,
+        proven: out.proven,
+        nodes: folded_nodes + out.nodes,
+        offers: out.offers,
     }
 }
 
@@ -216,7 +223,8 @@ mod tests {
     use crate::check::is_independent_set;
     use crate::fold::tests::{cubic, torus};
     use crate::parallel::build_pool;
-    use crate::search::tests::{Probe, quiet, recorder};
+    use crate::random::random_graph;
+    use crate::search::tests::{Probe, brute_omega, quiet, recorder};
 
     #[test]
     fn small_sparse_components_fold_and_everything_else_is_coloured() {
@@ -407,5 +415,49 @@ mod tests {
         assert!(by_colour.proven);
         let out = independent(&g, 1, &Probe::default());
         assert_eq!(out.size, by_colour.size);
+    }
+
+    fn independent_routed(g: &Graph, threads: usize, router: &Router, clock: &Probe) -> Outcome {
+        solve_routed(g, Problem::IndependentSet, threads, clock, build_pool, &quiet, router)
+    }
+
+    fn always_colour(_: usize, _: usize) -> Route {
+        Route::Colouring
+    }
+
+    #[test]
+    fn a_dense_component_goes_to_the_colouring_search_and_is_proven() {
+        let g = random_graph(26, 60, 3);
+        assert_eq!(route(g.n(), g.edge_count()), Route::Colouring);
+        let want = brute_omega(&g.complement());
+        for threads in [1, 4] {
+            let clock = Probe::default();
+            let out = independent(&g, threads, &clock);
+            assert_eq!((out.size, out.proven, out.bound), (want, true, want));
+            assert!(out.nodes > 0, "the start does not meet the bound on this graph");
+            assert!(is_independent_set(&g, &out.set, want));
+            assert_eq!(clock.starts(), 1);
+            assert_eq!(out.threads, threads);
+        }
+    }
+
+    #[test]
+    fn a_fold_run_over_its_budget_is_finished_by_the_colouring_search() {
+        let g = cubic(40, 1);
+        let over = |_: usize, _: usize| Route::Fold { budget: Some(5) };
+        let colour_only = independent_routed(&g, 1, &always_colour, &Probe::default());
+        assert!(colour_only.proven && colour_only.nodes > 0);
+        for threads in [1, 4] {
+            let out = independent_routed(&g, threads, &over, &Probe::default());
+            assert_eq!((out.proven, out.size), (true, colour_only.size));
+            assert!(is_independent_set(&g, &out.set, out.size));
+            assert_eq!(out.threads, threads);
+            if threads == 1 {
+                // The five abandoned fold nodes are counted beside the search's own.
+                assert_eq!(out.nodes, 5 + colour_only.nodes);
+            } else {
+                assert!(out.nodes > 5);
+            }
+        }
     }
 }
