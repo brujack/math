@@ -4,8 +4,6 @@
 //! renumbers. A `Component` is a separate graph numbered `0..k`, and its `map` gives each of its vertices
 //! the label in the `Work`'s graph. `Work::lift` takes and returns labels of that graph.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
-
 use crate::graph::{Graph, ones};
 
 /// One reduction, recorded so that a solution of the reduced graph can be lifted back.
@@ -60,26 +58,24 @@ impl Work {
     /// The subgraph of `g` induced by the vertices whose bit is set in `alive` (bit `v` of the slice is
     /// vertex `v`). Bits at or past `g.n()` are ignored, and words missing from a short slice count as zero.
     pub fn new(g: &Graph, alive: &[u64]) -> Work {
-        Self::build(g, |v| alive.get(v / 64).is_some_and(|word| word >> (v % 64) & 1 == 1))
+        let masks = (0..g.words()).map(|w| alive.get(w).copied().unwrap_or(0)).collect();
+        Self::build(g, masks)
     }
 
     /// The whole of `g`.
     fn whole(g: &Graph) -> Work {
-        Self::build(g, |_| true)
+        Self::build(g, vec![u64::MAX; g.words()])
     }
 
-    /// Rows, degrees and liveness are derived from `g` and `is_live` rather than allocated at a size,
-    /// so no length here can be wrong without a vertex or a bit going missing.
-    fn build(g: &Graph, is_live: impl Fn(usize) -> bool) -> Work {
+    /// `masks` holds one live-vertex word per row word; the bits past `n` are cleared here, once.
+    fn build(g: &Graph, mut masks: Vec<u64>) -> Work {
         let n = g.n();
         let words = g.words();
-        let alive: Vec<bool> = (0..n).map(is_live).collect();
-        let masks: Vec<u64> = (0..words)
-            .map(|w| {
-                (0..64).filter(|b| w * 64 + b < n && alive[w * 64 + b]).map(|b| 1u64 << b).sum()
-            })
-            .collect();
-        let mut rows = Vec::new();
+        if !n.is_multiple_of(64) {
+            masks[words - 1] &= (1u64 << (n % 64)) - 1;
+        }
+        let alive: Vec<bool> = (0..n).map(|v| masks[v / 64] >> (v % 64) & 1 == 1).collect();
+        let mut rows = Vec::with_capacity(n * words);
         for (v, &live) in alive.iter().enumerate() {
             for (w, bits) in g.row(v).iter().enumerate() {
                 rows.push(if live { bits & masks[w] } else { 0 });
@@ -102,7 +98,8 @@ impl Work {
             let mut changed = false;
             for v in 0..self.n {
                 if self.alive[v] && self.deg[v] <= 2 {
-                    changed |= self.apply(v);
+                    self.apply(v);
+                    changed = true;
                 }
             }
             if !changed {
@@ -111,8 +108,8 @@ impl Work {
         }
     }
 
-    /// Applies the rule for live vertex `v` of degree at most 2; returns whether it changed the graph.
-    fn apply(&mut self, v: usize) -> bool {
+    /// Applies the rule for live vertex `v` of degree at most 2; every case changes the graph.
+    fn apply(&mut self, v: usize) {
         let (p, q) = {
             let mut nbrs = ones(self.row(v));
             (nbrs.next(), nbrs.next())
@@ -120,7 +117,6 @@ impl Work {
         match (p, q) {
             (Some(p), Some(q)) if !self.adjacent(p, q) => {
                 self.fold(v, p, q);
-                true
             }
             _ => {
                 self.log.push(Step::Take(v));
@@ -128,7 +124,6 @@ impl Work {
                 for u in [p, q].into_iter().flatten() {
                     self.remove(u);
                 }
-                true
             }
         }
     }
@@ -207,32 +202,37 @@ impl Work {
 
     /// The connected components of what is left, in order of their lowest vertex. Does not change the work.
     pub fn components(&self) -> Vec<Component> {
-        let mut seen = HashSet::new();
+        // A vertex is cleared when it is pushed, so each is pushed once.
+        let mut unseen = self.alive.clone();
+        // Position of a vertex inside its component's map; only the current component's entries are read.
+        let mut index = vec![0usize; self.n];
         let mut out = Vec::new();
         for start in (0..self.n).filter(|&v| self.alive[v]) {
-            if !seen.insert(start) {
+            if !unseen[start] {
                 continue;
             }
+            unseen[start] = false;
             // An explicit stack: a component can span the whole 4096-vertex graph, so no recursion.
             let mut map = Vec::new();
             let mut stack = vec![start];
             while let Some(u) = stack.pop() {
                 map.push(u);
                 for x in ones(self.row(u)) {
-                    if seen.insert(x) {
+                    if unseen[x] {
+                        unseen[x] = false;
                         stack.push(x);
                     }
                 }
             }
             map.sort_unstable();
-            // Position of each vertex inside this component's map.
-            let index: HashMap<usize, usize> =
-                map.iter().enumerate().map(|(i, &u)| (u, i)).collect();
+            for (i, &u) in map.iter().enumerate() {
+                index[u] = i;
+            }
             let mut graph = Graph::new(map.len());
             for (i, &u) in map.iter().enumerate() {
                 for x in ones(self.row(u)) {
                     // Each edge is met from both ends; the second add is a no-op.
-                    graph.add_edge(i, index[&x]);
+                    graph.add_edge(i, index[x]);
                 }
             }
             out.push(Component { graph, map });
@@ -243,24 +243,27 @@ impl Work {
     /// Turns an independent set of the reduced graph into one of the graph given to `new`.
     /// `set` holds labels of that graph and must name live vertices only; the result is ascending, in
     /// the same labels, independent in the induced subgraph, and larger than `set` by `taken()`.
+    /// Panics for a label at or past `n`.
     pub fn lift(&self, set: &[usize]) -> Vec<usize> {
-        let mut member: BTreeSet<usize> = set.iter().copied().collect();
+        let mut member = vec![false; self.n];
+        for &v in set {
+            member[v] = true;
+        }
         for step in self.log.iter().rev() {
             match *step {
-                Step::Take(v) => {
-                    member.insert(v);
-                }
+                Step::Take(v) => member[v] = true,
                 Step::Fold { v, p, q } => {
-                    if member.remove(&v) {
-                        member.insert(p);
-                        member.insert(q);
+                    if member[v] {
+                        member[v] = false;
+                        member[p] = true;
+                        member[q] = true;
                     } else {
-                        member.insert(v);
+                        member[v] = true;
                     }
                 }
             }
         }
-        member.into_iter().collect()
+        (0..self.n).filter(|&v| member[v]).collect()
     }
 }
 
