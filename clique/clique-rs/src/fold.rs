@@ -31,14 +31,25 @@ pub fn forks(depth: usize) -> bool {
 ///
 /// A stop or a budget of `budget` nodes ends the run with no set. `fold` never starts the clock: its caller
 /// has already done that.
-pub fn fold(g: &Graph, budget: Option<u64>, stop: &Stop, _pool: Option<&ThreadPool>) -> Folded {
-    let run = Run { stop, budget, nodes: AtomicU64::new(0) };
-    let set = run.step(g, &full_mask(g.n()), 0);
+pub fn fold(g: &Graph, budget: Option<u64>, stop: &Stop, pool: Option<&ThreadPool>) -> Folded {
+    let run = Run {
+        stop,
+        budget,
+        pooled: pool.is_some(),
+        nodes: AtomicU64::new(0),
+        forks: AtomicU64::new(0),
+    };
+    let alive = full_mask(g.n());
+    // Every rayon call below must run inside the caller's pool, never rayon's global one (ADR-0045).
+    let set = match pool {
+        Some(pool) => pool.install(|| run.step(g, &alive, 0)),
+        None => run.step(g, &alive, 0),
+    };
     let counted = run.nodes.load(Ordering::Relaxed);
     // A step that is refused for being over budget has already counted itself, and with several threads
     // others can count after it. Clamping makes the reported figure depend on the budget alone.
     let nodes = budget.map_or(counted, |b| counted.min(b));
-    Folded { set, nodes, forks: 0 }
+    Folded { set, nodes, forks: run.forks.load(Ordering::Relaxed) }
 }
 
 /// A mask with bits `0..n` set and no bit past `n`, so an empty set is exactly an all-zero mask.
@@ -58,7 +69,10 @@ fn clear(mask: &mut [u64], v: usize) {
 struct Run<'a> {
     stop: &'a Stop<'a>,
     budget: Option<u64>,
+    /// Joins are made only inside a caller-supplied pool.
+    pooled: bool,
     nodes: AtomicU64,
+    forks: AtomicU64,
 }
 
 impl Run<'_> {
@@ -95,8 +109,17 @@ impl Run<'_> {
         for (word, row) in with.iter_mut().zip(c.row(v)) {
             *word &= !row;
         }
-        let mut taken = self.step(c, &with, depth + 1)?;
-        let skipped = self.step(c, &without, depth + 1)?;
+        let (taken, skipped) = if self.pooled && forks(depth) {
+            self.forks.fetch_add(1, Ordering::Relaxed);
+            // Both branches always run, so the node count does not depend on which one stops first.
+            rayon::join(|| self.step(c, &with, depth + 1), || self.step(c, &without, depth + 1))
+        } else {
+            let taken = self.step(c, &with, depth + 1);
+            // A missing first branch already decides the result, so the second is not started.
+            let skipped = if taken.is_some() { self.step(c, &without, depth + 1) } else { None };
+            (taken, skipped)
+        };
+        let (mut taken, skipped) = (taken?, skipped?);
         // The branch holding `v` wins a tie.
         if skipped.len() > taken.len() + 1 {
             return Some(skipped);
@@ -264,5 +287,110 @@ pub(crate) mod tests {
         let clock = Probe::default();
         run_with(&k4(), None, &clock);
         assert_eq!(clock.starts(), 0);
+    }
+
+    /// Grid torus `a` by `b`: vertex `i * b + j` touches its four wrap-around neighbours.
+    pub(crate) fn torus(a: usize, b: usize) -> Graph {
+        let mut g = Graph::new(a * b);
+        for i in 0..a {
+            for j in 0..b {
+                g.add_edge(i * b + j, ((i + 1) % a) * b + j);
+                g.add_edge(i * b + j, i * b + (j + 1) % b);
+            }
+        }
+        g
+    }
+
+    fn pool(threads: usize) -> ThreadPool {
+        crate::parallel::build_pool(threads).unwrap()
+    }
+
+    fn run_in(g: &Graph, budget: Option<u64>, clock: &Probe, pool: &ThreadPool) -> Folded {
+        let stop = Stop::new(clock);
+        fold(g, budget, &stop, Some(pool))
+    }
+
+    #[test]
+    fn a_pool_forks_exactly_the_first_six_levels() {
+        // K12 branches once per level from 12 down to 4: levels 0 to 8, of which 0 to 5 fork.
+        let g = clique_on(12, &(0..12).collect::<Vec<_>>());
+        let clock = Probe::default();
+        let out = run_in(&g, None, &clock, &pool(4));
+        assert_eq!(out, Folded { set: Some(vec![0]), nodes: 10, forks: 6 });
+        // The same graph without a pool forks nothing and counts the same nodes.
+        assert_eq!(run(&g, None), Folded { set: Some(vec![0]), nodes: 10, forks: 0 });
+    }
+
+    #[test]
+    fn a_trip_anywhere_in_a_forked_run_gives_no_result() {
+        let g = torus(5, 5);
+        let total = run(&g, None).nodes;
+        assert!(total > 6, "{total}");
+        for threads in [1, 4] {
+            let pool = pool(threads);
+            for trip_at in [1, 2, total / 2, total - 1, total] {
+                let clock = Probe::tripping_at(trip_at as usize);
+                let out = run_in(&g, None, &clock, &pool);
+                assert_eq!(out.set, None, "threads {threads} trip {trip_at}");
+            }
+            let clock = Probe::tripping_at(total as usize + 1);
+            assert!(run_in(&g, None, &clock, &pool).set.is_some());
+        }
+    }
+
+    /// Clock that records the name and id of every thread that polls it.
+    #[derive(Debug, Default)]
+    struct ThreadClock {
+        seen: std::sync::Mutex<Vec<(Option<String>, std::thread::ThreadId)>>,
+    }
+
+    impl crate::search::Clock for ThreadClock {
+        fn start(&self) {}
+        fn expired(&self) -> bool {
+            let me = std::thread::current();
+            self.seen.lock().unwrap().push((me.name().map(str::to_owned), me.id()));
+            false
+        }
+    }
+
+    #[test]
+    fn without_a_pool_every_call_is_on_the_callers_thread() {
+        let clock = ThreadClock::default();
+        let stop = Stop::new(&clock);
+        let g = torus(5, 5);
+        let out = fold(&g, None, &stop, None);
+        let seen = clock.seen.lock().unwrap();
+        assert_eq!(seen.len() as u64, out.nodes);
+        assert!(seen.iter().all(|(_, id)| *id == std::thread::current().id()));
+    }
+
+    #[test]
+    fn with_a_pool_every_call_is_on_a_pool_thread() {
+        let clock = ThreadClock::default();
+        let stop = Stop::new(&clock);
+        let g = torus(5, 5);
+        let out = fold(&g, None, &stop, Some(&pool(4)));
+        let seen = clock.seen.lock().unwrap();
+        assert_eq!(seen.len() as u64, out.nodes);
+        assert!(
+            seen.iter().all(|(name, _)| name.as_deref().is_some_and(|n| n.starts_with("clique-")))
+        );
+    }
+
+    #[test]
+    fn answers_match_brute_force_at_4_threads_on_small_graphs() {
+        use crate::random::random_graph;
+        use crate::search::tests::brute_omega;
+        use proptest::prelude::*;
+        let pool = pool(4);
+        let config = ProptestConfig { cases: 64, ..ProptestConfig::default() };
+        proptest!(config, |(n in 0usize..=14, density in prop_oneof![Just(10u64), Just(30u64), Just(70u64)], seed in 1u64..=1000)| {
+            let g = random_graph(n, density, seed);
+            let set = run_in(&g, None, &Probe::default(), &pool).set.unwrap();
+            assert_independent(&g, &set);
+            prop_assert_eq!(set.len(), brute_omega(&g.complement()));
+            // The set itself, not only its size, is the same with and without threads.
+            prop_assert_eq!(Some(set), run(&g, None).set);
+        });
     }
 }
