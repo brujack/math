@@ -1,6 +1,6 @@
 //! Independent check of a reported clique, written without the search's data or its bound.
 
-use crate::graph::Graph;
+use crate::graph::{Graph, ones};
 
 /// True when `set` holds exactly `size` distinct in-range vertices that are pairwise adjacent.
 pub fn is_clique(g: &Graph, set: &[usize], size: usize) -> bool {
@@ -10,6 +10,32 @@ pub fn is_clique(g: &Graph, set: &[usize], size: usize) -> bool {
     }
     // A repeated vertex fails here too: the graph has no self-loops, so has(v, v) is false.
     set.iter().enumerate().all(|(i, &u)| set[i + 1..].iter().all(|&v| g.has(u, v)))
+}
+
+/// Membership flags for `set` when it holds exactly `size` distinct in-range vertices, else `None`.
+/// Both set checks need this first: adjacency never catches a repeated vertex, because the graph has no self-loops.
+fn members(g: &Graph, set: &[usize], size: usize) -> Option<Vec<bool>> {
+    if set.len() != size {
+        return None;
+    }
+    let mut seen = vec![false; g.n()];
+    for &v in set {
+        // Range before indexing: both `seen` and Graph::has would panic or alias on an index at or past n.
+        if v >= g.n() || seen[v] {
+            return None;
+        }
+        seen[v] = true;
+    }
+    Some(seen)
+}
+
+/// True when `set` holds exactly `size` distinct in-range vertices, no two of them adjacent.
+pub fn is_independent_set(g: &Graph, set: &[usize], size: usize) -> bool {
+    let Some(in_set) = members(g, set, size) else {
+        return false;
+    };
+    // Independent when no member's neighbour is a member; this reads each row once and needs no pair indices.
+    set.iter().all(|&u| ones(g.row(u)).all(|w| !in_set[w]))
 }
 
 #[cfg(test)]
@@ -102,6 +128,93 @@ mod tests {
         for u in 0..6 {
             for v in u + 1..6 {
                 assert!(!is_clique(&k6(Some((u, v))), &all, 6), "missing ({u}, {v})");
+            }
+        }
+    }
+
+    #[test]
+    fn members_flags_exactly_the_vertices_of_the_set() {
+        let g = triangle_plus();
+        assert_eq!(members(&g, &[3, 1], 2), Some(vec![false, true, false, true]));
+        assert_eq!(members(&g, &[], 0), Some(vec![false; 4]));
+        assert_eq!(members(&Graph::new(0), &[], 0), Some(vec![]));
+        assert_eq!(members(&g, &[0, 1], 3), None);
+        assert_eq!(members(&g, &[1, 1], 2), None);
+        assert_eq!(members(&g, &[4], 1), None);
+    }
+
+    #[test]
+    fn independent_set_wrong_size_is_rejected() {
+        let g = triangle_plus();
+        assert!(!is_independent_set(&g, &[0, 3], 1));
+        assert!(!is_independent_set(&g, &[0], 2));
+        assert!(!is_independent_set(&g, &[], 1));
+        assert!(!is_independent_set(&g, &[0], 0));
+    }
+
+    #[test]
+    fn independent_set_repeated_vertex_is_rejected() {
+        let g = triangle_plus();
+        // (v, v) is never an edge, so adjacency alone would accept these.
+        assert!(!is_independent_set(&g, &[0, 0], 2));
+        assert!(!is_independent_set(&g, &[3, 0, 3], 3));
+        assert!(!is_independent_set(&g, &[3, 3], 2));
+        assert!(!is_independent_set(&Graph::new(1), &[0, 0], 2));
+    }
+
+    #[test]
+    fn independent_set_out_of_range_vertex_is_rejected_not_a_panic() {
+        let g = triangle_plus();
+        assert!(!is_independent_set(&g, &[0, 4], 2));
+        assert!(!is_independent_set(&g, &[4, 0], 2));
+        assert!(!is_independent_set(&g, &[usize::MAX], 1));
+        assert!(!is_independent_set(&g, &[4], 1));
+        assert!(!is_independent_set(&Graph::new(0), &[0], 1));
+        let mut big = Graph::new(100);
+        big.add_edge(1, 2);
+        // Unchecked, (0, 130) would read vertex 1's row bit 2, which edge (1, 2) sets.
+        assert!(!is_independent_set(&big, &[0, 130], 2));
+        assert!(!is_independent_set(&big, &[130, 0], 2));
+        // The boundary: n - 1 is valid, n is not.
+        assert!(is_independent_set(&big, &[99], 1));
+        assert!(!is_independent_set(&big, &[100], 1));
+        assert!(is_independent_set(&big, &[0, 99], 2));
+        assert!(!is_independent_set(&big, &[99, 100], 2));
+    }
+
+    #[test]
+    fn independent_set_with_an_edge_inside_is_rejected() {
+        let g = triangle_plus();
+        assert!(!is_independent_set(&g, &[0, 1], 2));
+        assert!(!is_independent_set(&g, &[2, 3], 2));
+        assert!(!is_independent_set(&g, &[0, 3, 1], 3));
+        // Only the pair (0, 1) of {0, 1, 3} is an edge; the last pair position must be examined too.
+        assert!(!is_independent_set(&g, &[3, 0, 1], 3));
+    }
+
+    #[test]
+    fn real_independent_sets_and_the_empty_set_are_accepted() {
+        let g = triangle_plus();
+        assert!(is_independent_set(&g, &[], 0));
+        assert!(is_independent_set(&Graph::new(0), &[], 0));
+        assert!(is_independent_set(&g, &[2], 1));
+        assert!(is_independent_set(&g, &[0, 3], 2));
+        assert!(is_independent_set(&g, &[3, 1], 2));
+        // The empty set is independent in every graph, with edges or not.
+        assert!(is_independent_set(&Graph::new(3), &[], 0));
+        assert!(is_independent_set(&Graph::new(3), &[0, 1, 2], 3));
+    }
+
+    #[test]
+    fn every_pair_of_a_larger_independent_set_is_examined() {
+        let all: Vec<usize> = (0..6).collect();
+        assert!(is_independent_set(&Graph::new(6), &all, 6));
+        // One edge in each of the 15 positions, so no pair position can go unchecked.
+        for u in 0..6 {
+            for v in u + 1..6 {
+                let mut g = Graph::new(6);
+                g.add_edge(u, v);
+                assert!(!is_independent_set(&g, &all, 6), "edge ({u}, {v})");
             }
         }
     }
