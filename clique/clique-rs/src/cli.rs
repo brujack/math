@@ -404,7 +404,7 @@ fn run_timed<W: Write, E: Write + Send>(
     if code == 3 && interrupted { INTERRUPTED } else { code }
 }
 
-/// Why an unproven search stopped: the interrupt wins over the limit, which also covers a limit of 0.
+/// Why an unproven search stopped: the interrupt wins over the limit.
 fn stopped_line(interrupted: bool, time_limit: u64) -> String {
     if interrupted {
         "Interrupted; the set is the best found so far.".to_string()
@@ -434,16 +434,26 @@ mod tests {
         Ok(())
     }
 
-    /// Runs the CLI with the given arming function and clock; returns exit code, stdout and stderr.
-    fn go_armed(
+    /// Runs the CLI with the given pool builder, arming function and clock; returns exit code, stdout and stderr.
+    fn go_built_armed(
         args: &[&str],
+        build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
         arm: impl FnOnce(&Arc<AtomicBool>) -> io::Result<()>,
         clock: Option<&dyn Clock>,
     ) -> (i32, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let argv = std::iter::once("clique").chain(args.iter().copied()).map(OsString::from);
-        let code = run(argv, &mut out, &mut err, build_pool, arm, clock);
+        let code = run(argv, &mut out, &mut err, build, arm, clock);
         (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+    }
+
+    /// `go_built_armed` with the real pool builder.
+    fn go_armed(
+        args: &[&str],
+        arm: impl FnOnce(&Arc<AtomicBool>) -> io::Result<()>,
+        clock: Option<&dyn Clock>,
+    ) -> (i32, String, String) {
+        go_built_armed(args, build_pool, arm, clock)
     }
 
     const INTERRUPT_LINE: &str = "Interrupted; the set is the best found so far.";
@@ -470,13 +480,7 @@ mod tests {
                 go_armed(&[path, "--threads", "1", "--time-limit", limit], interrupted, None);
             assert_eq!(code, INTERRUPTED, "{limit}: {err}");
             assert_eq!(lines_after_elapsed(&err), [INTERRUPT_LINE], "{limit}");
-            assert!(
-                out.contains(
-                    "Size: 2 (best found, at most 3)
-Vertices: "
-                ),
-                "{limit}: {out}"
-            );
+            assert!(out.contains("Size: 2 (best found, at most 3)\nVertices: "), "{limit}: {out}");
         }
     }
 
@@ -652,10 +656,7 @@ Vertices: "
         build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
         clock: Option<&dyn Clock>,
     ) -> (i32, String, String) {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let argv = std::iter::once("clique").chain(args.iter().copied()).map(OsString::from);
-        let code = run(argv, &mut out, &mut err, build, noarm, clock);
-        (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+        go_built_armed(args, build, noarm, clock)
     }
 
     /// Like `go_with`, but with the time source injected.

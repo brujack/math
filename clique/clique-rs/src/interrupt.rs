@@ -10,7 +10,8 @@ use signal_hook::flag;
 
 use crate::search::Clock;
 
-/// The exit code of an interrupted run, the shell's value for a process ended by SIGINT.
+/// What `run` returns for an interrupted, unproven run, the shell's value for a process ended by SIGINT. `main`
+/// turns it into a death by SIGINT; the process does not exit with it.
 pub const INTERRUPTED: i32 = 130;
 
 /// A clock that is also expired once the flag is set; the inner clock is still started and still asked.

@@ -15,8 +15,9 @@ fn main() {
     let _ = out.flush();
     if code == INTERRUPTED {
         // End by the signal, so a shell loop or `timeout` sees an interrupted child and stops; `exit(130)` would
-        // look like an ordinary failure. Returns only if it could not, and then the exit code stands.
+        // look like an ordinary failure. For SIGINT this does not return: if the signal cannot be raised it aborts.
         let _ = signal_hook::low_level::emulate_default_handler(signal_hook::consts::SIGINT);
     }
+    // Every code but INTERRUPTED ends here.
     std::process::exit(code);
 }

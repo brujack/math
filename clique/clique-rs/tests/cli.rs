@@ -1,7 +1,11 @@
 //! Process-level tests: the real binary, real files, real exit codes.
 
-use std::io::Write;
-use std::process::{Command, Output};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::process::ExitStatusExt;
+use std::process::{Child, Command, ExitStatus, Output, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 fn clique(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_clique")).args(args).output().unwrap()
@@ -164,13 +168,6 @@ fn svg_writes_the_drawing_of_the_printed_set_and_two_runs_agree() {
 
 // Real signals. Every child lives in a guard that kills and reaps it, and every wait is bounded, so a test that
 // fails (or a search that never reports) leaves no process behind and cannot hang the suite.
-
-use std::io::{BufRead, BufReader, Read};
-use std::os::unix::process::ExitStatusExt;
-use std::process::{Child, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::thread;
-use std::time::{Duration, Instant};
 
 const WAIT: Duration = Duration::from_secs(20);
 
