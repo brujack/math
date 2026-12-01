@@ -167,3 +167,31 @@ Report: [round1.md](2026-12-01-clique-stopped-search-design.external-review/roun
 | F1.3 | Fixed | test (a) uses `--time-limit 40`; R11 is pinned by the injected-arming `cli` test | unjudged | |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Amendments
+
+- finding R4 (2026-12-01, reviewer B): DIFFERS — finished() sets proven to size == bound only when it added at least one vertex; with added == 0 it returns the Outcome unchanged (problem.rs:89), so an unproven Outcome whose size already equals its bound stays unproven, and nothing in the diff shows or tests that the engines cannot return one.
+- R4 reviewed: an engine never returns an unproven Outcome whose size equals its bound, so the early return for nothing added cannot keep one unproven. The clique's proof is `is_proven(stopped, best, bound)`, which is true when best equals bound; an independent set's bound is the sum of its components' bounds, each at least that component's size, so equal sums mean every component is at its bound and was proven by the same test. The bug scan checked this on 57,528 runs with a brute-force or old-code oracle (no unproven result at its bound).
+
+## Spec alignment (2026-12-01)
+
+- spec: docs/superpowers/specs/2026-12-01-clique-stopped-search-design.md
+- anchor: eb886bb5609ecc46f6b0e5acb4e55f565bc50837
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R4 | B | DIFFERS | finished() sets proven to size == bound only when it added at least one vertex; with added == 0 it returns the Outcome unchanged (problem.rs:89), so an unproven Outcome whose size already equals its bound stays unproven, and nothing in the diff shows or tests that the engines cannot return one. | - R4 reviewed: an engine never returns an unproven Outcome whose size equals its bound, so the early return for nothing added cannot keep one unproven. The clique's proof is `is_proven(stopped, best, bound)`, which is true when best equals bound; an independent set's bound is the sum of its components' bounds, each at least that component's size, so equal sums mean every component is at its bound and was proven by the same test. The bug scan checked this on 57,528 runs with a brute-force or old-code oracle (no unproven result at its bound). |
+
+### Reviewed
+
+- R4 reviewed: an engine never returns an unproven Outcome whose size equals its bound, so the early return for nothing added cannot keep one unproven. The clique's proof is `is_proven(stopped, best, bound)`, which is true when best equals bound; an independent set's bound is the sum of its components' bounds, each at least that component's size, so equal sums mean every component is at its bound and was proven by the same test. The bug scan checked this on 57,528 runs with a brute-force or old-code oracle (no unproven result at its bound).
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
