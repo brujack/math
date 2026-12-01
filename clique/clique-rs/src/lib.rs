@@ -8,6 +8,7 @@ pub mod dimacs;
 pub mod fold;
 pub mod graph;
 pub mod parallel;
+pub mod problem;
 pub mod random;
 pub mod reduce;
 pub mod search;
