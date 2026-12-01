@@ -663,6 +663,15 @@ mod tests {
     }
 
     #[test]
+    fn peel_deletes_a_vertex_of_maximum_degree_not_just_the_first_live_one() {
+        // Degrees are 3, 3, 4, 3, 3: only vertex 2 is a maximum, and no rule applies at first. Deleting 2
+        // leaves the four-cycle 0-3-1-4, which folds 0 with 3 and 4 and then takes 1, so the set is {0, 1}.
+        // Deleting vertex 0 instead would give {3, 4}.
+        let g = from_edges(5, &[(0, 2), (0, 3), (0, 4), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4)]);
+        assert_eq!(peel(&g), vec![0, 1]);
+    }
+
+    #[test]
     fn peel_is_independent_when_every_vertex_is_past_the_first_word() {
         let mut g = Graph::new(80);
         clique_on(&mut g, &[70, 71, 72, 73]);
