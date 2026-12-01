@@ -54,3 +54,17 @@ setup() {
     [ -z "${output}" ]
     [[ "${stderr}" == *"invalid value '4097' for '--random"* ]]
 }
+
+@test "an unknown --problem value exits 2 with empty stdout" {
+    run --separate-stderr "${RUST_BIN}" --random 5 --problem cover </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"invalid value 'cover' for '--problem"* ]]
+}
+
+@test "a missing file with --problem independent-set exits 1 with cannot read" {
+    run --separate-stderr "${RUST_BIN}" --problem independent-set "${WORK_DIR}/absent.col" </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"Error: cannot read '"*"absent.col'"* ]]
+}
