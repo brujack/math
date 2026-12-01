@@ -228,10 +228,13 @@ class UnrenamedNewTest(HiddenFixtureCase):
                 self.assertEqual(self.new_texts_with(header), ["fn impl Timer::new"])
 
     def test_a_path_or_method_called_new_is_not_a_missed_rename(self) -> None:
-        self.append_lib(
-            TIMER + impl_new("Timer", "let _v = Vec::<u32>::new(); Timer { t: 0 }")
-        )
-        self.assertEqual(self.hidden(), [])
+        for call in ("Vec::<u32>::new()", "g.new()"):
+            with self.subTest(call=call):
+                self.setUp()
+                self.append_lib(
+                    TIMER + impl_new("Timer", f"let _v = {call}; Timer {{ t: 0 }}")
+                )
+                self.assertEqual(self.hidden(), [])
 
 
 def listed(name: str, genre: str, span: Any, at: tuple[int, int], fn: str) -> Any:
@@ -384,6 +387,13 @@ class NewFunctionEdgeTest(HiddenFixtureCase):
         clean = TIMER + impl_new("Timer", "Timer { t: 0 }")
         self.edit("src/a.rs", clean)
         self.edit("src/b.rs", clean)
+        self.assertEqual(self.hidden(), [])
+
+    def test_a_clean_new_added_beside_an_existing_one_clears(self) -> None:
+        self.append_lib(TIMER + impl_new("Timer", "Timer { t: 0 }"))
+        self.commit("a new that already exists")
+        self.base = self.rev("HEAD")
+        self.append_lib(DEADLINE + impl_new("Deadline", "Deadline { t: 3 }"))
         self.assertEqual(self.hidden(), [])
 
     def test_new_split_across_lines_is_still_renamed(self) -> None:
