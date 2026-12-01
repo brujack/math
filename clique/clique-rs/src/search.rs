@@ -270,6 +270,9 @@ pub(crate) fn run_coloured(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub set: Vec<usize>,
+    /// The incumbent's best size, the number the proof status uses; equal to `set.len()` unless the search is
+    /// broken, which is what the output check is for.
+    pub size: usize,
     /// Root colouring bound: no clique is larger, and it does not improve with time.
     pub bound: usize,
     pub proven: bool,
@@ -323,6 +326,7 @@ pub fn finish(
     let best = incumbent.best();
     Outcome {
         set: prepared.relabelled.original(&incumbent.snapshot()),
+        size: best,
         bound: prepared.bound,
         proven: is_proven(stop.stopped(), best, prepared.bound),
         nodes,
@@ -747,6 +751,22 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn finish_takes_the_size_from_the_incumbents_best_not_from_the_set() {
+        let g = cycle(5);
+        let prepared = prepare(&g, &quiet);
+        let incumbent = Incumbent::new(&prepared.seed);
+        // A disagreement the search cannot produce, so only a direct test can tell which number is used.
+        incumbent.best.store(prepared.seed.len() + 1, Ordering::Relaxed);
+        let clock = Probe::tripping_at(1);
+        let stop = Stop::new(&clock);
+        assert!(stop.expired());
+        let out = finish(&prepared, &incumbent, &stop, 0, 1, None);
+        assert_eq!((out.size, out.set.len()), (prepared.seed.len() + 1, prepared.seed.len()));
+        // A stopped search is proven only when the best size reached the bound; the size does here (3 of 3).
+        assert!(out.proven);
+    }
+
+    #[test]
     fn a_seed_that_meets_the_bound_gives_no_nodes_and_never_starts_the_clock() {
         let clock = Probe::default();
         let (seen, improved) = recorder();
@@ -755,6 +775,7 @@ pub(crate) mod tests {
             out,
             Outcome {
                 set: vec![],
+                size: 0,
                 bound: 0,
                 proven: true,
                 nodes: 0,
@@ -770,6 +791,7 @@ pub(crate) mod tests {
             out,
             Outcome {
                 set: vec![0],
+                size: 1,
                 bound: 1,
                 proven: true,
                 nodes: 0,

@@ -56,18 +56,24 @@ struct Header {
     m: u64,
 }
 
-/// Quote at most `SHOWN` characters of untrusted input. Each is escaped, so a control, C1 or
-/// invisible character cannot reach a terminal; plain quotes stay as they are to read clearly.
-fn show(token: &str) -> String {
+/// Escapes each character so a control, C1 or invisible character cannot reach a terminal; plain quotes stay
+/// as they are to read clearly. Shared with the command line, which quotes file paths the same way.
+pub(crate) fn escape(chars: impl Iterator<Item = char>) -> String {
     let mut out = String::new();
-    let mut chars = token.chars();
-    for c in chars.by_ref().take(SHOWN) {
+    for c in chars {
         if c == '\'' || c == '"' {
             out.push(c);
         } else {
             out.extend(c.escape_debug());
         }
     }
+    out
+}
+
+/// Quote at most `SHOWN` characters of untrusted input, escaped.
+fn show(token: &str) -> String {
+    let mut chars = token.chars();
+    let mut out = escape(chars.by_ref().take(SHOWN));
     if chars.next().is_some() {
         out.push_str("...");
     }

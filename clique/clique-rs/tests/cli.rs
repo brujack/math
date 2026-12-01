@@ -81,3 +81,26 @@ fn help_exits_0_on_stdout() {
     assert!(text(&out.stdout).contains("Ctrl-C"));
     assert!(out.stderr.is_empty());
 }
+
+/// stdout on `/dev/full`: every write fails with "No space left on device".
+#[cfg(target_os = "linux")]
+fn with_full_stdout(args: &[&str]) -> Output {
+    let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
+    Command::new(env!("CARGO_BIN_EXE_clique")).args(args).stdout(full).output().unwrap()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn help_to_a_full_stdout_exits_1() {
+    let out = with_full_stdout(&["--help"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).starts_with("Error: cannot write output: "), "{}", text(&out.stderr));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_result_to_a_full_stdout_exits_1() {
+    let out = with_full_stdout(&["--random", "10", "--threads", "1"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).contains("Error: cannot write output: "), "{}", text(&out.stderr));
+}
