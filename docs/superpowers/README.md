@@ -78,7 +78,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-11-29 | [cosmic-ray-session-helper](plans/2026-11-29-cosmic-ray-session-helper.md) | [spec](specs/2026-11-29-session-helper-and-triage-retirement-design.md) | Done (math#280) |
 | 2026-11-29 | [local-tool-pins](plans/2026-11-29-local-tool-pins.md) | [spec](specs/2026-11-29-local-tool-pins-design.md) | Done (math#281) |
 | 2026-11-30 | [clique-pr1](plans/2026-11-30-clique-pr1.md) (PR1 of 3) | [spec](specs/2026-11-30-clique-design.md) | Done (math#282) |
-| 2026-12-01 | [clique-pr2](plans/2026-12-01-clique-pr2.md) (PR2 of 3) | [spec](specs/2026-11-30-clique-design.md) | In Progress |
+| 2026-12-01 | [clique-pr2](plans/2026-12-01-clique-pr2.md) (PR2 of 3) | [spec](specs/2026-11-30-clique-design.md) | Done (math#283) |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
 
 ---
@@ -191,6 +191,7 @@ Add a new row to the group that matches its priority.
 | snyk-advisory-entry | `scripts/ci-gate.sh` still lists `snyk-scan` in `ADVISORY_CHECKS`, moot since ADR-0049 made it a `needs` of `auto-merge`; remove the entry and its `tests/scripts/ci_gate.bats` cases. |
 | snyk findings block every edit to `mutation_gate_items.py` | Snyk Code reports 3 `python/CommandInjection` warnings in `scripts/mutation_gate_items.py` (lines 486, 650, 654 at 6bbc473: environment-derived values reaching `subprocess.run`, all list-form argv with `--`), so under ADR-0049 every PR that edits the gate script goes red on `snyk-scan` and needs an admin merge on top of the gate-file item (math#264 V1, math#272). Either show each flow is safe and remove the taint (for example an explicit allow-list of the env it passes), or record why the file accepts a permanent snyk red. |
 | clique reads the whole input file into memory | `clique/clique-rs/src/cli.rs` `load_graph` calls `std::fs::read` before `parse` checks anything, so a multi-gigabyte or endless file (a pipe or device path) uses that much memory before any limit applies; a size cap on the read would fix it. |
+| clique: no test pins fold joining below the root | In `clique/clique-rs/src/fold.rs`, calling `rayon::join` only at branch depth 0 while still counting `forks` at every depth passes every test (test-quality advisory A1 of math#283); a test clock that needs three workers at the same time would pin it. |
 
 ### P4 — features and new tooling
 
