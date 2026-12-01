@@ -3,7 +3,7 @@ name = "clique"
 version = "0.2.0"
 edition = "2024"
 license = "MIT"
-description = "Find a maximum clique of a graph exactly"
+description = "Find a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly"
 
 [[bin]]
 name = "clique"

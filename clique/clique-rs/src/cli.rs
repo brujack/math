@@ -26,10 +26,12 @@ const FALLBACK_HINT: &str = "Raise the process or thread limit (ulimit -u, a con
 #[derive(Parser, Debug)]
 #[command(
     version,
-    about = "Find a maximum clique of a graph exactly",
+    about = "Find a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly",
     after_help = "Ctrl-C loses the set: nothing is printed. A finite --time-limit keeps the best set found \
                   when it stops the search; the result is then reported as best found, with the root bound, \
-                  unless it is already proven.",
+                  unless it is already proven. An unproven clique or independent set reads \
+                  'best found, at most <bound>' (it cannot be larger); an unproven vertex cover reads \
+                  'best found, at least <bound>' (it cannot be smaller).",
     group(ArgGroup::new("source").required(true).args(["file", "random"]))
 )]
 struct Cli {
@@ -55,7 +57,7 @@ struct Cli {
         value_parser = value_parser!(u64).range(0..=1_000_000)
     )]
     time_limit: u64,
-    /// What to find: the largest clique, the largest independent set or the smallest vertex cover
+    /// What to find: a maximum clique, a maximum independent set or a minimum vertex cover
     #[arg(long, value_enum, default_value_t = Problem::Clique)]
     problem: Problem,
 }
@@ -607,6 +609,105 @@ mod tests {
             let (code, out, err) = run_problem(&g, "independent-set", threads, &probe);
             assert_eq!(code, 3, "{err}");
             assert_eq!(out.lines().nth(2), Some(want), "{threads} threads: {out}");
+        }
+    }
+
+    #[test]
+    fn a_graph_with_no_vertices_is_proven_empty_for_both_new_problems() {
+        let f = file_with("p edge 0 0\n");
+        let path = f.path().to_str().unwrap();
+        for (problem, name) in [
+            ("independent-set", "maximum independent set"),
+            ("vertex-cover", "minimum vertex cover"),
+        ] {
+            let (code, out, err) = go(&[path, "--problem", problem, "--threads", "1"]);
+            assert_eq!(
+                out,
+                format!(
+                    "Graph: 0 vertices, 0 edges\nProblem: {name}\nSize: 0 (proven optimal)\nVertices: none\n"
+                ),
+                "{err}"
+            );
+            assert_eq!(code, 0);
+        }
+    }
+
+    #[test]
+    fn a_refused_pool_for_a_cover_prints_both_fallback_lines_and_the_right_answer() {
+        let f = file_with(PATH3);
+        let args = [f.path().to_str().unwrap(), "--problem", "vertex-cover", "--threads", "3"];
+        let (code, out, err) = go_with(&args, |_| refused(), None);
+        assert_eq!(code, 0, "{err}");
+        assert_eq!(
+            out,
+            "Graph: 3 vertices, 2 edges\nProblem: minimum vertex cover\nSize: 1 (proven optimal)\nVertices: 2\n"
+        );
+        let lines: Vec<&str> = err.lines().collect();
+        assert_eq!(lines[0], "Threads: 1", "{err}");
+        assert_eq!(
+            lines[lines.len() - 4..],
+            [
+                "Parallel mode unavailable (no threads); falling back to serial.",
+                "Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.",
+                "Search nodes: 0",
+                lines[lines.len() - 1],
+            ],
+            "{err}"
+        );
+        assert!(lines[lines.len() - 1].starts_with("Elapsed: "), "{err}");
+    }
+
+    /// The sizes `Best so far` printed, in order.
+    fn reported_sizes(err: &str) -> Vec<usize> {
+        err.lines()
+            .filter_map(|l| l.strip_prefix("Best so far: "))
+            .map(|rest| rest.split(' ').next().unwrap().parse().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn best_so_far_rises_for_an_independent_set_and_falls_for_a_cover_to_the_printed_size() {
+        // Seed 3 at density 30 improves on its start once, for both problems.
+        let on_seed_3 = |problem: &str| {
+            go(&[
+                "--random",
+                "40",
+                "--density",
+                "30",
+                "--seed",
+                "3",
+                "--problem",
+                problem,
+                "--threads",
+                "1",
+            ])
+        };
+        let size_line = |out: &str| out.lines().nth(2).unwrap().to_string();
+        let (_, out, err) = on_seed_3("independent-set");
+        let sizes = reported_sizes(&err);
+        assert_eq!(sizes, [10, 11], "{err}");
+        assert_eq!(size_line(&out), "Size: 11 (proven optimal)");
+        let (_, out, err) = on_seed_3("vertex-cover");
+        let sizes = reported_sizes(&err);
+        assert_eq!(sizes, [30, 29], "{err}");
+        assert_eq!(size_line(&out), "Size: 29 (proven optimal)");
+    }
+
+    #[test]
+    fn help_names_the_three_problems_their_default_and_how_a_covers_bound_reads() {
+        let (code, out, err) = go(&["--help"]);
+        assert_eq!((code, err.as_str()), (0, ""));
+        for want in [
+            "Find a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly",
+            "What to find: a maximum clique, a maximum independent set or a minimum vertex cover",
+            "[default: clique]",
+            "[possible values: clique, independent-set, vertex-cover]",
+            "An unproven clique or independent set reads 'best found, at most <bound>'",
+            "an unproven vertex cover reads 'best found, at least <bound>'",
+        ] {
+            // The help text wraps lines, so compare it as words.
+            let flat = out.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(flat.contains(want), "missing {want:?}: {out}");
         }
     }
 
