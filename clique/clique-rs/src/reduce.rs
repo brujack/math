@@ -10,6 +10,12 @@ use crate::graph::{Graph, ones};
 #[derive(Debug, Clone, Copy)]
 enum Step {
     Take(usize),
+    /// `v` has absorbed its two non-adjacent neighbours `p` and `q`.
+    Fold {
+        v: usize,
+        p: usize,
+        q: usize,
+    },
 }
 
 /// A graph being reduced: the induced subgraph chosen by `new`, the log of reductions made so far, and
@@ -73,7 +79,10 @@ impl Work {
             (nbrs.next(), nbrs.next())
         };
         match (p, q) {
-            (Some(p), Some(q)) if !self.adjacent(p, q) => false,
+            (Some(p), Some(q)) if !self.adjacent(p, q) => {
+                self.fold(v, p, q);
+                true
+            }
             _ => {
                 self.log.push(Step::Take(v));
                 self.remove(v);
@@ -83,6 +92,42 @@ impl Work {
                 true
             }
         }
+    }
+
+    /// Replaces `v` and its non-adjacent neighbours `p` and `q` by `v` alone, joined to every other
+    /// neighbour of `p` or `q` (a shared neighbour once). Membership of `v` later stands for `p` and `q`.
+    fn fold(&mut self, v: usize, p: usize, q: usize) {
+        let words = self.words;
+        for w in 0..words {
+            // v is in both rows; p and q are in neither, because they are not adjacent to each other.
+            let union =
+                (self.rows[p * words + w] | self.rows[q * words + w]) & !self.vertex_bit(v, w);
+            let mut rest = union;
+            while rest != 0 {
+                let x = w * 64 + rest.trailing_zeros() as usize;
+                rest &= rest - 1;
+                let was_p = self.adjacent(p, x);
+                let was_q = self.adjacent(q, x);
+                // x loses p and q where it had them and gains v, which it did not touch before.
+                self.deg[x] = self.deg[x] + 1 - usize::from(was_p) - usize::from(was_q);
+                self.rows[x * words + p / 64] &= !(1u64 << (p % 64));
+                self.rows[x * words + q / 64] &= !(1u64 << (q % 64));
+                self.rows[x * words + v / 64] |= 1u64 << (v % 64);
+            }
+            self.rows[v * words + w] = union;
+        }
+        self.deg[v] = ones(self.row(v)).count();
+        for u in [p, q] {
+            self.rows[u * words..(u + 1) * words].fill(0);
+            self.deg[u] = 0;
+            self.alive[u] = false;
+        }
+        self.log.push(Step::Fold { v, p, q });
+    }
+
+    /// Bit of vertex `v` within word `w` of a row: nonzero only in the word that holds `v`.
+    fn vertex_bit(&self, v: usize, w: usize) -> u64 {
+        if v / 64 == w { 1u64 << (v % 64) } else { 0 }
     }
 
     fn adjacent(&self, u: usize, v: usize) -> bool {
@@ -121,6 +166,15 @@ impl Work {
         for step in self.log.iter().rev() {
             match *step {
                 Step::Take(v) => member[v] = true,
+                Step::Fold { v, p, q } => {
+                    if member[v] {
+                        member[v] = false;
+                        member[p] = true;
+                        member[q] = true;
+                    } else {
+                        member[v] = true;
+                    }
+                }
             }
         }
         (0..self.n).filter(|&v| member[v]).collect()
@@ -280,5 +334,119 @@ mod tests {
         w.reduce();
         assert_eq!(w.taken(), 2);
         assert_eq!(w.lift(&[]), vec![1, 3]);
+    }
+
+    fn is_independent(g: &Graph, set: &[usize]) -> bool {
+        crate::check::is_independent_set(g, set, set.len())
+    }
+
+    #[test]
+    fn a_four_cycle_folds_and_counts_the_shared_neighbour_once() {
+        // Folding 0 with 1 and 3 joins 0 to {2} only; 0 then has degree 1 and 2 is taken.
+        let g = from_edges(4, &[(0, 1), (1, 2), (2, 3), (3, 0)]);
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 2);
+        assert_eq!(w.lift(&[]), vec![0, 2]);
+    }
+
+    /// 0 has neighbours 1 and 2; 1 and 2 share vertex 3 and each touch one more of the triangle 3-4-5.
+    /// Folding 0 leaves the complete graph on {0, 3, 4, 5}, where every degree is 3 and no rule applies.
+    fn fold_into_k4() -> Graph {
+        from_edges(6, &[(0, 1), (0, 2), (1, 3), (1, 4), (2, 3), (2, 5), (3, 4), (3, 5), (4, 5)])
+    }
+
+    #[test]
+    fn a_fold_leaves_the_union_of_the_neighbourhoods_and_lifts_both_ways() {
+        let g = fold_into_k4();
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 1);
+        // The folded vertex 0 is in the set: it stands for both 1 and 2.
+        assert_eq!(w.lift(&[0]), vec![1, 2]);
+        // It is absent: the degree 2 vertex itself joins.
+        assert_eq!(w.lift(&[3]), vec![0, 3]);
+        assert_eq!(w.lift(&[]), vec![0]);
+        for set in [vec![0], vec![3], vec![]] {
+            let lifted = w.lift(&set);
+            assert_eq!(lifted.len(), set.len() + w.taken());
+            assert!(is_independent(&g, &lifted));
+        }
+    }
+
+    #[test]
+    fn a_fold_across_word_boundaries_in_every_layout() {
+        // The same shape as fold_into_k4 with labels moved so that v, p, q and the shared vertex sit in
+        // word 0, word 1 and past 255.
+        for map in [
+            [0, 1, 2, 3, 4, 5],
+            [64, 65, 66, 67, 68, 69],
+            [250, 260, 270, 280, 290, 299],
+            [5, 70, 100, 3, 64, 130],
+        ] {
+            let base = fold_into_k4();
+            let mut g = Graph::new(300);
+            for u in 0..6 {
+                for v in u + 1..6 {
+                    if base.has(u, v) {
+                        g.add_edge(map[u], map[v]);
+                    }
+                }
+            }
+            let mut w = Work::new(&g, &bits(300, &map));
+            w.reduce();
+            assert_eq!(w.taken(), 1, "{map:?}");
+            assert_eq!(
+                w.lift(&[map[0]]),
+                {
+                    let mut e = vec![map[1], map[2]];
+                    e.sort();
+                    e
+                },
+                "{map:?}"
+            );
+        }
+    }
+
+    /// 0 folds with 1 and 2 into a vertex joined to 3 and 4; 3 and 4 then fold it again, leaving the complete
+    /// graph on {0, 5, 6, 7, 8}.
+    fn double_fold() -> Graph {
+        from_edges(
+            9,
+            &[
+                (0, 1),
+                (0, 2),
+                (1, 3),
+                (2, 4),
+                (3, 5),
+                (3, 6),
+                (4, 7),
+                (4, 8),
+                (5, 6),
+                (5, 7),
+                (5, 8),
+                (6, 7),
+                (6, 8),
+                (7, 8),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_folded_vertex_that_is_folded_again_lifts_both_ways() {
+        let g = double_fold();
+        let mut w = Work::new(&g, &all(&g));
+        w.reduce();
+        assert_eq!(w.taken(), 2);
+        // 0 in the set: the outer fold gives 3 and 4, and the inner one, with 0 now absent, gives 0 back.
+        assert_eq!(w.lift(&[0]), vec![0, 3, 4]);
+        // 0 absent: the outer fold gives 0, which the inner one replaces by 1 and 2.
+        assert_eq!(w.lift(&[5]), vec![1, 2, 5]);
+        assert_eq!(w.lift(&[]), vec![1, 2]);
+        for set in [vec![0], vec![5], vec![]] {
+            let lifted = w.lift(&set);
+            assert_eq!(lifted.len(), set.len() + w.taken());
+            assert!(is_independent(&g, &lifted));
+        }
     }
 }
