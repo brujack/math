@@ -4,6 +4,7 @@
 use clap::ValueEnum;
 use rayon::{ThreadPool, ThreadPoolBuildError};
 
+use crate::extend::extend;
 use crate::fold::fold;
 use crate::graph::Graph;
 use crate::parallel;
@@ -93,7 +94,7 @@ struct Part {
 
 impl Part {
     fn new(comp: Component) -> Part {
-        let start = peel(&comp.graph);
+        let (start, _) = extend(&comp.graph, &peel(&comp.graph), false);
         let prepared = prepare_seeded(&comp.graph.complement(), &start);
         Part { comp, start, prepared }
     }
@@ -693,6 +694,20 @@ mod tests {
             assert!(out.nodes < 195, "{}", out.nodes);
             assert_eq!(clock.starts(), 1);
         }
+    }
+
+    #[test]
+    fn a_stopped_search_starts_from_the_extended_peeling_set() {
+        let g = random_graph(60, 60, 7);
+        let (seen, improved) = recorder();
+        let out =
+            solve(&g, Problem::IndependentSet, 1, &Probe::tripping_at(1), build_pool, &improved);
+        assert!(is_independent_set(&g, &out.set, out.size));
+        assert_eq!(*seen.lock().unwrap(), vec![7]);
+        let (seen, improved) = recorder();
+        let out = solve(&g, Problem::VertexCover, 1, &Probe::tripping_at(1), build_pool, &improved);
+        assert!(is_vertex_cover(&g, &out.set, out.size));
+        assert_eq!(*seen.lock().unwrap(), vec![53]);
     }
 
     #[test]
