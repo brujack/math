@@ -194,8 +194,8 @@ fn solve_component(
 }
 
 /// The vertex cover that goes with an independent set: every vertex outside it; minimum when the set is
-/// proven maximum. Its size and
-/// bound are `n` minus the independent set's, so a bound that holds for the one holds for the other.
+/// proven maximum. Its size and bound are `n` minus the independent set's, so a bound that holds for the one
+/// holds for the other.
 fn cover_of(n: usize, out: Outcome) -> Outcome {
     let mut inside = vec![false; n];
     for &v in &out.set {

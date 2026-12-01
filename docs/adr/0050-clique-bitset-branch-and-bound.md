@@ -1,7 +1,7 @@
 # ADR-0050: clique finds a maximum clique by bitset branch and bound with a colouring bound
 
 **Date:** 2026-11-30
-**Status:** Accepted
+**Status:** Accepted; its Ctrl-C consequence is superseded by ADR-0052
 
 ## Context
 
