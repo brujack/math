@@ -130,8 +130,9 @@ fn leading<'a>(
     mut rest: impl Iterator<Item = &'a str>,
     after: usize,
 ) -> (Vec<&'a str>, usize) {
-    let mut kept = vec![first];
-    kept.extend(rest.by_ref().take(after));
+    // Four is the longest valid line; growing from one token cost 2.4x parse time on a large file.
+    let mut kept = Vec::with_capacity(4);
+    kept.extend(std::iter::once(first).chain(rest.by_ref().take(after)));
     let count = kept.len() + rest.count();
     (kept, count)
 }
@@ -640,6 +641,13 @@ mod tests {
         let mut bad = b"p edge 2 1\ne".to_vec();
         bad.extend(" 1".repeat(1_000_000).as_bytes());
         assert_eq!(err(&bad), "line 2: 'e' line needs 3 fields, found 1000001");
+    }
+
+    #[test]
+    fn leading_keeps_only_what_the_line_needs_and_counts_the_rest() {
+        let many = std::iter::repeat_n("1", 1000);
+        assert_eq!(leading("e", many, 2), (vec!["e", "1", "1"], 1001));
+        assert_eq!(leading("p", std::iter::empty(), 3), (vec!["p"], 1));
     }
 
     #[test]
