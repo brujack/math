@@ -62,13 +62,8 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = Problem::Clique)]
     problem: Problem,
     /// Write an SVG drawing of the graph and the printed set to PATH
-    #[arg(long, value_name = "PATH", value_parser = non_empty_path)]
+    #[arg(long, value_name = "PATH")]
     svg: Option<PathBuf>,
-}
-
-/// A path argument that is not empty: an empty one names nothing and would pass for the current directory.
-fn non_empty_path(raw: &str) -> Result<PathBuf, String> {
-    if raw.is_empty() { Err("the path is empty".to_string()) } else { Ok(PathBuf::from(raw)) }
 }
 
 /// Source of the current instant, injected so no test depends on wall-clock speed.
@@ -1533,7 +1528,7 @@ mod tests {
         let (code, out, err) = go(&["--random", "5", "--svg", ""]);
         assert_eq!(code, 2);
         assert!(out.is_empty());
-        assert!(err.contains("invalid value '' for '--svg <PATH>'"), "{err}");
+        assert!(err.contains("a value is required for '--svg <PATH>'"), "{err}");
     }
 
     /// Reports `set` on `path4` for `problem` into an SVG file under a fresh directory; returns the code, stdout,
@@ -1715,5 +1710,29 @@ mod tests {
         let (code, err) = report_svg(&mut Vec::new(), &link, true);
         assert_eq!(code, 1);
         assert!(err.starts_with(&format!("Error: cannot write SVG '{dir}/l\\nk.svg': ")), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_path_that_is_not_utf8_is_accepted_and_written() {
+        use std::os::unix::ffi::OsStringExt;
+        let (_d, dir) = svg_dir();
+        let mut name = format!("{dir}/").into_bytes();
+        name.extend_from_slice(b"bad\xff.svg");
+        let path = PathBuf::from(OsString::from_vec(name));
+        let f = file_with(TRIANGLE);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let argv = [
+            OsString::from("clique"),
+            f.path().as_os_str().to_owned(),
+            OsString::from("--threads"),
+            OsString::from("1"),
+            OsString::from("--svg"),
+            path.as_os_str().to_owned(),
+        ];
+        let code = run(argv, &mut out, &mut err, build_pool, None);
+        assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
+        let want = crate::svg::draw(&triangle_graph(), Problem::Clique, &[0, 1, 2]).text;
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
     }
 }
