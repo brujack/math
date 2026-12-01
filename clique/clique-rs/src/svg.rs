@@ -32,7 +32,8 @@ pub fn draw(g: &Graph, problem: Problem, set: &[usize]) -> Drawing {
     let r = radius(n);
     for (v, &(x, y)) in pos.iter().enumerate() {
         let colour = if in_set[v] { SOLUTION } else { OTHER };
-        text.push_str(&format!("<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r:.2}\" fill=\"{colour}\"><title>{}</title></circle>\n", v + 1));
+        let label = v + 1;
+        text.push_str(&format!("<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{r:.2}\" fill=\"{colour}\"><title>{label}</title></circle>\n"));
     }
     let drawn = faint + solid;
     let total = g.edge_count();
