@@ -94,10 +94,11 @@ fn rank(sorted: &[usize], v: usize) -> usize {
     }
 }
 
-/// Centre and radius of the ring, and the most edges one group draws.
+// The ring's centre and radius in the 1000 by 1000 canvas.
 const CENTRE_X: f64 = 500.0;
 const CENTRE_Y: f64 = 490.0;
 const RING: f64 = 450.0;
+// The most edges one group draws.
 const GROUP_LIMIT: usize = 2000;
 
 /// Where rank `rank` of `n` sits: the top of the ring for rank 0, then clockwise.
@@ -106,7 +107,7 @@ fn point(rank: usize, n: usize) -> (f64, f64) {
     (CENTRE_X + RING * angle.sin(), CENTRE_Y - RING * angle.cos())
 }
 
-/// The circle radius, equal for every vertex: shrinks with `n` so neighbours on the ring stay apart.
+/// The circle radius, equal for every vertex: shrinks as `n` grows, down to a floor of 1.
 fn radius(n: usize) -> f64 {
     (0.8 * PI * RING / n as f64).clamp(1.0, 8.0)
 }
@@ -272,7 +273,7 @@ mod tests {
     #[test]
     fn a_group_above_the_limit_draws_the_sampled_edges_and_the_other_group_is_counted_apart() {
         let g = complete(70);
-        // The set lies past vertex 5 so every row a wrong word slice would drop is read.
+        // The set starts at vertex 6, so no vertex's rank equals its number and the ring order is exercised.
         let set: Vec<usize> = (6..70).collect();
         let d = draw(&g, Problem::Clique, &set);
         let n = 70;
@@ -293,15 +294,17 @@ mod tests {
     }
 
     #[test]
-    fn a_group_at_the_limit_is_drawn_whole_and_one_below_it_leaves_room_for_the_rest() {
+    fn complete_graphs_of_70_split_their_edges_between_the_groups_as_counted() {
         let g = complete(70);
         let all: Vec<usize> = (0..70).collect();
         let d = draw(&g, Problem::Clique, &all);
         assert_eq!((group(&d.text, "#d62728").len(), group(&d.text, "#cccccc").len()), (2000, 0));
         assert_eq!((d.drawn, d.total), (2000, 2415));
+        assert!(d.text.contains("Edges drawn: 2000 of 2415"));
         let d = draw(&g, Problem::Clique, &(7..70).collect::<Vec<_>>());
         assert_eq!((group(&d.text, "#d62728").len(), group(&d.text, "#cccccc").len()), (1953, 462));
         assert_eq!((d.drawn, d.total), (2415, 2415));
+        assert!(d.text.contains("Edges drawn: 2415 of 2415"));
     }
 
     #[test]
@@ -326,10 +329,49 @@ mod tests {
         let d = draw(&Graph::new(1), Problem::Clique, &[0]);
         assert_eq!(titles(&d.text, "#d62728"), ["1"]);
         assert!(d.text.contains("<circle cx=\"500.00\" cy=\"40.00\" r=\"8.00\""));
+        assert!(d.text.contains("Edges drawn: 0 of 0"));
+        assert_eq!((d.drawn, d.total), (0, 0));
         let d = draw(&Graph::new(5), Problem::VertexCover, &[]);
         assert_eq!(d.text.lines().filter(|l| l.starts_with("<circle")).count(), 5);
         assert!(titles(&d.text, "#d62728").is_empty() && group(&d.text, "#cccccc").is_empty());
         assert!(d.text.contains("Edges drawn: 0 of 0"));
+        assert_eq!((d.drawn, d.total), (0, 0));
+    }
+
+    fn circle_lines(text: &str) -> Vec<&str> {
+        text.lines().filter(|l| l.starts_with("<circle")).collect()
+    }
+
+    #[test]
+    fn every_problem_places_a_non_prefix_set_first_on_the_ring() {
+        let mut g = Graph::new(5);
+        for (u, v) in [(0, 1), (1, 2), (2, 3), (3, 4)] {
+            g.add_edge(u, v);
+        }
+        // Set {1, 3}: ring ranks by vertex are 2, 0, 3, 1, 4, written out here so `rank` is not the oracle.
+        let ranks = [2, 0, 3, 1, 4];
+        let want: Vec<String> = ranks
+            .iter()
+            .enumerate()
+            .map(|(v, &r)| {
+                let (x, y) = point(r, 5);
+                let colour = if v == 1 || v == 3 { "#d62728" } else { "#7f7f7f" };
+                format!("<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"8.00\" fill=\"{colour}\"><title>{}</title></circle>", v + 1)
+            })
+            .collect();
+        for problem in [Problem::Clique, Problem::IndependentSet, Problem::VertexCover] {
+            let d = draw(&g, problem, &[3, 1]);
+            assert_eq!(circle_lines(&d.text), want, "{problem:?}");
+        }
+    }
+
+    #[test]
+    fn the_radius_comes_from_the_vertex_count_not_the_vertices_left_outside_the_set() {
+        // 1130.97 / 200 = 5.65 but 1130.97 / 198 = 5.71.
+        let d = draw(&Graph::new(200), Problem::VertexCover, &[3, 4]);
+        let circles = circle_lines(&d.text);
+        assert_eq!(circles.len(), 200);
+        assert!(circles.iter().all(|c| c.contains("r=\"5.65\"")));
     }
 
     #[test]
