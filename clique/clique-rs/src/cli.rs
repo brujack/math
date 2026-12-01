@@ -1755,4 +1755,15 @@ mod tests {
         let file = std::fs::read_to_string(&path).unwrap();
         assert!(file.contains("Edges drawn: 2000 of 2415"), "{}", &file[file.len() - 200..]);
     }
+
+    #[test]
+    fn a_directory_whose_name_needs_escaping_is_named_escaped() {
+        let (_d, dir) = svg_dir();
+        let odd = format!("{dir}/d\x07r");
+        std::fs::create_dir(&odd).unwrap();
+        assert_eq!(
+            check_svg_path(Path::new(&odd)),
+            Err(format!("cannot write SVG '{dir}/d\\u{{7}}r': it is a directory"))
+        );
+    }
 }
