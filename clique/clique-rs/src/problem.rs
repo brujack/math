@@ -549,4 +549,149 @@ mod tests {
         solve(&Graph::new(70), Problem::VertexCover, 1, &Probe::default(), build_pool, &improved);
         assert_eq!(*seen.lock().unwrap(), vec![0]);
     }
+
+    fn complete(n: usize) -> Graph {
+        Graph::new(n).complement()
+    }
+
+    /// The complement of the 7-cycle: 4-regular, independence number 2, root colouring bound 3.
+    fn c7c() -> Graph {
+        cycle(7).complement()
+    }
+
+    /// Fold nodes of `g` alone, so a test can trip a clock at the first call of the next component.
+    fn fold_nodes(g: &Graph) -> u64 {
+        let clock = Probe::default();
+        fold(g, None, &Stop::new(&clock), None).nodes
+    }
+
+    #[test]
+    fn an_expired_deadline_leaves_the_peeling_start_on_the_complement_of_the_7_cycle() {
+        let g = c7c();
+        let clock = Probe::tripping_at(1);
+        let out = independent(&g, 1, &clock);
+        assert_eq!((out.size, out.bound, out.proven, out.nodes), (2, 3, false, 0));
+        assert!(is_independent_set(&g, &out.set, 2));
+        // Started once, and fold's first node was the only poll: the colouring search found the flag set.
+        assert_eq!((clock.starts(), clock.polls(), clock.early_polls()), (1, 1, 0));
+        let clock = Probe::tripping_at(1);
+        let out = cover(&g, 1, &clock);
+        assert_eq!((out.size, out.bound, out.proven), (5, 4, false));
+        assert!(is_vertex_cover(&g, &out.set, 5));
+    }
+
+    #[test]
+    fn an_expired_deadline_adds_the_proven_parts_to_the_unproven_one() {
+        // Seven vertices that need an engine, a K4 settled by its start and an isolated vertex.
+        let g = union(&[c7c(), complete(4), Graph::new(1)]);
+        let out = independent(&g, 1, &Probe::tripping_at(1));
+        assert_eq!((out.size, out.bound, out.proven), (4, 5, false));
+        assert!(is_independent_set(&g, &out.set, 4));
+        let out = cover(&g, 1, &Probe::tripping_at(1));
+        assert_eq!((out.size, out.bound, out.proven), (8, 7, false));
+        assert!(is_vertex_cover(&g, &out.set, 8));
+    }
+
+    #[test]
+    fn a_stop_after_the_first_component_keeps_its_proof() {
+        let g = union(&[c7c(), c7c()]);
+        let first = fold_nodes(&c7c());
+        let clock = Probe::tripping_at(first as usize + 1);
+        let out = independent(&g, 1, &clock);
+        assert_eq!((out.size, out.bound, out.proven, out.nodes), (4, 5, false, first));
+        assert!(is_independent_set(&g, &out.set, 4));
+        assert_eq!((clock.starts(), clock.polls()), (1, first as usize + 1));
+        // One poll later and both components finish.
+        let out = independent(&g, 1, &Probe::tripping_at(2 * first as usize + 1));
+        assert_eq!((out.size, out.bound, out.proven), (4, 4, true));
+    }
+
+    #[test]
+    fn the_smaller_component_is_the_one_settled_first_whatever_its_numbers() {
+        let c9c = cycle(9).complement();
+        let first = fold_nodes(&c7c());
+        let mut seen = Vec::new();
+        for g in [union(&[c9c.clone(), c7c()]), union(&[c7c(), c9c.clone()])] {
+            let out = independent(&g, 1, &Probe::tripping_at(first as usize + 1));
+            assert_eq!((out.size, out.proven, out.nodes), (4, false, first));
+            assert!(out.bound > out.size);
+            assert!(is_independent_set(&g, &out.set, 4));
+            seen.push((out.bound, out.set.len()));
+        }
+        assert_eq!(seen[0], seen[1]);
+        // With the 9-cycle's complement first in the numbering, the proven pair of vertices is the 7-cycle's.
+        let g = union(&[c9c, c7c()]);
+        let out = independent(&g, 1, &Probe::tripping_at(first as usize + 1));
+        assert_eq!(out.set.iter().filter(|&&v| v >= 9).count(), 2);
+    }
+
+    #[test]
+    fn a_stop_inside_fold_leaves_the_start_on_a_cubic_graph_of_100() {
+        let g = cubic(100, 1);
+        let start = peel(&g);
+        let bound = prepare_seeded(&g.complement(), &start).bound;
+        assert!(start.len() < bound, "the pin needs a start that misses its bound");
+        for threads in [1, 4] {
+            // Poll 100 of at least 195 trips between fold's first call and its last.
+            let clock = Probe::tripping_at(100);
+            let out = independent(&g, threads, &clock);
+            assert_eq!((out.size, out.bound, out.proven), (start.len(), bound, false));
+            assert!(is_independent_set(&g, &out.set, start.len()));
+            assert!(out.nodes < 195, "{}", out.nodes);
+            assert_eq!(clock.starts(), 1);
+        }
+    }
+
+    #[test]
+    fn the_report_is_the_start_alone_when_an_engine_only_confirms_it() {
+        let (seen, improved) = recorder();
+        solve(&c7c(), Problem::IndependentSet, 1, &Probe::default(), build_pool, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![2]);
+        let (seen, improved) = recorder();
+        solve(&c7c(), Problem::VertexCover, 1, &Probe::default(), build_pool, &improved);
+        assert_eq!(*seen.lock().unwrap(), vec![5]);
+    }
+
+    /// Path of 9, a K4, a 24-vertex graph that reduces to a foldable 14, and a 30-vertex dense one.
+    fn four_kinds() -> Graph {
+        union(&[path(9), complete(4), random_graph(24, 12, 56), random_graph(30, 50, 3)])
+    }
+
+    fn alpha_by_colouring(g: &Graph) -> usize {
+        crate::search::solve_serial(&g.complement(), &Probe::default(), &quiet).size
+    }
+
+    #[test]
+    fn components_of_every_kind_are_solved_together_and_reported_in_order() {
+        let g = four_kinds();
+        // The parts do not touch, so their answers add; each reference engine is not the one under test.
+        let alpha = 5
+            + 1
+            + alpha_by_colouring(&random_graph(24, 12, 56))
+            + alpha_by_colouring(&random_graph(30, 50, 3));
+        for threads in [1, 4] {
+            let (seen, improved) = recorder();
+            let out = solve(
+                &g,
+                Problem::IndependentSet,
+                threads,
+                &Probe::default(),
+                build_pool,
+                &improved,
+            );
+            assert_eq!((out.size, out.bound, out.proven), (alpha, alpha, true));
+            assert!(is_independent_set(&g, &out.set, alpha));
+            assert!(out.nodes > 0);
+            // One start, then one improvement by fold and two by the colouring search.
+            let want: Vec<usize> = (alpha - 3..=alpha).collect();
+            assert_eq!(*seen.lock().unwrap(), want);
+            let (seen, improved) = recorder();
+            let out =
+                solve(&g, Problem::VertexCover, threads, &Probe::default(), build_pool, &improved);
+            assert_eq!((out.size, out.bound, out.proven), (g.n() - alpha, g.n() - alpha, true));
+            assert!(is_vertex_cover(&g, &out.set, g.n() - alpha));
+            let want: Vec<usize> = (g.n() - alpha..=g.n() - alpha + 3).rev().collect();
+            assert_eq!(*seen.lock().unwrap(), want);
+        }
+    }
 }
