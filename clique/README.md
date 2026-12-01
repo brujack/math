@@ -51,7 +51,7 @@ The whole file is read into memory before it is parsed.
 
 ## Output
 
-stdout carries the result and nothing else:
+stdout carries the result and nothing else (with `--svg`, also the two lines under [SVG drawing](#svg-drawing)):
 
 ```text
 Graph: 125 vertices, 6963 edges
@@ -113,13 +113,13 @@ Edges drawn: 5 of 5
   Error: cannot write SVG 'dir': it is a directory
   ```
 
-  and a directory that does not exist:
+  and a PATH whose directory does not exist, which is also what a parent that is a file, or that cannot be looked up for lack of permission, is called:
 
   ```text
   Error: cannot write SVG 'nodir/x.svg': directory 'nodir' does not exist
   ```
 
-  Any other write failure is found only when the file is written, after the result has been printed: `Error: cannot write SVG 'ro/x.svg': Permission denied (os error 13)` on stderr. That is exit 1 even when the result was proven, and stdout still holds the result without the `Saved SVG` lines.
+  A write failure the check did not see is found when the file is written, after the result has been printed: `Error: cannot write SVG 'ro/x.svg': Permission denied (os error 13)` on stderr. That is exit 1 even when the result was proven, and stdout still holds the result without the `Saved SVG` lines.
 
 ## What the result means
 
