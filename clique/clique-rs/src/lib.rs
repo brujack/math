@@ -3,6 +3,7 @@
 
 pub mod bound;
 pub mod check;
+pub mod cli;
 pub mod dimacs;
 pub mod graph;
 pub mod parallel;

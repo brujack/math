@@ -1,11 +1,16 @@
-//! Placeholder: the real arguments arrive in a later task.
+//! Exact maximum clique search; all logic lives in the library so it can run against injected writers.
 
-use clap::Parser;
+use std::io::{self, Write};
 
-#[derive(Parser, Debug)]
-#[command(version, about = "Find a maximum clique of a graph exactly")]
-struct Cli {}
+use clique::cli::run;
+use clique::parallel::build_pool;
 
+/// Excluded from coverage: a thin wrapper over `clique::cli::run`, which holds the tested logic.
+#[cfg(not(tarpaulin_include))]
 fn main() {
-    let _cli = Cli::parse();
+    let (mut out, mut err) = (io::stdout(), io::stderr());
+    let code = run(std::env::args_os(), &mut out, &mut err, build_pool, None);
+    // A failed flush of stdout has nowhere left to be reported; `run` already flushed on the normal path.
+    let _ = out.flush();
+    std::process::exit(code);
 }
