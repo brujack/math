@@ -21,7 +21,7 @@ A search stopped by the time limit prints the best set found. Three things about
 | Extending the start against extending only the end | independent set, 10 threads, 20 s, `--random` n/density 4000/1, 1500/10, 1500/2, 800/3, seeds 1 to 3; sizes after the end is extended in both | equal on 11 of 12; 1500/10 seed 2 gives 61 against 59. The plain start was never improved by the search on 4000/1 and 1500/2 |
 | Clique on the operator's graph | `random_graph(1500, 90, 1)`, 3 s limit | 10 threads: 14 of 20 sets could be extended, by 1 or 2 vertices; 1 thread: 0 of 2 |
 | A deterministic stopped clique | `random_graph(12, 80, 125)`, 2 threads, a clock that waits at its second poll until `improved` has fired twice, then is expired | unproven, size 6, bound 7, vertex 2 can be added, in 500 of 500 runs idle, on 1 CPU and on 2 CPUs with 8 busy loops; with the final pass 7, proven |
-| A deterministic stopped independent set at the end | start extended, `random_graph(50, 50, 3)`, 2 threads, the same clock | without the final pass size 8, reports 7, 8 (cover 42, reports 43, 42), in 300 of 300 runs idle, on 1 CPU and on 2 CPUs with 8 busy loops; with it 9 of bound 13, unproven, reports 7, 8, 9 (cover 41 of bound 37, reports 43, 42, 41), 300 of 300 |
+| A stopped independent set at the end | start extended, `random_graph(50, 50, 3)`, 2 threads, the same clock | without the final pass size 8, reports 7, 8 (cover 42, reports 43, 42), in 300 of 300 runs idle, on 1 CPU and on 2 CPUs with 8 busy loops; with it 9 of bound 13, unproven, reports 7, 8, 9 (cover 41 of bound 37, reports 43, 42, 41), 300 of 300. With one worker delayed 2 ms after each poll, 1 run in 1000 reported 7, 9 with the same sizes |
 | A deterministic stopped independent set at the start | `random_graph(60, 60, 7)`, 1 thread, a clock expired from the first poll | plain start: size 6, bound 12, reports 6 (with a final pass alone: 6, 7). Extended start: 7, reports 7; cover 53, reports 53 |
 | `signal-hook` 0.4.6, `default-features = false`, a crate that forbids unsafe code, Linux | a conditional action registered first, then `register(SIGINT, flag)` | one SIGINT: the flag is seen and the program goes on to its own ending; a second one ends it at once. `errno`, `signal-hook` and `signal-hook-registry` are added; `libc` is in `Cargo.lock` already |
 | One Ctrl-C in `for i in 1 2 3; do clique ...; done`, the real program under a pty | `bash -c`, `bash -i`, `zsh -c`, `zsh -i`, 3 runs each | ending by SIGINT after the output: the set is printed and the loop stops in 12 of 12, and the two interactive shells report 130. Ending with exit 3: the loop goes on in all but `zsh -c`, and a second press lands in the next run, because the program ends 1 to 5 ms after the first |
@@ -80,12 +80,12 @@ After the `Elapsed:` line, an unproven result gets one stderr line saying why th
 - The helper, by hand, for a clique and an independent set: nothing to add, one vertex, two vertices of which only one fits after the other, the empty set, the empty graph, a vertex of a later bit word, a full set (a member is not added twice), a result that is ascending when the added vertex is the lowest.
 - The final pass on a made `Outcome`: a proven one is untouched; a size that disagrees with the set stays wrong by the same amount; reaching the bound proves it; `improved` is called once, or not at all when nothing is added.
 - Wiring of the start: `random_graph(60, 60, 7)`, independent set, 1 thread, a clock expired from the first poll, through `solve`: size 7, no vertex to add, and the complete list of `improved` reports is `[7]`; a vertex cover of the same graph: 53 and `[53]`. The reports are what fails when the start is not extended; the final pass alone gives the same sizes.
-- Wiring of the final pass, 2 threads, the waiting clock of the measurement, through `solve`: `random_graph(12, 80, 125)`, clique: size 7, proven, no vertex to add; `random_graph(50, 50, 3)`, independent set: size 9, bound 13, unproven, reports `[7, 8, 9]`; the same graph, vertex cover: 41, bound 37, unproven, reports `[43, 42, 41]`. The clock's wait has a time bound, and reaching that bound fails the test.
+- Wiring of the final pass, 2 threads, the waiting clock of the measurement, through `solve`: `random_graph(12, 80, 125)`, clique: size 7, proven, no vertex to add; `random_graph(50, 50, 3)`, independent set: size 9, bound 13, unproven, last report 9; the same graph, vertex cover: 41, bound 37, unproven, last report 41. The lists of earlier reports are not asserted, because scheduling can skip one. The clock's wait has a time bound, and reaching that bound fails the test.
 - Property test: any graph, any problem, a clock expiring after any number of polls, 1 and 4 threads: the set passes `check` and, if unproven, is maximal (a cover: minimal).
 - `interrupt`: `Interruptible` over every combination of the flag and the inner clock; `start` reaches the inner clock once.
 - `cli`: an arming function that sets the flag gives the interrupt line, return value 130 and a set, also with `--time-limit 0`, and 0 when the result is proven and 1 when stdout fails; one that fails gives the warning and a normal run; an expired limit gives the limit line; a proven run prints neither line; the arming function is not called when the graph does not load.
-- `tests/cli.rs`, the real binary and real signals (`kill -INT`), at most 4 threads, every child in a guard that kills it when dropped, every wait bounded and ending in a failure: (a) one SIGINT after the first `Best so far` line of a `--time-limit 0` run: the process died of signal 2, stderr has the interrupt line, and stdout has a clique of at least the last reported size; (b) with `--svg` naming a FIFO that has no reader, SIGINT during the search, wait for `Size:` on stdout, SIGINT again: the process died of signal 2 (`ExitStatusExt::signal`).
-- `tests/scripts/clique.bats`: a run stopped by its limit exits 3 with the limit line, and one stopped by `timeout --foreground --preserve-status -s INT` prints its set and reports 130.
+- `tests/cli.rs`, the real binary and real signals (`kill -INT`), at most 4 threads, every child in a guard that kills it when dropped, every wait bounded and ending in a failure: (a) one SIGINT after the first `Best so far` line of a `--time-limit 40` run (finite, so that a child left behind by a killed test process ends; the test's own wait is shorter): the process died of signal 2, stderr has the interrupt line, and stdout has a clique of at least the last reported size; (b) with `--svg` naming a FIFO that has no reader, SIGINT during the search, wait for `Size:` on stdout, SIGINT again: the process died of signal 2 (`ExitStatusExt::signal`).
+- `tests/scripts/clique.bats`: a run stopped by its limit exits 3 with the limit line, and one stopped by `timeout --foreground --preserve-status -s INT` prints its set and reports 130; the second case is skipped where `timeout` is absent (macOS), since `tests/cli.rs` (a) covers the behaviour.
 - `--help`: the new sentence is there and `loses the set` is not.
 - No new code computes inside a `format!` (the items gate lists that as hidden code).
 
@@ -150,3 +150,19 @@ Disposition:
 ### Adversarial Spec Review (comparison/judge designs only)
 
 N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
+
+## External Review
+
+### Round 1 (reviewed at `c084f2f17e2533f595e6b16a5293ff6b6584ef8a`)
+
+Report: [round1.md](2026-12-01-clique-stopped-search-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | the measurement row is no longer called deterministic and gives the 1 in 1000; the test asserts sizes and the last report only | unjudged | |
+| F1.2 | Fixed | the BATS case is skipped where `timeout` is absent | unjudged | |
+| F1.3 | Fixed | test (a) uses `--time-limit 40`; R11 is pinned by the injected-arming `cli` test | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
