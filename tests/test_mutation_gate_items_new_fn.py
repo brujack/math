@@ -106,7 +106,7 @@ class NewFunctionTest(HiddenFixtureCase):
         self.append_lib(TIMER + impl_new("Timer", "Timer { t: 1 + 2 }"))
         self.commit("add")
         self.base = self.rev("HEAD")
-        self.edit("README.md", "changed\n")
+        self.append_lib("// a comment that touches the file and adds no function\n")
         self.assertEqual(self.hidden(), [])
 
     def test_other_names_keep_the_listing_rule(self) -> None:
@@ -277,4 +277,68 @@ class ScratchCollisionTest(HiddenFixtureCase):
         for crate in ("x_y/z-rs", "x/y_z-rs"):
             self.write(f"{crate}/Cargo.toml", manifest)
             self.write(f"{crate}/src/lib.rs", lib)
+        self.assertEqual(self.hidden(), [])
+
+
+CFG_PAIR = (
+    "#[cfg(unix)]\nimpl Timer {\n    pub fn new() -> Self {\n        Timer { t: 0 }\n    }\n}\n"
+    "#[cfg(not(unix))]\nimpl Timer {\n    pub fn new() -> Self {\n"
+    "        Timer { t: 1 + 2 }\n    }\n}\n"
+)
+
+
+class NewFunctionEdgeTest(HiddenFixtureCase):
+    def new_texts(self) -> list[str]:
+        return [i.key[2] for i in self.hidden() if i.key[2].startswith("fn ")]
+
+    def test_two_new_under_different_cfg_clear_only_when_both_are_clean(self) -> None:
+        self.append_lib(TIMER + CFG_PAIR)
+        self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+
+    def test_a_new_holding_only_a_unary_operator_stays(self) -> None:
+        self.append_lib(TIMER + impl_new("Timer", "Timer { t: !0 }"))
+        self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+
+    def test_the_base_config_does_not_hide_an_operator(self) -> None:
+        self.edit(".cargo/mutants.toml", 'exclude_re = ["replace \\\\+ with"]\n')
+        self.commit("exclude the plus mutants")
+        self.base = self.rev("HEAD")
+        self.append_lib(TIMER + impl_new("Timer", "Timer { t: 1 + 2 }"))
+        self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+
+    def test_a_same_named_function_in_another_file_does_not_stand_in(self) -> None:
+        self.append_lib("mod other;\n")
+        self.edit("src/other.rs", "pub fn mgi_new_0() -> u32 {\n    1\n}\n")
+        self.commit("other module")
+        self.base = self.rev("HEAD")
+        self.append_lib(
+            "macro_rules! wrap { ($i:item) => { $i }; }\n"
+            "wrap! { pub fn new() -> u32 { 1 + 2 } }\n"
+        )
+        self.assertIn("fn new", self.new_texts())
+
+    def test_a_listed_function_of_the_same_name_in_another_file_does_not_excuse(
+        self,
+    ) -> None:
+        self.append_lib("mod other;\npub fn zeta9() -> u32 {\n    1\n}\n")
+        self.edit(
+            "src/other.rs",
+            "macro_rules! wrap { ($i:item) => { $i }; }\n"
+            "wrap! { pub fn zeta9() -> u32 { 1 } }\n",
+        )
+        found = [(i.key[1], i.key[2]) for i in self.hidden() if i.key[2] == "fn zeta9"]
+        self.assertEqual(found, [("src/other.rs", "fn zeta9")])
+
+    def test_a_clean_new_added_to_two_files_clears_in_both(self) -> None:
+        self.append_lib("mod a;\nmod b;\n")
+        clean = TIMER + impl_new("Timer", "Timer { t: 0 }")
+        self.edit("src/a.rs", clean)
+        self.edit("src/b.rs", clean)
+        self.assertEqual(self.hidden(), [])
+
+    def test_new_split_across_lines_is_still_renamed(self) -> None:
+        self.append_lib(
+            TIMER
+            + "impl Timer {\n    pub fn\n    new() -> Self {\n        Timer { t: 0 }\n    }\n}\n"
+        )
         self.assertEqual(self.hidden(), [])

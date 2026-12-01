@@ -36,6 +36,10 @@ CLEARED = {
     "comment_at_end": "vec![false; n // trailing\n]",
     "block_comment_slash": "vec![false; n /* a / b */]",
     "assert_index": "assert_eq!(f[0], *b)",
+    "vec_index_element": "vec![f[0]; n]",
+    "vec_struct_element": "vec![Frame { a, b }; n]",
+    "vec_block_element": "vec![{ h(); 1 }; n]",
+    "vec_turbofish_element": "vec![g::<&'static [u8; 3]>(); n]",
     "panic_struct": 'panic!("{}", Frame { a, b })',
 }
 STAYS = {
@@ -56,6 +60,33 @@ STAYS = {
     "matches_is_not_probed": "matches!(a, 1 | 2)",
     "unparseable_probe": 'format!("{}", a;)',
 }
+STAY_TEXT = {
+    "vec_len_plus": "vec ! [ 0 ; n + 1 ]",
+    "vec_division": "vec ! [ 0 ; 64 / n ]",
+    "format_plus": 'format ! ( "{}" , u + 1 )',
+    "assert_not_equal": "assert ! ( u ! = v )",
+    "debug_assert_not": "debug_assert ! ( ! g . is_empty ( ) )",
+    "vec_negation": "vec ! [ - x ; n ]",
+    "path_qualified_vec": "vec ! [ 0 ; n ]",
+    "unlisted_macro_semicolon": "mymac ! ( a ; b )",
+    "item_in_braces": "vec ! [ { fn h ( ) { } ; 1 } ; n ]",
+    "division_by_deref": "vec ! [ a / * b , 1 ]",
+    "closure_operator": 'format ! ( "{}" , ( | c : u32 | c + 1 ) ( 2 ) )',
+    "nested_opaque_macro": "mymac ! ( a + 1 )",
+    "operator_after_comment": "vec ! [ n + 1 ]",
+    "attribute_in_args": "vec ! [ # [ cfg ( any ( ) ) ] 1 ]",
+    "matches_is_not_probed": "matches ! ( a , 1 | 2 )",
+    "unparseable_probe": 'format ! ( "{}" , a ; )',
+}
+PROBE_MACRO_NAMES = frozenset(
+    {"format", "print", "println", "eprint", "eprintln", "write", "writeln", "panic"}
+    | {"unreachable", "todo", "unimplemented", "vec", "assert", "assert_eq"}
+    | {"assert_ne", "debug_assert", "debug_assert_eq", "debug_assert_ne"}
+)
+REFUSED_TOKENS = frozenset(
+    {"#", "fn", "impl", "mod", "trait", "macro_rules", "unsafe", "async", "const"}
+    | {"static", "use", "extern"}
+)
 SIX_ITEMS = (
     "vec![0; n + 1]",
     "vec![0; 64 / n]",
@@ -89,7 +120,7 @@ class ProbeVerdictTest(ProbeCase):
     def test_arguments_with_a_mutable_operator_stay_items(self) -> None:
         for name, expr in STAYS.items():
             with self.subTest(case=name):
-                self.assertNotEqual(self.macro_texts_for(expr), [])
+                self.assertEqual(self.macro_texts_for(expr), [STAY_TEXT[name]])
 
     def test_item_key_text_is_the_normalised_invocation(self) -> None:
         self.assertEqual(
@@ -273,3 +304,89 @@ class NonAsciiProbeTest(ProbeCase):
         # cargo-mutants cannot read the file, so the listing fails and the item stays.
         found = [i for i in self.macro_items() if " ! " in i.key[2]]
         self.assertEqual(len(found), 1)
+
+
+class ProbeTableTest(ProbeCase):
+    """The macro set and the refused tokens are pinned exactly."""
+
+    def test_the_probed_macro_set_is_exactly_these_eighteen(self) -> None:
+        self.assertEqual(mgi.PROBE_MACROS, PROBE_MACRO_NAMES)
+        self.assertEqual(len(PROBE_MACRO_NAMES), 18)
+
+    def test_every_probed_macro_gets_its_arguments_as_a_slice(self) -> None:
+        for name in sorted(PROBE_MACRO_NAMES):
+            with self.subTest(macro=name):
+                got = mgi.hidden_probes(f"fn t() {{ {name}!(a[0]); }}")
+                self.assertEqual(flat(got), ["a[0]"])
+
+    def test_the_refused_token_set_is_exactly_these(self) -> None:
+        self.assertEqual(mgi.PROBE_REFUSED, REFUSED_TOKENS)
+
+    def test_every_refused_token_leaves_no_slice(self) -> None:
+        for word in sorted(REFUSED_TOKENS):
+            with self.subTest(token=word):
+                got = mgi.hidden_probes(f"fn t() {{ vec![a[0], {word} b]; }}")
+                self.assertEqual(flat(got), [None])
+
+    def test_a_refused_word_inside_a_longer_name_is_not_refused(self) -> None:
+        got = mgi.hidden_probes("fn t() { vec![a[0], fn_ptr, usefulness, constant]; }")
+        self.assertEqual(flat(got), ["a[0], fn_ptr, usefulness, constant"])
+
+
+class ProbeVerdictEdgeTest(ProbeCase):
+    def test_an_unparseable_macro_does_not_clear_a_neighbour_with_an_operator(
+        self,
+    ) -> None:
+        self.append_lib(wrapped('(format!("{}", a;), vec![0; n + 1])'))
+        got = [i.key[2] for i in self.macro_items()]
+        self.assertEqual(
+            sorted(got), ['format ! ( "{}" , a ; )', "vec ! [ 0 ; n + 1 ]"]
+        )
+
+    def test_a_foreign_macro_with_the_same_text_is_not_cleared_by_a_bare_one(
+        self,
+    ) -> None:
+        for expr in (
+            "(foo::vec![false; n], vec![false; n])",
+            "(vec![false; n], foo::vec![false; n])",
+        ):
+            with self.subTest(expr=expr):
+                self.assertEqual(
+                    self.macro_texts_for(expr), ["vec ! [ false ; n ]"] * 2
+                )
+
+    def test_the_same_text_is_judged_per_file(self) -> None:
+        self.append_lib("mod other;\n" + wrapped("vec![false; n]"))
+        other = "pub fn g(n: usize) -> usize {\n    let _u = foo::vec![false; n];\n    7\n}\n"
+        self.edit("src/other.rs", other)
+        found = [(i.key[1], i.key[2]) for i in self.macro_items()]
+        self.assertEqual(found, [("src/other.rs", "vec ! [ false ; n ]")])
+
+    def test_a_clean_macro_added_to_an_existing_function_clears(self) -> None:
+        self.append_lib(wrapped("1"))
+        self.commit("base function")
+        self.base = self.rev("HEAD")
+        lib = self.crate_path(LIB).read_text()
+        self.edit(LIB, lib.replace("let _unused = 1;", "let _unused = vec![false; n];"))
+        self.assertEqual(self.hidden(), [])
+
+    def test_a_clean_macro_in_build_rs_clears(self) -> None:
+        self.edit(
+            "build.rs",
+            "fn t(n: usize) -> usize {\n    let _u = vec![false; n];\n    7\n}\n",
+        )
+        self.assertEqual(self.hidden(), [])
+
+    def test_twelve_distinct_clean_macros_are_each_judged_against_their_own_probe(
+        self,
+    ) -> None:
+        calls = ", ".join(f"vec![{k}u8; n]" for k in range(12))
+        self.assertEqual(self.macro_texts_for(f"({calls})"), [])
+
+    def test_clean_macros_in_two_crates_of_one_change_clear(self) -> None:
+        manifest = '[package]\nname = "z"\nversion = "0.0.0"\nedition = "2024"\n'
+        lib = "pub fn f(n: usize) -> Vec<bool> {\n    vec![false; n]\n}\n"
+        for crate in ("p/q-rs", "r/s-rs"):
+            self.write(f"{crate}/Cargo.toml", manifest)
+            self.write(f"{crate}/src/lib.rs", lib)
+        self.assertEqual(self.hidden(), [])
