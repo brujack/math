@@ -1735,4 +1735,24 @@ mod tests {
         let want = crate::svg::draw(&triangle_graph(), Problem::Clique, &[0, 1, 2]).text;
         assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
     }
+
+    #[test]
+    fn the_edge_counts_read_drawn_then_total_on_stdout_and_in_the_file() {
+        let mut g = Graph::new(70);
+        for u in 0..70 {
+            for v in u + 1..70 {
+                g.add_edge(u, v);
+            }
+        }
+        let (_d, dir) = svg_dir();
+        let path = format!("{dir}/big.svg");
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let whole = outcome((0..70).collect(), true);
+        let code = report(Problem::Clique, &g, &whole, &mut out, &mut err, Some(Path::new(&path)));
+        assert_eq!(code, 0);
+        let out = String::from_utf8(out).unwrap();
+        assert!(out.ends_with("Edges drawn: 2000 of 2415\n"), "{out}");
+        let file = std::fs::read_to_string(&path).unwrap();
+        assert!(file.contains("Edges drawn: 2000 of 2415"), "{}", &file[file.len() - 200..]);
+    }
 }
