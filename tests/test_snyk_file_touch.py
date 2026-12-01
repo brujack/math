@@ -1198,7 +1198,7 @@ class RealTree(unittest.TestCase):
         self.assertEqual(
             manifest,
             {
-                "scripts/mutation_gate_items.py": 3,
+                "scripts/mutation_gate_items.py": 4,
                 "scripts/mutation_weakening.py": 8,
                 "scripts/zeta_results.py": 4,
                 "tests/test_mutation_weakening.py": 1,

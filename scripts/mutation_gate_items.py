@@ -7,7 +7,9 @@ item carries a key derived from its content, so a later edit is a new item.
 
 N4 is the core constraint: nothing from the PR head is ever built, imported or run.
 PR files are written only with `git show <sha>:<path>` into a scratch tree outside the
-repo; every tool subprocess (`run_tool`) runs in a fresh empty directory with a scrubbed
+repo. PR content also reaches scratch as a transform of such a blob: the argument slices
+of a std macro (probe functions) and a copy of one file with `fn new` renamed; both are
+only listed with `cargo mutants --list`, never built or run. Every tool subprocess (`run_tool`) runs in a fresh empty directory with a scrubbed
 environment, and `git` calls read objects from the repo with GIT_* stripped;
 `cosmic-ray init` runs through its console script on a config this script generates.
 Besides the standard library it imports only the pinned PyYAML and the base checkout's
@@ -33,7 +35,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -249,7 +251,9 @@ def _write_under(root: Path, rel: str, data: bytes) -> Path:
 class Context:
     """What a collector sees: the repo, both shas, changed paths and its own scratch dir.
 
-    PR files reach disk only through `materialise` and `materialise_tree`.
+    PR files reach disk through `materialise` and `materialise_tree`, and as a transform
+    of a `git show` blob: macro-argument probes and a renamed copy of one file (R24),
+    which are only listed, never built.
     """
 
     repo: Path
@@ -804,6 +808,19 @@ EXPRESSION_KEYWORDS = frozenset(
     {"as", "match", "if", "else", "loop", "while", "for", "in", "let", "return"}
     | {"break", "continue", "move", "unsafe", "async", "await", "yield", "fn", "impl"}
 )
+# Std macros whose arguments are probed by listing (R24); `matches!` is not one.
+PROBE_MACROS = frozenset(
+    {"format", "print", "println", "eprint", "eprintln", "write", "writeln", "panic"}
+    | {"unreachable", "todo", "unimplemented", "vec", "assert", "assert_eq"}
+    | {"assert_ne", "debug_assert", "debug_assert_eq", "debug_assert_ne"}
+)
+# Tokens that make arguments more than an expression: an item or attribute could hide.
+PROBE_REFUSED = frozenset(
+    {"#", "fn", "impl", "mod", "trait", "macro_rules", "unsafe", "async", "const"}
+    | {"static", "use", "extern"}
+)
+PROBE_MANIFEST = '[package]\nname = "mgi-probe"\nversion = "0.0.0"\nedition = "2024"\n'
+NEW_FN_RE = re.compile(r"(\bfn\s+)new\b")
 CONTAINER_KEYWORDS = frozenset({"mod", "impl", "trait"})
 CONTAINER_PREV = frozenset(
     {"}", "{", ";", "]", ")", "pub", "unsafe", "default", "auto"}
@@ -818,6 +835,9 @@ class RustTok:
 
     kind: str
     text: str
+    # Offset of the token in the source; outside equality so token lists still compare
+    # by spelling alone.
+    pos: int = field(default=0, compare=False)
 
 
 def _skip_block_comment(text: str, i: int) -> int:
@@ -902,9 +922,10 @@ def rust_tokens(text: str) -> list[RustTok]:
     toks: list[RustTok] = []
     i = 0
     while i < len(text):
+        start = i
         tok, i = _lex_one(text, i)
         if tok is not None:
-            toks.append(tok)
+            toks.append(replace(tok, pos=start))
     return toks
 
 
@@ -1095,7 +1116,9 @@ def _arg_ok(prev: RustTok | None, tok: RustTok, nxt: RustTok | None) -> bool:
     parens after an identifier, and `&` only as a prefix: first in the arguments or right
     after `,`, `(` or another prefix `&`. After a value `&` is the binary operator.
     Everything else is behaviour that cargo-mutants may not see (operators, `match`,
-    braces, `=>`, `?`, `;`, `[`, `-1`) and fails closed.
+    braces, `=>`, `?`, `;`, `[`, `-1`) and fails closed. A refused token is not the end:
+    a bare std macro in `PROBE_MACROS` then goes to the probe (R24), which asks
+    cargo-mutants whether the arguments would be mutated anyway.
     """
     if tok.kind in ARG_LITERALS:
         return True
@@ -1177,18 +1200,77 @@ def _skip_texts(toks: list[RustTok], mask: list[bool]) -> list[str]:
     return found
 
 
-def _macro_texts(toks: list[RustTok], mask: list[bool]) -> list[str]:
+def _probe_source(toks: list[RustTok], text: str, i: int, close: int) -> str | None:
+    """Source of the arguments of the macro call at `i`, as a probe expression body.
+
+    Only a bare std macro from `PROBE_MACROS` qualifies, with balanced delimiters and
+    none of `PROBE_REFUSED` among its tokens. The slice is verbatim; for `vec!` a
+    depth-0 `;` becomes `,` by offset. None means the call cannot be probed.
+    """
+    opener = toks[i + 2]
+    if toks[i].text not in PROBE_MACROS or (i and toks[i - 1].text == "::"):
+        return None
+    if toks[close].text != OPENERS[opener.text] or toks[close].kind != "punct":
+        return None
+    args = toks[i + 3 : close]
+    if any(t.kind in ("ident", "punct") and t.text in PROBE_REFUSED for t in args):
+        return None
+    start = opener.pos + 1
+    if not _outside_literals(text, args, start, toks[close].pos).isascii():
+        # rustc reads U+200E and its kin as whitespace, which our lexer reads as punctuation.
+        return None
+    chars = list(text[start : toks[close].pos])
+    if toks[i].text == "vec":
+        for k in _depth_zero_semicolons(args):
+            chars[k.pos - start] = ","
+    return "".join(chars)
+
+
+def _outside_literals(text: str, args: list[RustTok], start: int, stop: int) -> str:
+    """`text[start:stop]` without its string and char literals (comments stay)."""
+    kept = []
+    at = start
+    for tok in args:
+        if tok.kind in ("str", "char"):
+            kept.append(text[at : tok.pos])
+            at = tok.pos + len(tok.text)
+    kept.append(text[at:stop])
+    return "".join(kept)
+
+
+def _depth_zero_semicolons(args: list[RustTok]) -> list[RustTok]:
     found = []
+    depth = 0
+    for tok in args:
+        if tok.kind != "punct":
+            continue
+        if tok.text in OPENERS:
+            depth += 1
+        elif tok.text in CLOSERS:
+            depth -= 1
+        elif tok.text == ";" and depth == 0:
+            found.append(tok)
+    return found
+
+
+def _macro_entries(
+    toks: list[RustTok], mask: list[bool], text: str
+) -> list[tuple[str, str | None, bool]]:
+    """(item text, probe source or None, is a macro call) of every hidden macro (R24)."""
+    found: list[tuple[str, str | None, bool]] = []
     for i in range(len(toks)):
         if mask[i]:
             continue
         if _is_macro_rules(toks, i):
-            found.append(_joined(toks, i, min(i + 3, len(toks))))
+            found.append((_joined(toks, i, min(i + 3, len(toks))), None, False))
         if not _is_macro_call(toks, i):
             continue
         close = _match(toks, i + 2)
-        if toks[i].text == "include" or not _args_ok(toks, i + 3, close):
-            found.append(_joined(toks, i, close + 1))
+        if toks[i].text == "include":
+            found.append((_joined(toks, i, close + 1), None, True))
+        elif not _args_ok(toks, i + 3, close):
+            probe = _probe_source(toks, text, i, close)
+            found.append((_joined(toks, i, close + 1), probe, True))
     return found
 
 
@@ -1218,8 +1300,18 @@ def hidden_texts(text: str) -> list[str]:
     """Normalised texts of the hidden-code occurrences in `text`, outside test modules."""
     toks = rust_tokens(text)
     mask = test_mask(toks)
-    found = _skip_texts(toks, mask) + _macro_texts(toks, mask)
-    return sorted(found + _path_attr_texts(toks, mask))
+    macros = [t for t, _, _ in _macro_entries(toks, mask, text)]
+    return sorted(_skip_texts(toks, mask) + macros + _path_attr_texts(toks, mask))
+
+
+def hidden_probes(text: str) -> dict[str, list[str | None]]:
+    """Per macro-call item text, the probe source of each occurrence (None: no probe)."""
+    toks = rust_tokens(text)
+    found: dict[str, list[str | None]] = {}
+    for item, probe, is_call in _macro_entries(toks, test_mask(toks), text):
+        if is_call:
+            found.setdefault(item, []).append(probe)
+    return found
 
 
 def _container_label(toks: list[RustTok], i: int, body: int) -> str:
@@ -1288,17 +1380,21 @@ def _unqualified(mutant: Mutant) -> str:
 
 def _head_listed_functions(
     ctx: Context, crate: str
-) -> tuple[set[tuple[str, str]], Item | None]:
-    """(file, function) pairs with a mutant in the head `--no-config` listing."""
+) -> tuple[set[tuple[str, str]], Item | None, Path]:
+    """(file, function) pairs with a mutant in the head `--no-config` listing.
+
+    Also the scratch tree that was listed, for the checks that rewrite a copy of it.
+    """
     root = ctx.scratch / f"{crate.replace('/', '_')}-head"
     try:
         tree = ctx.materialise_tree(ctx.head, crate, root, is_cargo_control_file)
     except NotRegularError as exc:
-        return set(), _rust_marker(crate, "tree-not-regular", exc.blob)
+        return set(), _rust_marker(crate, "tree-not-regular", exc.blob), root
     listing = _list_mutants(tree, True)
     if listing is None:
-        return set(), _rust_marker(crate, "list-failed", ctx.blob_id(ctx.head, crate))
-    return {(str(m.get("file", "")), _unqualified(m)) for m in listing}, None
+        marker = _rust_marker(crate, "list-failed", ctx.blob_id(ctx.head, crate))
+        return set(), marker, tree
+    return {(str(m.get("file", "")), _unqualified(m)) for m in listing}, None, tree
 
 
 def _text_at(ctx: Context, sha: str, path: str) -> str:
@@ -1307,8 +1403,8 @@ def _text_at(ctx: Context, sha: str, path: str) -> str:
 
 def _hidden_for_file(
     ctx: Context, crate: str, file: str
-) -> tuple[list[Item], set[tuple[str, ...]]]:
-    """Added hidden-code items of one file, and its functions new in the head."""
+) -> tuple[list[Item], set[tuple[str, ...]], dict[str, list[str | None]]]:
+    """Added hidden-code items of one file, its new functions and its macro probes."""
     path = f"{crate}/{file}"
     head = _text_at(ctx, ctx.head, path)
     base = _text_at(ctx, ctx.base, path)
@@ -1319,9 +1415,202 @@ def _hidden_for_file(
             remaining.remove(text)
         else:
             items.append(Item(crate, HIDDEN_KIND, (crate, file, text)))
+    probes = hidden_probes(head)
     if not file.startswith("src/"):
-        return items, set()
-    return items, function_ids(head) - function_ids(base)
+        return items, set(), probes
+    return items, function_ids(head) - function_ids(base), probes
+
+
+def _probe_tree(root: Path, bodies: dict[int, str]) -> Path:
+    """A scratch package of one `mgi_probe_<k>` function per file `src/p<k>.rs`."""
+    (root / "src").mkdir(parents=True)
+    (root / "Cargo.toml").write_text(PROBE_MANIFEST, encoding="utf-8")
+    mods = "".join(f"mod p{k};\n" for k in bodies)
+    (root / "src" / "lib.rs").write_text(mods, encoding="utf-8")
+    for k, body in bodies.items():
+        source = f"fn mgi_probe_{k}() {{ let _ = ({body}\n); }}\n"
+        # The slice came from a `git show` blob decoded with surrogateescape.
+        (root / "src" / f"p{k}.rs").write_bytes(
+            source.encode("utf-8", errors="surrogateescape")
+        )
+    return root
+
+
+def _probe_passes(listing: list[Mutant], k: int) -> bool:
+    """At least one mutant for probe `k`, every one of them the function replacement."""
+    own = [m for m in listing if m.get("file") == f"src/p{k}.rs"]
+    name = f"mgi_probe_{k}"
+    return bool(own) and all(
+        m.get("genre") == "FnValue"
+        and (m.get("function") or {}).get("function_name") == name
+        for m in own
+    )
+
+
+def _probe_verdicts(scratch: Path, bodies: dict[int, str]) -> dict[int, bool]:
+    """Whether each probe lists nothing but its own function replacement.
+
+    One listing for all probes. A probe that does not parse fails the whole listing
+    (measured: cargo-mutants exits non-zero), so then each is listed alone and only the
+    unparseable ones fail.
+    """
+    listing = _list_mutants(_probe_tree(scratch / "all", bodies), True)
+    if listing is not None:
+        return {k: _probe_passes(listing, k) for k in bodies}
+    verdicts = {}
+    for k, body in bodies.items():
+        alone = _list_mutants(_probe_tree(scratch / f"alone-{k}", {k: body}), True)
+        verdicts[k] = alone is not None and _probe_passes(alone, k)
+    return verdicts
+
+
+def _clear_probed(
+    ctx: Context,
+    crate: str,
+    items: list[Item],
+    probes: dict[tuple[str, str], list[str | None]],
+) -> list[Item]:
+    """Drop the macro items whose arguments would yield no mutant outside the macro (R24).
+
+    An item clears only when every source slice of its text has a probe and every probe
+    passes. Nothing is listed when no item has a probe.
+    """
+    bodies: dict[int, str] = {}
+    owners: dict[tuple[str, str], list[int]] = {}
+    for key in sorted({(i.key[1], i.key[2]) for i in items}):
+        slices = probes.get(key, [None])
+        if None in slices:
+            continue
+        for source in slices:
+            owners.setdefault(key, []).append(len(bodies))
+            bodies[len(bodies)] = str(source)
+    if not bodies:
+        return items
+    scratch = Path(tempfile.mkdtemp(dir=ctx.scratch))
+    verdicts = _probe_verdicts(scratch, bodies)
+    cleared = {key for key, ks in owners.items() if all(verdicts[k] for k in ks)}
+    return [i for i in items if (i.key[1], i.key[2]) not in cleared]
+
+
+def _rename_new(text: str) -> tuple[str, list[str]]:
+    """`text` with every `fn new` renamed to a name no token uses, and those names."""
+    prefix = "mgi_new"
+    idents = [t.text for t in rust_tokens(text) if t.kind == "ident"]
+    while any(name.startswith(prefix) for name in idents):
+        prefix += "_"
+    names: list[str] = []
+
+    def rename(found: re.Match[str]) -> str:
+        names.append(f"{prefix}_{len(names)}")
+        return found.group(1) + names[-1]
+
+    return NEW_FN_RE.sub(rename, text), names
+
+
+Position = tuple[int, int]
+
+
+def _position(node: object) -> Position | None:
+    """(line, column) of a listing position, None when it is missing or malformed."""
+    if not isinstance(node, dict):
+        return None
+    line, column = node.get("line"), node.get("column")
+    if isinstance(line, int) and isinstance(column, int):
+        return line, column
+    return None
+
+
+def _function_span(mutant: Mutant) -> tuple[Position, Position] | None:
+    span = (mutant.get("function") or {}).get("span")
+    if not isinstance(span, dict):
+        return None
+    start, end = _position(span.get("start")), _position(span.get("end"))
+    return (start, end) if start is not None and end is not None else None
+
+
+def _only_replacements(listing: list[Mutant], file: str, name: str) -> bool:
+    """Whether the renamed function `name` lists its replacement mutants and nothing else.
+
+    cargo-mutants skips an `impl X { fn new }` with everything nested in it, so once the
+    rename exposes it, nested functions, impls and modules list under their own names
+    (`X::<name>::keep`). Judged by span: the function's own mutants must all be FnValue
+    and carry a well-formed function span; any other mutant of the file whose start lies
+    inside that span (edges included), or whose function path holds `name` as a segment
+    before the last, keeps the item. A mutant with no usable start position counts as
+    inside.
+    """
+    mutants = [m for m in listing if m.get("file") == file]
+    own = [m for m in mutants if _unqualified(m) == name]
+    spans = [_function_span(m) for m in own]
+    if not own or None in spans or any(m.get("genre") != "FnValue" for m in own):
+        return False
+    own_ids = {id(m) for m in own}
+    for other in mutants:
+        path = str((other.get("function") or {}).get("function_name") or "")
+        if name in path.split("::")[:-1]:
+            return False
+        if id(other) not in own_ids and _starts_inside(other, spans):
+            return False
+    return True
+
+
+def _starts_inside(mutant: Mutant, spans: list[Any]) -> bool:
+    start = _position((mutant.get("span") or {}).get("start"))
+    if start is None:
+        return True
+    return any(lo <= start <= hi for lo, hi in spans)
+
+
+def _has_unrenamed_new(renamed: str) -> bool:
+    """Whether a `new` is left that could be a function the rename missed.
+
+    A `new` after `::` or `.` is a path or a call. Any other one may be a function whose
+    `fn` is split from its name by a comment or by a character rustc treats as blank, and
+    cargo-mutants would still skip it.
+    """
+    toks = rust_tokens(renamed)
+    return any(
+        tok.kind == "ident"
+        and tok.text == "new"
+        and (not i or toks[i - 1].text not in ("::", "."))
+        for i, tok in enumerate(toks)
+    )
+
+
+def _cleared_new_functions(
+    ctx: Context,
+    crate: str,
+    tree: Path,
+    file: str,
+    unlisted: list[tuple[str, ...]],
+) -> set[tuple[str, ...]]:
+    """The unlisted `new` functions whose body holds no mutant but the replacement.
+
+    cargo-mutants skips every `impl X { fn new }` completely, operators inside included,
+    so the head listing cannot tell. A copy of the head tree with each `fn new` renamed is
+    listed instead and each function is judged alone (two types may both have `new`).
+    Anything not mapped, not listed or not listed in full stays an item, and nothing
+    clears while a `new` is left unrenamed in the file.
+    """
+    wanted = [ident for ident in unlisted if ident[-1] == "new"]
+    if not wanted:
+        return set()
+    renamed, names = _rename_new(_text_at(ctx, ctx.head, f"{crate}/{file}"))
+    if _has_unrenamed_new(renamed):
+        return set()
+    copy = Path(tempfile.mkdtemp(dir=ctx.scratch)) / "tree"
+    shutil.copytree(tree, copy)
+    _write_under(copy, file, renamed.encode("utf-8", errors="surrogateescape"))
+    listing = _list_mutants(copy, True)
+    if listing is None:
+        return set()
+    ids = function_ids(renamed)
+    cleared = set()
+    for ident in wanted:
+        mine = [n for n in names if (*ident[:-1], n) in ids]
+        if mine and all(_only_replacements(listing, file, n) for n in mine):
+            cleared.add(ident)
+    return cleared
 
 
 def _hidden_for_crate(ctx: Context, crate: str) -> list[Item]:
@@ -1332,21 +1621,26 @@ def _hidden_for_crate(ctx: Context, crate: str) -> list[Item]:
     )
     items: list[Item] = []
     new_functions: dict[str, set[tuple[str, ...]]] = {}
+    probes: dict[tuple[str, str], list[str | None]] = {}
     for file in files:
-        added, fresh = _hidden_for_file(ctx, crate, file)
+        added, fresh, head_probes = _hidden_for_file(ctx, crate, file)
         items += added
+        probes.update({(file, text): found for text, found in head_probes.items()})
         if fresh:
             new_functions[file] = fresh
+    items = _clear_probed(ctx, crate, items, probes)
     if not new_functions:
         return items
-    listed, marker = _head_listed_functions(ctx, crate)
+    listed, marker, tree = _head_listed_functions(ctx, crate)
     if marker is not None:
         return [*items, marker]
     for file, fresh in new_functions.items():
+        unlisted = [i for i in sorted(fresh) if (file, i[-1]) not in listed]
+        cleared = _cleared_new_functions(ctx, crate, tree, file, unlisted)
         items += [
             _function_item(crate, file, ident)
-            for ident in sorted(fresh)
-            if (file, ident[-1]) not in listed
+            for ident in unlisted
+            if ident not in cleared
         ]
     return items
 
@@ -1609,6 +1903,12 @@ def _workflow_item(ctx: Context, path: str) -> Item | None:
     return Item("gate", "gate", (path, ctx.blob_id(ctx.head, path)))
 
 
+RENDERED_RUST_RE = re.compile(r"^([a-z][a-z0-9-]*)/([a-z][a-z0-9-]*)-rs/Makefile$")
+RENDERED_PYTHON_RE = re.compile(r"^([a-z][a-z0-9-]*)/Makefile$")
+RUST_TEMPLATE_PATH = "scripts/crate_templates/Makefile"
+PYTHON_TEMPLATE_PATH = "scripts/crate_templates/python/Makefile"
+
+
 @dataclass
 class _Make:
     """What the gate needs from a Makefile: everything outside recipes, and the recipes."""
@@ -1698,10 +1998,37 @@ def make_scope_text(text: str) -> str:
     return "\n".join(parts)
 
 
+def _rendered_from_base_template(ctx: Context, path: str) -> bool:
+    """Whether the head Makefile at `path` is the BASE template with placeholders filled.
+
+    Only `<name>/<name>-rs/Makefile` (Rust template) and `<name>/Makefile` (Python
+    template, `@MODULE@` = name with `-` as `_`) qualify. The template is read from the
+    base commit, never the head (N4); a missing template or any difference is False.
+    """
+    rust = RENDERED_RUST_RE.match(path)
+    python = RENDERED_PYTHON_RE.match(path)
+    if rust and rust.group(1) == rust.group(2):
+        name, template_path = rust.group(1), RUST_TEMPLATE_PATH
+    elif python:
+        name, template_path = python.group(1), PYTHON_TEMPLATE_PATH
+    else:
+        return False
+    template = ctx.show(ctx.base, template_path)
+    head = ctx.show(ctx.head, path)
+    if template is None or head is None:
+        return False
+    rendered = template.replace("@CRATE@", name)
+    if template_path == PYTHON_TEMPLATE_PATH:
+        rendered = rendered.replace("@MODULE@", name.replace("-", "_"))
+    return head == rendered
+
+
 def _makefile_item(ctx: Context, path: str) -> Item | None:
     mode = ctx.mode(ctx.head, path)
     if mode is not None and mode not in REGULAR_MODES:
         return Item("gate", "gate", (path, ctx.blob_id(ctx.head, path)))
+    if _rendered_from_base_template(ctx, path):
+        return None
     old = make_scope_text(ctx.show(ctx.base, path) or "")
     new = make_scope_text(ctx.show(ctx.head, path) or "")
     if old == new:
