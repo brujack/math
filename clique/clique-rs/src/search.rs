@@ -112,6 +112,8 @@ impl Incumbent {
 pub struct Relabelled {
     pub graph: Graph,
     map: Vec<usize>,
+    /// Label of each original vertex: the inverse of `map`.
+    inverse: Vec<usize>,
 }
 
 impl Relabelled {
@@ -145,12 +147,17 @@ impl Relabelled {
                 graph.add_edge(inverse[u], inverse[v]);
             }
         }
-        Self { graph, map }
+        Self { graph, map, inverse }
     }
 
     /// Original vertex of each label: `map()[label]`.
     pub fn map(&self) -> &[usize] {
         &self.map
+    }
+
+    /// Labels of a set of original vertices, in the order given; the inverse of `original` up to order.
+    pub fn labels(&self, original: &[usize]) -> Vec<u16> {
+        original.iter().map(|&v| self.inverse[v] as u16).collect()
     }
 
     /// Original vertices of a set of labels, ascending.
@@ -608,6 +615,24 @@ pub(crate) mod tests {
         assert_eq!(r.original(&[0, 2]), vec![2, 3]);
         assert_eq!(r.original(&[3, 1, 0]), vec![0, 1, 3]);
         assert_eq!(r.original(&[]), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn labels_inverts_original_and_keeps_the_order_given() {
+        let r = Relabelled::new(&graph(4, &[(0, 1), (0, 2), (0, 3)]));
+        // map is [3, 0, 2, 1]
+        assert_eq!(r.labels(&[3, 2]), vec![0, 2]);
+        assert_eq!(r.labels(&[2, 3]), vec![2, 0]);
+        assert_eq!(r.labels(&[]), Vec::<u16>::new());
+        // Every vertex, past a word boundary and past 255, where a u8 cast would show.
+        for (n, density, seed) in [(130, 10, 7), (300, 5, 1)] {
+            let r = Relabelled::new(&random_graph(n, density, seed));
+            for label in 0..n {
+                assert_eq!(r.labels(&[r.map()[label]]), vec![label as u16], "n={n}");
+            }
+            let every: Vec<usize> = (0..n).collect();
+            assert_eq!(r.original(&r.labels(&every)), every, "n={n}");
+        }
     }
 
     #[test]
