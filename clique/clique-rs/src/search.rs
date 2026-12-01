@@ -356,13 +356,25 @@ pub fn finish(
     }
 }
 
+/// Searches a prepared component serially from its coloured root and returns the nodes counted, the root
+/// included. The caller has already cleared `expired()` for the root.
+pub(crate) fn search_serial(
+    prepared: &Prepared,
+    incumbent: &Incumbent,
+    stop: &Stop,
+    improved: &(dyn Fn(usize) + Sync),
+) -> u64 {
+    let graph = &prepared.relabelled.graph;
+    run_coloured(graph, prepared.root.clone(), all_vertices(graph), &[], incumbent, stop, improved)
+}
+
 /// Single-thread search of the whole graph.
 pub fn solve_serial(g: &Graph, clock: &dyn Clock, improved: &(dyn Fn(usize) + Sync)) -> Outcome {
     let prepared = prepare(g, improved);
     let stop = Stop::new(clock);
     let incumbent = Incumbent::new(&prepared.seed);
     let nodes = if begin(&prepared, &stop) {
-        crate::parallel::search_root(&prepared, &incumbent, &stop, None, improved)
+        search_serial(&prepared, &incumbent, &stop, improved)
     } else {
         0
     };

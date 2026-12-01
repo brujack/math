@@ -6,8 +6,8 @@ use rayon::{ThreadPool, ThreadPoolBuildError, ThreadPoolBuilder};
 use crate::bound::colour;
 use crate::graph::Graph;
 use crate::search::{
-    Clock, Incumbent, Outcome, Prepared, Stop, admits, all_vertices, begin, finish, prepare,
-    run_coloured, run_serial, solve_serial,
+    Clock, Incumbent, Outcome, Prepared, Stop, admits, begin, finish, prepare, run_serial,
+    search_serial, solve_serial,
 };
 
 /// The pool the binary uses: exactly `threads` named workers. Naming them lets a test tell them from rayon's
@@ -104,19 +104,10 @@ pub(crate) fn search_root(
     pool: Option<&ThreadPool>,
     improved: &(dyn Fn(usize) + Sync),
 ) -> u64 {
-    let graph = &prepared.relabelled.graph;
     match pool {
-        None => run_coloured(
-            graph,
-            prepared.root.clone(),
-            all_vertices(graph),
-            &[],
-            incumbent,
-            stop,
-            improved,
-        ),
+        None => search_serial(prepared, incumbent, stop, improved),
         Some(pool) => {
-            let shared = Shared { g: graph, incumbent, stop, improved };
+            let shared = Shared { g: &prepared.relabelled.graph, incumbent, stop, improved };
             1 + pool.install(|| first_level(&shared, &prepared.root))
         }
     }
