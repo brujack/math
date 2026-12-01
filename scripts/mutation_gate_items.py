@@ -1609,6 +1609,12 @@ def _workflow_item(ctx: Context, path: str) -> Item | None:
     return Item("gate", "gate", (path, ctx.blob_id(ctx.head, path)))
 
 
+RENDERED_RUST_RE = re.compile(r"^([a-z][a-z0-9-]*)/([a-z][a-z0-9-]*)-rs/Makefile$")
+RENDERED_PYTHON_RE = re.compile(r"^([a-z][a-z0-9-]*)/Makefile$")
+RUST_TEMPLATE_PATH = "scripts/crate_templates/Makefile"
+PYTHON_TEMPLATE_PATH = "scripts/crate_templates/python/Makefile"
+
+
 @dataclass
 class _Make:
     """What the gate needs from a Makefile: everything outside recipes, and the recipes."""
@@ -1698,10 +1704,37 @@ def make_scope_text(text: str) -> str:
     return "\n".join(parts)
 
 
+def _rendered_from_base_template(ctx: Context, path: str) -> bool:
+    """Whether the head Makefile at `path` is the BASE template with placeholders filled.
+
+    Only `<name>/<name>-rs/Makefile` (Rust template) and `<name>/Makefile` (Python
+    template, `@MODULE@` = name with `-` as `_`) qualify. The template is read from the
+    base commit, never the head (N4); a missing template or any difference is False.
+    """
+    rust = RENDERED_RUST_RE.match(path)
+    python = RENDERED_PYTHON_RE.match(path)
+    if rust and rust.group(1) == rust.group(2):
+        name, template_path = rust.group(1), RUST_TEMPLATE_PATH
+    elif python:
+        name, template_path = python.group(1), PYTHON_TEMPLATE_PATH
+    else:
+        return False
+    template = ctx.show(ctx.base, template_path)
+    head = ctx.show(ctx.head, path)
+    if template is None or head is None:
+        return False
+    rendered = template.replace("@CRATE@", name)
+    if template_path == PYTHON_TEMPLATE_PATH:
+        rendered = rendered.replace("@MODULE@", name.replace("-", "_"))
+    return head == rendered
+
+
 def _makefile_item(ctx: Context, path: str) -> Item | None:
     mode = ctx.mode(ctx.head, path)
     if mode is not None and mode not in REGULAR_MODES:
         return Item("gate", "gate", (path, ctx.blob_id(ctx.head, path)))
+    if _rendered_from_base_template(ctx, path):
+        return None
     old = make_scope_text(ctx.show(ctx.base, path) or "")
     new = make_scope_text(ctx.show(ctx.head, path) or "")
     if old == new:
