@@ -305,6 +305,19 @@ pub fn prepare(g: &Graph, improved: &(dyn Fn(usize) + Sync)) -> Prepared {
     let relabelled = Relabelled::new(g);
     let seed = greedy_seed(&relabelled.graph);
     improved(seed.len());
+    colour_root(relabelled, seed)
+}
+
+/// `prepare` with a seed the caller already holds, given as original vertices of `g`, and reporting nothing.
+/// The seed must be a clique of `g`; this does not check it, because the caller built it.
+pub fn prepare_seeded(g: &Graph, seed: &[usize]) -> Prepared {
+    let relabelled = Relabelled::new(g);
+    let seed = relabelled.labels(seed);
+    colour_root(relabelled, seed)
+}
+
+/// The part of preparation both entry points share: colour the whole relabelled graph and read the bound.
+fn colour_root(relabelled: Relabelled, seed: Vec<u16>) -> Prepared {
     let root = colour(&relabelled.graph, &all_vertices(&relabelled.graph));
     // Colours ascend along the list, so the last pair holds the largest colour; an empty graph has none.
     let bound = root.last().map_or(0, |&(_, c)| c as usize);
@@ -933,6 +946,42 @@ pub(crate) mod tests {
             let tight = Probe::tripping_at(clock.polls());
             assert!(!solve_serial(&g, &tight, &quiet).proven, "n={n} d={density} s={seed}");
         }
+    }
+
+    /// 300 vertices: a path through the low numbers and a 10-clique on 290..=299, so the clique has the
+    /// highest degrees and the relabelling moves it to the lowest labels.
+    fn path_and_high_clique() -> Graph {
+        let mut g = Graph::new(300);
+        for v in 0..289 {
+            g.add_edge(v, v + 1);
+        }
+        for u in 290..300 {
+            for v in u + 1..300 {
+                g.add_edge(u, v);
+            }
+        }
+        g
+    }
+
+    #[test]
+    fn a_seeded_preparation_maps_the_seed_and_colours_like_the_unseeded_one() {
+        let g = path_and_high_clique();
+        let plain = prepare(&g, &quiet);
+        let seed = [299, 290, 295];
+        let seeded = prepare_seeded(&g, &seed);
+        // The seed is in labels now, in the order given, and the relabelling did move every vertex of it.
+        assert_eq!(seeded.seed, seeded.relabelled.labels(&seed));
+        assert!(seeded.seed.iter().zip(seed).all(|(&l, v)| usize::from(l) != v));
+        assert_eq!(seeded.relabelled.original(&seeded.seed), vec![290, 295, 299]);
+        let labels: Vec<usize> = seeded.seed.iter().map(|&l| usize::from(l)).collect();
+        assert!(crate::check::is_clique(&seeded.relabelled.graph, &labels, 3));
+        // Everything but the seed is what `prepare` makes: same graph, same colouring, same bound.
+        assert_eq!(seeded.root, plain.root);
+        assert_eq!(seeded.bound, plain.bound);
+        assert_eq!((seeded.bound, seeded.root.len()), (10, 300));
+        assert_eq!(seeded.relabelled.map(), plain.relabelled.map());
+        // A seed of no vertices is allowed and stays empty.
+        assert!(prepare_seeded(&g, &[]).seed.is_empty());
     }
 
     #[test]
