@@ -340,3 +340,29 @@ Stopped: reviewer recommended stopping in round 2
 - V5: 2026-12-01 on claude, release build of db60f5f, load average 1.38 before the first run, 48 threads: --random 300 --density 2 124 proven 0.46 s; 17x17 torus 136 proven 0.02 s; cubic 200 90 proven 0.01 s; cubic 350 156 proven 1.77 s; density 3 100 (at most 149), exit 3 after 60 s
 - V6: no evidence recorded
 - V7: 2026-12-01 on claude, release build of db60f5f: cubic 300 134 proven, 0.27 to 0.29 s at 48 threads against 3.12 to 3.15 s at 1 thread (about 11 times)
+
+## Spec alignment (2026-12-01, PR3)
+
+- spec: docs/superpowers/specs/2026-11-30-clique-design.md
+- anchor: 007bf5584523f4e863a173001225f16001c9c0be
+- in scope: R37, R38, R39, R40, R41, R42, R43
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27, R28, R29, R30, R31, R32, R33, R34, R35, R36, R44, R45, R46
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- N7 reviewed: PR3 plan check (2026-12-01) read `--svg` on a small generated graph as a possible export; R37 to R43 require the drawing for every input, `--random` included, with a circle per vertex and a line per edge, so N7 excludes a graph file that a solver reads back (DIMACS or similar), not the drawing.
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: 2026-12-01 on claude, release build of 5fbeada: clique --random 60 --density 50 8 proven, drawn 861 of 861; independent set --random 300 --density 2 124 proven, 862 of 862; vertex cover --random 200 --density 50 189 proven, 2000 of 9979. An XML check of all three found circles equal to the vertices, lines equal to the drawn count and the red circles equal to the printed set. One drawing of each problem was rendered in headless Firefox (the clique and independent set files are byte-identical to the 5fbeada output): the solution arc is visible, starting at the top and running clockwise
+- V7: no evidence recorded

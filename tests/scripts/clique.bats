@@ -68,3 +68,25 @@ setup() {
     [ -z "${output}" ]
     [[ "${stderr}" == *"Error: cannot read '"*"absent.col'"* ]]
 }
+
+@test "an svg path in a missing directory exits 1 naming the directory" {
+    run --separate-stderr "${RUST_BIN}" --random 5 --svg "${WORK_DIR}/gone/a.svg" </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [ "${stderr}" = "Error: cannot write SVG '${WORK_DIR}/gone/a.svg': directory '${WORK_DIR}/gone' does not exist" ]
+    [ ! -e "${WORK_DIR}/gone" ]
+}
+
+@test "an svg path that is an existing directory exits 1 saying so" {
+    run --separate-stderr "${RUST_BIN}" --random 5 --svg "${WORK_DIR}" </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [ "${stderr}" = "Error: cannot write SVG '${WORK_DIR}': it is a directory" ]
+}
+
+@test "an svg path is checked before a missing graph file is read" {
+    run --separate-stderr "${RUST_BIN}" "${WORK_DIR}/absent.col" --svg "${WORK_DIR}/gone/a.svg" </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == "Error: cannot write SVG '"* ]]
+}

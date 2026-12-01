@@ -131,3 +131,27 @@ fn a_result_to_a_full_stdout_exits_1() {
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("Error: cannot write output: "), "{}", text(&out.stderr));
 }
+
+#[test]
+fn svg_writes_the_drawing_of_the_printed_set_and_two_runs_agree() {
+    let f = graph_file("p edge 4 4\ne 1 2\ne 2 3\ne 1 3\ne 3 4\n");
+    let dir = tempfile::tempdir().unwrap();
+    let mut files = Vec::new();
+    for name in ["a.svg", "b.svg"] {
+        let svg = dir.path().join(name);
+        let out =
+            clique(&[f.path().to_str().unwrap(), "--threads", "1", "--svg", svg.to_str().unwrap()]);
+        assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+        assert_eq!(
+            text(&out.stdout),
+            format!(
+                "Graph: 4 vertices, 4 edges\nProblem: maximum clique\nSize: 3 (proven optimal)\nVertices: 1 2 3\nSaved SVG to {}\nEdges drawn: 4 of 4\n",
+                svg.display()
+            )
+        );
+        files.push(std::fs::read_to_string(&svg).unwrap());
+    }
+    assert!(files[0].starts_with("<svg xmlns="), "{}", files[0]);
+    assert!(files[0].contains("Edges drawn: 4 of 4"));
+    assert_eq!(files[0], files[1]);
+}

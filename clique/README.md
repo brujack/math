@@ -6,7 +6,7 @@ A clique is a set of vertices that are all joined to each other. The search is a
 
 An independent set is a set of vertices no two of which are joined, and a vertex cover is a set that touches every edge. A maximum independent set is a maximum clique of the complement graph, and a minimum vertex cover is every vertex outside a maximum independent set. For those two problems the graph is first simplified by three reduction rules (a vertex of degree 0, 1 or 2 is decided locally) and split into connected components. A small sparse component is solved by a folding search that uses only those rules and branches on a vertex; any other component goes to the colouring search on its complement. ADR-0051 has the routing limits.
 
-SVG output is planned in `docs/superpowers/specs/2026-11-30-clique-design.md` and is not part of this build.
+`--svg PATH` also writes a drawing of the graph and the printed set (see "SVG drawing").
 
 ## Usage
 
@@ -19,6 +19,7 @@ clique --random 150 --density 90  # a seeded random graph instead of a file
 clique graph.clq --time-limit 0   # no time limit
 clique graph.clq --problem independent-set  # a maximum independent set
 clique graph.clq --problem vertex-cover     # a minimum vertex cover
+clique graph.clq --svg graph.svg            # also write a drawing
 ```
 
 Exactly one of `FILE` and `--random <N>` is required.
@@ -31,6 +32,7 @@ Exactly one of `FILE` and `--random <N>` is required.
 | `--threads <THREADS>`    | Threads to search on, 1 to 1024                                                            | the available parallelism |
 | `--time-limit <SECONDS>` | Seconds before the search stops with the best set found; 0 means no limit, at most 1000000 | 60                        |
 | `--problem <PROBLEM>`    | What to find: `clique`, `independent-set` or `vertex-cover`                                | `clique`                  |
+| `--svg <PATH>`           | Write an SVG drawing of the graph and the printed set to PATH                              | none                      |
 
 `--density` and `--seed` with a file are refused (exit 2), and so is a `--problem` value other than the three names (exit 2, empty stdout). A random graph is the same on every platform for the same `N`, density and seed.
 
@@ -49,7 +51,7 @@ The whole file is read into memory before it is parsed.
 
 ## Output
 
-stdout carries the result and nothing else:
+stdout carries the result and nothing else (with `--svg`, also the two lines under [SVG drawing](#svg-drawing)):
 
 ```text
 Graph: 125 vertices, 6963 edges
@@ -83,9 +85,41 @@ stderr carries progress and diagnostics: `Random graph: n=<n> density=<d> seed=<
 | Code | Meaning                                                                                                     |
 | ---- | ----------------------------------------------------------------------------------------------------------- |
 | 0    | The result is proven optimal                                                                                |
-| 1    | An input or output error (unreadable file, bad DIMACS, a failed write to stdout) or a failed internal check |
+| 1    | An input or output error (unreadable file, bad DIMACS, a failed write to stdout, an unusable or failed `--svg` path) or a failed internal check |
 | 2    | A usage error (missing or conflicting arguments, a value out of range); `--help` and `--version` exit 0     |
 | 3    | The time limit stopped the search: the set is the best found, not proven                                    |
+
+## SVG drawing
+
+`--svg PATH` writes a 1000 by 1000 drawing of the graph with the printed set highlighted. For `c5.clq` above, `clique c5.clq --threads 1 --svg c5.svg` prints:
+
+```text
+Graph: 5 vertices, 5 edges
+Problem: maximum clique
+Size: 2 (proven optimal)
+Vertices: 4 5
+Saved SVG to c5.svg
+Edges drawn: 5 of 5
+```
+
+- **Layout:** the vertices sit on a ring, the printed set first starting at the top and going clockwise, then every other vertex in ascending order. Each vertex is a circle holding a `<title>` with its number from 1. Red (`#d62728`) circles are the printed set, grey the rest. A line of text at the foot of the drawing repeats the `Edges drawn` figure.
+- **Colours:** for a clique, edges with both ends in the set are red and every other edge is light grey. For an independent set or a vertex cover the set marks vertices only and every edge is light grey.
+- **Limit:** each colour group draws at most 2000 edges. A larger group is drawn as an even sample of its edges, so `Edges drawn: 2435 of 4473` for `clique --random 100 --density 90 --threads 1 --svg big.svg` (2000 grey, the 435 edges of the 30-clique red). Below the limit the two numbers are equal.
+- **Order:** the result is printed first, then the file is written, then the two `Saved SVG` lines are printed, so they never describe a file that is not there.
+- **Replacing files:** an existing file at PATH is replaced without asking, the graph file itself included (`clique c5.clq --svg c5.clq` overwrites `c5.clq` with the drawing). The drawing is written straight to PATH with no temporary file, so a write that fails part way can leave a partial file. PATH is opened like any file, so `--svg /dev/stdout` with stdout redirected to a file leaves neither intact: the drawing replaces the result lines and the `Saved SVG` lines are then written into it.
+- **Errors:** only two cases are refused before the search, with nothing read and nothing created, exit 1 and empty stdout. A directory:
+
+  ```text
+  Error: cannot write SVG 'dir': it is a directory
+  ```
+
+  and a PATH whose directory does not exist, which is also what a parent that is a file, or that cannot be looked up for lack of permission, is called:
+
+  ```text
+  Error: cannot write SVG 'nodir/x.svg': directory 'nodir' does not exist
+  ```
+
+  A write failure the check did not see is found when the file is written, after the result has been printed: `Error: cannot write SVG 'ro/x.svg': Permission denied (os error 13)` on stderr. That is exit 1 even when the result was proven, and stdout still holds the result without the `Saved SVG` lines.
 
 ## What the result means
 
