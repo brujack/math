@@ -268,8 +268,9 @@ fn save_svg<W: Write, E: Write>(
     )
 }
 
-/// Refuses an SVG path whose write could not succeed, before the search spends its time. It opens nothing, so
-/// it creates and truncates nothing. A path ending in `/` is its own directory; a bare file name lives in the
+/// Refuses an SVG path that names an existing directory or sits in a directory that does not exist, before the
+/// search spends its time; it does not promise the write will succeed (permissions, a symbolic link loop). It
+/// opens nothing, so it creates and truncates nothing. A path ending in `/` is its own directory; a bare file name lives in the
 /// current directory; a parent that is a file counts as a directory that does not exist.
 fn check_svg_path(path: &Path) -> Result<(), String> {
     let shown = escape(path.to_string_lossy().chars());
@@ -1474,7 +1475,17 @@ mod tests {
 
     #[test]
     fn a_bare_file_name_means_the_current_directory_and_creates_nothing() {
+        /// Removes the file on the way out, so a check that wrongly creates it fails this test once and
+        /// leaves nothing behind to fail every later run.
+        struct Cleanup(&'static str);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(self.0);
+            }
+        }
         let name = "clique-svg-check-never-created.svg";
+        let _cleanup = Cleanup(name);
+        let _ = std::fs::remove_file(name);
         assert_eq!(check_svg_path(Path::new(name)), Ok(()));
         assert!(!Path::new(name).exists());
     }
