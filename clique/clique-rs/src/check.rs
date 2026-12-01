@@ -312,4 +312,16 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn both_checks_see_an_edge_past_vertex_63() {
+        // The only edge sits in the second word of both rows, so a check that reads one word or
+        // stops at vertex 64 cannot see it.
+        let mut g = Graph::new(100);
+        g.add_edge(70, 80);
+        assert!(!is_independent_set(&g, &[70, 80], 2));
+        assert!(is_independent_set(&g, &[70, 81], 2));
+        assert!(!is_vertex_cover(&g, &[], 0));
+        assert!(is_vertex_cover(&g, &[80], 1));
+    }
 }
