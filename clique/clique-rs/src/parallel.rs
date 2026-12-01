@@ -397,6 +397,25 @@ mod tests {
     }
 
     #[test]
+    fn a_seeded_search_runs_its_tasks_inside_the_pool_it_is_given() {
+        let prepared = greedy_seeded(&random_graph(60, 60, 3));
+        let pool = build_pool(4).unwrap();
+        let spy = Spy::default();
+        let me = std::thread::current().id();
+        let out = search_seeded(&prepared, &Stop::new(&spy), Some(&pool), &quiet);
+        assert!(out.proven);
+        let seen = spy.seen.lock().unwrap();
+        // Only the root's poll is on this thread; every other poll is a task on a `clique-N` worker, so a
+        // search that ignored the pool and ran serially here would poll from this thread every time.
+        let tasks: Vec<_> = seen.iter().filter(|(id, _)| *id != me).collect();
+        assert_eq!(seen.iter().filter(|(id, _)| *id == me).count(), 1, "only the root polls here");
+        assert!(!tasks.is_empty());
+        assert!(
+            tasks.iter().all(|(_, name)| name.as_deref().is_some_and(|n| n.starts_with("clique-")))
+        );
+    }
+
+    #[test]
     fn build_pool_makes_the_requested_number_of_named_workers() {
         let pool = build_pool(3).unwrap();
         assert_eq!(pool.current_num_threads(), 3);
