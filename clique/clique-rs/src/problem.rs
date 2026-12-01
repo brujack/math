@@ -42,6 +42,7 @@ type Router = dyn Fn(usize, usize) -> Route;
 
 /// Solves `problem` on `g` with the parameters of `parallel::solve`. A clique is that function; the other two
 /// problems reduce first (see `independent_set`), and a cover is the vertices outside the independent set.
+/// An unproven result then gets one greedy pass (see `finished`) before a cover is taken from it.
 pub fn solve(
     g: &Graph,
     problem: Problem,
@@ -192,7 +193,8 @@ fn solve_component(
     }
 }
 
-/// The minimum vertex cover that goes with a maximum independent set: every vertex outside it. Its size and
+/// The vertex cover that goes with an independent set: every vertex outside it; minimum when the set is
+/// proven maximum. Its size and
 /// bound are `n` minus the independent set's, so a bound that holds for the one holds for the other.
 fn cover_of(n: usize, out: Outcome) -> Outcome {
     let mut inside = vec![false; n];
@@ -1062,49 +1064,57 @@ mod tests {
         }
     }
 
-    /// `solve` on 2 threads, stopped by `AfterTwoReports`; the outcome and every report it made.
-    fn stopped_in_parallel(g: &Graph, problem: Problem) -> (Outcome, Vec<usize>) {
-        let count = AtomicUsize::new(0);
-        let seen = std::sync::Mutex::new(Vec::new());
-        let clock = AfterTwoReports { polls: AtomicUsize::new(0), reports: &count };
-        let improved = |k: usize| {
-            seen.lock().unwrap().push(k);
-            count.fetch_add(1, Ordering::SeqCst);
-        };
-        let out = solve(g, problem, 2, &clock, build_pool, &improved);
-        (out, seen.into_inner().unwrap())
+    /// `solve` on 2 threads, stopped by `AfterTwoReports`, five times over with a fresh clock and report list
+    /// each time; `check` sees every outcome with the reports it made. Repeated because scheduling lets the
+    /// engine reach the final size itself in about 1 run in 250, and then a skipped pass would go unnoticed.
+    fn stopped_in_parallel(g: &Graph, problem: Problem, check: impl Fn(&Outcome, &[usize])) {
+        for _ in 0..5 {
+            let count = AtomicUsize::new(0);
+            let seen = std::sync::Mutex::new(Vec::new());
+            let clock = AfterTwoReports { polls: AtomicUsize::new(0), reports: &count };
+            let improved = |k: usize| {
+                seen.lock().unwrap().push(k);
+                count.fetch_add(1, Ordering::SeqCst);
+            };
+            let out = solve(g, problem, 2, &clock, build_pool, &improved);
+            check(&out, &seen.into_inner().unwrap());
+        }
     }
 
     #[test]
     fn a_stopped_parallel_search_is_extended_for_the_clique() {
         let g = random_graph(12, 80, 125);
-        let (out, reports) = stopped_in_parallel(&g, Problem::Clique);
-        assert!(crate::check::is_clique(&g, &out.set, out.size));
-        assert_eq!((out.size, out.proven), (7, true));
-        assert_eq!(out.bound, 7);
-        assert_eq!(extend(&g, &out.set, true).1, 0);
-        assert_eq!(reports.last(), Some(&7));
+        stopped_in_parallel(&g, Problem::Clique, |out, reports| {
+            assert!(crate::check::is_clique(&g, &out.set, out.size));
+            assert_eq!((out.size, out.proven), (7, true));
+            assert_eq!(out.bound, 7);
+            assert_eq!(extend(&g, &out.set, true).1, 0);
+            assert_eq!(reports.last(), Some(&7));
+        });
     }
 
     #[test]
     fn a_stopped_parallel_search_is_extended_for_the_independent_set() {
         let g = random_graph(50, 50, 3);
-        let (out, reports) = stopped_in_parallel(&g, Problem::IndependentSet);
-        assert!(is_independent_set(&g, &out.set, out.size));
-        assert_eq!((out.size, out.bound, out.proven), (9, 13, false));
-        assert_eq!(extend(&g, &out.set, false).1, 0);
-        assert_eq!(reports.last(), Some(&9));
+        stopped_in_parallel(&g, Problem::IndependentSet, |out, reports| {
+            assert!(is_independent_set(&g, &out.set, out.size));
+            assert_eq!((out.size, out.bound, out.proven), (9, 13, false));
+            assert_eq!(extend(&g, &out.set, false).1, 0);
+            assert_eq!(reports.last(), Some(&9));
+        });
     }
 
     #[test]
     fn a_stopped_parallel_search_is_extended_for_the_vertex_cover() {
         let g = random_graph(50, 50, 3);
-        let (out, reports) = stopped_in_parallel(&g, Problem::VertexCover);
-        assert!(is_vertex_cover(&g, &out.set, out.size));
-        assert_eq!((out.size, out.bound, out.proven), (41, 37, false));
-        assert_eq!(reports.last(), Some(&41));
+        stopped_in_parallel(&g, Problem::VertexCover, |out, reports| {
+            assert!(is_vertex_cover(&g, &out.set, out.size));
+            assert_eq!((out.size, out.bound, out.proven), (41, 37, false));
+            assert_eq!(reports.last(), Some(&41));
+        });
     }
 
+    // The a_stopped_parallel_* tests pin the pass; this one pins the validity of whatever a stop leaves.
     #[test]
     fn a_stopped_search_of_any_graph_is_a_valid_maximal_set() {
         use proptest::prelude::*;
