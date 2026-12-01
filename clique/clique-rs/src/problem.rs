@@ -604,23 +604,56 @@ mod tests {
         assert_eq!((out.size, out.bound, out.proven), (4, 4, true));
     }
 
+    fn part_of(g: &Graph) -> Part {
+        Part::new(Component { graph: g.clone(), map: (0..g.n()).collect() })
+    }
+
+    /// Size and bound of the two graphs side by side when the clock trips at the first poll of `stopped`
+    /// and `settled` has been solved before it: `settled` counts its answer, `stopped` its start and bound.
+    fn settled_then_stopped(settled: &Graph, stopped: &Graph) -> (usize, usize) {
+        let alpha = alpha_by_colouring(settled);
+        let part = part_of(stopped);
+        (alpha + part.start.len(), alpha + part.prepared.bound)
+    }
+
+    /// Runs `numbering` (a disjoint union, in that order) with the clock tripping at the first poll after
+    /// `settled`'s own fold run, and checks that `settled` was the proven one.
+    fn assert_settled_first(numbering: &[Graph], settled: &Graph, stopped: &Graph) -> Outcome {
+        let g = union(numbering);
+        let polls = fold_nodes(settled) as usize + 1;
+        let out = independent(&g, 1, &Probe::tripping_at(polls));
+        let (size, bound) = settled_then_stopped(settled, stopped);
+        assert_eq!((out.size, out.bound, out.proven), (size, bound, false));
+        assert_eq!(out.nodes, polls as u64 - 1);
+        assert!(is_independent_set(&g, &out.set, size));
+        out
+    }
+
     #[test]
     fn the_smaller_component_is_the_one_settled_first_whatever_its_numbers() {
         let c9c = cycle(9).complement();
-        let first = fold_nodes(&c7c());
-        let mut seen = Vec::new();
-        for g in [union(&[c9c.clone(), c7c()]), union(&[c7c(), c9c.clone()])] {
-            let out = independent(&g, 1, &Probe::tripping_at(first as usize + 1));
-            assert_eq!((out.size, out.proven, out.nodes), (4, false, first));
-            assert!(out.bound > out.size);
-            assert!(is_independent_set(&g, &out.set, 4));
-            seen.push((out.bound, out.set.len()));
+        // The 7-cycle's complement is proven at 2 with bound 2; the 9-cycle's is cut at its start 2 with
+        // bound 3. Largest first would leave both cut and give bound 3 + 3.
+        for numbering in [[c9c.clone(), c7c()], [c7c(), c9c.clone()]] {
+            let out = assert_settled_first(&numbering, &c7c(), &c9c);
+            assert_eq!((out.size, out.bound), (4, 5));
         }
-        assert_eq!(seen[0], seen[1]);
-        // With the 9-cycle's complement first in the numbering, the proven pair of vertices is the 7-cycle's.
-        let g = union(&[c9c, c7c()]);
-        let out = independent(&g, 1, &Probe::tripping_at(first as usize + 1));
+        let out = assert_settled_first(&[c9c.clone(), c7c()], &c7c(), &c9c);
         assert_eq!(out.set.iter().filter(|&&v| v >= 9).count(), 2);
+    }
+
+    #[test]
+    fn components_are_ordered_by_vertex_count_and_not_by_edge_count() {
+        // 7 vertices and 16 edges against 8 vertices and 14: sorting by edges would take the larger first.
+        let small = random_graph(7, 70, 20);
+        let large = random_graph(8, 40, 129);
+        assert!(small.edge_count() > large.edge_count() && small.n() < large.n());
+        // Alpha 2 against 4, so which one is proven changes the sum.
+        assert_eq!((alpha_by_colouring(&small), alpha_by_colouring(&large)), (2, 4));
+        for numbering in [[small.clone(), large.clone()], [large.clone(), small.clone()]] {
+            let out = assert_settled_first(&numbering, &small, &large);
+            assert_eq!((out.size, out.bound), (5, 6));
+        }
     }
 
     #[test]
