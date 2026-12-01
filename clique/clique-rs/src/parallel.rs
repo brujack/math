@@ -177,9 +177,9 @@ mod tests {
     use super::*;
     use crate::random::random_graph;
     use crate::search::prepare_seeded;
+    use crate::search::tests::path_and_high_clique;
     use crate::search::tests::{
-        Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, path_and_high_clique,
-        quiet, recorder,
+        Probe, assert_valid, brute_omega, hamming, johnson8_2_4, keller3, quiet, recorder,
     };
 
     #[test]
