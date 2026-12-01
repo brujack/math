@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1793499512337,
+  "lastUpdate": 1796091526376,
   "repoUrl": "https://github.com/brujack/math",
   "entries": {
     "Benchmark": [
@@ -677,6 +677,256 @@ window.BENCHMARK_DATA = {
             "name": "sq/max_digits=3",
             "value": 20,
             "range": "± 0",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Bruce Jackson",
+            "username": "brujack",
+            "email": "bjackson@pobox.com"
+          },
+          "committer": {
+            "name": "Bruce Jackson",
+            "username": "brujack",
+            "email": "bjackson@pobox.com"
+          },
+          "id": "c01ebb2090b3add95c8b9dc92574532767511631",
+          "message": "docs(plan): clique PR1\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01RMRWKNLbgCEdpX8JR9dvP4",
+          "timestamp": "2026-11-30T23:30:43Z",
+          "url": "https://github.com/brujack/math/commit/c01ebb2090b3add95c8b9dc92574532767511631"
+        },
+        "date": 1796091525486,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "factorial/n=100",
+            "value": 39313,
+            "range": "± 2445",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "factorial/n=1000",
+            "value": 76808,
+            "range": "± 1476",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "factorial/n=5000",
+            "value": 251692,
+            "range": "± 16121",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "pi/digits=100",
+            "value": 104537,
+            "range": "± 23830",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "pi/digits=1000",
+            "value": 129166,
+            "range": "± 8425",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "pi/digits=5000",
+            "value": 440769,
+            "range": "± 10032",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "e/digits=100",
+            "value": 97672,
+            "range": "± 18808",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "e/digits=1000",
+            "value": 129390,
+            "range": "± 7167",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "e/digits=5000",
+            "value": 331891,
+            "range": "± 17957",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fib/max_digits=100",
+            "value": 8781,
+            "range": "± 109",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fib/max_digits=1000",
+            "value": 109802,
+            "range": "± 327",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fib/max_digits=5000",
+            "value": 1454035,
+            "range": "± 33598",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "collatz/limit=1000",
+            "value": 19808,
+            "range": "± 242",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "collatz/limit=10000",
+            "value": 216275,
+            "range": "± 3800",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "collatz/limit=100000",
+            "value": 2199787,
+            "range": "± 18054",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "amicable/limit=10000",
+            "value": 31710,
+            "range": "± 669",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "amicable/limit=100000",
+            "value": 496301,
+            "range": "± 6954",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "amicable/limit=1000000",
+            "value": 8553382,
+            "range": "± 100704",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "prime/limit=10000",
+            "value": 66044,
+            "range": "± 5569",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "prime/limit=100000",
+            "value": 182481,
+            "range": "± 9925",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "prime/limit=1000000",
+            "value": 1016846,
+            "range": "± 41342",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perfect_numbers/limit=10000",
+            "value": 595,
+            "range": "± 6",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perfect_numbers/limit=1e19",
+            "value": 4903,
+            "range": "± 29",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "perfect_numbers/limit=1e40",
+            "value": 17925,
+            "range": "± 648",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "twin_primes/limit=1000",
+            "value": 1165,
+            "range": "± 27",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "twin_primes/limit=10000",
+            "value": 8892,
+            "range": "± 65",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "twin_primes/limit=100000",
+            "value": 87021,
+            "range": "± 4411",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "goldbach/sieve=10000",
+            "value": 5561,
+            "range": "± 73",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "goldbach/sieve=100000",
+            "value": 61394,
+            "range": "± 956",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "goldbach/sieve=1000000",
+            "value": 663843,
+            "range": "± 4068",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "goldbach/pairs=10000",
+            "value": 12541907,
+            "range": "± 38624",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "descartes/fourth",
+            "value": 10,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "sq/max_digits=1",
+            "value": 2,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "sq/max_digits=2",
+            "value": 5,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "sq/max_digits=3",
+            "value": 18,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "zeta/z_1e4",
+            "value": 259191,
+            "range": "± 3927",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "zeta/z_1e6",
+            "value": 1336519,
+            "range": "± 16242",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "zeta/z_1e7",
+            "value": 4063305,
+            "range": "± 104864",
             "unit": "ns/iter"
           }
         ]
