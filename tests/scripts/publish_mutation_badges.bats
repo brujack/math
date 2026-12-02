@@ -319,6 +319,25 @@ write_raw() {
     [ "$status" -eq 3 ]
 }
 
+@test "red (3) beats unparseable (4) when the red file sorts first" {
+    write_raw a-rs-0 a-rs-0 'red: a/a-rs - nothing was evaluated\n'
+    write_raw b-rs-0 b-rs-0 'garbage\n'
+    assert_build_fails rust "red status"
+    [ "$status" -eq 3 ]
+}
+
+@test "a status file directly under the artifact dir is not a status file" {
+    mkdir -p "${ART}/status"
+    printf 'green: e/e-rs - caught=4 missed=0 timeout=0 unviable=0\n' > "${ART}/status/e-rs-0"
+    assert_build_fails rust "no status files"
+}
+
+@test "a status file one level below an artifact's status dir is not a status file" {
+    mkdir -p "${ART}/mutants-status-e-rs-0/status/sub"
+    printf 'green: e/e-rs - caught=4 missed=0 timeout=0 unviable=0\n' > "${ART}/mutants-status-e-rs-0/status/sub/e-rs-0"
+    assert_build_fails rust "no status files"
+}
+
 @test "artifact dir under a directory named status does not make markers status files" {
     ART="${BATS_TEST_TMPDIR}/status/art"
     mkdir -p "${ART}"

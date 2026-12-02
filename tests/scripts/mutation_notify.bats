@@ -1155,6 +1155,22 @@ print("\n".join(out))
     fi
 }
 
+@test "RESULT=failure with PUBLISH_RESULT=skipped keeps the attributed cause and adds no publish note" {
+    export RESULT="failure"
+    export PUBLISH_RESULT="skipped"
+    export MOCK_GH_ISSUE_LIST=""
+    mkdir -p "${ARTIFACT_DIR}"
+
+    run main
+    [ "${status}" -eq 0 ]
+
+    grep -qF -- "Cause: no-attestation" "${MOCK_CALLS_FILE}"
+    if grep -qF -- "publish-mutation-badges job finished" "${MOCK_CALLS_FILE}"; then
+        printf 'publish note added for a skipped publish job\n' >&2
+        return 1
+    fi
+}
+
 @test "PUBLISH_RESULT=success with RESULT=success behaves as before: no issue, nothing filed" {
     export RESULT="success"
     export PUBLISH_RESULT="success"
