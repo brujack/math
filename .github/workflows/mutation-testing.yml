@@ -262,6 +262,7 @@ jobs:
           EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
           HEAD_SHA: ${{ github.sha }}
           ARTIFACT_DIR: ${{ runner.temp }}/status-artifacts
+          DL_OUTCOME: ${{ steps.dl.outcome }}
         run: RUN_DATE="$(date -u +%Y-%m-%d)" scripts/publish-mutation-badges.sh publish rust "${ARTIFACT_DIR}"
 
   notify:

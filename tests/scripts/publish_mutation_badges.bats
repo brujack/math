@@ -20,6 +20,7 @@ setup() {
     DASH="—"
     export NEEDS_SETUP_RESULT=success NEEDS_MUTANTS_RESULT=success
     export EXPECTED_STATUS_UNITS="fib-0" HEAD_SHA=abcdef1234567 RUN_DATE=2026-12-01
+    export DL_OUTCOME=success
     export GH_TOKEN=unused GITHUB_REPOSITORY=owner/repo PUBLISH_RETRY_SLEEP=0
     BARE="${BATS_TEST_TMPDIR}/remote.git"
     CLONE="${BATS_TEST_TMPDIR}/clone"
@@ -511,6 +512,40 @@ only_run_badge_changed() { # <lang> <tree before>
     run_badge_is python "publish failed 2026-12-01; last good 2026-11-24 1234567" red
     only_run_badge_changed python "${before}"
     [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
+}
+
+@test "publish: publish failed when the download step did not succeed, even with parseable files" {
+    make_remote "2026-11-24 1234567"
+    py_status fib 0 1 0 10
+    before=$(remote_tree)
+    DL_OUTCOME=failure publish python
+    [ "$status" -eq 1 ]
+    [[ "${output}" == *"artifact download did not succeed (outcome=failure)"* ]]
+    run_badge_is python "publish failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
+    [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
+}
+
+@test "publish: publish failed when the download outcome is unset" {
+    make_remote "2026-11-24 1234567"
+    rs_status fib-rs-0 fib/fib-rs 4 0 0 0
+    before=$(remote_tree)
+    unset DL_OUTCOME
+    EXPECTED_STATUS_UNITS="fib-rs-0" publish rust
+    [ "$status" -eq 1 ]
+    [[ "${output}" == *"artifact download did not succeed (outcome=)"* ]]
+    run_badge_is rust "publish failed 2026-12-01; last good 2026-11-01 bbbbbbb" red
+    only_run_badge_changed rust "${before}"
+    [ "$(remote_file fib/caught-rust.json)" = "${SCORE_RS}" ]
+}
+
+@test "publish: run failed beats a failed download" {
+    make_remote "2026-11-24 1234567"
+    before=$(remote_tree)
+    NEEDS_MUTANTS_RESULT=failure DL_OUTCOME=failure publish python
+    [ "$status" -eq 1 ]
+    run_badge_is python "run failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
 }
 
 @test "publish: run failed carries last good through a previous failure" {

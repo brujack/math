@@ -2468,8 +2468,10 @@ class PublishMutationBadgesJobTests(unittest.TestCase):
                     "EXPECTED_STATUS_UNITS": "${{ needs.setup.outputs.units }}",
                     "HEAD_SHA": "${{ github.sha }}",
                     "ARTIFACT_DIR": "${{ runner.temp }}/status-artifacts",
+                    "DL_OUTCOME": "${{ steps.dl.outcome }}",
                 },
             )
+            self.assertEqual(download["id"], "dl")
 
     def test_no_cache_pip_or_test_step(self):
         for _lang, wf, _ in self.each():

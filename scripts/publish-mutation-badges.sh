@@ -31,9 +31,11 @@
 # cwd checkout's remote; only git is used, so GH_TOKEN and GITHUB_REPOSITORY are accepted
 # from the environment but no code path here needs them). It reads NEEDS_SETUP_RESULT,
 # NEEDS_MUTANTS_RESULT, EXPECTED_STATUS_UNITS (space-separated unit names, one status file
-# each), HEAD_SHA and RUN_DATE (YYYY-MM-DD). Precedence:
+# each), DL_OUTCOME (the download step's outcome), HEAD_SHA and RUN_DATE (YYYY-MM-DD).
+# Precedence:
 #   run failed      a needs result is not `success`, no expected units, or a `red:` line
-#   publish failed  an unparseable status line, or an expected unit with no status file
+#   publish failed  DL_OUTCOME is not `success` (unset included), an unparseable status
+#                   line, or an expected unit with no status file
 #                   (any other build failure counts here too)
 # Success writes this language's badges plus mutation-run-<lang>.json (`<date> <sha7>`,
 # blue). A failure writes ONLY the run badge (red, `run failed <date>; last good <x>` or
@@ -406,6 +408,14 @@ classify_publish() {
     if [[ "${#UNITS[@]}" -eq 0 ]]; then
         _error "no expected status units, so nothing ran"
         printf 'run'
+        return 0
+    fi
+    # The download step runs with continue-on-error so a run failure can still be recorded,
+    # so its outcome is checked here: a digest mismatch can leave files on disk that parse.
+    # Unset counts as a failure, so a workflow that stops passing it fails closed.
+    if [[ "${DL_OUTCOME-}" != success ]]; then
+        _error "artifact download did not succeed (outcome=${DL_OUTCOME-})"
+        printf 'publish'
         return 0
     fi
     build_badges "${artifact}" "${stage}" "${lang}"
