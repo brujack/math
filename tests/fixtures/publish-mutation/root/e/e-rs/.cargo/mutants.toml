@@ -1,0 +1,14 @@
+# Quoted "lines" in comments are not entries.
+exclude_re = [
+    # first group
+    "^src/lib\\.rs:42:14: replace <= with > in bs$",
+
+    "src/lib\\.rs:43:10: replace - with \\+ in bs",
+    # second group
+    "^src/main\\.rs:87:34: replace \\* with \\+$",
+]
+
+[other]
+not_an_entry = [
+    "ignored",
+]
