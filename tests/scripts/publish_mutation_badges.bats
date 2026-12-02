@@ -418,10 +418,10 @@ remote_file() { git --git-dir="${BARE}" show "coverage-data:${1}"; }
 remote_tree() { git --git-dir="${BARE}" ls-tree -r coverage-data; }
 remote_commits() { git --git-dir="${BARE}" rev-list --count coverage-data; }
 
-# publish <lang>: runs from the clone, which is where the workflow runs it.
+# publish <lang> [<artifact dir>]: runs from the clone, which is where the workflow runs it.
 publish() {
     cd "${CLONE}" || return 1
-    run "${SCRIPT}" publish "${1}" "${ART}"
+    run "${SCRIPT}" publish "${1}" "${2:-${ART}}"
 }
 
 run_badge_is() { # <lang> <message> <color>
@@ -449,9 +449,12 @@ only_run_badge_changed() { # <lang> <tree before>
 @test "publish: run failed when the setup needs result is not success" {
     make_remote "2026-11-24 1234567"
     py_status fib 0 1 0 10
+    before=$(remote_tree)
     NEEDS_SETUP_RESULT=failure publish python
     [ "$status" -eq 1 ]
     run_badge_is python "run failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
+    [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
 }
 
 @test "publish: run failed when the expected units are empty" {
@@ -512,9 +515,12 @@ only_run_badge_changed() { # <lang> <tree before>
 
 @test "publish: run failed carries last good through a previous failure" {
     make_remote "publish failed 2026-11-25; last good 2026-11-20 aaaaaaa"
+    before=$(remote_tree)
     EXPECTED_STATUS_UNITS="" publish python
     [ "$status" -eq 1 ]
     run_badge_is python "run failed 2026-12-01; last good 2026-11-20 aaaaaaa" red
+    only_run_badge_changed python "${before}"
+    [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
 }
 
 @test "publish: run failed says last good none when coverage-data does not exist" {
@@ -527,9 +533,21 @@ only_run_badge_changed() { # <lang> <tree before>
 
 @test "publish: run failed says last good none when the previous message matches no format" {
     make_remote "garbage in the badge"
+    before=$(remote_tree)
     EXPECTED_STATUS_UNITS="" publish python
     [ "$status" -eq 1 ]
     run_badge_is python "run failed 2026-12-01; last good none" red
+    only_run_badge_changed python "${before}"
+    [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
+}
+
+@test "publish: run failed says last good none when a failure message carries a malformed last good" {
+    make_remote "run failed 2026-11-25; last good garbage"
+    before=$(remote_tree)
+    EXPECTED_STATUS_UNITS="" publish python
+    [ "$status" -eq 1 ]
+    run_badge_is python "run failed 2026-12-01; last good none" red
+    only_run_badge_changed python "${before}"
 }
 
 @test "publish: success writes the run badge and this language's score badges only" {
@@ -608,4 +626,107 @@ only_run_badge_changed() { # <lang> <tree before>
     publish python
     [ "$status" -eq 0 ]
     run_badge_is python "2026-12-01 abcdef1" blue
+}
+
+# --- publish: edge cases from review ------------------------------------------------------
+
+@test "publish: run failed when setup failed and mutants skipped, with no artifact dir at all" {
+    make_remote "2026-11-24 1234567"
+    before=$(remote_tree)
+    NEEDS_SETUP_RESULT=failure NEEDS_MUTANTS_RESULT=skipped EXPECTED_STATUS_UNITS="" \
+        publish python "${BATS_TEST_TMPDIR}/no-such-dir"
+    [ "$status" -eq 1 ]
+    run_badge_is python "run failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
+    [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
+}
+
+@test "publish: publish failed when the run succeeded but the artifact dir is absent" {
+    make_remote "2026-11-24 1234567"
+    before=$(remote_tree)
+    publish python "${BATS_TEST_TMPDIR}/no-such-dir"
+    [ "$status" -eq 1 ]
+    run_badge_is python "publish failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
+    [ "$(remote_file fib/mutation-python.json)" = "${SCORE_PY}" ]
+}
+
+@test "publish: run failed repeated on the same day exits 1 again and adds no commit" {
+    make_remote "2026-11-24 1234567"
+    EXPECTED_STATUS_UNITS="" publish python
+    [ "$status" -eq 1 ]
+    first=$(remote_commits)
+    EXPECTED_STATUS_UNITS="" publish python
+    [ "$status" -eq 1 ]
+    [ "$(remote_commits)" -eq "${first}" ]
+    run_badge_is python "run failed 2026-12-01; last good 2026-11-24 1234567" red
+}
+
+@test "publish: run failed after a lost race carries the last good the winner pushed" {
+    make_remote "2026-11-24 1234567"
+    cat > "${BARE}/hooks/pre-receive" <<EOF
+#!/usr/bin/env bash
+[[ -f "${BATS_TEST_TMPDIR}/rejected" ]] && exit 0
+: > "${BATS_TEST_TMPDIR}/rejected"
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+git clone -q -b coverage-data "${BARE}" "${BATS_TEST_TMPDIR}/racer" || exit 1
+printf '{"schemaVersion":1,"label":"","message":"2026-11-30 ccccccc","color":"blue"}\n' > "${BATS_TEST_TMPDIR}/racer/mutation-run-python.json"
+git -C "${BATS_TEST_TMPDIR}/racer" add -- . || exit 1
+git -c user.name=t -c user.email=t@t -C "${BATS_TEST_TMPDIR}/racer" commit -q -m winner || exit 1
+git -C "${BATS_TEST_TMPDIR}/racer" push -q origin coverage-data || exit 1
+exit 1
+EOF
+    chmod +x "${BARE}/hooks/pre-receive"
+    EXPECTED_STATUS_UNITS="" publish python
+    [ "$status" -eq 1 ]
+    [ "$(remote_commits)" -eq 3 ]
+    run_badge_is python "run failed 2026-12-01; last good 2026-11-30 ccccccc" red
+}
+
+@test "publish: an uppercase HEAD_SHA is stored as lower-case sha7" {
+    make_remote "2026-11-24 1234567"
+    py_status fib 0 1 0 10
+    HEAD_SHA=ABCDEF1234567 publish python
+    [ "$status" -eq 0 ]
+    run_badge_is python "2026-12-01 abcdef1" blue
+}
+
+@test "publish: publish failed when a newline-separated unit list has a missing unit" {
+    make_remote "2026-11-24 1234567"
+    py_status fib 0 1 0 10
+    before=$(remote_tree)
+    EXPECTED_STATUS_UNITS=$'fib-0\nsq-0' publish python
+    [ "$status" -eq 1 ]
+    run_badge_is python "publish failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
+}
+
+@test "publish: a stale local coverage-data branch in the caller is neither used nor changed" {
+    make_remote "2026-11-24 1234567"
+    "${GIT_T[@]}" -C "${CLONE}" commit -q --allow-empty -m stale
+    git -C "${CLONE}" branch coverage-data
+    stale=$(git -C "${CLONE}" rev-parse coverage-data)
+    py_status fib 0 1 0 10
+    publish python
+    [ "$status" -eq 0 ]
+    run_badge_is python "2026-12-01 abcdef1" blue
+    [ "$(git -C "${CLONE}" rev-parse coverage-data)" = "${stale}" ]
+}
+
+@test "publish: success leaves no local branch behind, even after creating the orphan" {
+    make_remote
+    rs_status fib-rs-0 fib/fib-rs 3 0 0 0
+    EXPECTED_STATUS_UNITS="fib-rs-0" publish rust
+    [ "$status" -eq 0 ]
+    [ -z "$(git -C "${CLONE}" branch --list 'coverage-data*' 'mutation*')" ]
+    [ "$(git -C "${CLONE}" worktree list | wc -l)" -eq 1 ]
+}
+
+@test "publish: a unit present in the artifacts but not expected is published" {
+    make_remote "2026-11-24 1234567"
+    py_status fib 0 1 0 10
+    py_status sq 0 0 0 4
+    publish python
+    [ "$status" -eq 0 ]
+    [ "$(remote_file sq/mutation-python.json | jq -r .message)" = "100%" ]
 }
