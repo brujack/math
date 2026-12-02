@@ -110,13 +110,14 @@ badge() { cat "${OUT}/${1}"; }
     [ "$status" -eq 0 ]
 }
 
-@test "contract rust: mutation-classify.sh output parses in build" {
+@test "contract rust: mutation-classify.sh in the CI argument shape parses in build" {
     local outcomes="${BATS_TEST_TMPDIR}/outcomes.json"
-    printf '{"caught":10,"missed":2,"timeout":1,"unviable":3}\n' > "${outcomes}"
+    local verdict
+    printf '{"caught":10,"missed":0,"timeout":1,"unviable":3}\n' > "${outcomes}"
     mkdir -p "${ART}/mutants-status-collatz-rs-0/status"
-    run "${REPO_ROOT}/scripts/mutation-classify.sh" 0 "${outcomes}" collatz/collatz-rs
-    [ "$status" -eq 0 ]
-    printf '%s\n' "${output}" > "${ART}/mutants-status-collatz-rs-0/status/collatz-rs-0"
+    # CI: verdict=$(mutation-classify.sh <rc> <outcomes> <crate> 0 1 2>&1); printf | tee -a status/<slug>
+    verdict=$("${REPO_ROOT}/scripts/mutation-classify.sh" 0 "${outcomes}" collatz/collatz-rs 0 1 2>&1)
+    printf '%s\n' "${verdict}" | tee -a "${ART}/mutants-status-collatz-rs-0/status/collatz-rs-0" > /dev/null
     run "${SCRIPT}" build "${ART}" "${OUT}" rust
     [ "$status" -eq 0 ]
     [ "$(badge collatz/caught-rust.json)" = '{"schemaVersion":1,"label":"","message":"10","color":"lightgrey"}' ]
@@ -261,4 +262,120 @@ assert_build_fails() {
     [ "$status" -ne 0 ]
     run "${SCRIPT}" count
     [ "$status" -eq 2 ]
+}
+
+# write_raw <lang-dir-name> <file name> <content...>: a status file with exact bytes.
+write_raw() {
+    local dir="${ART}/mutants-status-${1}/status"
+    mkdir -p "${dir}"
+    printf '%b' "${3}" > "${dir}/${2}"
+}
+
+@test "rust: two green lines in one file are unparseable, not the last line's numbers" {
+    write_raw e-rs-0 e-rs-0 'green: e/e-rs - caught=1 missed=0 timeout=0 unviable=0\ngreen: e/e-rs - caught=9 missed=0 timeout=0 unviable=0\n'
+    assert_build_fails rust "unparseable"
+    [ "$status" -eq 4 ]
+}
+
+@test "rust: junk line followed by a valid line is unparseable" {
+    write_raw e-rs-0 e-rs-0 'green: oops\ngreen: e/e-rs - caught=9 missed=0 timeout=0 unviable=0\n'
+    assert_build_fails rust "unparseable"
+    [ "$status" -eq 4 ]
+}
+
+@test "python: two green lines in one file are unparseable" {
+    write_raw python-pi-0 pi-0 "green: cell ${DASH} 1 surviving, 0 timed out, 5 jobs\ngreen: cell ${DASH} 0 surviving, 0 timed out, 5 jobs\n"
+    assert_build_fails python "unparseable"
+    [ "$status" -eq 4 ]
+}
+
+@test "rust: label with a dot-dot or dot first component is unparseable" {
+    write_raw x-rs-0 x-rs-0 'green: ../x - caught=1 missed=0 timeout=0 unviable=0\n'
+    assert_build_fails rust "unparseable"
+    [ "$status" -eq 4 ]
+    rm -rf "${ART}"
+    write_raw x-rs-0 x-rs-0 'green: ./x - caught=1 missed=0 timeout=0 unviable=0\n'
+    assert_build_fails rust "unparseable"
+    [ "$status" -eq 4 ]
+}
+
+@test "python: status file name with a dot-dot key is unparseable" {
+    write_raw python-dd-0 ..-0 "green: cell ${DASH} 0 surviving, 0 timed out, 5 jobs\n"
+    assert_build_fails python "unparseable"
+    [ "$status" -eq 4 ]
+}
+
+@test "red (3) beats unparseable (4) when the unparseable file sorts first" {
+    write_raw a-rs-0 a-rs-0 'garbage\n'
+    write_raw b-rs-0 b-rs-0 'red: b/b-rs - nothing was evaluated\n'
+    assert_build_fails rust "red status"
+    [ "$status" -eq 3 ]
+}
+
+@test "artifact dir under a directory named status does not make markers status files" {
+    ART="${BATS_TEST_TMPDIR}/status/art"
+    mkdir -p "${ART}"
+    rs_status e-rs-0 e/e-rs 4 0 0 0
+    mkdir -p "${ART}/mutants-status-e-rs-0/marker"
+    printf 'began\n' > "${ART}/mutants-status-e-rs-0/marker/job-began"
+    run "${SCRIPT}" build "${ART}" "${OUT}" rust
+    [ "$status" -eq 0 ]
+    [ "$(badge e/caught-rust.json)" = '{"schemaVersion":1,"label":"","message":"4","color":"lightgrey"}' ]
+}
+
+# toml_file <name> <content>: writes ${BATS_TEST_TMPDIR}/<name> and prints its path.
+toml_file() {
+    printf '%b' "${2}" > "${BATS_TEST_TMPDIR}/${1}"
+    printf '%s' "${BATS_TEST_TMPDIR}/${1}"
+}
+
+@test "count exclude_re: inline one-line array is counted correctly or an error, never wrong" {
+    local f
+    f=$(toml_file inline.toml 'exclude_re = ["a", "b"]\n[x]\nv = [\n    "z",\n]\n')
+    run --separate-stderr "${SCRIPT}" count "${f}" exclude_re
+    if [ "$status" -eq 0 ]; then
+        [ "$output" = "2" ]
+    else
+        [[ "${stderr}" == *"::error::"* ]]
+    fi
+}
+
+@test "count exclude_re: single-quoted entries are counted" {
+    local f
+    f=$(toml_file single.toml "exclude_re = [\n    'a\\\\.b',\n    \"c\",\n]\n")
+    run "${SCRIPT}" count "${f}" exclude_re
+    [ "$status" -eq 0 ]
+    [ "$output" = "2" ]
+}
+
+@test "count exclude_re: two entries on one line is an error" {
+    local f
+    f=$(toml_file two.toml 'exclude_re = [\n    "a", "b",\n]\n')
+    run --separate-stderr "${SCRIPT}" count "${f}" exclude_re
+    [ "$status" -ne 0 ]
+    [[ "${stderr}" == *"::error::"* ]]
+}
+
+@test "count exclude_re: unterminated array is an error" {
+    local f
+    f=$(toml_file open.toml 'exclude_re = [\n    "a",\n')
+    run --separate-stderr "${SCRIPT}" count "${f}" exclude_re
+    [ "$status" -ne 0 ]
+    [[ "${stderr}" == *"::error::"* ]]
+}
+
+@test "count exclude_re: trailing comment on entry and no trailing comma are counted" {
+    local f
+    f=$(toml_file tc.toml 'exclude_re = [\n    "a", # why\n    "b"\n]\n')
+    run "${SCRIPT}" count "${f}" exclude_re
+    [ "$status" -eq 0 ]
+    [ "$output" = "2" ]
+}
+
+@test "count equivalent: header with inner spaces and leading whitespace is counted" {
+    local f
+    f=$(toml_file eq.toml '[[ equivalent ]]\nx = 1\n  [[equivalent]]\nx = 2\n# [[equivalent]]\n')
+    run "${SCRIPT}" count "${f}" equivalent
+    [ "$status" -eq 0 ]
+    [ "$output" = "2" ]
 }
