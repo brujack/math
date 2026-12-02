@@ -1102,9 +1102,23 @@ print("\n".join(out))
     [ "${status}" -eq 0 ]
 
     grep -qF -- "gh issue create --repo ${REPO} --title ${ISSUE_TITLE} --label ${ISSUE_LABEL} --body" "${MOCK_CALLS_FILE}"
-    grep -q "publish-mutation-badges" "${MOCK_CALLS_FILE}"
-    grep -q "failure" "${MOCK_CALLS_FILE}"
-    grep -qF -- "${RUN_URL}" "${MOCK_CALLS_FILE}"
+    grep -qF -- "Cause: publish-failed" "${MOCK_CALLS_FILE}"
+    grep -qF -- "the publish-mutation-badges job finished failure" "${MOCK_CALLS_FILE}"
+    grep -qF -- "Run: ${RUN_URL}" "${MOCK_CALLS_FILE}"
+}
+
+@test "RESULT=failure with PUBLISH_RESULT=failure keeps the attributed cause and appends the expected-red note once" {
+    export RESULT="failure"
+    export PUBLISH_RESULT="failure"
+    export MOCK_GH_ISSUE_LIST=""
+    mkdir -p "${ARTIFACT_DIR}"
+
+    run main
+    [ "${status}" -eq 0 ]
+
+    grep -qF -- "Cause: no-attestation" "${MOCK_CALLS_FILE}"
+    grep -qF -- "publish-mutation-badges job is expected to end red after it records the \`run failed\` badge" "${MOCK_CALLS_FILE}"
+    [ "$(grep -cF -- "Run: ${RUN_URL}" "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
 
 @test "PUBLISH_RESULT=cancelled with an open issue comments and never closes it" {
