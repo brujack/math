@@ -29,7 +29,7 @@
 readonly EM_DASH="—"
 readonly RC_RED=3
 readonly RC_UNPARSEABLE=4
-readonly KEY_PATTERN='^[A-Za-z0-9._-]+$'
+readonly KEY_PATTERN='^[A-Za-z0-9][A-Za-z0-9._-]*$'
 readonly RUST_LINE_PATTERN='^green: (.+) - caught=([0-9]+) missed=([0-9]+) timeout=([0-9]+) unviable=([0-9]+)$'
 readonly PYTHON_LINE_PATTERN="^green: .+ ${EM_DASH} ([0-9]+) surviving, ([0-9]+) timed out, ([0-9]+) jobs\$"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
@@ -58,7 +58,7 @@ count_entries() {
     fi
     case "${kind}" in
     equivalent)
-        found=$(grep -c '^\[\[equivalent\]\]' "${file}")
+        found=$(grep -c -E '^[[:space:]]*\[\[[[:space:]]*equivalent[[:space:]]*\]\]' "${file}")
         # grep -c exits 1 for zero matches (prints 0); 2 is a real error.
         if [[ $? -gt 1 ]]; then
             printf '::error::count: cannot read %s\n' "${file}" >&2
@@ -67,23 +67,45 @@ count_entries() {
         printf '%s\n' "${found}"
         ;;
     exclude_re)
-        awk '
-            /^[[:space:]]*exclude_re[[:space:]]*=[[:space:]]*\[/ {
-                rest = $0
-                sub(/^[^[]*\[/, "", rest)
-                inside = (rest !~ /\]/)
-                next
-            }
-            inside && /^[[:space:]]*\]/ { inside = 0; next }
-            inside && /^[[:space:]]*"/ { n++ }
-            END { print n + 0 }
-        ' "${file}" || return 1
+        count_exclude_re "${file}" || return 1
         ;;
     *)
         printf '::error::count: unknown kind %s\n' "${kind}" >&2
         return 1
         ;;
     esac
+}
+
+# count_exclude_re <file>: counts the entries of the top-level `exclude_re` array. Fails
+# closed: inside the array every line must be blank, a comment, the closing `]`, or exactly
+# one basic-string or literal-string entry (optional trailing comma and comment); anything
+# else, or an array left open at end of file, is an error rather than a miscount. An inline
+# `exclude_re = []` counts 0; any other content after the opening `[` is an error.
+count_exclude_re() {
+    awk -v file="$1" -v sq="'" '
+        BEGIN {
+            tail = "[[:space:]]*,?[[:space:]]*(#.*)?$"
+            basic = "^[[:space:]]*\"([^\"\\\\]|\\\\.)*\"" tail
+            literal = "^[[:space:]]*" sq "[^" sq "]*" sq tail
+        }
+        function fail(why) {
+            printf "::error::count: %s line %d: %s\n", file, NR, why > "/dev/stderr"
+            bad = 1
+            exit 1
+        }
+        /^[[:space:]]*exclude_re[[:space:]]*=[[:space:]]*\[/ {
+            rest = $0
+            sub(/^[^[]*\[/, "", rest)
+            if (rest ~ /^[[:space:]]*(#.*)?$/) { inside = 1; next }
+            if (rest ~ /^[[:space:]]*\][[:space:]]*(#.*)?$/) { next }
+            fail("unsupported content after exclude_re = [")
+        }
+        inside && /^[[:space:]]*(#.*)?$/ { next }
+        inside && /^[[:space:]]*\][[:space:]]*(#.*)?$/ { inside = 0; next }
+        inside && ($0 ~ basic || $0 ~ literal) { n++; next }
+        inside { fail("not exactly one string entry") }
+        END { if (!bad) { if (inside) { NR = NR; fail("exclude_re array is never closed") } print n + 0 } }
+    ' "$1" || return 1
 }
 
 # static_count <file> <kind>: count_entries, or 0 when the file is absent.
@@ -112,6 +134,12 @@ parse_status_file() {
     if [[ "${content}" == red:* ]]; then
         printf '::error::red status in %s: %s\n' "${file}" "${content}" >&2
         return "${RC_RED}"
+    fi
+    # Bash ERE `.` matches a newline, so a multi-line file could satisfy the patterns using
+    # the last line; producers write exactly one line.
+    if [[ "${content}" == *$'\n'* ]]; then
+        printf '::error::unparseable status file %s: more than one line\n' "${file}" >&2
+        return "${RC_UNPARSEABLE}"
     fi
     if [[ "${lang}" == rust ]]; then
         if [[ "${content}" =~ ${RUST_LINE_PATTERN} ]]; then
@@ -152,14 +180,17 @@ collect_rows() {
     local worst=0
     local seen=0
 
+    # Exactly <artifact-dir>/<artifact-name>/status/<file>, matched relative to the artifact
+    # dir so a parent directory that happens to be named `status` does not count.
     while IFS= read -r file; do
+        file="${artifact}/${file#./}"
         seen=$((seen + 1))
         parse_status_file "${lang}" "${file}" >>"${rows}"
         rc=$?
         if [[ "${rc}" -eq "${RC_RED}" ]] || [[ "${rc}" -ne 0 && "${worst}" -eq 0 ]]; then
             worst="${rc}"
         fi
-    done < <(find "${artifact}" -type f -path '*/status/*' | sort)
+    done < <(cd "${artifact}" && find . -mindepth 3 -maxdepth 3 -type f -path './*/status/*' | sort)
     if [[ "${seen}" -eq 0 ]]; then
         printf '::error::no status files under %s\n' "${artifact}" >&2
         return 1
