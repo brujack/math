@@ -3,6 +3,7 @@
 #
 # Usage: publish-mutation-badges.sh build <artifact-dir> <out-dir> <rust|python>
 #        publish-mutation-badges.sh count <file> <equivalent|exclude_re>
+#        publish-mutation-badges.sh publish <rust|python> <artifact-dir>
 #
 # build reads every file under a `status/` directory below <artifact-dir> (the layout
 # `actions/download-artifact` gives with merge-multiple false:
@@ -25,10 +26,31 @@
 # Red (3) takes precedence over unparseable (4) when both occur. Every failure prints
 # `::error::` lines to stderr. count prints the entry count and exits non-zero on a
 # missing file or unknown kind.
+#
+# publish classifies the run, then pushes to the `coverage-data` branch of `origin` (the
+# cwd checkout's remote; only git is used, so GH_TOKEN and GITHUB_REPOSITORY are accepted
+# from the environment but no code path here needs them). It reads NEEDS_SETUP_RESULT,
+# NEEDS_MUTANTS_RESULT, EXPECTED_STATUS_UNITS (space-separated unit names, one status file
+# each), HEAD_SHA and RUN_DATE (YYYY-MM-DD). Precedence:
+#   run failed      a needs result is not `success`, no expected units, or a `red:` line
+#   publish failed  an unparseable status line, or an expected unit with no status file
+#                   (any other build failure counts here too)
+# Success writes this language's badges plus mutation-run-<lang>.json (`<date> <sha7>`,
+# blue). A failure writes ONLY the run badge (red, `run failed <date>; last good <x>` or
+# `publish failed ...`), where <x> is the `<date> <sha7>` of the previous run badge, carried
+# through earlier failure messages, or `none` when there is no usable previous badge. A
+# failure pushes its run badge and then exits 1 (also 1 when the push fails). Other files on
+# the branch are never touched. Exit 2 is usage; bad HEAD_SHA, RUN_DATE or unit names exit 1
+# before any git call.
 
 readonly EM_DASH="—"
 readonly RC_RED=3
 readonly RC_UNPARSEABLE=4
+readonly BADGE_BRANCH="coverage-data"
+readonly PUBLISH_ATTEMPTS=3
+readonly DATE_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+readonly GOOD_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9a-f]{7}$'
+readonly FAILED_PATTERN='^(run|publish) failed [0-9]{4}-[0-9]{2}-[0-9]{2}; last good (.+)$'
 readonly KEY_PATTERN='^[A-Za-z0-9][A-Za-z0-9._-]*$'
 readonly RUST_LINE_PATTERN='^green: (.+) - caught=([0-9]+) missed=([0-9]+) timeout=([0-9]+) unviable=([0-9]+)$'
 readonly PYTHON_LINE_PATTERN="^green: .+ ${EM_DASH} ([0-9]+) surviving, ([0-9]+) timed out, ([0-9]+) jobs\$"
@@ -38,6 +60,7 @@ readonly SCRIPT_DIR
 _usage() {
     printf 'Usage: %s build <artifact-dir> <out-dir> <rust|python>\n' "${0##*/}" >&2
     printf '       %s count <file> <equivalent|exclude_re>\n' "${0##*/}" >&2
+    printf '       %s publish <rust|python> <artifact-dir>\n' "${0##*/}" >&2
 }
 
 _repo_root() {
@@ -314,6 +337,202 @@ build_badges() {
     )
 }
 
+# ---- publish ----------------------------------------------------------------------------
+
+_error() {
+    printf '::error::%s\n' "$*" >&2
+}
+
+# validate_publish_env: fails (exit 1) on malformed input, before anything touches git.
+validate_publish_env() {
+    local unit
+    local units
+
+    if [[ ! "${RUN_DATE-}" =~ ${DATE_PATTERN} ]]; then
+        _error "RUN_DATE must be YYYY-MM-DD, got '${RUN_DATE-}'"
+        return 1
+    fi
+    if [[ ! "${HEAD_SHA-}" =~ ^[0-9a-fA-F]{7,}$ ]]; then
+        _error "HEAD_SHA must be at least 7 hex characters, got '${HEAD_SHA-}'"
+        return 1
+    fi
+    read -r -a units <<<"${EXPECTED_STATUS_UNITS-}"
+    for unit in "${units[@]}"; do
+        if [[ ! "${unit}" =~ ${KEY_PATTERN} ]]; then
+            _error "EXPECTED_STATUS_UNITS has an invalid unit name '${unit}'"
+            return 1
+        fi
+    done
+}
+
+# has_status_file <artifact-dir> <unit>
+has_status_file() {
+    local found
+
+    found=$(find "$1" -mindepth 3 -maxdepth 3 -type f -path "*/status/$2" -print -quit) || return 1
+    [[ -n "${found}" ]]
+}
+
+# classify_publish <lang> <artifact-dir> <stage>: prints ok, run or publish. Run-failed
+# conditions come first, then publish-failed. A parse failure inside build is publish failed
+# unless it is the red code.
+classify_publish() {
+    local lang="$1"
+    local artifact="$2"
+    local stage="$3"
+    local units
+    local unit
+    local rc
+
+    if [[ "${NEEDS_SETUP_RESULT-}" != success || "${NEEDS_MUTANTS_RESULT-}" != success ]]; then
+        _error "a needed job did not succeed (setup=${NEEDS_SETUP_RESULT-}, mutants=${NEEDS_MUTANTS_RESULT-})"
+        printf 'run'
+        return 0
+    fi
+    read -r -a units <<<"${EXPECTED_STATUS_UNITS-}"
+    if [[ "${#units[@]}" -eq 0 ]]; then
+        _error "no expected status units, so nothing ran"
+        printf 'run'
+        return 0
+    fi
+    build_badges "${artifact}" "${stage}" "${lang}"
+    rc=$?
+    if [[ "${rc}" -eq "${RC_RED}" ]]; then
+        printf 'run'
+        return 0
+    elif [[ "${rc}" -ne 0 ]]; then
+        printf 'publish'
+        return 0
+    fi
+    for unit in "${units[@]}"; do
+        if ! has_status_file "${artifact}" "${unit}"; then
+            _error "expected unit ${unit} has no status file"
+            printf 'publish'
+            return 0
+        fi
+    done
+    printf 'ok'
+}
+
+# last_good <worktree> <lang>: the `<date> <sha7>` of the previous good run, or `none`.
+last_good() {
+    local file="$1/mutation-run-$2.json"
+    local message
+    local inner
+
+    if [[ ! -f "${file}" ]]; then
+        printf 'none'
+        return 0
+    fi
+    message=$(jq -r 'if (.message | type) == "string" then .message else "" end' "${file}" 2>/dev/null)
+    if [[ "${message}" =~ ${GOOD_PATTERN} ]]; then
+        printf '%s' "${message}"
+    elif [[ "${message}" =~ ${FAILED_PATTERN} ]]; then
+        inner="${BASH_REMATCH[2]}"
+        if [[ "${inner}" =~ ${GOOD_PATTERN} ]]; then
+            printf '%s' "${inner}"
+        else
+            printf 'none'
+        fi
+    else
+        printf 'none'
+    fi
+}
+
+# add_publish_worktree <dir>: coverage-data checked out at <dir>; an orphan when absent.
+add_publish_worktree() {
+    if git fetch origin "${BADGE_BRANCH}" 2>/dev/null; then
+        git worktree add "$1" "${BADGE_BRANCH}" >/dev/null || return 1
+    else
+        git worktree add -b "${BADGE_BRANCH}" --orphan "$1" >/dev/null || return 1
+    fi
+}
+
+# push_branch <worktree> <lang> <class> <stage> <sha7>: commit and push with retries. A lost
+# race resets the worktree to the remote tip and rewrites the files (re-reading last good),
+# because two badge commits on one path would conflict under a rebase.
+push_branch() {
+    local wt="$1"
+    local lang="$2"
+    local class="$3"
+    local stage="$4"
+    local sha7="$5"
+    local attempt
+    local message
+    local color=blue
+    local subject="mutation: publish ${lang} badges for ${sha7}"
+    local ident=(-c "user.name=github-actions[bot]" -c "user.email=github-actions[bot]@users.noreply.github.com")
+
+    for ((attempt = 1; attempt <= PUBLISH_ATTEMPTS; attempt++)); do
+        if ((attempt > 1)); then
+            sleep "${PUBLISH_RETRY_SLEEP:-$((RANDOM % 5 + 1))}"
+            if ! { git -C "${wt}" fetch origin "${BADGE_BRANCH}" 2>/dev/null &&
+                git -C "${wt}" reset --hard -q FETCH_HEAD; }; then
+                _error "could not reset ${BADGE_BRANCH} to the remote tip after a lost push race"
+                return 1
+            fi
+        fi
+        if [[ "${class}" == ok ]]; then
+            message="${RUN_DATE} ${sha7}"
+            cp -R "${stage}/." "${wt}/" || continue
+        else
+            color=red
+            subject="mutation: record ${lang} run failure for ${sha7}"
+            message="${class} failed ${RUN_DATE}; last good $(last_good "${wt}" "${lang}")"
+        fi
+        write_badge "${wt}/mutation-run-${lang}.json" "${message}" "${color}" || continue
+        git -C "${wt}" add -- . || continue
+        if git -C "${wt}" diff --cached --quiet; then
+            printf '%s already has these badges for %s\n' "${BADGE_BRANCH}" "${sha7}"
+            return 0
+        fi
+        git -C "${wt}" "${ident[@]}" commit -q -m "${subject}" || continue
+        if git -C "${wt}" push origin "${BADGE_BRANCH}"; then
+            return 0
+        fi
+    done
+    _error "could not push ${BADGE_BRANCH} after ${PUBLISH_ATTEMPTS} attempts"
+    return 1
+}
+
+# publish_cleanup <tmp>: unregister the worktree (when one was made) before its directory goes.
+publish_cleanup() {
+    [[ -n "$1" ]] || return 0
+    if [[ -d "$1/cov-data" ]]; then
+        git worktree remove --force "$1/cov-data" >/dev/null 2>&1
+    fi
+    rm -rf -- "$1"
+}
+
+# publish_badges <lang> <artifact-dir>
+publish_badges() {
+    local lang="$1"
+    local artifact="$2"
+
+    if [[ "${lang}" != rust && "${lang}" != python ]]; then
+        _usage
+        return 2
+    fi
+    validate_publish_env || return 1
+    if [[ ! -d "${artifact}" ]]; then
+        _error "artifact dir ${artifact} does not exist"
+        return 1
+    fi
+    (
+        tmp=$(mktemp -d) || exit 1
+        trap 'publish_cleanup "${tmp}"' EXIT
+        class=$(classify_publish "${lang}" "${artifact}" "${tmp}/stage") || exit 1
+        add_publish_worktree "${tmp}/cov-data" || {
+            _error "could not create a ${BADGE_BRANCH} worktree"
+            exit 1
+        }
+        # Lower-cased so the stored `<date> <sha7>` always matches GOOD_PATTERN on the next failure.
+        sha7=$(printf '%s' "${HEAD_SHA:0:7}" | tr 'A-F' 'a-f') || exit 1
+        push_branch "${tmp}/cov-data" "${lang}" "${class}" "${tmp}/stage" "${sha7}" || exit 1
+        [[ "${class}" == ok ]] || exit 1
+    )
+}
+
 main() {
     case "${1-}" in
     build)
@@ -323,6 +542,10 @@ main() {
     count)
         [[ $# -eq 3 ]] || { _usage; return 2; }
         count_entries "$2" "$3"
+        ;;
+    publish)
+        [[ $# -eq 3 ]] || { _usage; return 2; }
+        publish_badges "$2" "$3"
         ;;
     *)
         _usage
