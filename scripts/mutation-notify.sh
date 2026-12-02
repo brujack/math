@@ -4,8 +4,9 @@
 # attribute() and build_body() key the red-path body on the downloaded
 # artifact's own contents (ARTIFACT_DIR, RUN_URL, UNIT_NOUN). main() adds the
 # green-path close (only on a full sweep, FULL_SWEEP=true) and the issue
-# create/comment dispatch, consuming RESULT, ISSUE_TITLE, REPO, ISSUE_LABEL
-# and FULL_SWEEP on top of those. main()'s dispatch logic is ported
+# create/comment dispatch, consuming RESULT, PUBLISH_RESULT (the
+# publish-mutation-badges job's result; unset reads as success), ISSUE_TITLE,
+# REPO, ISSUE_LABEL and FULL_SWEEP on top of those. main()'s dispatch logic is ported
 # from .github/workflows/mutation-testing.yml's notify job -- but not
 # byte-for-byte: it drops that block's `set -u` in favour of explicit `:?`
 # guards per input, and adds --repo "${REPO}" to every gh issue/label call
