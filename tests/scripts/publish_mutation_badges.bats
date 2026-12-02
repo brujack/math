@@ -4,6 +4,8 @@
 # jobs upload, sum them per unit and write R5-shaped badge JSON. The contract tests run
 # the real producers (mutation-classify.sh, cosmic_ray_cell_status.py) and parse their output.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
     REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
     unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
