@@ -410,20 +410,22 @@ classify_publish() {
         printf 'run'
         return 0
     fi
-    # The download step runs with continue-on-error so a run failure can still be recorded,
-    # so its outcome is checked here: a digest mismatch can leave files on disk that parse.
-    # Unset counts as a failure, so a workflow that stops passing it fails closed.
-    if [[ "${DL_OUTCOME-}" != success ]]; then
-        _error "artifact download did not succeed (outcome=${DL_OUTCOME-})"
-        printf 'publish'
-        return 0
-    fi
     build_badges "${artifact}" "${stage}" "${lang}"
     rc=$?
     if [[ "${rc}" -eq "${RC_RED}" ]]; then
         printf 'run'
         return 0
-    elif [[ "${rc}" -ne 0 ]]; then
+    fi
+    # The download step runs with continue-on-error so a run failure can still be recorded,
+    # so its outcome is checked here, after the red check (run failed comes first): a digest
+    # mismatch can leave files on disk that parse. Unset counts as a failure, so a workflow
+    # that stops passing it fails closed.
+    if [[ "${DL_OUTCOME-}" != success ]]; then
+        _error "artifact download did not succeed (outcome=${DL_OUTCOME-})"
+        printf 'publish'
+        return 0
+    fi
+    if [[ "${rc}" -ne 0 ]]; then
         printf 'publish'
         return 0
     fi

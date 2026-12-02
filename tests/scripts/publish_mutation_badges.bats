@@ -548,6 +548,17 @@ only_run_badge_changed() { # <lang> <tree before>
     only_run_badge_changed python "${before}"
 }
 
+@test "publish: a red line beside a failed download is run failed, not publish failed" {
+    make_remote "2026-11-24 1234567"
+    mkdir -p "${ART}/mutants-status-python-fib-0/status"
+    printf 'red: fib - 3 jobs survived\n' > "${ART}/mutants-status-python-fib-0/status/fib-0"
+    before=$(remote_tree)
+    DL_OUTCOME=failure publish python
+    [ "$status" -eq 1 ]
+    run_badge_is python "run failed 2026-12-01; last good 2026-11-24 1234567" red
+    only_run_badge_changed python "${before}"
+}
+
 @test "publish: run failed carries last good through a previous failure" {
     make_remote "publish failed 2026-11-25; last good 2026-11-20 aaaaaaa"
     before=$(remote_tree)
