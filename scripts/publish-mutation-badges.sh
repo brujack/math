@@ -40,7 +40,11 @@
 # `publish failed ...`), where <x> is the `<date> <sha7>` of the previous run badge, carried
 # through earlier failure messages, or `none` when there is no usable previous badge. A
 # failure pushes its run badge and then exits 1 (also 1 when the push fails). Other files on
-# the branch are never touched. Exit 2 is usage; bad HEAD_SHA, RUN_DATE or unit names exit 1
+# the branch are never touched. A missing artifact dir counts as no status files. Status
+# files for units outside EXPECTED_STATUS_UNITS are published like any other (the spec does
+# not classify them). Every failure class exits 1, including a repeat that commits nothing.
+# The branch is edited in a detached worktree at the fetched tip, never the caller's local
+# coverage-data branch. Exit 2 is usage; bad HEAD_SHA, RUN_DATE or unit names exit 1
 # before any git call.
 
 readonly EM_DASH="—"
@@ -343,10 +347,20 @@ _error() {
     printf '::error::%s\n' "$*" >&2
 }
 
+# split_units: sets UNITS from EXPECTED_STATUS_UNITS, split on all whitespace (spaces, tabs
+# and newlines), so a newline-separated list cannot silently lose units.
+split_units() {
+    local words
+
+    UNITS=()
+    while read -r -a words; do
+        UNITS+=("${words[@]}")
+    done <<<"${EXPECTED_STATUS_UNITS-}"
+}
+
 # validate_publish_env: fails (exit 1) on malformed input, before anything touches git.
 validate_publish_env() {
     local unit
-    local units
 
     if [[ ! "${RUN_DATE-}" =~ ${DATE_PATTERN} ]]; then
         _error "RUN_DATE must be YYYY-MM-DD, got '${RUN_DATE-}'"
@@ -356,8 +370,8 @@ validate_publish_env() {
         _error "HEAD_SHA must be at least 7 hex characters, got '${HEAD_SHA-}'"
         return 1
     fi
-    read -r -a units <<<"${EXPECTED_STATUS_UNITS-}"
-    for unit in "${units[@]}"; do
+    split_units
+    for unit in "${UNITS[@]}"; do
         if [[ ! "${unit}" =~ ${KEY_PATTERN} ]]; then
             _error "EXPECTED_STATUS_UNITS has an invalid unit name '${unit}'"
             return 1
@@ -380,7 +394,6 @@ classify_publish() {
     local lang="$1"
     local artifact="$2"
     local stage="$3"
-    local units
     local unit
     local rc
 
@@ -389,8 +402,8 @@ classify_publish() {
         printf 'run'
         return 0
     fi
-    read -r -a units <<<"${EXPECTED_STATUS_UNITS-}"
-    if [[ "${#units[@]}" -eq 0 ]]; then
+    split_units
+    if [[ "${#UNITS[@]}" -eq 0 ]]; then
         _error "no expected status units, so nothing ran"
         printf 'run'
         return 0
@@ -404,7 +417,7 @@ classify_publish() {
         printf 'publish'
         return 0
     fi
-    for unit in "${units[@]}"; do
+    for unit in "${UNITS[@]}"; do
         if ! has_status_file "${artifact}" "${unit}"; then
             _error "expected unit ${unit} has no status file"
             printf 'publish'
@@ -439,12 +452,15 @@ last_good() {
     fi
 }
 
-# add_publish_worktree <dir>: coverage-data checked out at <dir>; an orphan when absent.
+# add_publish_worktree <dir> <orphan-branch>: the fetched remote tip checked out detached at
+# <dir>, so a stale local coverage-data branch in the caller is neither used nor changed and
+# no branch is left behind. When the remote has no branch, an orphan under the temporary name
+# <orphan-branch> (deleted by publish_cleanup); pushes always go to HEAD:coverage-data.
 add_publish_worktree() {
     if git fetch origin "${BADGE_BRANCH}" 2>/dev/null; then
-        git worktree add "$1" "${BADGE_BRANCH}" >/dev/null || return 1
+        git worktree add --detach "$1" FETCH_HEAD >/dev/null || return 1
     else
-        git worktree add -b "${BADGE_BRANCH}" --orphan "$1" >/dev/null || return 1
+        git worktree add -b "$2" --orphan "$1" >/dev/null || return 1
     fi
 }
 
@@ -487,7 +503,7 @@ push_branch() {
             return 0
         fi
         git -C "${wt}" "${ident[@]}" commit -q -m "${subject}" || continue
-        if git -C "${wt}" push origin "${BADGE_BRANCH}"; then
+        if git -C "${wt}" push origin "HEAD:${BADGE_BRANCH}"; then
             return 0
         fi
     done
@@ -495,11 +511,15 @@ push_branch() {
     return 1
 }
 
-# publish_cleanup <tmp>: unregister the worktree (when one was made) before its directory goes.
+# publish_cleanup <tmp> <orphan-branch>: unregister the worktree (when one was made) before
+# its directory goes, then drop the temporary orphan branch if one was created.
 publish_cleanup() {
     [[ -n "$1" ]] || return 0
     if [[ -d "$1/cov-data" ]]; then
         git worktree remove --force "$1/cov-data" >/dev/null 2>&1
+    fi
+    if git rev-parse --verify -q "refs/heads/$2" >/dev/null 2>&1; then
+        git branch -D "$2" >/dev/null 2>&1
     fi
     rm -rf -- "$1"
 }
@@ -514,15 +534,15 @@ publish_badges() {
         return 2
     fi
     validate_publish_env || return 1
-    if [[ ! -d "${artifact}" ]]; then
-        _error "artifact dir ${artifact} does not exist"
-        return 1
-    fi
+    # A missing artifact dir is not an input error: CI creates none when setup fails or no
+    # units ran, and that must still record a failure badge. build_badges reports it as
+    # "no status files", which classify_publish turns into publish failed.
     (
         tmp=$(mktemp -d) || exit 1
-        trap 'publish_cleanup "${tmp}"' EXIT
+        orphan_branch="mutation-publish-orphan-$$"
+        trap 'publish_cleanup "${tmp}" "${orphan_branch}"' EXIT
         class=$(classify_publish "${lang}" "${artifact}" "${tmp}/stage") || exit 1
-        add_publish_worktree "${tmp}/cov-data" || {
+        add_publish_worktree "${tmp}/cov-data" "${orphan_branch}" || {
             _error "could not create a ${BADGE_BRANCH} worktree"
             exit 1
         }
