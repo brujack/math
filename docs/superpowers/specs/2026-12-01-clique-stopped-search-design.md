@@ -1,7 +1,7 @@
 # clique: what a stopped search gives back
 
 - **Date:** 2026-12-01
-- **Status:** approved
+- **Status:** done (math#286)
 - **Approved:** 2026-12-01
 - **Asked by:** the operator, 2026-12-01, after two 60 s runs of `clique --random 1500 --density 90 --threads 10`
 

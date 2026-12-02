@@ -2,6 +2,8 @@
 
 spec: docs/superpowers/specs/2026-12-01-clique-stopped-search-design.md
 
+> **Status: DONE** (math#286, merged 2026-12-01)
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A search stopped by its limit or by Ctrl-C prints a set that cannot be extended, and says why it stopped.
