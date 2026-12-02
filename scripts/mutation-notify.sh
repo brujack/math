@@ -116,6 +116,9 @@ build_body() {
         no-attestation)
             _detail="The job's own reporting never ran. One of: terminated before the upload step; a checkout failure before the marker was written; the upload itself failed; the artifact was corrupt on download. None of these is asserted."
             ;;
+        publish-failed)
+            _detail="The mutation run was green, but the publish-mutation-badges job finished ${PUBLISH_RESULT}, so the README badges were not updated."
+            ;;
         *)
             _detail="Unknown cause token: ${_token}"
             ;;
@@ -250,7 +253,16 @@ main() {
         check_expected_units "${_existing}" || return "$?"
     fi
 
-    if [[ "${RESULT}" == "success" ]]; then
+    # A badge-publish job that neither succeeded nor was skipped is a failure of
+    # its own: the mutation run was green but the README tables will go stale.
+    # An unset PUBLISH_RESULT (other callers) is not a failure.
+    local _publish_failed=0
+    case "${PUBLISH_RESULT:-success}" in
+        success | skipped) ;;
+        *) _publish_failed=1 ;;
+    esac
+
+    if [[ "${RESULT}" == "success" && "${_publish_failed}" == "0" ]]; then
         if [[ -n "${_existing}" ]]; then
             if [[ "${FULL_SWEEP}" == "true" ]]; then
                 gh issue comment "${_existing}" --repo "${REPO}" --body "Green as of ${RUN_URL}. Closing." || return 1
@@ -265,8 +277,16 @@ main() {
     fi
 
     local _token _body
-    _token=$(attribute) || return 1
-    _body=$(build_body "${_token}") || return 1
+    if [[ "${RESULT}" == "success" ]]; then
+        _token="publish-failed"
+        _body=$(build_body "${_token}") || return 1
+    else
+        _token=$(attribute) || return 1
+        _body=$(build_body "${_token}") || return 1
+        if [[ "${_publish_failed}" == "1" ]]; then
+            _body+=$'\n\n'"The publish-mutation-badges job also finished ${PUBLISH_RESULT}. Run: ${RUN_URL}"
+        fi
+    fi
 
     post_issue "${_existing}" "${_body}"
 }

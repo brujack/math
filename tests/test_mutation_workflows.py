@@ -2425,9 +2425,9 @@ class PublishMutationBadgesJobTests(unittest.TestCase):
     """R6 / N3: the guarded write job, and nothing else holding write."""
 
     def each(self):
-        for lang, (path, cond) in PUBLISH_CASES.items():
-            with self.subTest(lang=lang):
-                yield lang, load(path), cond
+        return [
+            (lang, load(path), cond) for lang, (path, cond) in PUBLISH_CASES.items()
+        ]
 
     def test_needs_condition_and_permissions(self):
         for _lang, wf, cond in self.each():
@@ -2443,7 +2443,7 @@ class PublishMutationBadgesJobTests(unittest.TestCase):
             checkout, download, publish = steps
             self.assertEqual(checkout["uses"].split(" ")[0], CHECKOUT_SHA)
             self.assertNotIn("persist-credentials", checkout.get("with", {}))
-            self.assertEqual(download["uses"], DOWNLOAD_ARTIFACT_SHA + " # v8")
+            self.assertEqual(download["uses"], DOWNLOAD_ARTIFACT_SHA)
             self.assertEqual(
                 download["with"],
                 {

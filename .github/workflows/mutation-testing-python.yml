@@ -30,6 +30,8 @@ jobs:
       units: ${{ steps.plan.outputs.units }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Validate sub-project and build matrix
         id: plan
@@ -74,6 +76,8 @@ jobs:
       matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Mark job start
         run: mkdir -p "${GITHUB_WORKSPACE}/marker" && date -u > "${GITHUB_WORKSPACE}/marker/job-began"
@@ -127,8 +131,39 @@ jobs:
             ${{ matrix.dir }}/mutants-report.txt
           retention-days: 30
 
-  notify:
+  # Writes badge JSON to the coverage-data branch. Holds contents: write, so it
+  # checks out, downloads status files and runs one script: no cache, no
+  # install, no tests (N3). Master full sweeps only; a dispatched single unit
+  # or a branch run would publish a partial or foreign result. The script
+  # takes the artifact directory from ARTIFACT_DIR so no template expansion
+  # lands in the run line.
+  publish-mutation-badges:
+    name: Publish mutation badges
     needs: [setup, mutants]
+    if: always() && github.ref == 'refs/heads/master' && format('{0}', inputs.subproject) == ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        continue-on-error: true
+        with:
+          pattern: mutants-status-*
+          merge-multiple: false
+          path: ${{ runner.temp }}/status-artifacts
+          digest-mismatch: error
+      - name: Publish mutation badges
+        env:
+          NEEDS_SETUP_RESULT: ${{ needs.setup.result }}
+          NEEDS_MUTANTS_RESULT: ${{ needs.mutants.result }}
+          EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
+          HEAD_SHA: ${{ github.sha }}
+          ARTIFACT_DIR: ${{ runner.temp }}/status-artifacts
+        run: RUN_DATE="$(date -u +%Y-%m-%d)" scripts/publish-mutation-badges.sh publish python "${ARTIFACT_DIR}"
+
+  notify:
+    needs: [setup, mutants, publish-mutation-badges]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -169,6 +204,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RESULT: ${{ needs.mutants.result }}
+          PUBLISH_RESULT: ${{ needs.publish-mutation-badges.result }}
           DL_OUTCOME: ${{ steps.dl.outcome }}
           ARTIFACT_DIR: artifact
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
