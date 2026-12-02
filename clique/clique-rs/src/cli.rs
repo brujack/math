@@ -1,10 +1,11 @@
 //! Command line: arguments, the injected-writer driver and result output.
 
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{self, Write};
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use clap::{ArgGroup, Parser, value_parser};
@@ -13,6 +14,7 @@ use rayon::{ThreadPool, ThreadPoolBuildError};
 use crate::check::{is_clique, is_independent_set, is_vertex_cover};
 use crate::dimacs::{escape, parse};
 use crate::graph::Graph;
+use crate::interrupt::{INTERRUPTED, Interruptible};
 use crate::problem::{Problem, solve};
 use crate::random::random_graph;
 use crate::search::{Clock, Outcome};
@@ -28,7 +30,8 @@ const FALLBACK_HINT: &str = "Raise the process or thread limit (ulimit -u, a con
 #[command(
     version,
     about = "Find a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly",
-    after_help = "Ctrl-C loses the set: nothing is printed. A finite --time-limit keeps the best set found \
+    after_help = "The first Ctrl-C prints the best set found and then ends by SIGINT; a second one ends at once \
+                  without it. A finite --time-limit keeps the best set found \
                   when it stops the search; the result is then reported as best found, with the root bound, \
                   unless it is already proven. An unproven clique or independent set reads \
                   'best found, at most <bound>' (it cannot be larger); an unproven vertex cover reads \
@@ -331,9 +334,10 @@ pub fn run<W: Write, E: Write + Send>(
     out: &mut W,
     err: &mut E,
     build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+    arm: impl FnOnce(&Arc<AtomicBool>) -> io::Result<()>,
     clock: Option<&dyn Clock>,
 ) -> i32 {
-    run_timed(args, out, err, build, clock, &SystemNow)
+    run_timed(args, out, err, build, arm, clock, &SystemNow)
 }
 
 /// `run` with the source of the printed times injected.
@@ -342,6 +346,7 @@ fn run_timed<W: Write, E: Write + Send>(
     out: &mut W,
     err: &mut E,
     build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+    arm: impl FnOnce(&Arc<AtomicBool>) -> io::Result<()>,
     clock: Option<&dyn Clock>,
     timer_now: &dyn Now,
 ) -> i32 {
@@ -358,10 +363,15 @@ fn run_timed<W: Write, E: Write + Send>(
         Ok(g) => g,
         Err(code) => return code,
     };
+    // Armed once the graph is loaded and before any search, so a Ctrl-C while the file is read ends the process.
+    let interrupt = Arc::new(AtomicBool::new(false));
+    if let Err(e) = arm(&interrupt) {
+        say(&errm, &format!("Ctrl-C handling unavailable ({e}); Ctrl-C will lose the set."));
+    }
     // The limit is real time whatever the timer reads: a fake source here would make the limit follow the
     // number of polls.
     let deadline = deadline_for(&cli, &SystemNow);
-    let clock: &dyn Clock = clock.unwrap_or(&deadline);
+    let clock = Interruptible::new(&interrupt, clock.unwrap_or(&deadline));
     let timer = Timer::new(timer_now);
     let threads = thread_count(cli.threads, available_threads());
     let improved = |k: usize| say(&errm, &format!("Best so far: {k} at {:.1}s", timer.seconds()));
@@ -377,15 +387,32 @@ fn run_timed<W: Write, E: Write + Send>(
         timer.start();
         say(&errm, "Threads: 1");
     }
-    let outcome = solve(&g, cli.problem, threads, clock, pool_ready, &improved);
+    let outcome = solve(&g, cli.problem, threads, &clock, pool_ready, &improved);
+    // Read once, right after the search: a signal that arrives later does not change what was reported.
+    let interrupted = interrupt.load(Ordering::Relaxed);
     if let Some(reason) = &outcome.fallback {
         say(&errm, &format!("Parallel mode unavailable ({reason}); falling back to serial."));
         say(&errm, FALLBACK_HINT);
     }
     say(&errm, &format!("Search nodes: {}", outcome.nodes));
     say(&errm, &format!("Elapsed: {:.2}s", timer.seconds()));
+    if !outcome.proven {
+        say(&errm, &stopped_line(interrupted, cli.time_limit));
+    }
     let mut guard = errm.lock().unwrap_or_else(PoisonError::into_inner);
-    report(cli.problem, &g, &outcome, out, &mut **guard, cli.svg.as_deref())
+    let code = report(cli.problem, &g, &outcome, out, &mut **guard, cli.svg.as_deref());
+    if code == 3 && interrupted { INTERRUPTED } else { code }
+}
+
+/// Why an unproven search stopped: the interrupt wins over the limit.
+fn stopped_line(interrupted: bool, time_limit: u64) -> String {
+    if interrupted {
+        "Interrupted; the set is the best found so far.".to_string()
+    } else {
+        format!(
+            "Stopped at the {time_limit}s time limit; a larger --time-limit searches longer (0: no limit)."
+        )
+    }
 }
 
 #[cfg(test)]
@@ -394,7 +421,260 @@ mod tests {
     use crate::parallel::build_pool;
     use crate::search::tests::Probe;
     use std::cell::Cell;
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::AtomicU64;
+
+    /// Arming that does nothing, so an in-process test never installs a signal handler.
+    fn noarm(_: &Arc<AtomicBool>) -> io::Result<()> {
+        Ok(())
+    }
+
+    /// Arming that sets the flag, as a first Ctrl-C that arrived before the search began.
+    fn interrupted(flag: &Arc<AtomicBool>) -> io::Result<()> {
+        flag.store(true, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Runs the CLI with the given pool builder, arming function and clock; returns exit code, stdout and stderr.
+    fn go_built_armed(
+        args: &[&str],
+        build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
+        arm: impl FnOnce(&Arc<AtomicBool>) -> io::Result<()>,
+        clock: Option<&dyn Clock>,
+    ) -> (i32, String, String) {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let argv = std::iter::once("clique").chain(args.iter().copied()).map(OsString::from);
+        let code = run(argv, &mut out, &mut err, build, arm, clock);
+        (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+    }
+
+    /// `go_built_armed` with the real pool builder.
+    fn go_armed(
+        args: &[&str],
+        arm: impl FnOnce(&Arc<AtomicBool>) -> io::Result<()>,
+        clock: Option<&dyn Clock>,
+    ) -> (i32, String, String) {
+        go_built_armed(args, build_pool, arm, clock)
+    }
+
+    const INTERRUPT_LINE: &str = "Interrupted; the set is the best found so far.";
+
+    fn limit_line(seconds: u64) -> String {
+        format!(
+            "Stopped at the {seconds}s time limit; a larger --time-limit searches longer (0: no limit)."
+        )
+    }
+
+    /// stderr, ending with the `Elapsed:` line, and then the reason line if there is one.
+    fn lines_after_elapsed(err: &str) -> Vec<&str> {
+        let all: Vec<&str> = err.lines().collect();
+        let at = all.iter().position(|l| l.starts_with("Elapsed: ")).unwrap();
+        all[at + 1..].to_vec()
+    }
+
+    #[test]
+    fn a_flag_set_before_the_search_gives_the_interrupt_line_a_set_and_130() {
+        let f = file_with(FIVE_CYCLE);
+        let path = f.path().to_str().unwrap();
+        for limit in ["60", "0"] {
+            let (code, out, err) =
+                go_armed(&[path, "--threads", "1", "--time-limit", limit], interrupted, None);
+            assert_eq!(code, INTERRUPTED, "{limit}: {err}");
+            assert_eq!(lines_after_elapsed(&err), [INTERRUPT_LINE], "{limit}");
+            assert!(out.contains("Size: 2 (best found, at most 3)\nVertices: "), "{limit}: {out}");
+        }
+    }
+
+    #[test]
+    fn a_flag_set_during_the_search_is_read_after_it() {
+        // The flag is clear when the search begins and set by the clock's first look: only a read after `solve`
+        // can see it.
+        struct SetsFlag(Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>);
+        impl Clock for SetsFlag {
+            fn start(&self) {}
+            fn expired(&self) -> bool {
+                let held = self.0.lock().unwrap();
+                held.as_ref().unwrap().store(true, Ordering::Relaxed);
+                true
+            }
+        }
+        let slot = Arc::new(std::sync::Mutex::new(None));
+        let keep = Arc::clone(&slot);
+        let f = file_with(FIVE_CYCLE);
+        let (code, _, err) = go_armed(
+            &[f.path().to_str().unwrap(), "--threads", "1"],
+            move |flag: &Arc<AtomicBool>| {
+                *keep.lock().unwrap() = Some(Arc::clone(flag));
+                Ok(())
+            },
+            Some(&SetsFlag(slot)),
+        );
+        assert_eq!(code, INTERRUPTED, "{err}");
+        assert_eq!(lines_after_elapsed(&err), [INTERRUPT_LINE]);
+    }
+
+    #[test]
+    fn a_signal_during_the_output_changes_neither_the_reason_line_nor_the_exit_code() {
+        // The flag is read once, right after the search; a Ctrl-C that lands while the result is written must
+        // not turn the limit stop into an interrupt.
+        struct SignalOnWrite(Arc<std::sync::Mutex<Option<Arc<AtomicBool>>>>);
+        impl Write for SignalOnWrite {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                if let Some(flag) = self.0.lock().unwrap().as_ref() {
+                    flag.store(true, Ordering::Relaxed);
+                }
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let slot = Arc::new(std::sync::Mutex::new(None));
+        let keep = Arc::clone(&slot);
+        let f = file_with(FIVE_CYCLE);
+        let argv = ["clique", f.path().to_str().unwrap(), "--threads", "1"].map(OsString::from);
+        let mut err = Vec::new();
+        let code = run(
+            argv,
+            &mut SignalOnWrite(slot),
+            &mut err,
+            build_pool,
+            move |flag: &Arc<AtomicBool>| {
+                *keep.lock().unwrap() = Some(Arc::clone(flag));
+                Ok(())
+            },
+            Some(&Expired),
+        );
+        let err = String::from_utf8(err).unwrap();
+        assert_eq!(code, 3, "{err}");
+        assert_eq!(lines_after_elapsed(&err), [limit_line(60)]);
+    }
+
+    #[test]
+    fn a_proven_result_is_exit_0_without_a_reason_line_even_with_the_flag_set() {
+        let f = file_with(TRIANGLE);
+        let (code, out, err) =
+            go_armed(&[f.path().to_str().unwrap(), "--threads", "1"], interrupted, None);
+        assert_eq!(code, 0, "{err}");
+        assert!(out.contains("Size: 3 (proven optimal)"), "{out}");
+        assert_eq!(lines_after_elapsed(&err), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn an_interrupted_run_whose_stdout_fails_exits_1() {
+        let f = file_with(FIVE_CYCLE);
+        let argv = ["clique", f.path().to_str().unwrap(), "--threads", "1"].map(OsString::from);
+        let mut err = Vec::new();
+        let code = run(
+            argv,
+            &mut Broken { write: true, flush: false },
+            &mut err,
+            build_pool,
+            interrupted,
+            None,
+        );
+        assert_eq!(code, 1);
+    }
+
+    #[test]
+    fn an_expired_limit_gives_the_limit_line_with_its_seconds_and_exit_3() {
+        let f = file_with(FIVE_CYCLE);
+        let path = f.path().to_str().unwrap();
+        for limit in [7_u64, 0] {
+            let text = limit.to_string();
+            let (code, _, err) =
+                go_armed(&[path, "--threads", "1", "--time-limit", &text], noarm, Some(&Expired));
+            assert_eq!(code, 3, "{err}");
+            assert_eq!(lines_after_elapsed(&err), [limit_line(limit)], "{limit}");
+        }
+    }
+
+    #[test]
+    fn a_proven_run_prints_neither_reason_line() {
+        let f = file_with(TRIANGLE);
+        let (code, _, err) = go_armed(&[f.path().to_str().unwrap(), "--threads", "1"], noarm, None);
+        assert_eq!(code, 0, "{err}");
+        assert!(!err.contains("Stopped at") && !err.contains("Interrupted"), "{err}");
+    }
+
+    #[test]
+    fn failed_arming_says_so_and_the_run_keeps_its_normal_code() {
+        let f = file_with(FIVE_CYCLE);
+        let path = f.path().to_str().unwrap();
+        let fails = |_: &Arc<AtomicBool>| Err(io::Error::other("no handler"));
+        let (code, _, err) = go_armed(&[path, "--threads", "1"], fails, Some(&Expired));
+        assert_eq!(code, 3, "{err}");
+        assert!(
+            err.lines().any(|l| l == "Ctrl-C handling unavailable (no handler); Ctrl-C will lose the set."),
+            "{err}"
+        );
+        let proven = file_with(TRIANGLE);
+        let (code, _, err) =
+            go_armed(&[proven.path().to_str().unwrap(), "--threads", "1"], fails, None);
+        assert_eq!(code, 0, "{err}");
+        assert!(err.contains("Ctrl-C handling unavailable (no handler)"), "{err}");
+    }
+
+    #[test]
+    fn successful_arming_prints_no_warning() {
+        let f = file_with(TRIANGLE);
+        let (_, _, err) = go_armed(&[f.path().to_str().unwrap(), "--threads", "1"], noarm, None);
+        assert!(!err.contains("Ctrl-C handling unavailable"), "{err}");
+    }
+
+    #[test]
+    fn arming_is_not_called_when_the_graph_does_not_load() {
+        let called = Cell::new(false);
+        let (code, _, _) = go_armed(
+            &["/nonexistent/graph.col"],
+            |_: &Arc<AtomicBool>| {
+                called.set(true);
+                Ok(())
+            },
+            None,
+        );
+        assert_eq!(code, 1);
+        assert!(!called.get());
+    }
+
+    /// A writer that appends to a shared buffer, so the order of stderr lines and an event can be read.
+    #[derive(Clone)]
+    struct Shared(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl Write for Shared {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn arming_happens_after_the_graph_is_made_and_before_the_threads_line() {
+        let log = Shared(Arc::new(std::sync::Mutex::new(Vec::new())));
+        let mark = log.clone();
+        let argv = ["clique", "--random", "5", "--threads", "1"].map(OsString::from);
+        let mut err = log.clone();
+        let code = run(
+            argv,
+            &mut Vec::new(),
+            &mut err,
+            build_pool,
+            move |_: &Arc<AtomicBool>| {
+                mark.0.lock().unwrap().extend_from_slice(b"<ARMED>\n");
+                Ok(())
+            },
+            None,
+        );
+        assert_eq!(code, 0);
+        let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+        let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("{needle} in {text}"));
+        assert!(at("Random graph:") < at("<ARMED>"), "{text}");
+        assert!(at("<ARMED>") < at("Threads:"), "{text}");
+    }
 
     const TRIANGLE: &str = "p edge 3 3\ne 1 2\ne 2 3\ne 1 3\n";
 
@@ -414,10 +694,7 @@ mod tests {
         build: impl FnOnce(usize) -> Result<ThreadPool, ThreadPoolBuildError>,
         clock: Option<&dyn Clock>,
     ) -> (i32, String, String) {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let argv = std::iter::once("clique").chain(args.iter().copied()).map(OsString::from);
-        let code = run(argv, &mut out, &mut err, build, clock);
-        (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+        go_built_armed(args, build, noarm, clock)
     }
 
     /// Like `go_with`, but with the time source injected.
@@ -429,7 +706,7 @@ mod tests {
     ) -> (i32, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let argv = std::iter::once("clique").chain(args.iter().copied()).map(OsString::from);
-        let code = run_timed(argv, &mut out, &mut err, build, clock, now);
+        let code = run_timed(argv, &mut out, &mut err, build, noarm, clock, now);
         (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
     }
 
@@ -667,7 +944,7 @@ mod tests {
     fn a_stop_inside_fold_on_a_cubic_graph_of_100_prints_the_peeling_starts_size() {
         use crate::fold::tests::cubic;
         let g = cubic(100, 1);
-        let start = crate::reduce::peel(&g);
+        let start = crate::extend::extend(&g, &crate::reduce::peel(&g), false).0;
         let bound = crate::search::prepare_seeded(&g.complement(), &start).bound;
         // The line is the start and its bound, as the literal says and the engines' own functions agree.
         let want = "Size: 44 (best found, at most 62)";
@@ -874,7 +1151,8 @@ mod tests {
         let f = file_with(TRIANGLE);
         let mut err = Vec::new();
         let argv = ["clique", f.path().to_str().unwrap(), "--threads", "1"].map(OsString::from);
-        let code = run(argv, &mut Broken { write: true, flush: true }, &mut err, build_pool, None);
+        let code =
+            run(argv, &mut Broken { write: true, flush: true }, &mut err, build_pool, noarm, None);
         assert_eq!(code, 1);
         assert_eq!(
             String::from_utf8(err).unwrap().lines().last(),
@@ -987,7 +1265,12 @@ mod tests {
     fn help_and_version_exit_0_on_stdout() {
         let (code, out, err) = go(&["--help"]);
         assert_eq!((code, err.as_str()), (0, ""));
-        assert!(out.contains("Ctrl-C"), "{out}");
+        assert!(
+            out.contains("The first Ctrl-C prints the best set found and then ends by SIGINT"),
+            "{out}"
+        );
+        assert!(out.contains("a second one ends at once without it"), "{out}");
+        assert!(!out.contains("loses the set"), "{out}");
         assert!(out.contains("finite --time-limit keeps the best set found"), "{out}");
         assert!(out.contains("unless it is already proven"), "{out}");
         assert_eq!(out.matches("only with --random").count(), 2, "{out}");
@@ -1162,7 +1445,8 @@ mod tests {
         let f = file_with(TRIANGLE);
         let mut out = Vec::new();
         let argv = ["clique", f.path().to_str().unwrap(), "--threads", "1"].map(OsString::from);
-        let code = run(argv, &mut out, &mut Broken { write: true, flush: true }, build_pool, None);
+        let code =
+            run(argv, &mut out, &mut Broken { write: true, flush: true }, build_pool, noarm, None);
         assert_eq!(code, 0);
         assert!(String::from_utf8(out).unwrap().contains("Size: 3 (proven optimal)"));
     }
@@ -1234,7 +1518,7 @@ mod tests {
             let mut err = Vec::new();
             let mut out = Broken { write: true, flush: true };
             let argv = ["clique", flag].map(OsString::from);
-            assert_eq!(run(argv, &mut out, &mut err, build_pool, None), 1, "{flag}");
+            assert_eq!(run(argv, &mut out, &mut err, build_pool, noarm, None), 1, "{flag}");
             assert_eq!(String::from_utf8(err).unwrap(), "Error: cannot write output: disk full\n");
         }
     }
@@ -1243,7 +1527,7 @@ mod tests {
     fn a_usage_error_to_a_failing_stderr_still_exits_2() {
         let mut out = Vec::new();
         let mut err = Broken { write: true, flush: true };
-        let code = run(["clique"].map(OsString::from), &mut out, &mut err, build_pool, None);
+        let code = run(["clique"].map(OsString::from), &mut out, &mut err, build_pool, noarm, None);
         assert_eq!((code, out.is_empty()), (2, true));
     }
 
@@ -1255,7 +1539,8 @@ mod tests {
             for args in [vec!["clique", path, "--threads", "1"], vec!["clique", "--help"]] {
                 let mut err = Vec::new();
                 let argv = args.iter().map(OsString::from);
-                let code = run(argv, &mut Broken { write, flush }, &mut err, build_pool, None);
+                let code =
+                    run(argv, &mut Broken { write, flush }, &mut err, build_pool, noarm, None);
                 assert_eq!(code, 1, "{args:?} write={write}");
                 let err = String::from_utf8(err).unwrap();
                 assert_eq!(
@@ -1741,7 +2026,7 @@ mod tests {
             OsString::from("--svg"),
             path.as_os_str().to_owned(),
         ];
-        let code = run(argv, &mut out, &mut err, build_pool, None);
+        let code = run(argv, &mut out, &mut err, build_pool, noarm, None);
         assert_eq!(code, 0, "{}", String::from_utf8_lossy(&err));
         let want = crate::svg::draw(&triangle_graph(), Problem::Clique, &[0, 1, 2]).text;
         assert_eq!(std::fs::read_to_string(&path).unwrap(), want);

@@ -1,7 +1,7 @@
 # ADR-0050: clique finds a maximum clique by bitset branch and bound with a colouring bound
 
 **Date:** 2026-11-30
-**Status:** Accepted
+**Status:** Accepted; its Ctrl-C consequence is superseded by ADR-0052
 
 ## Context
 
@@ -30,7 +30,7 @@ The crate `clique/clique-rs` searches with a bitset branch and bound. Vertices a
 - Dense graphs of a few hundred vertices are practical: on `claude` (load average about 1.5, release build of this PR) `sanr200_0.9` took 10.65 s on 1 thread and 0.21 s on 48. Denser or larger graphs may not finish inside the limit and end as `best found`: a 300-vertex random graph at 90% density was not proven in 2 s at 4 threads.
 - Keeping one `admits` and one comparison in `offer` is what lets every mutant of them be killed by a test. The crate carries no mutant exclusions; an exclusion needs an operator admin merge (ADR-0048).
 - Node counts and the printed set vary with scheduling above one thread, so no test asserts them there, and no test starts a search on more than 4 threads.
-- A search interrupted by Ctrl-C loses its set, since the answer is printed once at the end; `--time-limit` is the way to keep one.
+- A search interrupted by Ctrl-C lost its set, since the answer was printed once at the end. [ADR-0052](0052-clique-sigint-with-signal-hook.md) supersedes this: the first Ctrl-C prints the best set and the process then ends by SIGINT.
 - The search and the graph model are separate modules, so a local-search engine for larger graphs, or the reduction engine the spec plans for sparse independent-set problems, can be added without changing parsing, checking or drawing.
 - `clique` reads the whole input file into memory before checking it; tracked as a Backlog row.
 

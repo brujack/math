@@ -9,7 +9,7 @@ Rust CLI that finds a maximum clique, a maximum independent set or a minimum ver
 No Python implementation.
 
 - `clique-rs/` - Rust implementation; its `CLAUDE.md` holds the module table and the rules an edit must keep
-- `README.md` - usage, input formats, output, the SVG drawing, exit codes, what `proven optimal` means, the measured results for sparse graphs
+- `README.md` - usage, input formats, output, the SVG drawing, exit codes, what `proven optimal` means, how a search stops (time limit, Ctrl-C) and what it prints, the measured results for sparse graphs
 
 ## Testing
 

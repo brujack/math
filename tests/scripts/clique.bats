@@ -90,3 +90,26 @@ setup() {
     [ -z "${output}" ]
     [[ "${stderr}" == "Error: cannot write SVG '"* ]]
 }
+
+# A search stopped by its time limit says so on stderr and exits 3 (README, "Stopping a search"). A 1500
+# vertex graph at 90% density is not finished in one second.
+@test "a run stopped by its limit exits 3 with the limit line" {
+    run --separate-stderr "${RUST_BIN}" --random 1500 --density 90 --threads 2 --time-limit 1 </dev/null
+    [ "${status}" -eq 3 ]
+    [[ "${output}" == *"Size: "*" (best found, at most "* ]]
+    [[ "${stderr}" == *"Stopped at the 1s time limit; a larger --time-limit searches longer (0: no limit)."* ]]
+    [[ "${stderr}" != *"Interrupted"* ]]
+}
+
+# timeout --foreground signals only the program, once, so the set is kept; --preserve-status passes the
+# program's own wait status through, which for death by SIGINT is 130. tests/cli.rs covers the same
+# behaviour with kill -INT where timeout is absent (macOS).
+@test "SIGINT prints the set and reports 130" {
+    command -v timeout >/dev/null 2>&1 || skip "timeout not installed"
+    run --separate-stderr timeout --foreground --preserve-status -s INT 2 \
+        "${RUST_BIN}" --random 1500 --density 90 --threads 2 --time-limit 40 </dev/null
+    [ "${status}" -eq 130 ]
+    [[ "${output}" == *"Size: "*" (best found, at most "* ]]
+    [[ "${stderr}" == *"Interrupted; the set is the best found so far."* ]]
+    [[ "${stderr}" != *"time limit"* ]]
+}
