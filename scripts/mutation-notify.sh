@@ -284,7 +284,7 @@ main() {
         _token=$(attribute) || return 1
         _body=$(build_body "${_token}") || return 1
         if [[ "${_publish_failed}" == "1" ]]; then
-            _body+=$'\n\n'"The publish-mutation-badges job also finished ${PUBLISH_RESULT}. Run: ${RUN_URL}"
+            _body+=$'\n\n'"The publish-mutation-badges job finished ${PUBLISH_RESULT}. On a red run it is expected to end red after it records the \`run failed\` badge; check its log only if the README run badge did not turn red."
         fi
     fi
 

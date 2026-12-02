@@ -1117,7 +1117,7 @@ print("\n".join(out))
     [ "${status}" -eq 0 ]
 
     grep -qF -- "Cause: no-attestation" "${MOCK_CALLS_FILE}"
-    grep -qF -- "publish-mutation-badges job is expected to end red after it records the \`run failed\` badge" "${MOCK_CALLS_FILE}"
+    grep -qF -- "On a red run it is expected to end red after it records the \`run failed\` badge" "${MOCK_CALLS_FILE}"
     [ "$(grep -cF -- "Run: ${RUN_URL}" "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
 
