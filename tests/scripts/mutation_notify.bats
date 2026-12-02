@@ -1092,3 +1092,65 @@ print("\n".join(out))
     grep -qF -- "Cause: loop-began-no-verdict" "${MOCK_CALLS_FILE}"
     grep -qF -- "Red crates:" "${MOCK_CALLS_FILE}"
 }
+
+@test "PUBLISH_RESULT=failure with RESULT=success and no open issue creates the issue naming the publish job" {
+    export RESULT="success"
+    export PUBLISH_RESULT="failure"
+    export MOCK_GH_ISSUE_LIST=""
+
+    run main
+    [ "${status}" -eq 0 ]
+
+    grep -qF -- "gh issue create --repo ${REPO} --title ${ISSUE_TITLE} --label ${ISSUE_LABEL} --body" "${MOCK_CALLS_FILE}"
+    grep -q "publish-mutation-badges" "${MOCK_CALLS_FILE}"
+    grep -q "failure" "${MOCK_CALLS_FILE}"
+    grep -qF -- "${RUN_URL}" "${MOCK_CALLS_FILE}"
+}
+
+@test "PUBLISH_RESULT=cancelled with an open issue comments and never closes it" {
+    export RESULT="success"
+    export PUBLISH_RESULT="cancelled"
+    export MOCK_GH_ISSUE_LIST="98"
+
+    run main
+    [ "${status}" -eq 0 ]
+
+    grep -q "gh issue comment 98 --repo" "${MOCK_CALLS_FILE}"
+    if grep -q "gh issue close" "${MOCK_CALLS_FILE}"; then
+        printf 'issue closed despite a cancelled publish job\n' >&2
+        return 1
+    fi
+    if grep -q "gh issue create" "${MOCK_CALLS_FILE}"; then
+        printf 'second issue filed\n' >&2
+        return 1
+    fi
+}
+
+@test "PUBLISH_RESULT=skipped with RESULT=success opens nothing and still closes on a full sweep" {
+    export RESULT="success"
+    export PUBLISH_RESULT="skipped"
+    export MOCK_GH_ISSUE_LIST="98"
+
+    run main
+    [ "${status}" -eq 0 ]
+
+    grep -q "gh issue close 98 --repo" "${MOCK_CALLS_FILE}"
+    if grep -q "gh issue create" "${MOCK_CALLS_FILE}"; then
+        printf 'issue created for a skipped publish job\n' >&2
+        return 1
+    fi
+}
+
+@test "PUBLISH_RESULT=success with RESULT=success behaves as before: no issue, nothing filed" {
+    export RESULT="success"
+    export PUBLISH_RESULT="success"
+    export MOCK_GH_ISSUE_LIST=""
+
+    run main
+    [ "${status}" -eq 0 ]
+
+    if grep -q "gh issue create" "${MOCK_CALLS_FILE}"; then
+        printf 'issue created for a successful publish job\n' >&2
+        return 1
+    fi
+}

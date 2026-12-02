@@ -216,7 +216,9 @@ class NotifyJobTests(unittest.TestCase):
         self.job = load()["jobs"]["notify"]
 
     def test_needs_and_condition(self):
-        self.assertEqual(self.job["needs"], ["setup", "mutants"])
+        self.assertEqual(
+            self.job["needs"], ["setup", "mutants", "publish-mutation-badges"]
+        )
         self.assertEqual(self.job["if"], "always()")
         self.assertEqual(self.job["permissions"]["issues"], "write")
 
@@ -1285,7 +1287,7 @@ class RustNotifyJobTests(unittest.TestCase):
 
     def test_job_shape(self):
         job = rs_job("notify")
-        self.assertEqual(job["needs"], ["setup", "mutants"])
+        self.assertEqual(job["needs"], ["setup", "mutants", "publish-mutation-badges"])
         self.assertEqual(job["if"], "always()")
         self.assertEqual(job["permissions"]["issues"], "write")
 
@@ -2401,6 +2403,120 @@ class PrWeakeningWiringTests(unittest.TestCase):
     def test_verdict_passes_without_a_recheck_red_line(self):
         proc, _ = self._run_verdict_step("triangle\tgreen\t100 mutants in 10 shards\n")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+
+DOWNLOAD_ARTIFACT_SHA = (
+    "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+)
+CHECKOUT_SHA = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+PUBLISH_CASES = {
+    "rust": (
+        REPO_ROOT / ".github" / "workflows" / "mutation-testing.yml",
+        "github.ref == 'refs/heads/master' && format('{0}', inputs.crate) == ''",
+    ),
+    "python": (
+        WORKFLOW,
+        "github.ref == 'refs/heads/master' && format('{0}', inputs.subproject) == ''",
+    ),
+}
+
+
+class PublishMutationBadgesJobTests(unittest.TestCase):
+    """R6 / N3: the guarded write job, and nothing else holding write."""
+
+    def each(self):
+        for lang, (path, cond) in PUBLISH_CASES.items():
+            with self.subTest(lang=lang):
+                yield lang, load(path), cond
+
+    def test_needs_condition_and_permissions(self):
+        for _lang, wf, cond in self.each():
+            job = wf["jobs"]["publish-mutation-badges"]
+            self.assertEqual(job["needs"], ["setup", "mutants"])
+            self.assertEqual(job["if"], "always() && " + cond)
+            self.assertEqual(job["permissions"], {"contents": "write"})
+
+    def test_steps_are_checkout_download_publish_only(self):
+        for lang, wf, _ in self.each():
+            steps = wf["jobs"]["publish-mutation-badges"]["steps"]
+            self.assertEqual(len(steps), 3)
+            checkout, download, publish = steps
+            self.assertEqual(checkout["uses"].split(" ")[0], CHECKOUT_SHA)
+            self.assertNotIn("persist-credentials", checkout.get("with", {}))
+            self.assertEqual(download["uses"], DOWNLOAD_ARTIFACT_SHA + " # v8")
+            self.assertEqual(
+                download["with"],
+                {
+                    "pattern": "mutants-status-*",
+                    "merge-multiple": False,
+                    "path": "${{ runner.temp }}/status-artifacts",
+                    "digest-mismatch": "error",
+                },
+            )
+            self.assertIs(download["continue-on-error"], True)
+            self.assertNotIn("uses", publish)
+            self.assertIn(
+                f'scripts/publish-mutation-badges.sh publish {lang} "${{ARTIFACT_DIR}}"',
+                publish["run"],
+            )
+            self.assertNotIn("${{", publish["run"])
+            self.assertEqual(
+                publish["env"],
+                {
+                    "NEEDS_SETUP_RESULT": "${{ needs.setup.result }}",
+                    "NEEDS_MUTANTS_RESULT": "${{ needs.mutants.result }}",
+                    "EXPECTED_STATUS_UNITS": "${{ needs.setup.outputs.units }}",
+                    "HEAD_SHA": "${{ github.sha }}",
+                    "ARTIFACT_DIR": "${{ runner.temp }}/status-artifacts",
+                },
+            )
+
+    def test_no_cache_pip_or_test_step(self):
+        for _lang, wf, _ in self.each():
+            text = json.dumps(wf["jobs"]["publish-mutation-badges"])
+            for banned in (
+                "actions/cache",
+                "pip",
+                "make test",
+                "pytest",
+                "bats",
+                "cargo",
+            ):
+                self.assertNotIn(banned, text)
+
+    def test_run_jobs_do_not_persist_credentials(self):
+        for _lang, wf, _ in self.each():
+            for name in ("setup", "mutants"):
+                checkout = wf["jobs"][name]["steps"][0]
+                self.assertTrue(checkout["uses"].startswith(CHECKOUT_SHA))
+                self.assertIs(checkout["with"]["persist-credentials"], False)
+
+    def test_only_publish_job_holds_write(self):
+        for _lang, wf, _ in self.each():
+            self.assertNotIn("permissions", wf)
+            for name, job in wf["jobs"].items():
+                perms = job.get("permissions")
+                self.assertIsInstance(perms, dict, name)
+                if name == "publish-mutation-badges":
+                    continue
+                self.assertEqual(perms.get("contents"), "read", name)
+                self.assertNotIn("write", set(perms.values()) - {perms.get("issues")})
+
+    def test_notify_needs_and_publish_result(self):
+        for _lang, wf, _ in self.each():
+            notify = wf["jobs"]["notify"]
+            self.assertEqual(
+                notify["needs"], ["setup", "mutants", "publish-mutation-badges"]
+            )
+            step = next(
+                s
+                for s in notify["steps"]
+                if s.get("run") == "scripts/mutation-notify.sh"
+            )
+            self.assertEqual(
+                step["env"]["PUBLISH_RESULT"],
+                "${{ needs.publish-mutation-badges.result }}",
+            )
 
 
 if __name__ == "__main__":
