@@ -32,7 +32,8 @@ readonly RC_UNPARSEABLE=4
 readonly KEY_PATTERN='^[A-Za-z0-9._-]+$'
 readonly RUST_LINE_PATTERN='^green: (.+) - caught=([0-9]+) missed=([0-9]+) timeout=([0-9]+) unviable=([0-9]+)$'
 readonly PYTHON_LINE_PATTERN="^green: .+ ${EM_DASH} ([0-9]+) surviving, ([0-9]+) timed out, ([0-9]+) jobs\$"
-readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
+readonly SCRIPT_DIR
 
 _usage() {
     printf 'Usage: %s build <artifact-dir> <out-dir> <rust|python>\n' "${0##*/}" >&2
