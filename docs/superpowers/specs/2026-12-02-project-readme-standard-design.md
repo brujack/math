@@ -16,17 +16,22 @@ visitor reads after the root index, and those files have drifted as projects wer
   truth beside `descartes/README.md`.
 
 Line counts measured 2026-12-02 with `wc -l` over `origin/master` (`10a587c`); population: all 15
-project directories listed in the root `CLAUDE.md`.
+project directories listed in the root `CLAUDE.md`. Re-confirmed by all three round-1 lenses at
+`1829315`.
 
 Three kinds of reader land on these files, and the operator asked that every README serve all
-three: the curious technical visitor, the mathematician or student, and the developer.
+three: the curious technical visitor, the mathematician or student, and the developer. The
+operator is often asked how the mathematics works and how it is implemented in the code, so the
+mathematics sections and their mapping to the code carry the most weight.
 
 ## Decision
 
 One required section list, ordered from general to specific so each reader can stop when they
-have what they came for, written for each project against its own code. Every command shown is
-run, every output excerpt is pasted from that run, and every performance figure is measured and
-stamped. A narrow test keeps the structure from drifting when the next project is added.
+have what they came for, written for each project against its own code. The mathematics is
+explained to a standard (component 2) and tied to the functions that implement it (component 3).
+Every command shown is run, every output excerpt is pasted from that run, and every performance
+figure is measured and stamped. A test, run on every push and PR that touches a README or the
+code a README names, keeps the structure and the code references from drifting.
 
 Rejected:
 
@@ -37,6 +42,8 @@ Rejected:
   meet "every project has a very good README".
 - **Keep existing performance figures and stamp the unknown ones.** The operator chose measured
   figures; on a public page an unsourced number gets quoted back.
+- **Enforce in CI only.** A README pushed straight to master (docs-only, git-workflow-003) never
+  opens a PR, so only the pre-push hook sees it.
 
 ## Design
 
@@ -44,26 +51,55 @@ Rejected:
 
 Every project README is, in this order:
 
-| Heading               | Content                                                                                                                                                                  | Reader             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
-| `# <project>`         | The badges (component 2), a one-paragraph summary, and a link back to the root README.                                                                                   | all                |
-| `## What it computes` | The mathematical object and why it is interesting, with a small real output excerpt.                                                                                     | visitor            |
-| `## Quick start`      | At most three commands per implementation, each followed by its real output (trimmed with an explicit `...` where long).                                                 | visitor            |
-| `## The mathematics`  | Definitions, the theorem(s) used, and what is proven versus conjectured.                                                                                                 | student            |
-| `## Algorithm`        | How it works, its time and memory complexity, and why the Python and Rust implementations differ where both exist.                                                       | student, developer |
-| `## Usage`            | Every argument, flag, exit code and output file, per implementation, consistent with the program's own usage text and with the root README's Python CLI contract.        | all                |
-| `## Performance`      | The measured table (component 3) and the practical limits.                                                                                                               | all                |
-| `## Correctness`      | How results are checked: known values (OEIS or literature) the output is compared to, the test suite, and the coverage and mutation figures (linked to the root tables). | student, developer |
-| `## Build and test`   | Dependencies (`install_deps.sh`) and the Makefile targets that differ from, or add to, the root README's generic Quick Reference blocks, which it links to.              | developer          |
-| `## References`       | Papers, books and OEIS entries, each with a checkable identifier: OEIS A-number, DOI, arXiv id, or ISBN.                                                                 | student            |
+| Heading               | Content                                                                                                                                                           | Reader             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `# <project>`         | The badges (component 4), a one-paragraph summary, and a link back to the root README.                                                                            | all                |
+| `## What it computes` | The mathematical object and why it is interesting, with a small real output excerpt.                                                                              | visitor            |
+| `## Quick start`      | At most three commands per implementation, each followed by its real output (trimmed with an explicit `...` where long, and wherever a line varies between runs). | visitor            |
+| `## The mathematics`  | Component 2.                                                                                                                                                      | student            |
+| `## Algorithm`        | Component 3.                                                                                                                                                      | student, developer |
+| `## Usage`            | Every argument, flag, exit code and output file, per implementation, consistent with the program's own usage text and with the root README's Python CLI contract. | all                |
+| `## Performance`      | The measured table (component 5) and the practical limits.                                                                                                        | all                |
+| `## Correctness`      | How results are checked: the known values (OEIS or literature) the output is compared to, the test suite, and the coverage and mutation figures (root tables).    | student, developer |
+| `## Build and test`   | Dependencies (`install_deps.sh`) and the Makefile targets that differ from, or add to, the root README's generic Quick Reference blocks, which it links to.       | developer          |
+| `## References`       | Papers, books and OEIS entries, each with a checkable identifier: OEIS A-number, DOI, arXiv id, or ISBN.                                                          | student            |
 
 `###` sections may be added under any `##`. `## Correctness` is named so it is not confused with
-zeta's `RH verified` output.
+zeta's `RH verified` output. A section with nothing true to say holds one line,
+`Not applicable: <reason>`, rather than filler.
 
 Existing content is the starting point: a rich README's material is rearranged under these
 headings and kept where it is accurate, not rewritten for its own sake.
 
-### 2. Badges
+### 2. The mathematics section
+
+`## The mathematics` is written for a reader who knows undergraduate mathematics and has not seen
+this problem. It:
+
+- defines every symbol before its first use;
+- states each theorem or identity the program relies on, with a proof sketch or a citation to a
+  proof;
+- works one small example a reader can check by hand (for example the first terms of the series,
+  or the amicable pair 220 and 284);
+- says plainly what is proven and what is conjectured, each status with a citation (Goldbach and
+  its verified bound, the twin prime conjecture, Collatz, odd perfect numbers, the Riemann
+  Hypothesis);
+- for the arbitrary-precision projects (pi, e, fib, factorial, zeta), explains why the printed
+  digits are correct: the working precision, the guard digits, the truncation-error bound, and for
+  zeta the directed rounding of its interval arithmetic.
+
+### 3. The algorithm section and the math-to-code table
+
+`## Algorithm` explains how the program computes the object, its time and memory complexity, and
+why the Python and Rust implementations differ where both exist. It contains a `### From math to
+code` subsection holding one table with the columns `Step`, `Mathematics`, `Python`, `Rust`
+(omit a column for an implementation the project lacks), one row per formula or step of
+component 2. Each `Python` and `Rust` cell names the implementing function as a code span
+`` `<path>:<symbol>` ``, the path relative to the project directory (`pi.py:_chudnovsky_bs`, `pi-rs/src/lib.rs:bs`). Below the table, prose explains each place the code departs
+from the textbook form and why: binary splitting instead of term-by-term summation, bitset
+packing, segment sizes, interval rounding, rayon or process-pool splitting.
+
+### 4. Badges
 
 Under the H1, in this order: one CI badge per implementation (the same
 `actions/workflows/<project>-<lang>.yml/badge.svg?event=pull_request` image and link as the root
@@ -71,20 +107,30 @@ README), then one coverage badge per implementation (the root README's
 `img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/<project>/<lang>.json`
 image, with `<lang>` `python` or `rust`). No new badge data is published by this work.
 
-### 3. Performance measurement protocol
+### 5. Performance measurement protocol
 
-- **Machine:** `claude` (AMD Threadripper 3960X, 24 cores / 48 threads, Ubuntu 26.04). Before a
-  measurement session, record `uptime`; start only when the 1-minute load average is below 4.0,
-  since this machine hosts the operator's concurrent sessions.
+- **Machine:** `claude` (AMD Threadripper 3960X, 24 cores / 48 threads, Ubuntu 26.04), shared
+  with the operator's other sessions.
+- **Serial:** all measurements run in one dedicated plan task, one run at a time, never inside a
+  parallel wave of other tasks.
+- **Load rule:** a run starts only when the 1-minute load average is below 4.0. During the run,
+  every 10 s, `pgrep` looks for a `cargo`, `pytest`, `bats` or `nextest` process that is not a
+  descendant of the run; if one appears, the run is void and repeated.
+- **Where:** every run executes in a fresh scratch directory outside the repository (under
+  `/tmp/claude-1000/`), wrapped in `timeout 600`, and its output files are deleted after the
+  size is recorded.
 - **Builds:** Rust from `make <project>` (release); Python run with the main checkout's `.venv`
   active.
 - **Instrument:** GNU `/usr/bin/time -v`, recording `Elapsed (wall clock) time` and
   `Maximum resident set size`; output size from `stat -c %s` on the output file.
-- **Sizes:** for each implementation, every valid size from the smallest upward, stopping at the
-  first size whose run exceeds 10 minutes wall clock (that row is reported as `> 10 min`, the run
-  stopped) or at the program's maximum valid size. A program whose size is not a single N
-  (`triangle`, `descartes --solve`, `clique` on a graph) is measured on a stated set of inputs
-  instead: the README names each input.
+- **Sizes:** a program whose size is an exponent (`10^N`) runs every valid N upward; a program
+  whose size is a count (pi and e digits, factorial n) runs the decades 10, 100, 1000, …; clique
+  runs `--random N` on the decades 10, 100, 1000 and its maximum 4096. A program without a size
+  (`triangle`, `descartes --solve`) is measured on a stated set of inputs, each named in the
+  README. The ladder stops at the first size that exceeds the 10-minute `timeout` (reported as
+  `> 10 min`), at the program's maximum valid size, or at the first size whose output projected
+  from the previous size (same growth factor as the last step) exceeds 50 GB (reported as
+  `skipped: projected <size>`, not run).
 - **Repeats:** runs under 60 s are run 3 times and report the median; longer runs once.
 - **Stamp:** the table's caption names the machine, the date, the load average at start, and
   the exact command template.
@@ -92,55 +138,88 @@ image, with `<lang>` `python` or `rust`). No new badge data is published by this
   by this protocol only for sizes that finish within the 10-minute cut-off; rows above it cite the
   recorded runs behind <https://brujack.github.io/math/zeta/> with their run date and machine, and
   say they are cited, not re-measured.
-- **Raw data:** each project's raw `time -v` output is kept with the plan's evidence, not in the
-  repository.
+- **Raw data:** each project's raw `time -v` captures, with the load average and the pgrep result
+  per run, are committed as `docs/superpowers/evidence/readme-performance/<project>.txt`.
+- **gitignore:** goldbach writes `goldbach_1e<N>.txt` to its working directory and `.gitignore`
+  has no pattern for it (round-1 risk lens); this work adds `goldbach_1e*.txt`.
 
-### 4. descartes-rs README
+### 6. descartes-rs README
 
 `descartes/descartes-rs/README.md` content merges into `descartes/README.md`, and the nested file
-becomes a three-line stub: an H1 and one sentence linking to `../README.md`.
+becomes a stub: an H1 and one sentence linking to `../README.md`.
 
-### 5. Structure test
+### 7. Structure test
 
 `tests/test_project_readmes.py` (stdlib `unittest`, run by `make test-python`) asserts:
 
-1. Each of the fifteen project directories (derived from the same list the root `CLAUDE.md`
-   names, held in the test as a literal) has a `README.md`.
-2. Each project README's `##` headings, in file order, equal the nine headings of component 1:
-   none missing, none added, none reordered (`###` headings are unrestricted). Lines inside
-   fenced code blocks are not headings.
-3. Every relative Markdown link (`](path)` or `](path#anchor)`, not `http(s)://`, `mailto:` or a
-   bare `#anchor`) in the root `README.md` and every project README resolves to an existing file
-   or directory, the path resolved against the linking file's directory.
+1. **Project set.** A literal tuple of the fifteen project directories equals the set derived from
+   the tree: the stems of `.github/workflows/*-py.yml` and `*-rs.yml`, excluding `release-*`,
+   with the `-py`/`-rs` suffix removed. Each has a `README.md`.
+2. **Headings.** Each project README's `##` headings, in file order, equal the nine headings of
+   component 1: none missing, none added, none reordered (`###` headings are unrestricted). Lines
+   inside fenced code blocks are not headings.
+3. **Links.** Every relative Markdown link (`](path)` or `](path#anchor)`, including inside table
+   cells; not `http(s)://`, `mailto:` or a bare `#anchor`) in the root `README.md` and every
+   project README resolves to an existing file or directory, resolved against the linking file's
+   directory. The root `README.md` yields exactly the fifteen links `<project>/README.md`, so an
+   extractor that finds nothing fails.
+4. **Code references.** Every `` `<path>:<symbol>` `` code span in a `### From math to code`
+   table names a file that exists under the project directory and that defines the symbol
+   (`def <symbol>` or `class <symbol>` in a `.py` file; `fn <symbol>`, `struct <symbol>` or
+   `enum <symbol>` in a `.rs` file). Each project README's table yields at least one reference,
+   so an empty table fails.
 
-Once this test exists, the root README and every project README are test input: a later edit to
-any of them goes through a branch and `make test`, not straight to master. That is the operator's
+### 8. When the test runs
+
+- **Pre-push:** `scripts/pre-push`'s suite selection (beside `RUN_CLI_CONTRACT`, not inside the
+  ai-config push-gates block, which is byte-pinned) sets a flag when the pushed range changes a
+  path matching `(^|/)README\.md$`, a sub-project Python module `^[^/]+/[^/]+\.py$`, or a crate
+  source `^[^/]+/[^/]+-rs/src/`, and then runs
+  `python3 -m unittest tests.test_project_readmes` alone, before the early exits. A
+  docs-only push straight to master still reaches this selection (measured: the spec push of
+  `1829315` printed `gates not run` and then `No changed sub-projects detected`). The trigger is
+  covered by new cases in `tests/scripts/pre_push.bats`.
+- **CI:** `.github/workflows/scripts.yml` `paths:` gains `README.md`, `*/README.md`,
+  `*/*-rs/README.md` and `*/*.py`, so a PR touching any of them runs `make test-python`.
+  `*/*-rs/src/**` is already listed. The `*/*.py` entry makes every Python sub-project PR run the
+  root suite too, a deliberate cost so a renamed function cannot leave a dangling reference.
+
+Once this lands, the root README and every project README are test input. That is the operator's
 chosen trade.
+
+### 9. Root CLAUDE.md
 
 The root `CLAUDE.md` is 29,984 bytes against its 30,000-byte ceiling (measured 2026-12-02 at
 `10a587c`), so the test is named by replacing the Definition of Done line
-`` - [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added `` (77 bytes) with
-`` - [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`) ``
+``- [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added`` (77 bytes) with
+``- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)``
 (91 bytes), leaving the file at 29,998 bytes.
 
-### 6. Root README
+### 10. Root README
 
 The root README links each project README (it already does). This work changes the root README
 only where a link or a fact it repeats is wrong.
 
-### 7. When the code disagrees with its documentation
+### 11. When the code disagrees with its documentation
 
 A README describes the program as it behaves at the branch head. Where running a command shows
 behaviour that looks like a defect (a wrong value, a misleading message, an exit code that
 contradicts the CLI contract), the README documents the observed behaviour, and the defect becomes
 a row in the Backlog of `docs/superpowers/README.md` in the same PR. The code is not changed (N1).
 
+### 12. math-new-cli skill
+
+The `math-new-cli` skill (ai-config, `~/.claude/skills/math-new-cli/SKILL.md`) scaffolds
+`README.md  # usage and examples`. The ai-config session is asked to point that line at this
+spec's section list; the change lives in ai-config, not in this PR.
+
 ## Execution shape
 
-Fifteen independent per-project tasks plus the test. Each project task writes one README (two for
-descartes) and produces its measurement evidence; the test is written first and goes red on the
-current tree, then green as the READMEs land. Everything ships as one PR, because the test
-reads every README and a partial set leaves it red.
+Per-project README tasks (parallel), one serial measurement task (component 5), the test and
+hook/CI changes, and a correctness review. The test is written first and goes red on the current
+tree, then green as the READMEs land. Each project's `## The mathematics` and `## Algorithm` are
+reviewed by a separate Opus reviewer that reads them beside the code. Everything ships as one
+PR, because the test reads every README and a partial set leaves it red.
 
 ## Requirements
 
@@ -151,14 +230,52 @@ reads every README and a partial set leaves it red.
 - **R5.** zeta's `## Performance` labels every row above the 10-minute cut-off as cited from the recorded runs behind `https://brujack.github.io/math/zeta/`, with that run's date.
 - **R6.** Each entry under `## References` carries an OEIS A-number, a DOI, an arXiv id or an ISBN.
 - **R7.** `descartes/descartes-rs/README.md` is reduced to an H1 and one sentence linking `../README.md`, and its former content appears in `descartes/README.md`.
-- **R8.** `tests/test_project_readmes.py` fails when a project README is missing, when a project README's `##` headings differ from the R2 list or its order, or when a relative link in the root `README.md` or a project README names a path that does not exist.
-- **V1.** Every command in every `## Quick start` and `## Usage` example is run on `claude` at the branch head, and its output matches the excerpt shown, with `...` marking each trimmed span.
-- **V2.** Every figure in every `## Performance` table traces to a raw `/usr/bin/time -v` capture recorded in the plan's evidence, taken under the R4 conditions (load average below 4.0 at start).
-- **V3.** Every factual claim under `## The mathematics` and `## Correctness` that names a known value (a count, a constant's digits, an OEIS term) is checked against its cited source.
-- **V4.** `tests/test_project_readmes.py` is shown red on `origin/master` before the READMEs change (at least the missing `e/README.md` and the heading-order failures) and green at the branch head, and each of its three checks is shown to fail on a seeded defect.
+- **R8.** `tests/test_project_readmes.py` fails when: the literal project tuple differs from the set derived from `.github/workflows/*-py.yml` and `*-rs.yml` stems (excluding `release-*`); a project README is missing; a project README's `##` headings differ from the R2 list or its order; a relative link in the root `README.md` or a project README names a path that does not exist; the root `README.md` does not yield exactly the fifteen `<project>/README.md` links; or a `` `<path>:<symbol>` `` reference in a `### From math to code` table names a missing file or a symbol the file does not define, or a project's table yields no reference.
+- **R9.** The root `CLAUDE.md` Definition of Done line ``- [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added`` is replaced by ``- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)``, and the file stays at or below 30,000 bytes.
+- **R10.** Every program behaviour that a README documents as observed but that contradicts the program's own usage text or the root README's Python CLI contract has a row in the Backlog of `docs/superpowers/README.md` in the same PR.
+- **R11.** Each project's `## Algorithm` contains a `### From math to code` subsection with a table whose columns are `Step`, `Mathematics`, and `Python` and/or `Rust` for each implementation the project has, with at least one row.
+- **R12.** Each `## The mathematics` for pi, e, fib, factorial and zeta has a `### Precision` subsection stating the working precision, the guard digits and the truncation-error bound (for zeta, the directed rounding of its interval arithmetic).
+- **R13.** `scripts/pre-push` runs `python3 -m unittest tests.test_project_readmes` when the pushed range changes a path matching `(^|/)README\.md$`, `^[^/]+/[^/]+\.py$` or `^[^/]+/[^/]+-rs/src/`, including on a docs-only push, and `tests/scripts/pre_push.bats` has a case for each of the three path classes and one for a push that matches none.
+- **R14.** `.github/workflows/scripts.yml` `on.pull_request.paths` includes `README.md`, `*/README.md`, `*/*-rs/README.md` and `*/*.py`.
+- **R15.** `.gitignore` includes `goldbach_1e*.txt`.
+- **R16.** `docs/superpowers/evidence/readme-performance/<project>.txt` exists for each of the 15 projects and holds the raw `/usr/bin/time -v` capture, the 1-minute load average at start and the pgrep result for every run behind that project's `## Performance` table.
+- **V1.** Every command in every `## Quick start` and `## Usage` example is run on `claude` at the branch head, and its output matches the excerpt shown, with `...` marking each trimmed or run-varying span.
+- **V2.** Every figure in every `## Performance` table traces to a capture in its R16 evidence file, taken under component 5's rules: serial, load below 4.0 at start, no foreign `cargo`/`pytest`/`bats`/`nextest` process during the run, in a scratch directory outside the repository under `timeout 600`.
+- **V3.** Every factual claim under `## The mathematics` and `## Correctness` that names a known value (a count, a constant's digits, an OEIS term), and every statement that a result is proven or conjectured, carries a citation that was opened and checked.
+- **V4.** `tests/test_project_readmes.py` is shown red on `origin/master` before the READMEs change and green at the branch head, and each of its four checks is shown to fail on a seeded defect (a missing README, a reordered heading, a broken link, a renamed symbol).
+- **V5.** For each project, an Opus reviewer that did not write the README reads `## The mathematics` and `## Algorithm` beside the code and confirms that each formula is correct and that each math-to-code row names the function that computes that step; its findings are resolved before the PR leaves draft.
 - **N1.** No change to any program's code, flags, output or exit codes.
 - **N2.** No sub-project `CLAUDE.md` file is changed by this work.
 - **N3.** No new benchmark harness, script or Makefile target; measurements use `/usr/bin/time -v` on the existing builds.
-- **R9.** The root `CLAUDE.md` Definition of Done line `` - [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added `` is replaced by `` - [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`) ``, and the file stays at or below 30,000 bytes.
-- **R10.** Every program behaviour that a README documents as observed but that contradicts the program's own usage text or the root README's Python CLI contract has a row in the Backlog of `docs/superpowers/README.md` in the same PR.
 - **N4.** No zeta run above the 10-minute cut-off.
+- **N5.** No edit to the ai-config push-gates block in `scripts/pre-push` (between its `push-gates wiring` markers).
+
+## Multi-Lens Review
+
+Reviewed at commit: `1829315` (round 1, Step 7 self-review commit, before Step 8 dispatch)
+
+### Goal-Fit
+
+Finding: Worth building at this size; premises re-measured and held. (1) The size rule never ends for count-sized CLIs (pi, e digits; factorial n). (2) Parallel tasks spoil each other's measurements. (3) The link check passes when it extracts nothing, and the project list is a literal a 16th project escapes. (4) Raw measurement data had no durable location.
+Assumption: The load-at-start check keeps the machine quiet for a 10-minute run while peer sessions run suites. Settled by the operator's load rule (component 5).
+Disposition: Addressed (operator, 2026-12-02) — decade ladder for count-sized CLIs; serial measurement task; void-and-repeat on a foreign cargo/pytest/bats/nextest process; root-link count and derived project set in the test; raw captures committed under `docs/superpowers/evidence/readme-performance/`.
+
+### Ergonomics
+
+Finding: (1) Nothing runs the test on a README-only push or PR: `*.md` is inert in pre-push and `scripts.yml` has no README path. (2) The literal project list misses the new-project case, and `math-new-cli` scaffolds a non-conforming README. (3) Link check is vacuous on an empty extraction. (4) Count-sized ladders are unbounded; no disk cap (goldbach N>6, fib X=6, prime N≥11). (5) The closed heading list forces filler for triangle and sq.
+Assumption: The test runs on PRs that change READMEs; false on `origin/master`.
+Disposition: Addressed (operator, 2026-12-02) — pre-push trigger and `scripts.yml` paths (R13, R14); derived project set; `math-new-cli` change requested of ai-config; 50 GB projected-output cap, scratch dir, `timeout 600`; `Not applicable: <reason>` allowance.
+
+### Risk
+
+Finding: (1) A broken README lands on master green and the next unrelated PR goes red. (2) The 10-minute cut-off bounds time, not disk; 639 GB free on a shared machine; `goldbach_1e*.txt` is not gitignored and goldbach writes to its working directory. (3) Link check vacuous. (4) Literal project list. (5) Proven-versus-conjectured claims were outside V3.
+Assumption: The 10-minute cut-off also bounds disk use. Refuted by design: the 50 GB projected-output cap replaces it.
+Disposition: Addressed (operator, 2026-12-02) — R13, R14, R15, component 5's disk cap and scratch directory, V3 widened to every proven/conjectured statement.
+
+### Adversarial Spec Review (comparison/judge designs only)
+
+N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
+
+### Operator addition between rounds
+
+The operator asked (2026-12-02) that the mathematics sections be well written and show how the mathematics is implemented in the code, since they are often asked about both. Added: component 2, component 3 (math-to-code table), test check 4, R11, R12, V5.
