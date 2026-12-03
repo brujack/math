@@ -1,5 +1,7 @@
 # Project README standard
 
+- **Approved:** 2026-12-02
+
 ## Problem
 
 math is a public repository with fifteen sub-projects. Each sub-project's `README.md` is what a
@@ -363,14 +365,14 @@ Report: [round1.md](2026-12-02-project-readme-standard-design.external-review/ro
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | R11 now requires one row per formula, identity or step of `## The mathematics`; V5 makes the reviewer confirm every one has a row and list missing ones. | unjudged | |
-| F1.2 | Fixed | Component 5 Instrument and V2 take memory as the maximum of the scope's `memory.stat` `anon`, sampled each second via `--unit=<name>`; the journal line stays as OOM proof only. Path confirmed: inside a named scope `/proc/self/cgroup` gave `0::/user.slice/user-1000.slice/user@1000.service/app.slice/probe-cg-3589829.scope` and its `memory.stat` read `anon 12288`, `file 0`. | unjudged | |
-| F1.3 | Fixed | R8: a definition line under a contiguous `#[cfg(test)]` attribute counts as no definition; V4 seeds that defect. Confirmed at `descartes/descartes-rs/src/lib.rs:403-404` (`#[cfg(test)]` then `fn walk`). | unjudged | |
-| F1.4 | Fixed | R8 now also fails on a missing CI or coverage badge, a `## Performance` with no `claude` line, a reference without an OEIS/DOI/arXiv/ISBN identifier, and a missing `### Precision` for the seven projects R12 names. | unjudged | |
-| F1.5 | Fixed | V5's reviewer re-runs the `## Quick start` commands (V1) and opens each citation in `## The mathematics` and `## Correctness` (V3). | unjudged | |
-| F1.6 | Fixed | Component 1's `## Correctness` row links the root Coverage and Mutation sections and never copies a figure. | unjudged | |
-| F1.7 | Fixed | Component 5: after 5 voids the implementation's ladder stops and the row reads `unmeasured (5 voided runs)`. | unjudged | |
-| F1.8 | Fixed | N6 records that after merge nothing checks Quick start output, Usage flags or Performance figures. | unjudged | |
-| F1.9 | Fixed | Execution shape: `tests/test_project_readmes.py` is the branch's last commit, so README and evidence pushes before it pass the installed hook and the measurement work reaches origin early; V4's red is recorded from a local run against `origin/master`. | unjudged | |
+| F1.1 | Fixed | R11 now requires one row per formula, identity or step of `## The mathematics`; V5 makes the reviewer confirm every one has a row and list missing ones. | unjudged || accepted |
+| F1.2 | Fixed | Component 5 Instrument and V2 take memory as the maximum of the scope's `memory.stat` `anon`, sampled each second via `--unit=<name>`; the journal line stays as OOM proof only. Path confirmed: inside a named scope `/proc/self/cgroup` gave `0::/user.slice/user-1000.slice/user@1000.service/app.slice/probe-cg-3589829.scope` and its `memory.stat` read `anon 12288`, `file 0`. | unjudged || accepted |
+| F1.3 | Fixed | R8: a definition line under a contiguous `#[cfg(test)]` attribute counts as no definition; V4 seeds that defect. Confirmed at `descartes/descartes-rs/src/lib.rs:403-404` (`#[cfg(test)]` then `fn walk`). | unjudged || accepted |
+| F1.4 | Fixed | R8 now also fails on a missing CI or coverage badge, a `## Performance` with no `claude` line, a reference without an OEIS/DOI/arXiv/ISBN identifier, and a missing `### Precision` for the seven projects R12 names. | unjudged || accepted |
+| F1.5 | Fixed | V5's reviewer re-runs the `## Quick start` commands (V1) and opens each citation in `## The mathematics` and `## Correctness` (V3). | unjudged || accepted |
+| F1.6 | Fixed | Component 1's `## Correctness` row links the root Coverage and Mutation sections and never copies a figure. | unjudged || accepted |
+| F1.7 | Fixed | Component 5: after 5 voids the implementation's ladder stops and the row reads `unmeasured (5 voided runs)`. | unjudged || accepted |
+| F1.8 | Fixed | N6 records that after merge nothing checks Quick start output, Usage flags or Performance figures. | unjudged || accepted |
+| F1.9 | Fixed | Execution shape: `tests/test_project_readmes.py` is the branch's last commit, so README and evidence pushes before it pass the installed hook and the measurement work reaches origin early; V4's red is recorded from a local run against `origin/master`. | unjudged || accepted |
 
 Stopped: reviewer recommended stopping in round 1
