@@ -56,3 +56,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0050](0050-clique-bitset-branch-and-bound.md) | clique finds a maximum clique by bitset branch and bound with a colouring bound | 2026-11-30 | Accepted; Ctrl-C consequence superseded by 0052 |
 | [0051](0051-clique-folding-for-sparse-components.md) | clique solves independent set and vertex cover by reduction, folding and the colouring search | 2026-12-01 | Accepted |
 | [0052](0052-clique-sigint-with-signal-hook.md) | clique keeps its set on Ctrl-C through signal-hook and ends by the signal | 2026-12-01 | Accepted |
+| [0053](0053-mutation-badges-publish-from-a-separate-write-job.md) | Mutation badges publish from a separate write job on master full sweeps | 2026-12-02 | Accepted |
