@@ -1090,6 +1090,16 @@ class TestRustLexer(RustCase):
         src = '/* /* " */\n " */\n#[cfg(test)]\nfn w2() {}\n'
         self.assertEqual(self.cite(src, "w2"), self.missing("w2"))
 
+    def test_nested_block_comment_with_quote_before_cfg_test_item(self) -> None:
+        src = '/* /* " */ */\n#[cfg(test)]\nfn h() {}\nfn live7() {}\n'
+        self.assertEqual(self.cite(src, "h"), self.missing("h"))
+        self.assertEqual(self.cite(src, "live7"), [])
+
+    def test_escaped_quote_string_before_cfg_test_item(self) -> None:
+        src = 'static S: &str = "\\"";\n#[cfg(test)]\nfn h() {}\nfn live8() {}\n'
+        self.assertEqual(self.cite(src, "h"), self.missing("h"))
+        self.assertEqual(self.cite(src, "live8"), [])
+
     def test_attribute_inside_block_comment_is_not_an_attribute(self) -> None:
         src = "/*\n#[cfg(test)]\n*/\nfn live5() {}\n"
         self.assertEqual(self.cite(src, "live5"), [])

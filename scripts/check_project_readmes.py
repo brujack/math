@@ -16,7 +16,7 @@ import ast
 import re
 import sys
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -447,8 +447,18 @@ def _direct_names(body: list[ast.stmt]) -> set[str]:
     }
 
 
-def _py_defines(path: Path, symbol: str) -> bool:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+@dataclass
+class _Sources:
+    """Parsed source files of one checker run, so each file is parsed or lexed once."""
+
+    python: dict[Path, ast.Module] = field(default_factory=dict)
+    rust: dict[Path, "_RustSource"] = field(default_factory=dict)
+
+
+def _py_defines(path: Path, symbol: str, sources: _Sources) -> bool:
+    if path not in sources.python:
+        sources.python[path] = ast.parse(path.read_text(encoding="utf-8"))
+    tree = sources.python[path]
     if "::" not in symbol:
         return symbol in _py_names(tree.body)
     owner, method = symbol.split("::")
@@ -493,14 +503,13 @@ def _string_end(source: str, start: int) -> int:
 
 
 def _prefixed_literal_end(source: str, start: int) -> int:
-    """End of a raw (`r#"..."#`), byte (`b"..."`) or byte-raw literal at `start`."""
+    """End of a raw (`r#"..."#`) or byte-raw (`br#"..."#`) string at `start`; a plain
+    `b"..."` or `b'x'` needs no case: its quote opens an ordinary literal."""
     raw = RAW_STRING_RE.match(source, start)
     if raw:
         close = '"' + raw.group(1)
         found = source.find(close, raw.end())
         return len(source) if found == -1 else found + len(close)
-    if source.startswith(('b"', "b'"), start):
-        return _literal_end(source, start + 1)
     return start
 
 
@@ -743,20 +752,24 @@ class _RustSource:
         return bool(self.live_def_lines(_def_pattern(symbol, RUST_KINDS)))
 
 
-def _rs_defines(path: Path, symbol: str) -> bool:
-    return _RustSource(_lines(path)).defines(symbol)
+def _rs_defines(path: Path, symbol: str, sources: _Sources) -> bool:
+    if path not in sources.rust:
+        sources.rust[path] = _RustSource(_lines(path))
+    return sources.rust[path].defines(symbol)
 
 
-def _ref_failure(project: str, project_dir: Path, path: str, symbol: str) -> str | None:
+def _ref_failure(
+    project: str, project_dir: Path, path: str, symbol: str, sources: _Sources
+) -> str | None:
     target = (project_dir / path).resolve()
     ref = f"{project}/README.md: `{path}:{symbol}`"
     if not target.is_relative_to(project_dir.resolve()) or not target.is_file():
         return f"{ref}: file {path} does not exist under {project}/"
     try:
         if target.suffix == ".py":
-            defined = _py_defines(target, symbol)
+            defined = _py_defines(target, symbol, sources)
         elif target.suffix == ".rs":
-            defined = _rs_defines(target, symbol)
+            defined = _rs_defines(target, symbol, sources)
         else:
             return f"{ref}: unsupported file type {target.suffix}"
     except (SyntaxError, UnicodeDecodeError) as err:
@@ -774,7 +787,9 @@ def _missing_columns(root: Path, project: str, header: list[str]) -> list[str]:
     ]
 
 
-def _check_code_refs(root: Path, project: str, lines: list[str]) -> list[str]:
+def _check_code_refs(
+    root: Path, project: str, lines: list[str], sources: _Sources
+) -> list[str]:
     rows = _table_rows(lines)
     if rows is None:
         return [f"{project}/README.md: ### From math to code table missing"]
@@ -793,7 +808,7 @@ def _check_code_refs(root: Path, project: str, lines: list[str]) -> list[str]:
         if not refs:
             failures.append(f"{project}/README.md: {name} column holds no code span")
         for path, symbol in refs:
-            message = _ref_failure(project, root / project, path, symbol)
+            message = _ref_failure(project, root / project, path, symbol, sources)
             if message:
                 failures.append(message)
     return failures
@@ -818,7 +833,7 @@ def check_project(root: Path, project: str) -> list[str]:
     failures += _check_performance(project, lines)
     failures += _check_references(project, lines)
     failures += _check_precision(project, lines)
-    failures += _check_code_refs(root, project, lines)
+    failures += _check_code_refs(root, project, lines, _Sources())
     return failures
 
 
