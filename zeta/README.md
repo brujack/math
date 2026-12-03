@@ -161,7 +161,7 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 | Sign at a Gram point         | certified sign of Z over a Gram bracket                | `zeta-rs/src/boundary.rs:certify_boundary`        |
 | Gram's law (a conjecture, checked per point) | (−1)^n Z(g_n) > 0 marks a good Gram point | `zeta-rs/src/boundary.rs:is_good` |
 | Sign changes in a Gram block | alternations of certified sign up to Rosser's count    | `zeta-rs/src/isolate.rs:isolate_block`            |
-| Rosser's rule (a conjecture, checked per block) | a Gram block of length k holds k sign changes | `zeta-rs/src/turing.rs:check_rosser` |
+| Rosser's rule (a conjecture, checked per block) | a Gram block of length k holds at least k sign changes (fails only below k) | `zeta-rs/src/turing.rs:check_rosser` |
 | Turing block count           | K from Trudgian eq. 2.1                                | `zeta-rs/src/turing.rs:trudgian_rhs`              |
 | Turing bound N(g_M) ≤ M + 1  | blocks after g_M, each with Rosser's count             | `zeta-rs/src/turing.rs:establish`                 |
 | Choice of M                  | g_M ≥ max(T, 168π)                                     | `zeta-rs/src/turing.rs:choose_m`                  |
@@ -174,7 +174,7 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 | Riemann Hypothesis (a conjecture, no code) | every nontrivial zero has β = 1/2 | — |
 | Symmetry of the zeros (a theorem, no code) | zeros are symmetric about the real axis and the line β = 1/2, so γ > 0 suffices | — |
 | Riemann–von Mangoldt formula (a theorem, no code) | N(T) = θ(T)/π + 1 + S(T) | — |
-| Trudgian's bound (a theorem, no code) | abs(∫S(t)dt) ≤ a + b ln t, a = 2.067, b = 0.059 | — |
+| Trudgian's bound (a theorem; the code holds its constants, used by `trudgian_rhs`) | abs(∫S(t)dt) ≤ a + b ln t, a = 2.067, b = 0.059 | `zeta-rs/src/turing.rs:TRUDGIAN_A_MILLIS` |
 | GUE spacing law (a conjecture, no code) | zero spacings follow the Gaussian Unitary Ensemble | — |
 
 Departures from the textbook form:
