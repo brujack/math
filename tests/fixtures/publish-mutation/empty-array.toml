@@ -1,0 +1,5 @@
+exclude_re = []
+[x]
+v = [
+    "ignored",
+]

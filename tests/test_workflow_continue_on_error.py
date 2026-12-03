@@ -28,6 +28,16 @@ ALLOWED = {
     ("mutation-testing-python.yml", "notify", "dl"): (
         "same as mutation-testing.yml: notify reports a missing artifact itself"
     ),
+    ("mutation-testing.yml", "publish-mutation-badges", "dl"): (
+        "a run whose mutants job was skipped or died uploads no status artifact; "
+        "the publisher must still run to record a `run failed` badge, and it reads "
+        "an absent or partial download as missing units, and any non-success "
+        "steps.dl.outcome (passed as DL_OUTCOME) as publish failed"
+    ),
+    ("mutation-testing-python.yml", "publish-mutation-badges", "dl"): (
+        "same as mutation-testing.yml: the publisher reads an absent download and "
+        "DL_OUTCOME itself"
+    ),
 }
 
 # Rendered from one template, so every Python workflow carries the same step.

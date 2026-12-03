@@ -1,0 +1,9 @@
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Div_FloorDiv"
+function = "f"
+reason = "one"
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Gt_NotEq"
+function = "g"
+reason = "two"
