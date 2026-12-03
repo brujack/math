@@ -1953,3 +1953,38 @@ command: python3 e/e.py 1000000000 --yes
 exit: 1
 --- program stdout (last line) ---
 Error: _format_mantissa: exp must be >= 1, got 0
+
+=== e py digits=1000000000 after the exponent-range fix (fix/e-1e9-format-mantissa) ===
+note: one run, /usr/bin/time -v, systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0, timeout 600; memory below is time -v maximum RSS, not the sampled anon peak of the ladder above; both digit lines (1,000,000,003 bytes) are byte-identical
+date_utc: 2026-12-03T20:55:38Z
+load_at_start: 0.75
+foreign_test_processes: 0
+command: python3 e/e.py 1000000000 --yes  (gmpy2 2.3.2, MPFR 4.2.2, Python 3.14; run from a scratch directory)
+exit: 0
+digit_line_prefix_ok: yes (line 4 starts 2.7182818284)
+digit_line_sha256: 679aa100a4c867d5ea0ede2b485d4e28bb3f8859173ca3f9560e2f6c3e2f52fa
+--- time -v ---
+	User time (seconds): 829.27
+	System time (seconds): 55.88
+	Percent of CPU this job got: 158%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 9:18.05
+	Maximum resident set size (kbytes): 7953736
+	Exit status: 0
+
+=== e rs digits=1000000000 after the exponent-range fix (fix/e-1e9-format-mantissa) ===
+note: one run, /usr/bin/time -v, systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0, timeout 600; memory below is time -v maximum RSS, not the sampled anon peak of the ladder above; both digit lines (1,000,000,003 bytes) are byte-identical
+date_utc: 2026-12-03T21:05:02Z
+load_at_start: 1.00
+foreign_test_processes: 0
+command: e/e-rs/target/release/e 1000000000  (release build at 99d4f62; run from a scratch directory)
+exit: 0
+digit_line_prefix_ok: yes (line 4 starts 2.7182818284)
+digit_line_sha256: 679aa100a4c867d5ea0ede2b485d4e28bb3f8859173ca3f9560e2f6c3e2f52fa
+--- time -v ---
+	User time (seconds): 629.58
+	System time (seconds): 32.99
+	Percent of CPU this job got: 168%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 6:32.70
+	Maximum resident set size (kbytes): 8769372
+	Exit status: 0
+

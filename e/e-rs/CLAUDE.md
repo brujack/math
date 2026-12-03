@@ -41,8 +41,8 @@ Integer::from(&l.q * &r.p) + &r.q
 - `fn bs(a, b)`: recursive binary splitting; uses `rayon::join()` above threshold, serial recursion below
 - `fn bs_leaf(a)`: leaf computation with `rug::Integer`; increments `BS_LEAF_COUNT` on every call
 - `fn bs_merge(l, r)`: combines two adjacent ranges
-- `fn compute_e(digits)`: resets `BS_LEAF_COUNT`, spawns a progress thread that prints series completion % every 200 ms, runs `bs(0, n)`, joins the thread, then builds `rug::Float` and calls `e_to_string`
-- `fn e_to_string(e, digits)`: uses `e.to_string_radix(10, Some(digits+5))`, trims to exact decimal places
+- `fn compute_e(digits)`: resets `BS_LEAF_COUNT`, spawns a progress thread that prints series completion % every 200 ms, runs `bs(0, n)`, joins the thread, then calls `pq_to_decimal`
+- `fn pq_to_decimal(pq, digits)`: floor(Q * 10^digits / P) in GMP integers, zero-padded and split at the decimal point. Not MPFR: a `Float` of P or Q is inf past MPFR's default exponent range (2^30 - 1, about 3.2e8 digits), which made 1e9 runs write `NaN.000...`; padding avoids `{:0>w$}` because a format width is capped at u16::MAX
 - `fn write_e_file(dir, e_str, digits)`: `#[cfg(unix)]` -- delegates to `write_e_file_sized(dir, e_str, digits, min_chunk)` with `WRITE_MIN_CHUNK` (4 MiB); the sized form builds `dir/e_<digits>_digits.txt`, pre-allocates with `file.set_len()`, spawns a progress thread reporting write % and MB/s every 200 ms, parallel pwrite via rayon `par_chunks` (each chunk updates an `Arc<AtomicU64>` byte counter), joins thread and prints final MB/s; returns the written `PathBuf`
 - `fn warn_large_digits(d)` (`d > 1_000_000`), `fn shows_preview(d)` (`d <= 1_000_000`), `fn auto_saves(d)` (`d > 10_000`): pure thresholds used by `run` and `prompt_digits_with`
 - `fn format_write_done(total_bytes, elapsed)`: pure formatter for the final write summary line (caller prints the leading `\r`)
@@ -102,7 +102,7 @@ cargo tarpaulin --out Stdout
 | `bs_leaf`                               | 4     | base case, index-1, index-2, counter delta                                                            |
 | `bs_merge`                              | 1     | result matches manual merge of two leaves                                                             |
 | `bs` split consistency                  | 3     | n=4, n=8, and n=600 (exercises rayon::join branch above 512 threshold)                                |
-| `e_to_string`                           | 7     | format, exact length, no exponent, known digits, single decimal place, exponent strip, no-dot path    |
+| `pq_to_decimal`                         | 7     | full series vs `E_REF`, exact length, one decimal, truncation, ratio below one, width past u16::MAX, P and Q above 2^30 bits |
 | `compute_e`                             | 4     | digits=1 (else branch), end-to-end accuracy at 10 / 50, long enough to fire compute progress thread   |
 | `format_series_progress`                | 4     | zero/partial/complete/zero-total                                                                      |
 | `format_write_progress`                 | 6     | normal speed, zero-elapsed, zero-total, complete, exact strings at 0.001 s and 0.002 s                |
@@ -118,10 +118,9 @@ cargo tarpaulin --out Stdout
 | `run_returns_err_on_stderr_failure`     | 1     | `run()` propagates Err when stderr write fails (FailWriter injection)                                 |
 | `tests/cli.rs` (subprocess integration) | 6     | arg=0 exit 1, arg=10 + "y" displays, arg=10 + "n" saves, no-arg + "10\\nn\\n" prompts, unwritable dir, 20,000,000 digits exits within 60 s with a progress tick (stderr-lock deadlock regression) |
 
-Uncovered lines (10/210):
+Uncovered lines (CI coverage job has the current count):
 
 - Compute and write progress-thread loop bodies (timing-dependent — only fire after a 200 ms tick)
-- e_to_string pad branch when raw is shorter than wanted (defensive; unreachable for normal MPFR floats)
 - write speed `else 0.0` branch when `elapsed <= 0.001` (writes always take >1 ms)
 - `loop {` line in `prompt_digits_with` (tarpaulin reporting quirk)
 - `if d > 1_000_000` warning in `run` (would require running compute_e at million-digit scale)

@@ -99,15 +99,17 @@ Theorems 1 to 3 are proven above (standard results; for binary splitting see Bre
 ### Precision
 
 - **Terms.** From the requested D the code forms n0 = D / log10(D+1), L = max(log10 n0, 1), deficit = max(0, D − n0 · (L − log10 e)) and N = floor(n0 + deficit / L) + 50 (D = 1 uses N = 20). The aim is log10(N!) > D by Stirling's formula, log10(N!) ≈ N · (log10 N − log10 e); one Newton-style step corrects the naive n0, which undershoots for D above roughly 340, and the +50 is a safety margin. By Theorem 2 the truncation error is then below about 10^−(log10(N!)). Computed with `math.lgamma` for D = 2, 10, 100, 1,000, 10,000, 1,000,000 and 1,000,000,000, log10(N!) − D is 69.4, 79.1, 100.9, 142.2, 222.3, 2,081.5 and 680,908 (spot checks, not a proof for every D).
-- **Working precision.** The division Q / P runs in MPFR at `int(D · log2(10)) + 100` bits, about D + 30 decimal digits (100 guard bits is 30.1 decimal digits). Q and P are each rounded to that precision on conversion and the division rounds once more, so the relative error is a few units of 2^−bits, far below 10^−(D+29). This holds for Rust only below D = 1,292,913,957: there `(digits as f64 * 3.3219...) as u32 + 100` (`e-rs/src/lib.rs`, `compute_e`) saturates the `u32` cast or wraps in release (no overflow checks), leaving 0 to 99 bits. That is a defect found by reading the code, never run, and not fixed here. Python uses an unbounded int and is not affected.
-- **Decimal conversion.** MPFR returns D + 5 significant digits (D + 4 decimals, rounded), and the program keeps the first D decimals, so the last place is truncated. The only way this differs from true truncation of e is a run of nine in the dropped digits D+1 to D+4 carrying into the kept ones; the guard digits make that a roughly 1 in 10^4 event for a given D, not a rounding of e at D places.
+- **Digits from an integer division.** Both programs write floor(Q · 10^D / P), computed in GMP integers and printed in base 10, so the D decimals are the exact truncation of Q / P. Q / P is within 10^−(log10(N!)) of e (Terms above), so only a run of zeros or nines straddling place D could make that differ from truncating e itself. No float is involved, so there is no working precision to choose.
+- **Why not MPFR.** MPFR's default exponent range stops at 2^30 − 1, and gmpy2 keeps that cap whatever its context says (gmpy2 2.3.2, MPFR 4.2.2: `mpfr(mpz(1) << 1073741823)` is inf even after `set_context(emax=get_emax_max())`). Past about 3.2 × 10^8 digits P and Q have more than 2^30 bits, so `mpfr(Q) / mpfr(P)` was inf / inf = NaN. Until 2026-12-03 both programs divided in MPFR: e.py exited 1 at 10^9 digits (`_format_mantissa: exp must be >= 1, got 0`), and e-rs exited 0 having written `NaN.000...`.
+- **Preview (Python).** The 100-digit preview still uses an MPFR value, built after shifting Q and P right by the same amount to stay below the cap, so it carries about 2^30 bits at most; the file never uses it.
+- **Limit (Rust).** D must fit in a `u32` (4,294,967,295); a larger value panics with `digit count fits in u32`.
 - **mpmath fallback (Python only).** Without gmpy2 the program sets `mpmath.mp.dps = D + 50`, takes mpmath's own constant e, and prints `D + 1` significant digits with `nstr`, which rounds the last decimal place. This path does not use the series above.
 
 ## Algorithm
 
-Method: Taylor series, binary splitting, one final MPFR division, decimal conversion with `digits()` (Python) or `to_string_radix` (Rust).
+Method: Taylor series, binary splitting, then one integer division floor(Q · 10^D / P) and its base-10 conversion (GMP, in both programs).
 
-Cost: with n = D · log2(10) bits and M(n) the cost of multiplying n-bit integers, binary splitting takes O(M(n) · log n) bit operations. P and Q each have about D digits at the end (log10(N!) is about D), so memory is a small multiple of D digits; the measured peak below is about 5 bytes per digit for Rust at 10^9 digits.
+Cost: with n = D · log2(10) bits and M(n) the cost of multiplying n-bit integers, binary splitting takes O(M(n) · log n) bit operations. P and Q each have about D digits at the end (log10(N!) is about D), so memory is a small multiple of D digits; at 10^9 digits the measured maximum RSS is about 8 bytes per digit in both programs (7.59 GiB Python, 8.36 GiB Rust), the integer quotient and its decimal string adding to P and Q.
 
 Python and Rust differ in how the range [0, N) is distributed. Python splits it into at most `_CPU_COUNT` contiguous chunks (minimum 100 terms each), computes each in a `ProcessPoolExecutor` worker, sends the (P, Q) pairs back as plain ints (pickling), and merges them with a pairwise tree in the main process. Rust recurses with `rayon::join` above 512 terms and serially below, in one address space, so there is no IPC or copying. Only Python has a process pool, and it falls back to serial if the pool fails (`PermissionError`/`OSError`); Rust has no such fallback.
 
@@ -122,8 +124,9 @@ Paths are relative to this directory.
 | Merge of two ranges                       | Theorem 3, merge rule                    | `e.py:_tree_combine`      | `e-rs/src/lib.rs:bs_merge`    |
 | Recursive split of [a, b)                 | Theorem 3, halving at m                  | `e.py:_taylor_bs`         | `e-rs/src/lib.rs:bs`          |
 | Parallel evaluation of independent ranges | Theorem 3 (ranges merge in any tree)     | `e.py:_bs_chunk_worker`   | `e-rs/src/lib.rs:bs`          |
-| e = Q / P in D + 30 digits of precision   | Theorem 3, full range                    | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:compute_e`   |
-| Keep D decimals                           | Precision, decimal conversion            | `e.py:_format_mantissa`   | `e-rs/src/lib.rs:e_to_string` |
+| e = Q / P to D decimals                    | Theorem 3, full range; floor(Q · 10^D / P) | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
+| Keep D decimals                           | Precision: truncation, exact             | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
+| Preview value (Python only)               | Q / P with both shifted below 2^30 bits  | `e.py:_calculate_e_gmpy2` | — |
 | Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits (rounded to D places later, by `_e_to_str`) | `e.py:calculate_e` | — |
 | Taylor series (Theorem 1, a theorem, no code) | e = Σ_{k≥0} 1/k! | — | — |
 | Truncation error (Theorem 2, a theorem, no code) | 0 < e − S_N < (N+1) / (N · N!) | — | — |
@@ -133,7 +136,7 @@ Departures from the textbook form:
 - The textbook sum adds 1/k! one term at a time; here every k is a leaf and the sum is never formed term by term.
 - The leaf for k = 0 is (1, 1) and for k > 0 is (k+1, k+1), so that P(0, N) = N!; the sum includes the k = 0 term 1/0!.
 - Python pickles (P, Q) as ints between processes and merges chunks by a pairwise tree; Rust never leaves the address space.
-- The final division and the decimal string are built from MPFR floats, not exact rationals; the guard bits and the +50 terms absorb that error (see Precision).
+- The final value is an exact integer quotient, not an MPFR float; see Precision for why.
 - The split point is the midpoint: `(a + b) >> 1` in Python, `a + (b - a) / 2` in Rust; the two agree for non-negative a and b.
 
 ## Usage
@@ -179,12 +182,12 @@ Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-
 | 1,000,000      | 0.54                            | — (run < 1 s) | 0.13          | — (run < 1 s) |
 | 10,000,000     | 3.12                            | 161.2 MiB     | 1.91          | 98.5 MiB    |
 | 100,000,000    | 40.71                           | 966.2 MiB     | 28.21         | 994.6 MiB   |
-| 1,000,000,000  | failed (exit 1); ladder stopped |               | 61.40         | 4.80 GiB    |
-| 10,000,000,000 | not run                         |               | > 10 min      |             |
+| 1,000,000,000  | 558.05 (after fix, see below)   | 7.59 GiB RSS  | 392.70 (after fix) | 8.36 GiB RSS |
+| 10,000,000,000 | not run                         |               | not run       |             |
 
-Practical limits: Rust completed 10^9 digits in 61.4 s using 4.80 GiB, and did not finish 10^10 within 10 minutes. Python is below 10^9 digits until the defect below is fixed.
+Practical limits: 10^9 digits takes 558 s in Python and 393 s in Rust, each using about 8 GiB, and both write the same digit line (same SHA-256). 10^10 digits would need roughly 10 times that and is not run.
 
-Known defect, observed and reproduced 2026-12-03 (the error message is in the labelled reproduction block `=== e py digits=1000000000 reproduction (stdout kept) ===` of the evidence file): `python3 e/e.py 1000000000 --yes` exits 1 after about 131 s with `Error: _format_mantissa: exp must be >= 1, got 0`. The 10^9-digit row above is that failure; a fix is a separate change and this README documents the behaviour as observed.
+The 10^9 row comes from one run of each program after the exponent-range fix (2026-12-03, 20:55Z and 21:05Z, 1-minute load 0.75 and 1.00, `/usr/bin/time -v` under the same 64G and 600 s caps), recorded in the `after the exponent-range fix` blocks at the end of the evidence file. Its memory is `time -v` maximum RSS, not the sampled anonymous peak of the other rows. In the original ladder, Python failed at 10^9 (exit 1) and Rust's "61.40 s, 4.80 GiB" was a run that wrote `NaN.000...` and exited 0; the measurement checked exit status only (see Precision, "Why not MPFR").
 
 ## Correctness
 
