@@ -306,6 +306,7 @@ teardown() {
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes"
 }
 
@@ -548,6 +549,7 @@ teardown() {
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_no_match "^make"
 }
 
@@ -974,12 +976,29 @@ assert_readme_check_runs() { # <changed path>
     assert_readme_check_runs "pi/pi.py"
 }
 
+@test "each of the 10 module paths alone runs the project README check once" {
+    setup_harness_stub
+    local entry dir module count=0
+    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pi:pi sq:sq triangle:triangle; do
+        dir="${entry%%:*}"
+        module="${entry##*:}"
+        : > "${MOCK_CALLS_FILE}"
+        export MOCK_GIT_DIFF_NAMES="${dir}/${module}.py"
+        run bash "${PG_HOOK}" \
+            <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        [ "$status" -eq 0 ]
+        [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
+        count=$((count + 1))
+    done
+    [ "${count}" -eq 10 ]
+}
+
 @test "crate src push runs the project README check" {
     assert_readme_check_runs "pi/pi-rs/src/lib.rs"
 }
 
 @test "docs/ push runs the project README check" {
-    assert_readme_check_runs "docs/adr/README.md"
+    assert_readme_check_runs "docs/notes.md"
 }
 
 @test "LICENSE push runs the project README check" {
@@ -1145,6 +1164,7 @@ assert_log_lacks() { # <file> <fixed string>
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_log_has "${GATES_LOG}" "url=${PUSH_URL}"
     assert_log_has "${ORDER_LOG}" "gates"
 }
@@ -1278,8 +1298,8 @@ assert_no_fetch() {
 @test "exempt: a docs-only update of an existing branch passes offline and fetches nothing" {
     exempt_fixture
     exempt_commit docs/notes.md "more notes"
-    # A docs/ change also runs the project README check, which needs the real
-    # fixture-less module: stub python3 ahead of the real one and record the call.
+    # A docs/ change also runs the project README check; the fixture repo has no
+    # tests/test_project_readmes module, so stub python3 ahead of the real one and record the call.
     mkdir -p "${BATS_TEST_TMPDIR}/readme-stub"
     printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "${BATS_TEST_TMPDIR}/readme-calls" > "${BATS_TEST_TMPDIR}/readme-stub/python3"
     chmod +x "${BATS_TEST_TMPDIR}/readme-stub/python3"
@@ -1454,6 +1474,7 @@ assert_no_mutants_run() {
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     [[ "${output}" != *"item"* ]]
     [ ! -e "${ITEMS_LOG}" ]
     assert_no_match "^gh "
@@ -1496,6 +1517,7 @@ assert_no_mutants_run() {
     export MOCK_GIT_DIFF_NAMES="sq/sq-rs/README.md"
     run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     [ ! -e "${ITEMS_LOG}" ]
 }
 
