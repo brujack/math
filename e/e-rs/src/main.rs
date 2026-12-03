@@ -5,7 +5,7 @@ Uses the Taylor series with:
   - rayon::join()     — recursive parallel binary splitting across all cores
     (shared-memory threads; zero IPC / serialisation cost)
   - rug::Integer      — GMP big-integer arithmetic for the series accumulation
-  - rug::Float        — MPFR arbitrary-precision float for the final value
+  - pq_to_decimal     — floor(Q * 10^D / P) by GMP integer division (no MPFR)
   - pwrite(2)         — parallel file I/O (os::unix::fs::FileExt::write_at)
 
 Build (requires GMP + MPFR; run install_deps.sh first):
@@ -17,7 +17,7 @@ Algorithm:
   Each leaf produces Pq{p, q} and the merge rule is:
     p = l.p * r.p
     q = l.q * r.p + r.q
-  Final value: e = Q / P (as Float).
+  Final digits: floor(Q * 10^D / P), see pq_to_decimal.
 */
 
 use std::fs::File;

@@ -94,7 +94,7 @@ cargo install cargo-tarpaulin   # one-time install
 cargo tarpaulin --out Stdout
 ```
 
-### Test coverage (92.59% line coverage, 87 tests: 81 unit + 6 integration)
+### Test coverage (87 tests: 81 unit + 6 integration; the CI coverage job has the current line figure)
 
 | Area                                    | Tests | Notes                                                                                                 |
 | --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------- |

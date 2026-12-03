@@ -109,7 +109,7 @@ Theorems 1 to 3 are proven above (standard results; for binary splitting see Bre
 
 Method: Taylor series, binary splitting, then one integer division floor(Q · 10^D / P) and its base-10 conversion (GMP, in both programs).
 
-Cost: with n = D · log2(10) bits and M(n) the cost of multiplying n-bit integers, binary splitting takes O(M(n) · log n) bit operations. P and Q each have about D digits at the end (log10(N!) is about D), so memory is a small multiple of D digits; at 10^9 digits the measured maximum RSS is about 8 bytes per digit in both programs (7.59 GiB Python, 8.36 GiB Rust), the integer quotient and its decimal string adding to P and Q.
+Cost: with n = D · log2(10) bits and M(n) the cost of multiplying n-bit integers, binary splitting takes O(M(n) · log n) bit operations. P and Q each have about D digits at the end (log10(N!) is about D), so memory is a small multiple of D digits; at 10^9 digits the measured maximum RSS is about 8 bytes per digit in Python and 9 in Rust (7.59 GiB and 8.36 GiB), the integer quotient and its decimal string adding to P and Q.
 
 Python and Rust differ in how the range [0, N) is distributed. Python splits it into at most `_CPU_COUNT` contiguous chunks (minimum 100 terms each), computes each in a `ProcessPoolExecutor` worker, sends the (P, Q) pairs back as plain ints (pickling), and merges them with a pairwise tree in the main process. Rust recurses with `rayon::join` above 512 terms and serially below, in one address space, so there is no IPC or copying. Only Python has a process pool, and it falls back to serial if the pool fails (`PermissionError`/`OSError`); Rust has no such fallback.
 
@@ -183,9 +183,9 @@ Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-
 | 10,000,000     | 3.12                            | 161.2 MiB     | 1.91          | 98.5 MiB    |
 | 100,000,000    | 40.71                           | 966.2 MiB     | 28.21         | 994.6 MiB   |
 | 1,000,000,000  | 558.05 (after fix, see below)   | 7.59 GiB RSS  | 392.70 (after fix) | 8.36 GiB RSS |
-| 10,000,000,000 | not run                         |               | not run       |             |
+| 10,000,000,000 | not run                         |               | not runnable (above the `u32` digit limit) |             |
 
-Practical limits: 10^9 digits takes 558 s in Python and 393 s in Rust, each using about 8 GiB, and both write the same digit line (same SHA-256). 10^10 digits would need roughly 10 times that and is not run.
+Practical limits: 10^9 digits takes 558 s in Python and 393 s in Rust, each using about 8 GiB, and both write the same digit line (same SHA-256). 10^10 digits is not run: it is above Rust's `u32` digit limit (see Precision), and for Python it would need roughly 10 times that, by extrapolation.
 
 The 10^9 row comes from one run of each program after the exponent-range fix (2026-12-03, 20:55Z and 21:05Z, 1-minute load 0.75 and 1.00, `/usr/bin/time -v` under the same 64G and 600 s caps), recorded in the `after the exponent-range fix` blocks at the end of the evidence file. Its memory is `time -v` maximum RSS, not the sampled anonymous peak of the other rows. In the original ladder, Python failed at 10^9 (exit 1) and Rust's "61.40 s, 4.80 GiB" was a run that wrote `NaN.000...` and exited 0; the measurement checked exit status only (see Precision, "Why not MPFR").
 
@@ -193,7 +193,7 @@ The 10^9 row comes from one run of each program after the exponent-range fix (20
 
 - Known values: the first 50 decimals, `2.71828182845904523536028747135266249775724709369995`, are checked in both test suites (the Python `E_REF` constant and the Rust `E_REF`); the sequence is OEIS [A001113](https://oeis.org/A001113). Larger sizes are checked for the right length and digit prefix.
 - Python tests (`test_e.py`) cover the merge and leaf rules, `_tree_combine` (including an empty list), end-to-end accuracy against the reference digits, the mpmath fallback, the process-pool failure fallbacks, the CLI contract (`scripts/cli_contract.py`) and file output. gmpy2-only tests skip without gmpy2.
-- Rust tests (unit tests in `e-rs/src/main.rs`, `e-rs/tests/cli.rs`) cover `bs`/`bs_leaf`/`bs_merge` consistency (including a range above the rayon threshold), `e_to_string`, the prompts, file writing and exit codes.
+- Rust tests (unit tests in `e-rs/src/main.rs`, `e-rs/tests/cli.rs`) cover `bs`/`bs_leaf`/`bs_merge` consistency (including a range above the rayon threshold), `pq_to_decimal` (including P and Q above 2^30 bits), the prompts, file writing and exit codes.
 - Coverage and mutation results for this project are in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test
