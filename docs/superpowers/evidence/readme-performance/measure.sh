@@ -291,6 +291,23 @@ redact() {
     -e "s#$(sed_escape "${HOME}")#~#g"
 }
 
+# Writes stdin to a file after redaction, failing closed: text that still holds
+# "/home/" or the value of HOME is not written (status 2, nothing of it reaches
+# the file or the terminal). Mode: "append" or "create".
+emit_evidence() {
+  local file="$1" mode="$2" text
+  text="$(redact)" || return 1
+  if [[ "${text}" == *"/home/"* || ( -n "${HOME}" && "${text}" == *"${HOME}"* ) ]]; then
+    printf 'measure: refusing to write evidence to %s: an unredacted path remains\n' "${file##*/}" >&2
+    return 2
+  fi
+  if [[ "${mode}" == "create" ]]; then
+    printf '%s\n' "${text}" >"${file}" || return 1
+  else
+    printf '%s\n' "${text}" >>"${file}" || return 1
+  fi
+}
+
 display_command() {
   printf '%s' "${CMD[*]}"
 }
@@ -450,6 +467,7 @@ anon_text_for() {
 append_evidence() {
   local project="$1" impl="$2" label="$3" unit="$4" meta="$5" t_script="$6"
   local file="${EVIDENCE_DIR}/${project}.txt" watcher="none" anon_text
+  local -a rc
   anon_text="$(anon_text_for "${R_ANON}" long)"
   if [[ -s "${meta}/watcher.txt" ]]; then
     watcher="$(sort -u "${meta}/watcher.txt" | wc -l) foreign process(es): $(sort -u "${meta}/watcher.txt" | tr '\n' ';')"
@@ -480,7 +498,16 @@ append_evidence() {
       printf '(no time -v report: the run was killed before time wrote one)\n'
     fi
     printf '\n'
-  } | redact >>"${file}" || return 1
+  } | emit_evidence "${file}" append
+  rc=("${PIPESTATUS[@]}")
+  if ((rc[1] == 2)); then
+    # Fail closed: a minimal block that carries none of the refused text.
+    R_OUTCOME="fail"
+    R_NOTE="unredacted path in evidence"
+    printf '=== %s %s %s ===\noutcome: fail (%s)\n\n' "${project}" "${impl}" "${label}" "${R_NOTE}" >>"${file}" || return 1
+    return 0
+  fi
+  ((rc[0] == 0 && rc[1] == 0)) || return 1
 }
 
 # One run in a fresh scratch directory; sets the R_* globals.
@@ -606,8 +633,8 @@ measure_size() {
 record_result() {
   local project="$1" impl="$2" label="$3" text="$4"
   printf 'RESULT %s %s %s: %s\n' "${project}" "${impl}" "${label}" "${text}"
-  printf 'RESULT %s %s %s: %s\n\n' "${project}" "${impl}" "${label}" "${text}" |
-    redact >>"${EVIDENCE_DIR}/${project}.txt" || return 1
+  printf 'RESULT %s %s %s: %s\n' "${project}" "${impl}" "${label}" "${text}" |
+    emit_evidence "${EVIDENCE_DIR}/${project}.txt" append || return 1
 }
 
 # True when bytes(last) * bytes(last) / bytes(prev) exceeds the 50 GB cap.
@@ -703,7 +730,7 @@ preflight() {
 python_preflight() {
   local project needs_py=0
   for project in "$@"; do
-    [[ -n "$(selected_impls "${project}" | command grep -x 'py\|py-solve')" ]] && needs_py=1
+    selected_impls "${project}" | command grep -qx 'py\|py-solve' && needs_py=1
   done
   ((needs_py)) || return 0
   if [[ ! -x "${PYTHON}" ]]; then
@@ -732,6 +759,7 @@ binary_info() {
 # Header written once per evidence file: machine, date, tree, toolchain.
 ensure_header() {
   local project="$1" impl file
+  local -a rc
   file="${EVIDENCE_DIR}/${project}.txt"
   [[ -s "${file}" ]] && return 0
   {
@@ -749,7 +777,13 @@ ensure_header() {
       esac
     done | sort -u
     printf '\n'
-  } | redact >"${file}" || return 1
+  } | emit_evidence "${file}" create
+  rc=("${PIPESTATUS[@]}")
+  if ((rc[1] == 2)); then
+    printf '# measurement header: %s\noutcome: fail (unredacted path in evidence)\n' "${project}" >"${file}"
+    return 1
+  fi
+  ((rc[0] == 0 && rc[1] == 0)) || return 1
 }
 
 # Interrupt handling: stop the live scope and remove scratch directories.
