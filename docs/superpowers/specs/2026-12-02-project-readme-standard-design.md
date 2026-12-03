@@ -60,7 +60,7 @@ Every project README is, in this order:
 | `## Algorithm`        | Component 3.                                                                                                                                                      | student, developer |
 | `## Usage`            | Every argument, flag, exit code and output file, per implementation, consistent with the program's own usage text and with the root README's Python CLI contract. | all                |
 | `## Performance`      | The measured table (component 5) and the practical limits.                                                                                                        | all                |
-| `## Correctness`      | How results are checked: the known values (OEIS or literature) the output is compared to, the test suite, and the coverage and mutation figures (root tables).    | student, developer |
+| `## Correctness`      | How results are checked: the known values (OEIS or literature) the output is compared to, the test suite, and links to the root README's Coverage and Mutation sections (never a copied figure, which goes stale).    | student, developer |
 | `## Build and test`   | Dependencies (`install_deps.sh`) and the Makefile targets that differ from, or add to, the root README's generic Quick Reference blocks, which it links to.       | developer          |
 | `## References`       | Papers, books and OEIS entries, each with a checkable identifier: OEIS A-number, DOI, arXiv id, or ISBN.                                                          | student            |
 
@@ -125,8 +125,8 @@ image, with `<lang>` `python` or `rust`). No new badge data is published by this
   sid=` differs from the watcher's) whose command name (`comm`) is `cargo`, `cargo-nextest`,
   `cargo-mutants`, `bats` or `pytest`, or that are `python3` running `-m unittest`, `-m pytest`
   or `-m cosmic_ray`. If any appears, the run is void and repeated. After 3 consecutive voids of
-  one size the task waits 10 minutes before the next attempt; after 5 it stops and reports the
-  size as unmeasured, with the reason, instead of looping.
+  one size the task waits 10 minutes before the next attempt; after 5 the ladder for that
+  implementation stops, and the table row reads `unmeasured (5 voided runs)`.
 - **Where:** every run executes in a fresh scratch directory on the root filesystem, outside the
   repository: `${HOME}/.cache/math-readme-measure/<project>/`. Not `/tmp`, which is a quota'd
   tmpfs (124 GB, 41 GB free, measured 2026-12-02) and would hold the output in RAM. Output files
@@ -136,13 +136,17 @@ image, with `<lang>` `python` or `rust`). No new badge data is published by this
   pools included). The machine is strong but shared, not unlimited (operator, 2026-12-02).
 - **Builds:** Rust from `make <project>` (release); Python run with the main checkout's `.venv`
   active.
-- **Instrument:** GNU `/usr/bin/time -v` for `Elapsed (wall clock) time`. Memory is the
-  scope's cgroup peak, read from the user journal line `run-<…>.scope: Consumed … memory peak`,
-  not `time -v`'s `Maximum resident set size`, which reports the largest single process and so
-  understates the process-pool programs (pi, e, factorial and descartes in Python). Output size is
-  `stat -c %s` on the output file. A run ends in one of three distinguishable ways: exit 124
-  (`timeout`), exit 137 with the journal line `Failed with result 'oom-kill'` (memory cap;
-  measured 2026-12-02 with a 1 GB cap and a 2 GB allocation), or the program's own exit code.
+- **Instrument:** GNU `/usr/bin/time -v` for `Elapsed (wall clock) time`. Memory is the peak of
+  the scope's anonymous memory: the scope is started with `--unit=<name>`, and `measure.sh` reads
+  `anon` from `memory.stat` under the scope's cgroup (path from `/proc/<pid>/cgroup`) once a
+  second and reports the maximum. Not `time -v`'s `Maximum resident set size`, which reports the
+  largest single process and so understates the process-pool programs (pi, e, factorial and
+  descartes in Python); not the cgroup's total peak either, which includes the page cache of the
+  output file (external review F1.2: `memory.stat` `file` rose by the full 512 MiB written).
+  Output size is `stat -c %s` on the output file. A run ends in one of three distinguishable ways:
+  exit 124 (`timeout`), exit 137 with the journal line `Failed with result 'oom-kill'` (memory
+  cap; measured 2026-12-02 with a 1 GB cap and a 2 GB allocation), or the program's own exit
+  code.
 - **Sizes:** a program whose size is an exponent (`10^N`) runs every valid N upward; a program
   whose size is a count (pi and e digits, factorial n) runs the decades 10, 100, 1000, …; clique
   runs `--random N` on the decades 10, 100, 1000 and its maximum 4096. A program without a size
@@ -262,10 +266,12 @@ spec's section list; the change lives in ai-config, not in this PR.
 
 Per-project README tasks (parallel), one serial measurement task (component 5), the test and
 hook/CI changes, and a correctness review. The test is written first and goes red on the current
-tree, then green as the READMEs land. The branch is not pushed until the test is green: the
-installed hook is a symlink to the main checkout's `scripts/pre-push`, and its existing
-`^tests/` trigger runs `make test`, which discovers the new test, so any earlier push fails. V4's
-red-on-`origin/master` result is recorded from a local run. Each project's `## The mathematics` and `## Algorithm` are
+tree, then green as the READMEs land. `tests/test_project_readmes.py` is the last commit of the
+branch: the installed hook is a symlink to the main checkout's `scripts/pre-push`, whose existing
+`^tests/` trigger runs `make test`, which would discover a red test, so the file joins the branch
+only once every README passes it. Earlier pushes (READMEs, measurement evidence) carry no test
+file and so pass, which keeps hours of serial measurement work off a single disk. V4's red
+result is recorded from a local run of the test against `origin/master`. Each project's `## The mathematics` and `## Algorithm` are
 reviewed by a separate Opus reviewer that reads them beside the code. Everything ships as one
 PR, because the test reads every README and a partial set leaves it red.
 
@@ -278,10 +284,10 @@ PR, because the test reads every README and a partial set leaves it red.
 - **R5.** zeta's `## Performance` labels every row above the 10-minute cut-off as cited from the recorded runs behind `https://brujack.github.io/math/zeta/`, with that run's date.
 - **R6.** Each entry under `## References` carries an OEIS A-number, a DOI, an arXiv id or an ISBN.
 - **R7.** `descartes/descartes-rs/README.md` is reduced to an H1 and one sentence linking `../README.md`, and its former content appears in `descartes/README.md`.
-- **R8.** `tests/test_project_readmes.py` fails when: the literal project tuple differs from the set derived from `.github/workflows/*-py.yml` and `*-rs.yml` stems (excluding `release-*`); a project README is missing; a project README's `##` headings (outside fenced code blocks) differ from the R2 list or its order; a relative link in the root `README.md`, a project README or `descartes/descartes-rs/README.md` resolves to a path that does not exist, or leaves the repository, other than the root README's `../../issues…` and `../../pulls…` links; the set of the root `README.md`'s `<project>/README.md` links differs from the fifteen projects; a project README has no link to `../README.md`; a `Python` or `Rust` cell of a `### From math to code` table is blank or is neither `—` nor exactly one `` `<path>:<symbol>` `` code span; a `Python` or `Rust` column holds no code span; a code span names a file that does not exist under the project directory; a `.py` symbol is not, by `ast`, a module- or class-level `def`, `async def`, `class` or module-level assignment target; a `.rs` symbol has no line outside `#[cfg(test)]` modules matching `^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*(fn|struct|enum|trait|type|const|static)\s+<symbol>\b`; or a `Type::method` symbol has no such `fn method` line inside the brace-delimited body of an `impl` block whose self type is `Type`.
+- **R8.** `tests/test_project_readmes.py` fails when: the literal project tuple differs from the set derived from `.github/workflows/*-py.yml` and `*-rs.yml` stems (excluding `release-*`); a project README is missing; a project README's `##` headings (outside fenced code blocks) differ from the R2 list or its order; a relative link in the root `README.md`, a project README or `descartes/descartes-rs/README.md` resolves to a path that does not exist, or leaves the repository, other than the root README's `../../issues…` and `../../pulls…` links; the set of the root `README.md`'s `<project>/README.md` links differs from the fifteen projects; a project README has no link to `../README.md`; a `Python` or `Rust` cell of a `### From math to code` table is blank or is neither `—` nor exactly one `` `<path>:<symbol>` `` code span; a `Python` or `Rust` column holds no code span; a code span names a file that does not exist under the project directory; a `.py` symbol is not, by `ast`, a module- or class-level `def`, `async def`, `class` or module-level assignment target; a `.rs` symbol has no line outside `#[cfg(test)]` modules matching `^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*(fn|struct|enum|trait|type|const|static)\s+<symbol>\b`; a `.rs` definition line whose contiguous attribute lines directly above include `#[cfg(test)]` counts as no definition; a `Type::method` symbol has no such `fn method` line inside the brace-delimited body of an `impl` block whose self type is `Type`; a project README lacks, before its first `##`, a CI badge image `https://github.com/brujack/math/actions/workflows/<project>-<py|rs>.yml/badge.svg?event=pull_request` or a coverage badge image `https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/<project>/<python|rust>.json` for each implementation; `## Performance` has no line containing `claude`; an entry under `## References` carries none of an OEIS A-number (`A` followed by six digits), a DOI (`10.` prefix), an arXiv id or an ISBN; or `## The mathematics` of pi, e, zeta, fib, factorial, triangle or descartes has no `### Precision` heading.
 - **R9.** The root `CLAUDE.md` Definition of Done line ``- [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added`` is replaced by ``- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)``, and the file stays at or below 30,000 bytes.
 - **R10.** Every program behaviour that a README documents as observed but that contradicts the program's own usage text or the root README's Python CLI contract has a row in the Backlog of `docs/superpowers/README.md` in the same PR.
-- **R11.** Each project's `## Algorithm` contains a `### From math to code` subsection with a table whose columns are `Step`, `Mathematics`, and `Python` and/or `Rust` for each implementation the project has, with at least one row.
+- **R11.** Each project's `## Algorithm` contains a `### From math to code` subsection with a table whose columns are `Step`, `Mathematics`, and `Python` and/or `Rust` for each implementation the project has, with one row per formula, identity or step stated in that project's `## The mathematics`.
 - **R12.** `## The mathematics` for pi, e, zeta, fib, factorial, triangle and descartes has a `### Precision` subsection: pi's and e's state the working precision, the guard digits and the truncation-error bound; zeta's states its precision schedule (cap between 64 and 512 bits) and the directed rounding of its interval enclosures; fib's and factorial's state that the result is computed in exact integer arithmetic; triangle's and descartes' state the floating-point type (IEEE 754 binary64) and the printed precision.
 - **R13.** `scripts/pre-push` runs `python3 -m unittest tests.test_project_readmes` when the pushed range changes a path matching `(^|/)README\.md$`, one of the ten sub-project modules (`amicable/amicable.py`, `collatz/collatz.py`, `descartes/descartes.py`, `e/e.py`, `factorial/factorial.py`, `fib/fib.py`, `perfect-numbers/perfect_numbers.py`, `pi/pi.py`, `sq/sq.py`, `triangle/triangle.py`) or `^[^/]+/[^/]+-rs/src/`, or a path under `^docs/` or `^LICENSE$`, including on a docs-only push; `tests/scripts/pre_push.bats` has a case for each of the four path classes and one for a push that matches none; its existing cases that would otherwise run the real check (no harness stub) stub it and assert the new behaviour, and no case name calls a push that touches `README.md` unrelated.
 - **R14.** `.github/workflows/scripts.yml` `on.pull_request.paths` includes `README.md`, `*/README.md` and `*/*-rs/README.md`, and does not include `*/*.py`.
@@ -290,13 +296,14 @@ PR, because the test reads every README and a partial set leaves it red.
 - **V1.** Every command in every `## Quick start` and `## Usage` example is run on `claude` at the branch head, and its output matches the excerpt shown, with `...` marking each trimmed or run-varying span.
 - **V2.** Every figure in every `## Performance` table traces to a capture in its R16 evidence file, taken under these rules: one run at a time; 1-minute load below 4.0 at start; no process from another session named `cargo`, `cargo-nextest`, `cargo-mutants`, `bats` or `pytest`, or running `python3 -m unittest|pytest|cosmic_ray`, during the run; in `${HOME}/.cache/math-readme-measure/<project>/` under `systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0 timeout 600`; memory taken from the scope's journal `memory peak` line; a `> 64 GB` row backed by exit 137 and the journal line `Failed with result 'oom-kill'`.
 - **V3.** Every factual claim under `## The mathematics` and `## Correctness` that names a known value (a count, a constant's digits, an OEIS term), and every statement that a result is proven or conjectured, carries a citation that was opened and checked.
-- **V4.** `tests/test_project_readmes.py` is shown red on `origin/master` before the READMEs change and green at the branch head, and each of its four checks is shown to fail on a seeded defect (a missing README, a reordered heading, a broken link, a renamed symbol, a malformed table cell).
-- **V5.** For each project, an Opus reviewer that did not write the README reads `## The mathematics` and `## Algorithm` beside the code and confirms that each formula is correct and that each math-to-code row names the function that computes that step; its findings are resolved before the PR leaves draft.
+- **V4.** `tests/test_project_readmes.py` is shown red on `origin/master` before the READMEs change and green at the branch head, and each of its four checks is shown to fail on a seeded defect (a missing README, a reordered heading, a broken link, a renamed symbol, a malformed table cell, a `#[cfg(test)]` item cited as a step).
+- **V5.** For each project, an Opus reviewer that did not write the README reads `## The mathematics` and `## Algorithm` beside the code and confirms that each formula is correct, that each math-to-code row names the item that computes that step, and that every formula, identity or step stated in `## The mathematics` has a row (listing any missing one as a finding); it also re-runs the `## Quick start` commands (V1) and opens each citation in `## The mathematics` and `## Correctness` (V3). Its findings are resolved before the PR leaves draft.
 - **N1.** No change to any program's code, flags, output or exit codes.
 - **N2.** No sub-project `CLAUDE.md` change except the lines that describe README layout, which are updated to the R2 structure: `pi/CLAUDE.md` lines 132 and 134, `e/CLAUDE.md` lines 140 and 142, `prime/prime-rs/CLAUDE.md` lines 184 and 186 (Makefile bullet list and Testing coverage table kept in `README.md`), and `zeta/CLAUDE.md` line 7 (README section "Results page"), line numbers at `ff03fe4`.
 - **N3.** No new benchmark harness under `scripts/`, Makefile target, hook or workflow for measurement; the only measurement script is the committed one-off `docs/superpowers/evidence/readme-performance/measure.sh`, and measurements use `/usr/bin/time -v` on the existing builds.
 - **N4.** No zeta run above the 10-minute cut-off.
 - **N5.** No edit to the ai-config push-gates block in `scripts/pre-push` (between its `push-gates wiring` markers).
+- **N6.** No mechanism checks, after merge, that `## Quick start` output, `## Usage` flags or `## Performance` figures still match the programs; the structure test checks structure, links and code references only.
 
 ## Multi-Lens Review
 
@@ -345,3 +352,25 @@ Reviewed at commit: `ff03fe4`, scoped to components 2, 3, 5, 7, 8 and R8, R11–
 Finding: DESIGN — the installed hook is a symlink to the main checkout's `scripts/pre-push`, so trigger commit order cannot unblock mid-work pushes, and the red-by-design test fails them through the existing `^tests/` route; 28 README link targets in `docs/` and `LICENSE` trigger nothing when renamed straight to master; `time -v` reports the largest single process, understating process pools; N2 contradicts sub-project `CLAUDE.md` README-layout rules; R12 asked zeta for guard digits it does not have. APPARATUS — the bats line list was wrong (272 does not match; 881 and 931 need renames); check 4 false-passed on test helpers, trait declarations, another type's impl and docstring prose, and a blank cell passed; project-README links leaving the repository were skipped silently.
 Assumption: the 64 GB cgroup cap applies and an over-cap run is distinguishable. Confirmed 2026-12-02: `systemd-run --user --scope -p MemoryMax=1G -p MemorySwapMax=0 timeout 60 python3 -c 'b=bytearray(2*2**30)'` exited 137 and the journal recorded `Failed with result 'oom-kill'` and `1G memory peak`.
 Disposition: Addressed (operator, 2026-12-02) — branch not pushed until the test is green; `^docs/` and `^LICENSE$` added to the trigger; memory from the cgroup peak; N2 narrowed to the seven README-layout lines; R12 rewritten per project; bats list corrected; check 4 uses `ast` for Python and impl-block scoping for Rust and rejects blank cells; only the root's `../../issues|pulls` links are skipped. No round 4: findings had moved into apparatus and the design fixes narrowed rather than added mechanism.
+
+## External Review
+
+### Round 1 (reviewed at `feb59614f102a312542fe8523715ac05d4a9bbfd`)
+
+Report: [round1.md](2026-12-02-project-readme-standard-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | R11 now requires one row per formula, identity or step of `## The mathematics`; V5 makes the reviewer confirm every one has a row and list missing ones. | unjudged | |
+| F1.2 | Fixed | Component 5 Instrument and V2 take memory as the maximum of the scope's `memory.stat` `anon`, sampled each second via `--unit=<name>`; the journal line stays as OOM proof only. Path confirmed: inside a named scope `/proc/self/cgroup` gave `0::/user.slice/user-1000.slice/user@1000.service/app.slice/probe-cg-3589829.scope` and its `memory.stat` read `anon 12288`, `file 0`. | unjudged | |
+| F1.3 | Fixed | R8: a definition line under a contiguous `#[cfg(test)]` attribute counts as no definition; V4 seeds that defect. Confirmed at `descartes/descartes-rs/src/lib.rs:403-404` (`#[cfg(test)]` then `fn walk`). | unjudged | |
+| F1.4 | Fixed | R8 now also fails on a missing CI or coverage badge, a `## Performance` with no `claude` line, a reference without an OEIS/DOI/arXiv/ISBN identifier, and a missing `### Precision` for the seven projects R12 names. | unjudged | |
+| F1.5 | Fixed | V5's reviewer re-runs the `## Quick start` commands (V1) and opens each citation in `## The mathematics` and `## Correctness` (V3). | unjudged | |
+| F1.6 | Fixed | Component 1's `## Correctness` row links the root Coverage and Mutation sections and never copies a figure. | unjudged | |
+| F1.7 | Fixed | Component 5: after 5 voids the implementation's ladder stops and the row reads `unmeasured (5 voided runs)`. | unjudged | |
+| F1.8 | Fixed | N6 records that after merge nothing checks Quick start output, Usage flags or Performance figures. | unjudged | |
+| F1.9 | Fixed | Execution shape: `tests/test_project_readmes.py` is the branch's last commit, so README and evidence pushes before it pass the installed hook and the measurement work reaches origin early; V4's red is recorded from a local run against `origin/master`. | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
