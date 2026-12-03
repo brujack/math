@@ -1,25 +1,220 @@
 # collatz
 
-Find Collatz chain record-setters up to 10^N.
+[![collatz-py](https://github.com/brujack/math/actions/workflows/collatz-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-py.yml)
+![python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/collatz/python.json)
+[![collatz-rs](https://github.com/brujack/math/actions/workflows/collatz-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-rs.yml)
+![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/collatz/rust.json)
+
+Finds the Collatz "record-setters" up to 10^N: the starting numbers whose trip down to 1 takes more steps than any smaller starting number. Two implementations (Python and Rust) share one algorithm and produce identical output. Part of the [math repository](../README.md).
+
+## What it computes
+
+Take any positive integer. If it is even, halve it; if it is odd, triple it and add 1. Repeat. The Collatz conjecture says you always reach 1. The number of steps that takes is the _chain length_ of the starting number: 6 takes 8 steps (`6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1`).
+
+A _record-setter_ is a starting number whose chain length is strictly greater than that of every smaller starting number. The program scans 1 to 10^N and reports each record-setter with its chain length, one line per record. For N = 3 that is 20 lines, from `1 0` to `871 178`.
+
+## Quick start
+
+Both programs write `collatz_1eN.txt` in the current directory. Run them from a scratch directory.
+
+Python (standard library only):
+
+```console
+$ python3 collatz.py 3 --show
+Collatz Record Finder (Python)
+========================================
+Scanning 1..10^3 = 1,000 for chain-length records
+
+1 0
+2 1
+3 7
+6 8
+7 16
+9 19
+18 20
+25 23
+27 111
+54 112
+73 115
+97 118
+129 121
+171 124
+231 127
+313 130
+327 143
+649 144
+703 170
+871 178
+
+Saved 20 records to collatz_1e3.txt
+```
+
+Rust (release binary, `make collatz` in `collatz-rs/`):
+
+```console
+$ ./target/release/collatz 3
+Collatz Record Finder (Rust)
+========================================
+Scanning 1..10^3 = 1000 for chain-length records
+
+1 0
+2 1
+3 7
+6 8
+7 16
+9 19
+18 20
+25 23
+27 111
+54 112
+73 115
+97 118
+129 121
+171 124
+231 127
+313 130
+327 143
+649 144
+703 170
+871 178
+
+Found 20 records. Saved to .../collatz_1e3.txt
+```
+
+## The mathematics
+
+### Definitions
+
+Let n be a positive integer. The _Collatz map_ T sends n to n/2 when n is even and to 3n + 1 when n is odd. Write T^k(n) for k applications of T. The _chain length_ L(n) is the least k with T^k(n) = 1, so L(1) = 0. The conjecture is that L(n) is defined for every n ≥ 1. Call n a _record-setter_ when L(n) > L(m) for every m with 1 ≤ m < n. The record-setters up to 10^N are what the program lists.
+
+### Conjectured, and what is known
+
+- **Conjecture (Collatz, 1937).** L(n) is finite for every n ≥ 1. It is open. Lagarias's survey [1] gives the history and the partial results.
+- **Verified by computer** for every starting value up to 2^68 [2] (later work extends this further). The program only ever needs 10^12 or less, so for every input it accepts, the walk is known to end at 1 and the program terminates.
+- **Proven in a weaker sense.** Tao showed that almost all orbits (in logarithmic density) reach values below any function that grows without bound [3]. That is not the conjecture.
+- **Heuristic, not a proof.** Treat parity as a fair coin. Combining an odd step with the halving that must follow (3n + 1 is always even), the orbit multiplies by 3/2 or 1/2 with equal probability, so its logarithm drifts by (1/2)·ln(3/4) ≈ −0.144 per combined step, downward. This suggests chain lengths of order ln n, and is why records grow slowly (the 20 records below 1000 reach a length of only 178).
+
+### The recurrence the program relies on
+
+For n > 1,
+
+    L(n) = 1 + L(T(n)),    L(1) = 0.
+
+This is immediate from the definition: the first step takes n to T(n), and the remaining steps are the chain of T(n). It lets the program reuse answers: once L(m) is known for some m on the orbit of n, the length of n is L(m) plus the number of steps from n to m.
+
+**Back-fill identity.** Let the orbit of n be n = a_0, a_1, ..., a_{p-1}, a_p = m, where a_p is the first element with a known length. Then for each 0 ≤ j ≤ p, L(a_j) = L(m) + (p − j). Proof: apply the recurrence p − j times, starting at a_j. So one walk from n fixes the length of every orbit element at once.
+
+**Why the walk is short when scanning upward.** The program visits n = 1, 2, 3, ... in order. When it reaches n, every m < n (and ≤ the limit) already has its length stored. The orbit of n therefore stops as soon as it falls below n. For the whole orbit to run long before dropping below n, it would have to climb well above n first, and the heuristic above says it rarely does. The measured total time grows by roughly a factor of 10 per N (see Performance), consistent with a bounded average work per n. This speed-up is empirical, not proven.
+
+**Record test.** With M(n) = max over m ≤ n of L(m) (and M(0) = −1), n is a record-setter exactly when L(n) > M(n−1). The program keeps a running maximum, starting at −1, so n = 1 (L = 0) is always the first record.
+
+### Worked example
+
+Chain length of 6 by hand: `6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1`. That is 8 steps, so L(6) = 8, matching the line `6 8` in the output. With the recurrence: L(1) = 0, L(2) = 1, L(4) = 2, L(8) = 3, L(16) = 4, L(5) = 5, L(10) = 6, L(3) = 7, L(6) = 8.
+
+Records at the start: L(1) = 0 is a record (nothing smaller). L(2) = 1 > 0, record. L(3) = 7 > 1, record. L(4) = 2 and L(5) = 5 are not above 7. L(6) = 8 > 7, record. L(7) = 16 > 8, record. This reproduces `1 0`, `2 1`, `3 7`, `6 8`, `7 16` from the output above.
+
+## Algorithm
+
+The method is a scan with a vector memo table. `cache[n]` holds L(n) + 1, and 0 means "not computed yet" (the +1 lets 0 serve as the empty marker, since L(1) = 0 is a legitimate value). `cache[1]` is seeded to 1. For each n from 1 to 10^N:
+
+1. Walk n, T(n), T²(n), ... collecting the visited values in a path, until the walk reaches a value that is at most the limit and already cached.
+2. Back-fill: assign every path value that is within the limit its length by the identity above.
+3. Compare L(n) with the running maximum and emit a record when it is larger.
+
+Path values above the limit are walked and counted but never stored, because the table has only 10^N + 1 cells.
+
+- **Time:** one walk per n, with a short average length (empirical, see above); total time is roughly linear in 10^N.
+- **Memory:** 4 bytes per table entry, so about 4 × 10^N bytes. This is the practical limit on N (see Performance).
+- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0] * (limit + 1))`, which first creates a temporary list of 8-byte pointers, so its peak is about 12 bytes per entry (3 times the table itself), and its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow; Rust uses `u64` for orbit values, which is safe for every N up to 12 since orbits of numbers below 10^12 stay far below 2^64 (the 3n + 1 step cannot overflow in that range).
+
+### From math to code
+
+| Step                                  | Mathematics               | Python                        | Rust                                     |
+| ------------------------------------- | ------------------------- | ----------------------------- | ---------------------------------------- |
+| Collatz map                           | T(n) = n/2 or 3n + 1      | `collatz.py:collatz_next`     | `collatz-rs/src/lib.rs:collatz_next`     |
+| Walk to a known value, then back-fill | L(a_j) = L(m) + (p − j)   | `collatz.py:collatz_length`   | `collatz-rs/src/lib.rs:chain_length`     |
+| Scan, table, record test              | L(n) > M(n−1)             | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
+| Reject N outside 1..12                | limit 10^N fits the table | `collatz.py:get_exponent`     | `collatz-rs/src/main.rs:run`             |
+| Large-N warning                       | table is 4 × 10^N bytes   | `collatz.py:get_exponent`     | `collatz-rs/src/lib.rs:warns_large_n`    |
+
+Departures from the textbook form. The textbook defines L by repeated application of T; the program replaces repeated work by one table lookup and a back-fill. The stored value is L + 1, not L, so that 0 can mean "empty". Orbit values above the limit are walked but not cached. The Python warning for N > 7 and the Rust warning for N > 9 are advisory only; neither program refuses a run.
 
 ## Usage
 
-```bash
-python3 collatz.py           # interactive prompts (terminal only)
-python3 collatz.py 6         # scan 1..10^6, written to file
-python3 collatz.py 6 --show  # also print each record
-python3 collatz.py --smoke   # quick check at N=5
+### Python
+
+```text
+python3 collatz.py [-h] [--show] [--yes] [--smoke] [N]
 ```
 
-With SIZE given the program never reads stdin; with no arguments and stdin not a terminal it exits 2 with usage. `--yes` is accepted and ignored.
+| Argument       | Meaning                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `N`            | Scan 1..10^N, integer 1 to 12. Optional at a terminal (the program prompts); required when stdin is not a terminal. |
+| `--show`       | Also print each record to stdout. Without it the records go only to the file.                                       |
+| `--smoke`      | Quick check at N = 5. Takes no `N`.                                                                                 |
+| `--yes`        | Accepted and ignored (this program has no large-run confirmation).                                                  |
+| `-h`, `--help` | Print usage and exit 0.                                                                                             |
 
-Output: one line per record `<n> <chain_length>`, saved to `collatz_1eN.txt`.
+Output file: `collatz_1eN.txt` in the current directory, one line per record, `<n> <chain_length>`. Stdout ends with `Saved <k> records to collatz_1eN.txt`.
 
-## Build
+Exit codes: 0 success; 1 N outside 1..12, end of input at the prompt, `KeyboardInterrupt` or a `PermissionError` writing the file; 2 argument error (non-integer `N`, `--smoke` with `N`, no `N` with stdin not a terminal).
 
-```bash
-make run       # python3 collatz.py
-make lint      # ruff check .
-make test      # lint + unittest
-make coverage  # coverage run + report
+Warnings go to stderr: N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` (see the note in Performance: the figure understates the real peak).
+
+### Rust
+
+```text
+collatz [EXPONENT]
 ```
+
+| Argument       | Meaning                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------- |
+| `EXPONENT`     | N, integer 1 to 12. Optional at a terminal; with no argument the program prompts for N. |
+| `-h`, `--help` | Print usage and exit 0.                                                                 |
+
+The Rust program has no `--show`, `--smoke` or `--yes`. It always prints each record to stdout while it scans and also writes `collatz_1eN.txt` in the current directory (final line: `Found <k> records. Saved to <path>`).
+
+Exit codes: 0 success; 1 N outside 1..12 or end of input at the prompt; 2 argument error from the parser (non-integer, a negative number such as `-1`, extra arguments). N > 9 prints `Warning: N=<n> may require significant time and memory.` to stderr and proceeds. If the table cannot be allocated the process aborts with exit 134 (see Performance).
+
+## Performance
+
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, one run per cell, single-threaded. Load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the peak anonymous memory of the process (`anon_peak_bytes`); `unsampled` means the run finished in under one sample interval. Python 3.14.8.
+
+| N   | Python time | Python memory         | Rust time         | Rust memory       |
+| --- | ----------- | --------------------- | ----------------- | ----------------- |
+| 1   | 0.04 s      | 6.5 MiB               | 0.00 s            | unsampled         |
+| 2   | 0.04 s      | 4.9 MiB               | 0.00 s            | unsampled         |
+| 3   | 0.04 s      | 5.2 MiB               | 0.00 s            | unsampled         |
+| 4   | 0.05 s      | 5.6 MiB               | 0.00 s            | unsampled         |
+| 5   | 0.14 s      | 4.9 MiB               | 0.00 s            | unsampled         |
+| 6   | 1.09 s      | 12.6 MiB              | 0.03 s            | 5.3 MiB           |
+| 7   | 10.74 s     | 47.0 MiB              | 0.39 s            | 18.8 MiB          |
+| 8   | 109.80 s    | 1.04 GiB              | 4.37 s            | 383 MiB           |
+| 9   | > 10 min    | 11.2 GiB at the limit | 43.64 s           | 3.73 GiB          |
+| 10  | not run     | not run               | 436.69 s          | 37.3 GiB          |
+| 11  | not run     | not run               | failed (exit 134) | failed (exit 134) |
+
+Time grows about 10 times per step in N in both implementations, and Rust is about 25 times faster than Python from N = 6 up (109.80 s against 4.37 s at N = 8). Python memory above N = 7 is about 12 bytes per entry (the temporary list, see Algorithm), against 4 bytes per entry for Rust.
+
+**Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; its higher per-entry cost would put N = 10 (about 120 GB) out of reach on most machines.
+
+The Python warning prints `~4000 MB` at N = 9 and counts only the 4 bytes of the final table, so it understates the measured peak of 12 GB.
+
+## Correctness
+
+The record-setters for starting values up to 10^N are OEIS A006877, and the corresponding step counts are A006878 [4]; A006577 gives the chain length of every n [5]. The output for N = 3 (`1 0`, `2 1`, `3 7`, `6 8`, `7 16`, `9 19`, `18 20`, `25 23`, `27 111`, `54 112`, `73 115`, `97 118`, `129 121`, `171 124`, `231 127`, `313 130`, `327 143`, `649 144`, `703 170`, `871 178`) matches those sequences, and `27 111` is the well-known chain length of 27. The two implementations produce identical record lists (compare the output above).
+
+The tests in `test_collatz.py` and `collatz-rs/src/main.rs` check the single step, chain lengths of known values, the record generator, the argument and prompt handling and the exit codes; the Python suite also runs the shared CLI contract harness `../scripts/cli_contract.py`. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
+
+## Build and test
+
+Install dependencies with `collatz/install_deps.sh` (Python) and `collatz/collatz-rs/install_deps.sh` (Rust). The common targets (`make lint`, `make test`, `make coverage`, `make collatz`, `make install`) are described in the root [Quick Reference](../README.md#quick-reference). Python adds `make run` (`python3 collatz.py`); `make mutants` in either directory runs mutation testing.
+
+## References
+
+1. J. C. Lagarias, "The 3x + 1 problem and its generalizations", _American Mathematical Monthly_ 92 (1985) 3-23, DOI 10.1080/00029890.1985.11971528.
+2. D. Barina, "Convergence verification of the Collatz problem", _Journal of Supercomputing_ 77 (2021) 2681-2688, DOI 10.1007/s11227-020-03368-x.
+3. T. Tao, "Almost all orbits of the Collatz map attain almost bounded values", arXiv:1909.03562.
+4. OEIS [A006877](https://oeis.org/A006877) and [A006878](https://oeis.org/A006878): records of the Collatz step count and their starting values.
+5. OEIS [A006577](https://oeis.org/A006577): number of halving and tripling steps to reach 1 in the 3x + 1 problem.
