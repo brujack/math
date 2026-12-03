@@ -701,13 +701,14 @@ class _RustSource:
 
     def attributes_of(self, idx: int) -> list[_Attribute]:
         """Outer attributes ahead of the item on its own line and in the contiguous
-        attribute run above it; comment lines are skipped, blank lines end the run."""
+        attribute run above it; comment and blank lines are skipped, as rustc
+        attaches an outer attribute to the next item across both."""
         first = len(self.code[idx]) - len(self.code[idx].lstrip())
         found = [
             a for a in self.by_end.get(idx, []) if not a.inner and a.end_col <= first
         ]
         cursor = min((a.start_line for a in found), default=idx) - 1
-        while cursor >= 0 and self.lines[cursor].strip():
+        while cursor >= 0:
             ending = self.by_end.get(cursor, [])
             run = [a for a in ending if not a.inner]
             top = min((a.start_line for a in run), default=cursor)

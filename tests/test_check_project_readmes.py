@@ -931,8 +931,22 @@ class TestRustTestOnlyCode(RustCase):
         src = "#[cfg(test)]\n#[allow(dead_code)]\nfn multi() {}\n"
         self.assertEqual(self.cite(src, "multi"), self.missing("multi"))
 
-    def test_blank_line_breaks_attribute_contiguity(self) -> None:
-        self.assertEqual(self.cite("#[cfg(test)]\n\nfn live2() {}\n", "live2"), [])
+    def test_blank_line_keeps_attribute_on_next_item(self) -> None:
+        # rustc attaches an outer attribute to the next item across blank lines.
+        src = "#[cfg(test)]\n\nfn after_blank() {}\n"
+        self.assertEqual(self.cite(src, "after_blank"), self.missing("after_blank"))
+
+    def test_blank_line_keeps_cfg_test_on_module(self) -> None:
+        src = "#[cfg(test)]\n\nmod tests {\n    pub fn in_blank_mod() {}\n}\n"
+        self.assertEqual(self.cite(src, "in_blank_mod"), self.missing("in_blank_mod"))
+
+    def test_blank_lines_and_comments_between_attributes(self) -> None:
+        src = "#[cfg(test)]\n\n// note\n\n#[allow(dead_code)]\n\nfn spaced() {}\n"
+        self.assertEqual(self.cite(src, "spaced"), self.missing("spaced"))
+
+    def test_attribute_on_previous_item_does_not_reach_past_it(self) -> None:
+        src = "#[cfg(test)]\nfn helper() {}\n\nfn live_after() {}\n"
+        self.assertEqual(self.cite(src, "live_after"), [])
 
     def test_cfg_test_impl_block_methods_are_test_only(self) -> None:
         src = "struct T;\n#[cfg(test)]\nimpl T {\n    fn only(&self) {}\n}\n"
