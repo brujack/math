@@ -147,7 +147,7 @@ D = 10^N means N=2 asks for squares of up to 100 digits, so k runs to 10^50 and 
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores/48 threads), 2026-12-03 08:01 UTC, load average at start 2.60. Each row is the median-run time of three runs of `python3 sq/sq.py 1` and `sq/sq-rs/target/release/sq 1` from the repository root. Memory is shown as a dash because a run under one second records only a single early sample (tick 0), not a peak, so no peak figure is reported.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores/48 threads), 2026-12-03 08:01 UTC, 1-minute load average at start 2.60. Each row is the median-run time of three runs of `python3 sq/sq.py 1` and `sq/sq-rs/target/release/sq 1` from the repository root. Memory is shown as a dash because a run under one second records only a single early sample (tick 0), not a peak, so no peak figure is reported.
 
 | Implementation | N   | Time     | Memory        | Output file |
 | -------------- | --- | -------- | ------------- | ----------- |

@@ -179,7 +179,7 @@ Exit codes: 0 success; 1 N outside 1..12 or end of input at the prompt; 2 argume
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. Load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the maximum anonymous sample of the process (`anon_peak_bytes`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Python 3.14.8.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. The 1-minute load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the maximum anonymous sample of the process (`anon_peak_bytes`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Python 3.14.8.
 
 | N   | Python time | Python memory         | Rust time         | Rust memory       |
 | --- | ----------- | --------------------- | ----------------- | ----------------- |

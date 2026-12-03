@@ -215,7 +215,7 @@ Observed messages, verified by running them: `-a 1 -b 1 -c 3` prints `no triangl
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03, three runs per input, with the load average at the start of the runs between 2.47 and 2.60; the table gives the evidence file's RESULT line for each input. Command template: `python3 triangle/triangle.py <flags> --no-draw`. Source: `docs/superpowers/evidence/readme-performance/triangle.txt`.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03, three runs per input, with the 1-minute load average at the start of the runs between 2.47 and 2.60; the table gives the evidence file's RESULT line for each input. Command template: `python3 triangle/triangle.py <flags> --no-draw`. Source: `docs/superpowers/evidence/readme-performance/triangle.txt`.
 
 | Input | Case               | Flags               | Time   | Memory        | Output |
 | ----- | ------------------ | ------------------- | ------ | ------------- | ------ |

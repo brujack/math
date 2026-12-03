@@ -161,7 +161,7 @@ The output file holds one prime per line, in increasing order, newline-terminate
 
 ## Performance
 
-Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, with the load average between 1.80 and 2.70 at the start of each run. Command: `prime/prime-rs/target/release/prime N` (N ≥ 11 fed `y` on standard input), release build, standard output and the output file left on disk. Time is wall-clock seconds. Memory is the peak anonymous memory, sampled once per second starting at the start of the run; a run shorter than 1 s has at most one early sample, not a peak, so it is shown as "— (run < 1 s)". The ladder stops when the next size would project past a 50 GB output cap.
+Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, with the 1-minute load average between 1.80 and 2.70 at the start of each run. Command: `prime/prime-rs/target/release/prime N` (N ≥ 11 fed `y` on standard input), release build, standard output and the output file left on disk. Time is wall-clock seconds. Memory is the peak anonymous memory, sampled once per second starting at the start of the run; a run shorter than 1 s has at most one early sample, not a peak, so it is shown as "— (run < 1 s)". The ladder stops when the next size would project past a 50 GB output cap.
 
 | N   | Primes found (OEIS A006880) | Time (s) | Peak memory (anon) | Output file |
 | --- | --------------------------- | -------- | ------------------ | ----------- |
