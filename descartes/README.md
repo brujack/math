@@ -101,7 +101,7 @@ k4 = k1 + k2 + k3 +/- 2 sqrt(s),   s = k1 k2 + k2 k3 + k3 k1
 
 (expand the square and collect powers of `k4`; the discriminant is `4 s` up to a factor). A negative `s` has no real solution: three circles with `s < 0` are not mutually tangent. This is the program's `descartes_fourth`.
 
-_Proof sketch, not reproduced here._ Invert the plane about the tangency point of circles 1 and 2: both become parallel lines (`k1 = k2 = 0`) and circles 3 and 4, tangent to both lines and to each other, have equal radius, so `k3 = k4`, and the identity reads `(2 k3)^2 = 2 (2 k3^2)`, true. Inversion changes curvatures by a linear map that preserves the quadratic form `(sum k)^2 - 2 sum k^2`, so the identity holds for every tangent quadruple. The full argument, including the preserved form, is in Lagarias, Mallows and Wilks (below). This README states the theorem and relies on that proof.
+_Proof not reproduced here._ Lagarias, Mallows and Wilks (below) prove it by encoding each circle as a vector of its curvature, its curvature times its centre, and the curvature of its inversion in the unit circle; Möbius transformations then act on these vectors through a linear map that preserves a Lorentz form, and the identity is the statement that the four vectors of a tangent quadruple satisfy a fixed quadratic relation. This README states the theorem and relies on that proof.
 
 ### Reflection and integrality
 
@@ -129,7 +129,7 @@ Apply reflections to the root quadruple, every circle in turn, without end: the 
 
 ### Growth of the circle count
 
-The number of circles with curvature at most `T` grows like `T^a`, where `a` is the Hausdorff dimension of the closure of the packing (the Apollonian gasket), about 1.30568. No closed form for `a` is known; it is established numerically (McMullen, Boyd). The table above agrees: the ratio of counts at K=8 and K=7 is 20.215, at K=7 and K=6 also 20.215, and `10^1.30568 = 20.2`. Work for `pack` grows with the circle count, so about `n^1.3057`.
+The number of circles with curvature at most `T` grows like `T^a`, where `a` is the Hausdorff dimension of the closure of the packing (the Apollonian gasket), about 1.30568; the asymptotic law `N(T) ~ c T^a` is proven (Kontorovich and Oh 2011, below). No closed form for `a` is known; it is computed numerically (McMullen 1998, below). The table above agrees: the ratio of counts at K=8 and K=7 is 20.215, at K=7 and K=6 also 20.215, and `10^1.30568 = 20.2`. Work for `pack` grows with the circle count, so about `n^1.3057`.
 
 ### Worked example (default root, by hand)
 
@@ -150,17 +150,17 @@ Solve example, centres: circles `(-1, 0, 0)`, `(2, 0.5, 0)`, `(3, 0, 2/3)`. Then
 
 ### What is proven and what is conjectured
 
-- Proven and cited: Descartes' theorem and its complex form (Lagarias, Mallows and Wilks 2002); reduction to a root and the tree structure (Graham et al. 2003).
+- Proven and cited: Descartes' theorem and its complex form (Lagarias, Mallows and Wilks 2002); reduction to a root and the tree structure (Graham et al. 2003); the growth law `N(T) ~ c T^a` with `a` the gasket's Hausdorff dimension (Kontorovich and Oh 2011).
 - Proven here: the reflection formula (Vieta) and integrality.
-- Established numerically, no closed form: the exponent 1.30568.
+- Computed numerically, no closed form: the value 1.30568 of the exponent (McMullen 1998, who reports 1.305688).
 - Checked by test, not proven: that `pack`'s counts equal the true circle count. `test_descartes.py` compares `pack` with an independent geometric search (it shares no code with `descartes.py`) for five roots up to curvature 1000, and pins the counts in the table above up to K=5.
 - Not claimed: any result about which integers occur as curvatures (local-to-global questions are open research and out of scope).
 
 ### Precision
 
-Curvatures are exact integers: Python `int`, Rust `i64` (the `n` and root caps of 10^8 keep every reflection inside `i64`). Geometry is IEEE 754 binary64 (Python `float`, Rust `f64`: 53-bit significand, about 15.95 decimal digits, machine epsilon 2.2e-16) with two exceptions: the root's third circle is placed in exact arithmetic (Python `Fraction`, Rust `i128`), so a collinear root keeps `y = 0` exactly where floating point would leave `y = 1e-8`. Tangency tests use a relative tolerance of `1e-9`, about seven orders above rounding error, so it guards against round-off and not against modelling error. A radicand below `-1e-12 x (|k1k2| + |k2k3| + |k3k1|)` is "no solution"; one inside that bound is clamped to zero.
+Curvatures are exact integers: Python `int`, Rust `i64` (the `n` and root caps of 10^8 keep every reflection inside `i64`). Geometry is IEEE 754 binary64 (Python `float`, Rust `f64`: 53-bit significand, about 15.95 decimal digits, machine epsilon 2.2e-16) with one exception: the root's third circle is placed in exact arithmetic (Python `Fraction`, Rust `i128`), so a collinear root keeps `y = 0` exactly where floating point would leave `y = 1e-8`. Tangency tests use a relative tolerance of `1e-9`, about seven orders above rounding error, so it guards against round-off and not against modelling error. A radicand below `-1e-12 x (|k1k2| + |k2k3| + |k3k1|)` is "no solution"; one inside that bound is clamped to zero.
 
-Printed precision: without `--precision`, `--solve` prints the shortest decimal that round-trips the binary64 value (Python `repr`, Rust `Display`): 16 or 17 significant digits (`0.3333333333333333`, `0.16666666666666666`). `--precision P` (0-17) prints P decimals; the SVG ignores it. Pasting full-precision output back into `--solve` stops passing the `1e-9` tolerance near curvature 2.6e7, and nearly collinear inputs are ill-conditioned: a triple that passes the input check can yield solutions that do not pass when pasted back.
+Printed precision: without `--precision`, `--solve` prints the shortest decimal that round-trips the binary64 value (Python `repr`, Rust `Display`): 1 to 17 significant digits as the value needs (`0.5`, `-1.0`, `0.3333333333333333`, `0.16666666666666666`). `--precision P` (0-17) prints P decimals; the SVG ignores it. Pasting full-precision output back into `--solve` stops passing the `1e-9` tolerance near curvature 2.6e7, and nearly collinear inputs are ill-conditioned: a triple that passes the input check can yield solutions that do not pass when pasted back.
 
 ## Algorithm
 
@@ -266,20 +266,20 @@ SVG shows 168 of 168 circles (curvature <= 100)
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03, 06:14 to 06:17 UTC, at low load (1-minute load average 1.10 at the first run; 1.10 to 3.57 across runs), commit `dda18ce`, Python 3.14.8, Rust release binary. Command: `python3 descartes/descartes.py K` and `descartes/descartes-rs/target/release/descartes K` from a scratch directory (braille drawing included, stdout piped; the parallel path uses all 48 threads from K=5). Time is the median of 3 runs; memory is `anon_peak_bytes`, the largest of the 3, in MiB; `unsampled` means the run finished under one memory-sample interval (1 s).
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03, 06:14 to 06:17 UTC, at low load (1-minute load average 1.10 at the first run; 1.10 to 3.57 across runs), commit `dda18ce`, Python 3.14.8, Rust release binary. Command: `python3 descartes/descartes.py K` and `descartes/descartes-rs/target/release/descartes K` from a scratch directory (braille drawing included, stdout piped; the parallel path uses all 48 threads from K=5). Time is the median of 3 runs; memory is `anon_peak_bytes`, the largest of the 3, in MiB. The sampler reads memory at the start and then once a second, so a run under 1 s yields one early sample, not a peak: those cells carry no figure, and only runs of 1 s or more do.
 
-| K   | circles        | Python time                  | Python memory | Rust time | Rust memory |
-| --- | -------------- | ---------------------------- | ------------- | --------- | ----------- |
-| 1   | 8              | 0.08 s                       | 7.5 MiB       | 0.00 s    | unsampled   |
-| 2   | 168            | 0.08 s                       | 5.2 MiB       | 0.00 s    | unsampled   |
-| 3   | 3,328          | 0.08 s                       | 6.7 MiB       | 0.00 s    | unsampled   |
-| 4   | 67,166         | 0.16 s                       | 6.5 MiB       | 0.00 s    | unsampled   |
-| 5   | 1,359,170      | 0.31 s                       | 6.5 MiB       | 0.00 s    | unsampled   |
-| 6   | 27,463,394     | 2.31 s                       | 131.9 MiB     | 0.04 s    | 3.6 MiB     |
-| 7   | 555,198,596    | not available (`N_MAX` 10^6) | not available | 0.64 s    | 4.5 MiB     |
-| 8   | 11,223,707,422 | not available (`N_MAX` 10^6) | not available | 11.76 s   | 274.6 MiB   |
+| K | circles | Python time | Python memory | Rust time | Rust memory |
+|---|---|---|---|---|---|
+| 1 | 8 | 0.08 s | — (run < 1 s; single early sample, not a peak) | 0.00 s | — (run < 1 s; single early sample, not a peak) |
+| 2 | 168 | 0.08 s | — (run < 1 s; single early sample, not a peak) | 0.00 s | — (run < 1 s; single early sample, not a peak) |
+| 3 | 3,328 | 0.08 s | — (run < 1 s; single early sample, not a peak) | 0.00 s | — (run < 1 s; single early sample, not a peak) |
+| 4 | 67,166 | 0.16 s | — (run < 1 s; single early sample, not a peak) | 0.00 s | — (run < 1 s; single early sample, not a peak) |
+| 5 | 1,359,170 | 0.31 s | — (run < 1 s; single early sample, not a peak) | 0.00 s | — (run < 1 s; single early sample, not a peak) |
+| 6 | 27,463,394 | 2.31 s | 131.9 MiB | 0.04 s | — (run < 1 s; single early sample, not a peak) |
+| 7 | 555,198,596 | not available (`N_MAX` 10^6) | not available | 0.64 s | — (run < 1 s; single early sample, not a peak) |
+| 8 | 11,223,707,422 | not available (`N_MAX` 10^6) | not available | 11.76 s | 274.6 MiB |
 
-The `--solve` ladder input `--solve 1,0,0 1,2,0 1,1,1.7320508075688772 --no-draw` took 0.07 s and 5.5 MiB in Python and 0.00 s (unsampled) in Rust.
+The `--solve` ladder input `--solve 1,0,0 1,2,0 1,1,1.7320508075688772 --no-draw` took 0.07 s in Python and 0.00 s in Rust (both under 1 s, so no memory figure).
 
 Times are reported to 0.01 s, so `0.00 s` means under 5 ms. No run hit a time or memory stop; the ladders end at each program's own K bound (Python K=6, Rust K=8). Practical limits: Python reaches K=6 in about 2 s; Rust reaches K=8 in 12 s and needs about 275 MiB there. The K=8 figure is consistent with `distinct` building a `Vec<i64>` of 33,333,273 values (267 MB); I did not isolate the cause of Python's jump at K=6. Python's time is flat at 0.08 s for K 1 to 3, which points at interpreter start-up (not isolated).
 
@@ -300,3 +300,5 @@ Times are reported to 0.01 s, so `0.00 s` means under 5 ms. No run hit a time or
 
 - Lagarias, J. C., Mallows, C. L., Wilks, A. R., "Beyond the Descartes circle theorem", Amer. Math. Monthly 109 (2002) 338-361, DOI 10.1080/00029890.2002.11920896, arXiv:math/0101066. The theorem, its complex form and the proofs.
 - Graham, R. L., Lagarias, J. C., Mallows, C. L., Wilks, A. R., Yan, C. H., "Apollonian circle packings: number theory", J. Number Theory 100 (2003) 1-45, DOI 10.1016/S0022-314X(03)00015-5. Reduced quadruples, the tree structure and integral packings.
+- Kontorovich, A., Oh, H., "Apollonian circle packings and closed horospheres on hyperbolic 3-manifolds", J. Amer. Math. Soc. 24 (2011) 603-648, DOI 10.1090/S0894-0347-2011-00691-7, arXiv:0811.2236. The asymptotic circle count, with exponent the gasket's Hausdorff dimension.
+- McMullen, C. T., "Hausdorff dimension and conformal dynamics, III: Computation of dimension", Amer. J. Math. 120 (1998) 691-721, DOI 10.1353/ajm.1998.0031. Computes the Hausdorff dimension of the Apollonian gasket, about 1.305688.

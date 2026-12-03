@@ -1,79 +1,255 @@
 # factorial
 
-Compute N! (N factorial) to arbitrary precision using the **prime swing algorithm**.
+[![factorial-py](https://github.com/brujack/math/actions/workflows/factorial-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/factorial-py.yml)
+![python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/python.json)
+[![factorial-rs](https://github.com/brujack/math/actions/workflows/factorial-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/factorial-rs.yml)
+![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/rust.json)
 
-Two implementations:
+Computes N! (N factorial) exactly, to every digit, with the prime swing algorithm, and writes the decimal expansion to a file. There are two implementations of the same algorithm: Python (`factorial.py`) and Rust (`factorial-rs/`). Part of the [math](../README.md) repository.
 
-| Implementation | Directory       | Description                                                                           |
-| -------------- | --------------- | ------------------------------------------------------------------------------------- |
-| Python         | `factorial.py`  | gmpy2/GMP fast path with plain int fallback; parallel swing via `ProcessPoolExecutor` |
-| Rust           | `factorial-rs/` | `rug`/GMP with rayon parallel chunks                                                  |
+## What it computes
+
+For a non-negative integer N the program computes
+
+> N! = 1 · 2 · 3 · … · N, with 0! = 1! = 1
+
+and writes all of its decimal digits, with no separator and no trailing newline, to `factorial_<N>.txt` in the current directory. N! grows fast: 20! has 19 digits, 1,000! has 2,568, and 10,000,000! has 65,657,060.
+
+For example, the start of `factorial_1000.txt` (2,568 digits in all):
+
+```text
+402387260077093773543702433923003985719374864210714632543799...
+```
+
+The result is exact. It is not a floating-point approximation and it is not Stirling's formula; see [Precision](#precision).
+
+## Quick start
+
+Python (3.10.7 or later, because the script uses `int | None` annotations and `sys.set_int_max_str_digits`; CI tests 3.14; run `bash install_deps.sh` once to get GMP, MPFR and the pinned Python packages):
+
+```console
+$ cd factorial
+$ python3 factorial.py 20
+Computing 20! ...
+19 digits written to factorial_20.txt in 0.00s
+Computed in 0.00s
+$ cat factorial_20.txt
+2432902008176640000
+```
+
+Rust (run `bash install_deps.sh` in `factorial-rs/` once, then `make factorial`):
+
+```console
+$ cd factorial/factorial-rs
+$ ./target/release/factorial 20
+Backend: prime swing / rug+GMP / rayon (48 threads)
+Computing 20! ...
+Computed in 0.00s
+Writing 19 digits to .../factorial_20.txt ...
+19 digits written to .../factorial_20.txt in 0.00s
+$ cat factorial_20.txt
+2432902008176640000
+```
+
+The Rust program prints its progress on standard error and nothing on standard output. The thread count is the machine's.
+
+## The mathematics
+
+This section says what the program computes and why the answer is right, for a reader who wants the mathematics first and the code second. The [From math to code](#from-math-to-code) table in the next section maps every step here to a function.
+
+### Notation
+
+- `n`, `m`, `j`, `k` are non-negative integers; `p` always denotes a prime.
+- `⌊x⌋` is the floor of `x`, the largest integer not above `x`.
+- `n! = 1 · 2 · … · n`, and `0! = 1`.
+- `v_p(k)` is the exponent of the prime `p` in the prime factorisation of the positive integer `k`: the largest `e` with `p^e` dividing `k`.
+- `a mod 2` is 0 for even `a` and 1 for odd `a`.
+
+### The swing
+
+The _swing_ of `m` (Peter Luschny's name; the numbers are OEIS [A056040](https://oeis.org/A056040)) is
+
+> swing(m) = m! / (⌊m/2⌋!)²
+
+Directly from the definition, for every `n`:
+
+> **(1)** n! = swing(n) · (⌊n/2⌋!)²
+
+So n! follows from the smaller factorial ⌊n/2⌋! and the swing, and applying (1) again to ⌊n/2⌋!, then to ⌊n/4⌋!, and so on, reaches 0! or 1! after ⌊log₂ n⌋ steps. Identity (1) alone does not help: computing swing(n) as a quotient of two factorials is circular. The useful fact is that the swing has a direct description as a product of prime powers.
+
+**Theorem.** For every `m ≥ 1`, swing(m) is an integer and
+
+> **(2)** swing(m) = ∏ over primes p ≤ m of p^e_p(m), where e_p(m) = Σ over j ≥ 1 of (⌊m/p^j⌋ mod 2).
+
+The sum is finite: ⌊m/p^j⌋ = 0 once p^j > m.
+
+_Proof._ It rests on Legendre's formula, `v_p(m!) = Σ_{j≥1} ⌊m/p^j⌋`. The reason: among 1, …, m exactly ⌊m/p^j⌋ numbers are multiples of p^j, and a number divisible by p^e is counted once for each of j = 1, …, e, so the count adds up to its exponent.
+
+Apply the formula to both factorials in the swing:
+
+> v_p(swing(m)) = Σ_j ⌊m/p^j⌋ − 2 Σ_j ⌊⌊m/2⌋/p^j⌋.
+
+Let `q = ⌊m/p^j⌋`. Nested floors with a positive integer divisor collapse, `⌊⌊x/a⌋/b⌋ = ⌊x/(ab)⌋`, so ⌊⌊m/2⌋/p^j⌋ = ⌊m/(2p^j)⌋ = ⌊q/2⌋. Each term is therefore `q − 2⌊q/2⌋`, and that is exactly `q mod 2` (0 for even q, 1 for odd q). So v_p(swing(m)) = Σ_j (⌊m/p^j⌋ mod 2), which is `e_p(m)` and is never negative. A prime p > m has v_p(m!) = 0, so only primes up to m occur. A positive rational number whose every prime exponent is a non-negative integer is an integer, which gives (2). ∎
+
+Putting (1) and (2) together gives the recursion the program runs. With F(n) = n!:
+
+> **(3)** F(0) = F(1) = 1, and F(n) = swing(n) · F(⌊n/2⌋)² for n ≥ 2.
+
+The recursion visits the arguments n, ⌊n/2⌋, ⌊n/4⌋, … down to 1.
+
+### Precision
+
+Exact integer arithmetic, no rounding error. Every quantity the program forms is an integer: primes, exponents, prime powers, partial products, the swing and the factorial itself. Python's built-in `int` and Rust's `rug::Integer` (GMP) are arbitrary-precision integers, so each addition and multiplication returns the exact result at any size, and no floating-point number appears anywhere in either implementation. The only limits are time and memory.
+
+Two consequences follow. First, the order in which partial products are combined does not matter, because integer multiplication is associative and commutative; this is what makes the parallel chunking in [Algorithm](#algorithm) safe. Second, the answer can be checked bit for bit against known values (see [Correctness](#correctness)); there is no tolerance to choose.
+
+Python refuses to convert an integer with more than 4,300 digits to a string unless the limit is lifted; `main()` calls `sys.set_int_max_str_digits(0)` so large results can be written.
+
+### Worked example: 10!
+
+Primes up to 10: 2, 3, 5, 7. The exponent e_p(10) counts the odd values among ⌊10/p⌋, ⌊10/p²⌋, …
+
+| p   | quotients ⌊10/p^j⌋ | odd ones | e_p(10) | p^e_p |
+| --- | ------------------ | -------- | ------- | ----- |
+| 2   | 5, 2, 1            | 5, 1     | 2       | 4     |
+| 3   | 3, 1               | 3, 1     | 2       | 9     |
+| 5   | 2                  | none     | 0       | 1     |
+| 7   | 1                  | 1        | 1       | 7     |
+
+So swing(10) = 4 · 9 · 7 = 252. Check against the definition: 10! / (5!)² = 3,628,800 / 14,400 = 252.
+
+The recursion (3) needs F(5), F(2) and F(1). By (2), swing(5) = 2 · 3 · 5 = 30 (for p = 2 the quotients are 2, 1 with one odd; for 3 and 5 the single quotient is 1) and swing(2) = 2. Then:
+
+- F(1) = 1
+- F(2) = swing(2) · F(1)² = 2 · 1 = 2
+- F(5) = swing(5) · F(2)² = 30 · 4 = 120
+- F(10) = swing(10) · F(5)² = 252 · 14,400 = 3,628,800
+
+which is 10! = 3,628,800.
+
+### How many digits
+
+The decimal expansion of n! has ⌊log₁₀ n!⌋ + 1 digits (OEIS [A034886](https://oeis.org/A034886)). Stirling's series, a proven asymptotic expansion, gives ln n! = n ln n − n + ½ ln(2πn) + o(1), which is accurate enough to predict the digit count of the large runs in [Performance](#performance): 5,565,709 for n = 10⁶, 65,657,060 for n = 10⁷ and 756,570,557 for n = 10⁸. These match the output files exactly. The program does not use Stirling's formula; it is only a check on size.
+
+### What is proven and what is conjectured
+
+Everything above is proven: identity (1) is the definition, formula (2) is proved above from Legendre's formula, and recursion (3) follows from them. Nothing in this project depends on a conjecture. The complexity result cited under [Algorithm](#algorithm) is a published theorem of Borwein (see [References](#references)); this program does not claim to attain it.
 
 ## Algorithm
 
-Prime swing identity: `n! = swing(n) × (⌊n/2⌋!)²` (Luschny).
+The program runs recursion (3).
 
-`swing(m) = ∏ p^e_p` where `e_p = Σ_{j≥1} (⌊m/p^j⌋ mod 2)`. The recursion bottoms out at `n ≤ 1`. Primes are computed once with a sieve of Eratosthenes, then reused across all recursive levels.
+1. Sieve the primes up to N once (sieve of Eratosthenes) and reuse the list at every recursion level.
+2. Recurse on ⌊N/2⌋ first, then compute swing(N) from the primes up to N using (2), then return `swing · half · half`.
 
-## Requirements
+Cost, with N the input and `M(b)` the cost of multiplying two b-bit integers:
 
-| Component   | Python                        | Rust              |
-| ----------- | ----------------------------- | ----------------- |
-| Runtime     | Python 3.9+                   | Rust (stable)     |
-| Math lib    | `gmpy2` (optional, fast path) | `rug` (wraps GMP) |
-| Native libs | GMP + MPFR (for gmpy2)        | GMP + MPFR        |
+- Sieve: O(N log log N) time and N bytes (a `bytearray` in Python, a `Vec<bool>` in Rust), plus the list of primes found.
+- Exponents: the number of integer divisions for one swing(m) is about the number of prime powers p^j ≤ m, which is O(m / ln m). This is small next to the big-integer products.
+- Big-integer work dominates. N! has about N log₂ N bits, so the final multiplications are on numbers of that size, with each recursion level's operands about half the size of the one above.
+- The literature's best classical bound is Borwein's: N! in O(log log N · M(N log N)) time (see [References](#references)). This program does not reach it: inside one chunk, `result *= p**exp` forms a running product one prime at a time, so the work for a chunk is quadratic in the number of primes in it. The balanced product tree that Borwein's bound needs is used only to combine chunks in Python.
 
-## Quick Start
+### Why Python and Rust differ
 
-### Python
+- **Parallelism.** For each swing the primes up to m are split into as many equal chunks as there are CPUs, each chunk's product is computed independently, and the chunk products are multiplied together. Rust always does this with rayon (`par_chunks`, then `reduce`). Python does it only when at least 1,000 primes are involved (`_MIN_PARALLEL_PRIMES`), through a `ProcessPoolExecutor` (`fork` on Linux, `spawn` on macOS); below that, or if the pool cannot start (`PermissionError` or `OSError`, for example no semaphore support), it computes serially. The serial path for fewer than 1,000 primes is silent; only the pool-failure fallback prints a message. Python's chunk products return as plain `int`, which keeps them picklable.
+- **Big-integer arithmetic.** Rust uses GMP through `rug`, whose multiplication switches to FFT-based algorithms for very large operands. Python's `_factorial_rec` and `_compute_swing_chunk` work on built-in `int`, and CPython multiplies large integers with Karatsuba (about O(b^1.58)); `gmpy2` is imported but only wraps the finished value in an `mpz` at the end of `calculate_factorial`. An ad hoc check on `claude` on 2026-12-03, with and without `gmpy2` importable, gave indistinguishable compute times at N = 10⁵ and 10⁶. The Performance table shows the resulting gap.
+- **Concurrency in practice.** The Python run at N = 10⁷ used about 102% of one CPU over its 267 s (`time -v` in the evidence file): the time goes into the large single-threaded multiplications and the final decimal conversion, not into the swing chunks.
+- **Memory.** Both keep the N-byte sieve and the prime list, the recursion's intermediate factorials, the result, and its decimal string. The measured peak at N = 10⁸ in Rust is 2.33 GiB, of which the sieve is about 0.1 GB; the rest was not broken down.
 
-```bash
-cd factorial
-bash install_deps.sh   # install GMP + MPFR and the pinned Python packages (one time)
-make run               # interactive prompts (terminal only)
-python3 factorial.py 1000  # compute 1000!, written to file
-python3 factorial.py 1000 --show  # also print the result
-python3 factorial.py --smoke      # quick check at n=1000
-make test              # run unit tests
-```
+### From math to code
 
-The Python program never reads stdin when n is given and always writes the result to its output file; with no arguments and stdin not a terminal it exits 2 with usage. Results over 4,300 digits are supported. `--yes` is accepted and ignored.
+| Step                       | Mathematics                                                         | Python                               | Rust                                          |
+| -------------------------- | ------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------- |
+| Primes p ≤ N               | the set of primes up to N, needed by (2)                            | `factorial.py:_sieve`                | `factorial-rs/src/lib.rs:sieve`               |
+| Exponent and prime power   | p^e_p(m), e_p(m) = Σ_j (⌊m/p^j⌋ mod 2), for the primes in one chunk | `factorial.py:_compute_swing_chunk`  | `factorial-rs/src/lib.rs:compute_swing_chunk` |
+| Swing                      | swing(m) = ∏ p^e_p(m) over primes p ≤ m, formula (2)                | `factorial.py:_compute_swing`        | `factorial-rs/src/lib.rs:compute_swing`       |
+| Combine chunk products     | associativity and commutativity of multiplication                   | `factorial.py:_tree_combine_int`     | —  |
+| Recursion                  | F(n) = swing(n) · F(⌊n/2⌋)², formula (3)                            | `factorial.py:_factorial_rec`        | `factorial-rs/src/lib.rs:factorial_rec`       |
+| Base cases and entry point | F(0) = F(1) = 1; rejects n < 0                                      | `factorial.py:calculate_factorial`   | `factorial-rs/src/lib.rs:calculate_factorial` |
+| Decimal digits             | the base-10 expansion of N!, written to `factorial_<N>.txt`         | `factorial.py:_write_factorial_file` | `factorial-rs/src/main.rs:run`                |
 
-### Rust
+Departures from the textbook form, all of them implementation choices that leave the mathematics unchanged:
 
-```bash
-cd factorial/factorial-rs
-bash install_deps.sh   # install GMP + Rust toolchain (one time)
-make factorial         # cargo build --release (binary in target/release/factorial)
-make install           # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/factorial
-./target/release/factorial 1000
-make test
-```
+- Formula (2) is evaluated by the loop `q //= p; if q & 1: exp += 1`, not by the sum of floors. The values are the same: after the j-th division `q = ⌊m/p^j⌋`, and the loop stops once `q < p`, when every later quotient is 0.
+- The prime list is built once for N and filtered at each level to the primes ≤ m (a list comprehension in Python, `take_while` in Rust). The primes are sorted, which is also why `_compute_swing_chunk` and `compute_swing_chunk` can stop at the first prime above m.
+- Rust has no separate function for combining chunk products: rayon's `reduce` inside `compute_swing` does it, so that cell is `—`. Python combines the chunk products with the balanced pairwise product `_tree_combine_int`.
+- Where the table says "base cases and entry point", `calculate_factorial` returns 1 for n ≤ 1 without sieving, and `_factorial_rec` / `factorial_rec` also stop at n ≤ 1. The Python entry point raises `ValueError` for n < 0; in Rust the argument type is `u64`, so a negative value is rejected earlier, by the command-line parser in `run`.
+- The Python entry point returns a `gmpy2.mpz` when `gmpy2` is installed and a plain `int` otherwise, which does not change the value.
 
-## Makefile Targets
+## Usage
 
-### Python (`factorial/`)
+### Python: `python3 factorial.py [n] [--show] [--yes] [--smoke]`
 
-| Target     | Command                                            |
-| ---------- | -------------------------------------------------- |
-| `run`      | `python3 factorial.py`                             |
-| `lint`     | `ruff check .`                                     |
-| `test`     | lint, then `python3 -m unittest test_factorial -v` |
-| `coverage` | `coverage run` + report                            |
-| `clean`    | remove `__pycache__` and `.coverage`               |
+| Argument       | Meaning                                                                                                                                                                          |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `n`            | The integer whose factorial to compute (non-negative). If omitted at a terminal, the program prompts `Enter N to compute N! : ` and re-prompts on non-integer or negative input. |
+| `--show`       | Also print the digits to standard output, before the summary line.                                                                                                               |
+| `--yes`        | Accepted and ignored (this program has no large-run confirmation).                                                                                                               |
+| `--smoke`      | Compute 1,000! as a quick check; combined with `n` it is an error. Overrides `--show` to off.                                                                                    |
+| `-h`, `--help` | Print help and exit 0.                                                                                                                                                           |
 
-### Rust (`factorial/factorial-rs/`)
+Output: standard output gets `Computing <n>! ...`, the digits when `--show` is given, `<digits> digits written to factorial_<n>.txt in <t>s`, then `Computed in <t>s`. The digits file is `factorial_<n>.txt` in the current directory, overwritten on each run.
 
-| Target      | Command                                          |
-| ----------- | ------------------------------------------------ |
-| `factorial` | Build the release binary (`target/release/factorial`) |
-| `install` | Build, then copy to `${XDG_BIN_HOME:-~/.local/bin}/factorial` |
-| `lint`      | `cargo clippy -- -D warnings`                    |
-| `test`      | lint, then `cargo test`                          |
-| `clean`     | Remove build artifacts |
+| Exit code | When                                                                                                                                                                                                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | Success.                                                                                                                                                                                                                                                          |
+| 1         | A negative `n` (`Error: n must be a non-negative integer, got -5` on standard error); end of input at the interactive prompt (`Error: no input; pass SIZE as an argument ...`); Ctrl-C (`Computation interrupted.`); a `PermissionError` writing the output file. |
+| 2         | An argument error from `argparse`: `n` is not an integer, `--smoke` with `n`, or no `n` while standard input is not a terminal.                                                                                                                                   |
 
-## Output
+### Rust: `factorial [N]`
 
-Both implementations always write the result to `factorial_<N>.txt` in the current working directory and print the digit count and elapsed time. The output file is overwritten on each run (idempotent).
+| Argument          | Meaning                                                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `N`               | The integer whose factorial to compute, parsed as a `u64` (leading zeros are accepted). If omitted, the program prompts `Enter N to compute N! : ` on standard output, reads a line from standard input, and re-prompts on invalid input. |
+| `-h`, `--help`    | Print help and exit 0.                                                                                                                                                                                                                    |
+| `-V`, `--version` | Print `factorial 0.2.0` and exit 0.                                                                                                                                                                                                       |
 
-Generated `factorial_*.txt` files are large artifacts and are not committed to git.
+Output: everything goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <path> ...` and `<d> digits written to <path> in <t>s`. Standard output is empty when `N` is given. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run. There is no `--show`, `--yes` or `--smoke`.
+
+| Exit code | When                                                                                                                                                                                               |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | Success.                                                                                                                                                                                           |
+| 1         | `N` is not a non-negative integer, including `-5`, `abc` and `1.5` (`Error: '<N>' is not a valid non-negative integer`); end of input at the prompt; an I/O error such as an unwritable directory. |
+| 2         | A command-line error from `clap`, for example a second positional argument.                                                                                                                        |
+
+## Performance
+
+Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 247 GiB), 2026-12-03, one run at a time, with the one-minute load average between 1.03 and 1.31 at the start of each run. Commands, from the repository root: `python3 factorial/factorial.py N` (Python 3.14.8, gmpy2 2.3.2) and `factorial/factorial-rs/target/release/factorial N` (factorial 0.2.0, release build). Time is wall-clock seconds as reported by the harness, rounded to 0.01 s; for runs under 60 s it is the median of three runs and memory the largest of the three, longer runs are a single run. Memory is the peak anonymous memory (`anon_peak_bytes`) of the run. The harness samples memory at the start and then once a second, so a run under 1 s records one early sample, not a peak; those cells show `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/factorial.txt`, produced by `docs/superpowers/evidence/readme-performance/measure.sh`.
+
+| N             | Digits      | Python time | Python memory | Rust time | Rust memory |
+| ------------- | ----------- | ----------- | ------------- | --------- | ----------- |
+| 10            | 7           | 0.08 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 100           | 158         | 0.08 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 1,000         | 2,568       | 0.08 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 10,000        | 35,660      | 0.17 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 100,000       | 456,574     | 0.58 s      | — (run < 1 s) | 0.03 s    | — (run < 1 s) |
+| 1,000,000     | 5,565,709   | 7.72 s      | 35.8 MiB      | 0.58 s    | — (run < 1 s) |
+| 10,000,000    | 65,657,060  | 267.44 s    | 319.9 MiB     | 11.45 s   | 212.6 MiB   |
+| 100,000,000   | 756,570,557 | > 10 min    | n/a           | 204.66 s  | 2.33 GiB    |
+| 1,000,000,000 | n/a         | not run     | not run       | > 10 min  | n/a         |
+
+The digit counts are the sizes of the output files in the evidence file. The Python 10⁹ run was not attempted because the ladder stops at the first failure.
+
+Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷ (4.5 minutes) and not N = 10⁸; Rust reaches N = 10⁸ (3.4 minutes, 2.33 GiB peak) and not N = 10⁹. Small and mid sizes are fast in both; below N = 10⁴ the Python figure is interpreter start-up. Rust's `sieve` stores primes as `u32`, so a run beyond N = 2³² would truncate them; that is far outside the measured range and was not exercised.
+
+## Correctness
+
+- **Known values.** The Python tests compare `calculate_factorial` with exact values for 0, 1, 2, 3, 4, 5, 10 and 20 (the table `FACTORIAL_REF`; OEIS [A000142](https://oeis.org/A000142)), and the Rust tests check 0!, 1!, 5!, 10! and 20!. The swing values are checked against hand-computed ones (for example swing(6) = 20, the central binomial coefficient 6!/(3!)², OEIS [A000984](https://oeis.org/A000984)), and the identity swing(6) · (3!)² = 6! = 720 is a test in both languages.
+- **Cross-check at scale.** The digit counts of the large Performance runs (10⁶, 10⁷, 10⁸) equal the counts Stirling's series predicts, as described in [The mathematics](#how-many-digits).
+- **Tests.** Python: unit tests for the sieve, the chunk worker, the pairwise product, the swing, the CLI and its exit codes, the output file, and the serial fallback when the process pool is unavailable, plus Hypothesis property tests (the recurrence n! = n · (n−1)! for n up to 50). Rust: unit tests in `src/lib.rs` and `src/main.rs`, a CLI test file `tests/cli.rs`, and `proptest` properties.
+- **Coverage and mutation testing.** See the [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation) sections of the root README. The figures live there, not here.
+
+## Build and test
+
+- `bash install_deps.sh` (in `factorial/`) installs GMP, MPFR and the pinned Python packages; `bash install_deps.sh` in `factorial-rs/` installs GMP, MPFR and the Rust toolchain and tools. Both are rendered from `scripts/crate_templates/`.
+- The common targets (`make run`, `make lint`, `make test`, `make coverage`, `make factorial`, `make install`) are in the root README's [Quick Reference](../README.md#quick-reference).
+- Beyond those: in `factorial/`, `make mutants`, `make mutants-diff`, `make mutants-weakening`, `make mutants-report` and `make mutants-clean` run and manage cosmic-ray mutation testing, and `make clean` removes its files; in `factorial/factorial-rs/`, `make bench` runs the Criterion benchmark (`benches/factorial.rs`, N = 100, 1,000 and 5,000), `make mutants` and `make mutants-diff` run cargo-mutants, and `make clean` removes build artefacts.
+- Generated `factorial_*.txt` files are large and are not committed.
+
+## References
+
+- OEIS [A000142](https://oeis.org/A000142): factorial numbers, n!.
+- OEIS [A056040](https://oeis.org/A056040): swinging factorial, the values swing(n) = n!/(⌊n/2⌋!)², with Peter Luschny's formulas.
+- OEIS [A000984](https://oeis.org/A000984): central binomial coefficients, which equal swing(2k).
+- OEIS [A034886](https://oeis.org/A034886): number of digits in n!.
+- P. B. Borwein, "On the complexity of calculating factorials", Journal of Algorithms, 1985, [doi:10.1016/0196-6774(85)90006-9](<https://doi.org/10.1016/0196-6774(85)90006-9>): n! in O(log log n · M(n log n)) time.
