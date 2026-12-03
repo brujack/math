@@ -11,6 +11,7 @@ Exit codes: 0 no failure; 1 at least one failure; 2 unknown project name.
 Standard library only.
 """
 
+import argparse
 import ast
 import re
 import sys
@@ -66,15 +67,25 @@ IMPLEMENTATIONS = (("py", "python", "Python"), ("rs", "rust", "Rust"))
 
 LINK_RE = re.compile(r"\]\(\s*<?([^)\s>]+)")
 SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
-REFERENCE_ID_RE = re.compile(r"\bA\d{6}\b|10\.\d{4,}/|arXiv:\s*\d|ISBN[\s:-]*\d")
+REFERENCE_ID_RE = re.compile(
+    r"\bA\d{6}\b"  # OEIS
+    r"|10\.\d{4,}/"  # DOI
+    r"|\b\d{4}\.\d{4,5}(?:v\d+)?\b"  # arXiv, new style
+    r"|\b[a-z-]+(?:\.[A-Z]{2})?/\d{7}\b"  # arXiv, old style
+    r"|ISBN[\s:-]*\d"
+)
+GITHUB_RELATIVE_RE = re.compile(r"\.\./\.\./(?:issues|pulls)(?:[/?#]|$)")
+DEFINITION_RE = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)")
+INLINE_ATTRS = r"(?:#!?\[[^\]]*\]\s*)*"
+ATTRIBUTE_ONLY_RE = re.compile(r"(?:#!?\[[^\]]*\]\s*)+")
+LEADING_ATTRS_RE = re.compile(r"\s*((?:#!?\[[^\]]*\]\s*)*)")
+CFG_RE = re.compile(r"#\[cfg\((.*)\)\]")
 CODE_SPAN_RE = re.compile(r"`([^`]+)`")
 CELL_REF_RE = re.compile(r"([^:\s]+):([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
 RUST_KINDS = r"(?:fn|struct|enum|trait|type|const|static)"
-IMPL_RE = re.compile(r"^\s*(?:unsafe\s+)?impl\b(.*)$")
-MOD_RE = re.compile(r"\bmod\s+\w+")
+IMPL_RE = re.compile(r"^\s*" + INLINE_ATTRS + r"(?:unsafe\s+)?impl\b(.*)$")
+MOD_RE = re.compile(r"^\s*" + INLINE_ATTRS + r"(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+")
 SEPARATOR_CELL_RE = re.compile(r":?-+:?")
-ATTRIBUTE_PREFIXES = ("#[", "#![")
-CFG_TEST = "#[cfg(test)]"
 DASH = "\u2014"
 
 
@@ -140,13 +151,20 @@ def _section(lines: list[str], title: str) -> list[str]:
 
 
 def _raw_links(lines: list[str]) -> list[str]:
-    return [m.group(1) for _, line in _prose(lines) for m in LINK_RE.finditer(line)]
+    """Inline `](target)` links and reference-style `[label]: target` definitions."""
+    links = []
+    for _, line in _prose(lines):
+        links += [m.group(1) for m in LINK_RE.finditer(line)]
+        definition = DEFINITION_RE.match(line)
+        if definition:
+            links.append(definition.group(1))
+    return links
 
 
 def _link_failure(root: Path, readme: Path, raw: str, skip_github: bool) -> str | None:
     if SCHEME_RE.match(raw) or raw.startswith("#"):
         return None
-    if skip_github and raw.startswith(("../../issues", "../../pulls")):
+    if skip_github and GITHUB_RELATIVE_RE.match(raw):
         return None
     target = unquote(raw).split("#")[0].split("?")[0]
     if not target:
@@ -227,13 +245,37 @@ def _check_performance(project: str, lines: list[str]) -> list[str]:
     return [f"{project}/README.md: ## Performance has no line naming `claude`"]
 
 
+def _is_separator_row(line: str) -> bool:
+    return all(SEPARATOR_CELL_RE.fullmatch(c) for c in _split_row(line))
+
+
 def _reference_entries(body: list[str]) -> list[str]:
+    """Every list item, table body row and non-empty paragraph line of a section."""
     entries: list[str] = []
-    for line in body:
-        if re.match(r"\s*(?:[-*+]|\d+[.)])\s", line):
+    flags = _fence_flags(body)
+    continuing = False
+    header_pending = False
+    for line, fenced in zip(body, flags, strict=True):
+        text = line.strip()
+        if fenced or not text or text.startswith("#"):
+            continuing = header_pending = False
+        elif text.startswith("|"):
+            if _is_separator_row(text):
+                if header_pending:
+                    entries.pop()
+                header_pending = False
+            else:
+                entries.append(line)
+                header_pending = True
+            continuing = False
+        elif re.match(r"(?:[-*+]|\d+[.)])\s", text) and not line.startswith(" " * 4):
             entries.append(line)
-        elif line.strip() and entries and line.startswith((" ", "\t")):
-            entries[-1] += " " + line.strip()
+            continuing, header_pending = True, False
+        elif continuing and line.startswith((" ", "\t")):
+            entries[-1] += " " + text
+        elif not text.startswith("Not applicable:"):
+            entries.append(line)
+            continuing = header_pending = False
     return entries
 
 
@@ -260,8 +302,11 @@ def _check_precision(project: str, lines: list[str]) -> list[str]:
 
 
 def _split_row(line: str) -> list[str]:
-    cells = line.strip().strip("|").split("|")
-    return [cell.strip() for cell in cells]
+    """Cells of a table row; a backslash-escaped pipe is literal text (GFM)."""
+    text = line.strip()
+    text = text.removeprefix("|")
+    text = text[:-1] if text.endswith("|") and not text.endswith("\\|") else text
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", text)]
 
 
 def _table_rows(lines: list[str]) -> list[list[str]] | None:
@@ -271,6 +316,8 @@ def _table_rows(lines: list[str]) -> list[list[str]] | None:
             continue
         rows: list[list[str]] = []
         for follow in lines[i + 1 :]:
+            if re.match(r"#{1,6}\s", follow):
+                break
             if follow.lstrip().startswith("|"):
                 cells = _split_row(follow)
                 if not all(SEPARATOR_CELL_RE.fullmatch(c) for c in cells):
@@ -315,19 +362,30 @@ def _column_refs(
 # --- symbol lookup ---------------------------------------------------------
 
 
-def _py_names(body: list[ast.stmt]) -> set[str]:
+def _target_names(target: ast.expr) -> set[str]:
+    """Names bound by an assignment target: a Name, or Names inside a Tuple/List."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, ast.Tuple | ast.List):
+        return {name for elt in target.elts for name in _target_names(elt)}
+    return set()
+
+
+def _py_names(body: list[ast.stmt], module_level: bool = True) -> set[str]:
+    """Defined names: def, async def and class at module or class level, plus
+    assignment targets at module level only."""
     names: set[str] = set()
     for node in body:
         if isinstance(node, ast.ClassDef):
             names.add(node.name)
-            names |= _py_names(node.body)
+            names |= _py_names(node.body, module_level=False)
         elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             names.add(node.name)
-        elif isinstance(node, ast.Assign):
+        elif module_level and isinstance(node, ast.Assign):
             for target in node.targets:
-                names |= {n.id for n in ast.walk(target) if isinstance(n, ast.Name)}
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            names.add(node.target.id)
+                names |= _target_names(target)
+        elif module_level and isinstance(node, ast.AnnAssign):
+            names |= _target_names(node.target)
     return names
 
 
@@ -339,7 +397,7 @@ def _py_defines(path: Path, symbol: str) -> bool:
     return any(
         isinstance(node, ast.ClassDef)
         and node.name == owner
-        and method in _py_names(node.body)
+        and method in _py_names(node.body, module_level=False)
         for node in tree.body
     )
 
@@ -365,25 +423,49 @@ def _block_end(lines: list[str], start: int) -> int:
     return len(lines) - 1
 
 
-def _attribute_block_start(lines: list[str], idx: int) -> int:
-    """Index of the first line of the contiguous attribute run directly above idx."""
-    start = idx
-    while start > 0 and lines[start - 1].strip().startswith(ATTRIBUTE_PREFIXES):
-        start -= 1
-    return start
+def _group_end(text: str, open_idx: int) -> int:
+    """Index of the parenthesis closing the one at `open_idx` (last index if none)."""
+    depth = 0
+    for pos in range(open_idx, len(text)):
+        depth += (text[pos] == "(") - (text[pos] == ")")
+        if depth == 0:
+            return pos
+    return len(text) - 1
+
+
+def _cfg_names_test(attribute: str) -> bool:
+    """True for `#[cfg(...)]` whose expression names `test` outside `not(...)`."""
+    match = CFG_RE.fullmatch(attribute.strip())
+    if not match:
+        return False
+    expr = re.sub(r'"(?:\\.|[^"\\])*"', '""', match.group(1))
+    while (start := expr.find("not(")) != -1:
+        expr = expr[:start] + expr[_group_end(expr, start + 3) + 1 :]
+    return re.search(r"\btest\b", expr) is not None
+
+
+def _attributes_of(lines: list[str], idx: int) -> list[str]:
+    """Attributes on the item's own line plus the contiguous attribute-only lines above."""
+    leading = LEADING_ATTRS_RE.match(lines[idx])
+    attrs = re.findall(r"#!?\[[^\]]*\]", leading.group(1) if leading else "")
+    above = idx - 1
+    while above >= 0 and ATTRIBUTE_ONLY_RE.fullmatch(lines[above].strip()):
+        attrs += re.findall(r"#!?\[[^\]]*\]", lines[above])
+        above -= 1
+    return attrs
+
+
+def _is_test_only(lines: list[str], idx: int) -> bool:
+    return any(_cfg_names_test(a) for a in _attributes_of(lines, idx))
 
 
 def _test_ranges(lines: list[str]) -> list[tuple[int, int]]:
-    ranges = []
-    for i, line in enumerate(lines):
-        if line.strip() != CFG_TEST:
-            continue
-        k = i
-        while k < len(lines) and lines[k].strip().startswith(ATTRIBUTE_PREFIXES):
-            k += 1
-        if k < len(lines) and MOD_RE.search(lines[k]):
-            ranges.append((k, _block_end(lines, k)))
-    return ranges
+    """Line ranges of `mod` and `impl` blocks carrying a test-naming cfg attribute."""
+    return [
+        (i, _block_end(lines, i))
+        for i, line in enumerate(lines)
+        if (MOD_RE.match(line) or IMPL_RE.match(line)) and _is_test_only(lines, i)
+    ]
 
 
 def _in_ranges(idx: int, ranges: list[tuple[int, int]]) -> bool:
@@ -392,7 +474,9 @@ def _in_ranges(idx: int, ranges: list[tuple[int, int]]) -> bool:
 
 def _def_pattern(symbol: str, kinds: str) -> re.Pattern[str]:
     return re.compile(
-        r"^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*"
+        r"^\s*"
+        + INLINE_ATTRS
+        + r"(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*"
         + kinds
         + r"\s+"
         + re.escape(symbol)
@@ -405,12 +489,12 @@ def _live_def_lines(lines: list[str], pattern: re.Pattern[str]) -> list[int]:
     ranges = _test_ranges(lines)
     found = []
     for i, line in enumerate(lines):
-        if not pattern.match(line) or _in_ranges(i, ranges):
-            continue
-        above = lines[_attribute_block_start(lines, i) : i]
-        if any(a.strip() == CFG_TEST for a in above):
-            continue
-        found.append(i)
+        if (
+            pattern.match(line)
+            and not _in_ranges(i, ranges)
+            and not _is_test_only(lines, i)
+        ):
+            found.append(i)
     return found
 
 
@@ -430,16 +514,10 @@ def _impl_self_type(rest: str) -> str | None:
 
 
 def _rs_has_method(lines: list[str], owner: str, method: str) -> bool:
-    ranges = _test_ranges(lines)
-    pattern = _def_pattern(method, "fn")
-    method_lines = _live_def_lines(lines, pattern)
+    method_lines = _live_def_lines(lines, _def_pattern(method, "fn"))
     for i, line in enumerate(lines):
         header = IMPL_RE.match(line)
-        if (
-            not header
-            or _in_ranges(i, ranges)
-            or _impl_self_type(header.group(1)) != owner
-        ):
+        if not header or _impl_self_type(header.group(1)) != owner:
             continue
         end = _block_end(lines, i)
         if any(i < m <= end for m in method_lines):
@@ -472,6 +550,16 @@ def _ref_failure(project: str, project_dir: Path, path: str, symbol: str) -> str
     return None if defined else f"{ref}: {symbol} is not defined in {path}"
 
 
+def _missing_columns(root: Path, project: str, header: list[str]) -> list[str]:
+    """One failure per implementation the workflows show that has no table column."""
+    shown = {kind for kind, _ in _implementations(root, project)}
+    return [
+        f"{project}/README.md: From math to code table lacks a {name} column"
+        for kind, _, name in IMPLEMENTATIONS
+        if kind in shown and name not in header
+    ]
+
+
 def _check_code_refs(root: Path, project: str, lines: list[str]) -> list[str]:
     rows = _table_rows(lines)
     if rows is None:
@@ -480,11 +568,11 @@ def _check_code_refs(root: Path, project: str, lines: list[str]) -> list[str]:
     columns = [
         (name, header.index(name)) for _, _, name in IMPLEMENTATIONS if name in header
     ]
-    if not columns:
-        return [
+    failures = _missing_columns(root, project, header)
+    if not columns and not failures:
+        failures.append(
             f"{project}/README.md: From math to code table has no Python or Rust column"
-        ]
-    failures: list[str] = []
+        )
     for name, col in columns:
         refs, problems = _column_refs(project, name, rows, col)
         failures += problems
@@ -547,13 +635,17 @@ def check_root(root: Path) -> list[str]:
 
 
 def main(argv: list[str], root: Path = REPO_ROOT) -> int:
-    unknown = [arg for arg in argv if arg not in PROJECTS]
+    parser = argparse.ArgumentParser(description="Check project READMEs (R8).")
+    parser.add_argument("--root", type=Path, default=root, help="repository root")
+    parser.add_argument("projects", nargs="*")
+    args = parser.parse_args(argv)
+    unknown = [name for name in args.projects if name not in PROJECTS]
     if unknown:
         print(f"unknown project: {', '.join(unknown)}", file=sys.stderr)
         return 2
-    failures = [] if argv else check_root(root)
-    for project in argv or PROJECTS:
-        failures += check_project(root, project)
+    failures = [] if args.projects else check_root(args.root)
+    for project in args.projects or PROJECTS:
+        failures += check_project(args.root, project)
     for message in failures:
         print(message)
     return 1 if failures else 0
