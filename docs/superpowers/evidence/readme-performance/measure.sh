@@ -18,6 +18,8 @@
 #   MEASURE_CACHE_ROOT    scratch root (default: ${HOME}/.cache/math-readme-measure)
 #   MEASURE_PYTHON        interpreter for every Python run
 #                         (default: ${HOME}/.cache/math-readme-measure/venv/bin/python3)
+#   MEASURE_REPO_ROOT     repository root (default: derived from this script's path)
+#   MEASURE_HOST_LABEL    host name written to the evidence header (default: claude)
 #   MEASURE_IMPLS         implementations to run, space separated (default: "py rs")
 #   MEASURE_LOAD_MAX      1-minute load gate (default 4.0)
 #   MEASURE_VOID_SLEEP    seconds to wait after 3 consecutive voids (default 600)
@@ -44,13 +46,13 @@
 # factorial     py    python3 factorial/factorial.py n             count  n>=0   factorial/factorial.py:180 (no upper bound)         factorial_<n>.txt
 # factorial     rs    factorial n                                  count  n>=0   factorial/factorial-rs/src/main.rs:67 (u64)         factorial_<n>.txt
 # fib           py    python3 fib/fib.py X [--yes if X>=4]         exp    1..5   fib/fib.py:77; threshold fib.py:28                  fib_1e<X>.txt
-# fib           rs    fib X  (stdin "y" answers the X>=4 prompt)   exp    1..5   fib/fib-rs/src/main.rs:99; prompt :113              fib_1e<X>.txt
+# fib           rs    fib X  (stdin "y" at X>=4 only)              exp    1..5   fib/fib-rs/src/main.rs:99; prompt :113              fib_1e<X>.txt
 # goldbach      rs    goldbach N                                   exp    1..8   goldbach/goldbach-rs/src/main.rs:55                 goldbach_1e<N>.txt
 # perfect-numbers py  python3 perfect-numbers/perfect_numbers.py N exp    1..54  perfect-numbers/perfect_numbers.py:110              perfect-numbers_1e<N>.txt
 # perfect-numbers rs  perfect-numbers N                            exp    1..54  perfect-numbers/perfect-numbers-rs/src/main.rs:86   perfect-numbers_1e<N>.txt
 # pi            py    python3 pi/pi.py D [--yes if D>=1000001]     count  D>=1   pi/pi.py:490 (no upper bound); --yes: pi.py:419    pi_<D>_digits.txt
 # pi            rs    pi D                                         count  D>=1   pi/pi-rs/src/main.rs:284 (no upper bound)          pi_<D>_digits.txt
-# prime         rs    prime N  (stdin /dev/null: "Display all?" = no, so it saves)  exp  1..18  prime/prime-rs/src/main.rs:119        primes_1e<N>.txt
+# prime         rs    prime N  (stdin "y" at N>=11 only)           exp    1..18  prime/prime-rs/src/main.rs:119; prompt :133         primes_1e<N>.txt
 # sq            py    python3 sq/sq.py N                           exp    1..1   sq/sq.py:75                                         sq_1e<N>.txt
 # sq            rs    sq N                                         exp    1..1   sq/sq-rs/src/main.rs:78                             sq_1e<N>.txt
 # triangle      py    python3 triangle/triangle.py <args> --no-draw fixed  five named inputs sss sas asa aas ssa2 (triangle.py:557 shows the sss form)   stdout (no file)
@@ -59,12 +61,20 @@
 # zeta          rs    zeta N                                       exp    2..7   zeta/zeta-rs/src/main.rs:16-17, parse_n :38         zeta_1e<N>.txt
 #                     zeta: a "> 10 min" row ends its ladder; nothing above the cut-off ever runs (N4).
 #
-# No program here prompts when given a size with stdin from /dev/null, except
-# fib-rs at X>=4 (confirmation prompt) which reads the "y" from the stdin file.
+# Confirmation prompts, audited in every CLI (grep confirm/Continue/(y/n)/read_line):
+#   fib-rs   X>=4   "Continue? (y/n)"  (fib/fib-rs/src/main.rs:113)  -> stdin "y"
+#   prime-rs N>=11  "Continue? (y/n)"  (prime/prime-rs/src/main.rs:133) -> stdin "y"
+# Every other Rust CLI and every Python CLI (size given; --yes where needed) never
+# prompts on the argument path: pi-rs/e-rs only warn (pi-rs main.rs:287, e-rs :263);
+# pi.py/e.py/fib.py prompt only when no SIZE is given. After a large run, the
+# "Display all? (y/n)" prompts of sq/pi/fib/prime read EOF = no, which saves the file.
+# The stdin "y" is given only at the sizes above: at smaller sizes the same stdin
+# would answer "Display all? (y/n)" with yes and print to stdout instead of the file.
+# A program that exits 0 without its expected output file is "fail (no output file)".
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 readonly SCRIPT_DIR
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)" || exit 1
+REPO_ROOT="${MEASURE_REPO_ROOT:-$(cd "${SCRIPT_DIR}/../../../.." && pwd)}" || exit 1
 readonly REPO_ROOT
 
 readonly PROJECTS=(amicable clique collatz descartes e factorial fib goldbach perfect-numbers pi prime sq triangle twin-primes zeta)
@@ -85,6 +95,8 @@ OWN_SID=""
 RUN_SEQ=0
 CURRENT_UNIT=""
 CURRENT_PROJECT=""
+MONITOR_PID=""
+RUN_PID=""
 ANY_FAILED=0
 
 # Per-run results (globals, set by run_one).
@@ -94,6 +106,9 @@ R_ELAPSED=""
 R_ANON=0
 R_OUT_BYTES=0
 R_LOAD=""
+R_LOAD_WAIT=0
+R_SCOPE_RESULT=""
+R_NOTE=""
 
 # Per-size results (globals, set by measure_size).
 M_OUTCOME=""
@@ -101,6 +116,7 @@ M_ELAPSED=""
 M_ANON=0
 M_BYTES=0
 M_RC=0
+M_NOTE=""
 
 # Command under measurement (globals, set by build_command).
 CMD=()
@@ -249,29 +265,59 @@ build_command() {
       ;;
     fib:rs)
       CMD+=("${size}")
-      STDIN_FILE="${meta}/stdin_y"
+      ((size >= 4)) && STDIN_FILE="${meta}/stdin_y"
+      ;;
+    prime:rs)
+      CMD+=("${size}")
+      ((size >= 11)) && STDIN_FILE="${meta}/stdin_y"
       ;;
     *) CMD+=("${size}") ;;
   esac
   return 0
 }
 
-# Command as recorded: repository root stripped so no machine path is committed.
-display_command() {
-  local text="${CMD[*]}"
-  text="${text//${PYTHON}/python3}"
-  printf '%s' "${text//${REPO_ROOT}\//}"
+# Escapes a literal for use in a sed basic-regex pattern.
+sed_escape() {
+  printf '%s' "$1" | sed -e 's/[][\/.^$*#]/\\&/g'
 }
 
+# Redaction applied to every evidence write (the repository is public): the
+# interpreter path, the repository root, the home directory, then the user name.
+redact() {
+  local user
+  user="$(id -un)"
+  sed -e "s#$(sed_escape "${PYTHON}")#python3#g" \
+    -e "s#$(sed_escape "${REPO_ROOT}")/##g" \
+    -e "s#$(sed_escape "${HOME}")#~#g" \
+    -e "s#$(sed_escape "${user}")#<user>#g"
+}
+
+display_command() {
+  printf '%s' "${CMD[*]}"
+}
+
+# Sleeps so that a trapped signal is handled at once (a plain sleep defers it).
+isleep() {
+  sleep "$1" &
+  wait $!
+}
+
+# Waits for the 1-minute load to fall below the gate; one stderr line at most
+# every 5 minutes; the total wait is kept in R_LOAD_WAIT.
 wait_for_load() {
-  local load
+  local load start="${EPOCHSECONDS}" last_note="${EPOCHSECONDS}"
   while true; do
     load="$(cut -d' ' -f1 /proc/loadavg)" || return 1
     R_LOAD="${load}"
+    R_LOAD_WAIT=$((EPOCHSECONDS - start))
     if awk -v l="${load}" -v m="${LOAD_MAX}" 'BEGIN { exit !(l < m) }'; then
       return 0
     fi
-    sleep "${LOAD_POLL}"
+    if ((EPOCHSECONDS - last_note >= 300)) || ((last_note == start)); then
+      printf 'waiting: load %s >= %s for %s s\n' "${load}" "${LOAD_MAX}" "${R_LOAD_WAIT}" >&2
+      last_note="${EPOCHSECONDS}"
+    fi
+    isleep "${LOAD_POLL}"
   done
 }
 
@@ -282,16 +328,35 @@ foreign_processes() {
     $2 != own {
       comm = $3
       if (comm ~ /^(cargo|cargo-nextest|cargo-mutants|bats|pytest)$/) { print $1, comm; next }
-      if (comm == "python3" && $0 ~ / -m (unittest|pytest|cosmic_ray)( |$)/) print $1, comm
+      if (comm ~ /^python[0-9.]*$/ && $0 ~ / -m (unittest|pytest|cosmic_ray)( |$)/) print $1, comm
     }'
 }
 
-# Background monitor: samples scope anon memory each second, runs the watcher
-# every 10 s, and stops the scope on the first sighting (the run is void).
+# One watcher pass: records any foreign process (pid and comm only) and marks
+# the run void.
+watch_once() {
+  local meta="$1" found
+  found="$(foreign_processes)" || return 1
+  if [[ -n "${found}" ]]; then
+    printf '%s\n' "${found}" >>"${meta}/watcher.txt"
+    : >"${meta}/void"
+  fi
+  return 0
+}
+
+# Background monitor: samples scope anon memory each second; the watcher runs
+# at tick 0 and every 10 s; once the run is void it keeps stopping the scope
+# (the scope may not exist yet at tick 0) until the process is gone.
 monitor_run() {
   local pid="$1" unit="$2" meta="$3"
-  local tick=0 max=0 cg anon found
+  local tick=0 max=0 cg anon
   while kill -0 "${pid}" 2>/dev/null; do
+    if ((tick % 10 == 0)); then
+      watch_once "${meta}" || printf 'monitor: watcher pass failed\n' >&2
+    fi
+    if [[ -e "${meta}/void" ]]; then
+      systemctl --user stop "${unit}.scope" 2>/dev/null
+    fi
     cg="$(cut -d: -f3 "/proc/${pid}/cgroup" 2>/dev/null)"
     if [[ "${cg}" == *"${unit}.scope" && -r "/sys/fs/cgroup${cg}/memory.stat" ]]; then
       anon="$(awk '$1 == "anon" { print $2 }' "/sys/fs/cgroup${cg}/memory.stat")"
@@ -301,15 +366,7 @@ monitor_run() {
       fi
     fi
     tick=$((tick + 1))
-    if ((tick % 10 == 0)); then
-      found="$(foreign_processes)"
-      if [[ -n "${found}" ]]; then
-        printf '%s\n' "${found}" >>"${meta}/watcher.txt"
-        : >"${meta}/void"
-        systemctl --user stop "${unit}.scope" || printf 'monitor: could not stop %s\n' "${unit}" >&2
-      fi
-    fi
-    sleep 1
+    isleep 1
   done
 }
 
@@ -322,14 +379,33 @@ parse_elapsed() {
   }' "$1"
 }
 
+# Fallback evidence for a memory-cap kill: the journal's failure line.
 oom_in_journal() {
   local unit="$1" i
-  for i in 1 2 3 4 5; do
-    if journalctl --user -u "${unit}.scope" --no-pager 2>/dev/null | command grep -q 'oom-kill'; then
+  for i in 1 2 3; do
+    if journalctl --user -u "${unit}.scope" --no-pager 2>/dev/null |
+      command grep -q "Failed with result 'oom-kill'"; then
       return 0
     fi
-    sleep 1
+    isleep 1
   done
+  return 1
+}
+
+# The scope's Result is "oom-kill" when systemd stopped it for the memory cap;
+# under OOMPolicy=stop the shell sees 143, never 137, so the exit code is not used.
+read_scope_result() {
+  systemctl --user show "${1}.scope" -p Result --value 2>/dev/null
+}
+
+# A failed scope stays loaded and blocks its unit name until reset.
+reset_scope() {
+  local out
+  out="$(systemctl --user reset-failed "${1}.scope" 2>&1)" && return 0
+  case "${out}" in
+    *"not loaded"* | *"not found"*) return 0 ;;
+  esac
+  printf 'measure: reset-failed %s: %s\n' "${1}" "${out}" >&2
   return 1
 }
 
@@ -343,11 +419,13 @@ classify() {
   local rc="$1" unit="$2" meta="$3"
   if [[ -e "${meta}/void" ]]; then
     R_OUTCOME="void"
+  elif [[ "${R_SCOPE_RESULT}" == "oom-kill" ]]; then
+    R_OUTCOME="oom"
   elif ((rc == 0)); then
     R_OUTCOME="ok"
   elif ((rc == 124)); then
     R_OUTCOME="timeout"
-  elif ((rc == 137)) && oom_in_journal "${unit}"; then
+  elif oom_in_journal "${unit}"; then
     R_OUTCOME="oom"
   else
     R_OUTCOME="fail"
@@ -377,10 +455,12 @@ append_evidence() {
     printf '=== %s %s %s ===\n' "${project}" "${impl}" "${label}"
     printf 'date_utc: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'load_at_start: %s\n' "${R_LOAD}"
+    printf 'load_wait_s: %s\n' "${R_LOAD_WAIT}"
     printf 'unit: %s\n' "${unit}"
     printf 'command: %s\n' "$(display_command)"
     printf 'exit: %s\n' "${R_RC}"
-    printf 'outcome: %s\n' "${R_OUTCOME}"
+    printf 'scope_result: %s\n' "${R_SCOPE_RESULT:-none}"
+    printf 'outcome: %s%s\n' "${R_OUTCOME}" "${R_NOTE:+ (${R_NOTE})}"
     printf 'elapsed_s: %s\n' "${R_ELAPSED}"
     printf 'elapsed_script_clock_s: %s\n' "${t_script}"
     printf 'anon_peak_bytes: %s\n' "${anon_text}"
@@ -392,12 +472,12 @@ append_evidence() {
     fi
     printf -- '--- time -v ---\n'
     if [[ -s "${meta}/time.txt" ]]; then
-      sed -e "s#${PYTHON}#python3#g" -e "s#${REPO_ROOT}/##g" "${meta}/time.txt"
+      cat "${meta}/time.txt"
     else
       printf '(no time -v report: the run was killed before time wrote one)\n'
     fi
     printf '\n'
-  } >>"${file}" || return 1
+  } | redact >>"${file}" || return 1
 }
 
 # One run in a fresh scratch directory; sets the R_* globals.
@@ -407,7 +487,8 @@ run_one() {
   local unit pid monitor_pid t0 t1 t_script
 
   RUN_SEQ=$((RUN_SEQ + 1))
-  unit="mrm-${project}-${impl}-${size}-${RUN_SEQ}"
+  unit="mrm-${project}-${impl}-${size}-$$-${RUN_SEQ}"
+  R_NOTE=""
   CURRENT_PROJECT="${project}"
   CURRENT_UNIT="${unit}"
 
@@ -428,8 +509,10 @@ run_one() {
       <"${STDIN_FILE}" >"${meta}/stdout.txt" 2>"${meta}/stderr.txt"
   ) &
   pid=$!
+  RUN_PID="${pid}"
   monitor_run "${pid}" "${unit}" "${meta}" &
   monitor_pid=$!
+  MONITOR_PID="${monitor_pid}"
 
   wait "${pid}"
   R_RC=$?
@@ -437,8 +520,15 @@ run_one() {
   # Cleanup of the helper: it is killed on purpose, so its status is not an error.
   kill "${monitor_pid}" 2>/dev/null
   wait "${monitor_pid}" 2>/dev/null
+  MONITOR_PID=""
+  RUN_PID=""
+  # Final watcher pass, before the run is classified.
+  watch_once "${meta}" || return 1
+  # The scope's Result must be read before the scope is stopped or reset.
+  R_SCOPE_RESULT="$(read_scope_result "${unit}")"
   # Make sure no scope member outlives the run (cleanup; absent scope is fine).
   systemctl --user stop "${unit}.scope" 2>/dev/null
+  reset_scope "${unit}" || return 1
 
   t_script="$(awk -v a="${t0}" -v b="${t1}" 'BEGIN { printf "%.2f", b - a }')"
   classify "${R_RC}" "${unit}" "${meta}"
@@ -452,6 +542,11 @@ run_one() {
     R_OUT_BYTES="$(stat -c %s "${run_dir}/${OUTPUT_FILE}")" || return 1
   elif [[ -z "${OUTPUT_FILE}" ]]; then
     R_OUT_BYTES="$(stat -c %s "${meta}/stdout.txt")" || return 1
+  fi
+
+  if [[ "${R_OUTCOME}" == "ok" && -n "${OUTPUT_FILE}" && ! -e "${run_dir}/${OUTPUT_FILE}" ]]; then
+    R_OUTCOME="fail"
+    R_NOTE="no output file"
   fi
 
   append_evidence "${project}" "${impl}" "${label}" "${unit}" "${meta}" "${t_script}" || return 1
@@ -470,7 +565,7 @@ measure_size() {
   local project="$1" impl="$2" size="$3" label="$4"
   local voids=0 got=0 wanted=1
   local -a times=()
-  M_OUTCOME="" M_ELAPSED="" M_ANON=0 M_BYTES=0 M_RC=0
+  M_OUTCOME="" M_ELAPSED="" M_ANON=0 M_BYTES=0 M_RC=0 M_NOTE=""
 
   while ((got < wanted)); do
     run_one "${project}" "${impl}" "${size}" "${label}" || return 1
@@ -481,7 +576,7 @@ measure_size() {
         return 0
       fi
       if ((voids == 3)); then
-        sleep "${VOID_SLEEP}"
+        isleep "${VOID_SLEEP}"
       fi
       continue
     fi
@@ -489,6 +584,7 @@ measure_size() {
     if [[ "${R_OUTCOME}" != "ok" ]]; then
       M_OUTCOME="${R_OUTCOME}"
       M_RC="${R_RC}"
+      M_NOTE="${R_NOTE}"
       return 0
     fi
     got=$((got + 1))
@@ -507,7 +603,8 @@ measure_size() {
 record_result() {
   local project="$1" impl="$2" label="$3" text="$4"
   printf 'RESULT %s %s %s: %s\n' "${project}" "${impl}" "${label}" "${text}"
-  printf 'RESULT %s %s %s: %s\n\n' "${project}" "${impl}" "${label}" "${text}" >>"${EVIDENCE_DIR}/${project}.txt" || return 1
+  printf 'RESULT %s %s %s: %s\n\n' "${project}" "${impl}" "${label}" "${text}" |
+    redact >>"${EVIDENCE_DIR}/${project}.txt" || return 1
 }
 
 # True when bytes(last) * bytes(last) / bytes(prev) exceeds the 50 GB cap.
@@ -552,7 +649,7 @@ run_ladder() {
         return 0
         ;;
       *)
-        record_result "${project}" "${impl}" "${label}" "failed (exit ${M_RC}); ladder stopped" || return 1
+        record_result "${project}" "${impl}" "${label}" "failed (exit ${M_RC}${M_NOTE:+, ${M_NOTE}}); ladder stopped" || return 1
         ANY_FAILED=1
         return 0
         ;;
@@ -571,7 +668,7 @@ dry_run_ladder() {
   for size in "${sizes[@]}"; do
     label="$(size_label "${project}" "${impl}" "${size}")"
     build_command "${project}" "${impl}" "${size}" "${CACHE_ROOT}/${project}.meta" || return 1
-    printf '  %s %s  %s  -> %s\n' "${project}" "${label}" "$(display_command)" "${OUTPUT_FILE:-stdout}"
+    printf '  %s %s  %s  -> %s\n' "${project}" "${label}" "$(display_command)" "${OUTPUT_FILE:-stdout}" | redact
   done
 }
 
@@ -636,7 +733,7 @@ ensure_header() {
   [[ -s "${file}" ]] && return 0
   {
     printf '# measurement header: %s\n' "${project}"
-    printf 'host: %s\n' "$(hostname)"
+    printf 'host: %s\n' "${MEASURE_HOST_LABEL:-claude}"
     printf 'cpu: %s\n' "$(awk -F': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)"
     printf 'nproc: %s\n' "$(nproc)"
     printf 'mem_total: %s\n' "$(awk '/^MemTotal/ { print $2 " " $3 }' /proc/meminfo)"
@@ -644,16 +741,19 @@ ensure_header() {
     printf 'git_sha: %s\n' "$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git -C "${REPO_ROOT}" rev-parse HEAD)"
     for impl in $(selected_impls "${project}"); do
       case "${impl}" in
-        py | py-solve) printf 'interpreter: %s (%s)\n' "${PYTHON//${HOME}/~}" "$(interpreter_info)" ;;
+        py | py-solve) printf 'interpreter: %s (%s)\n' "${PYTHON}" "$(interpreter_info)" ;;
         rs) printf 'rust_binary: %s\n' "$(binary_info "$(program_path "${project}" rs)")" ;;
       esac
     done | sort -u
     printf '\n'
-  } >"${file}" || return 1
+  } | redact >"${file}" || return 1
 }
 
 # Interrupt handling: stop the live scope and remove scratch directories.
 on_exit() {
+  # Helpers are killed on purpose; their status is not an error.
+  [[ -n "${MONITOR_PID}" ]] && kill "${MONITOR_PID}" 2>/dev/null
+  [[ -n "${RUN_PID}" ]] && kill "${RUN_PID}" 2>/dev/null
   if [[ -n "${CURRENT_UNIT}" ]]; then
     systemctl --user stop "${CURRENT_UNIT}.scope" 2>/dev/null
   fi
