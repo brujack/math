@@ -110,4 +110,9 @@ I reviewed the working-tree README (blob `99a3be772254205ebc74bf94415d6f24fe593d
 
 Neither fix introduced a new defect.
 
+
+## Post-review change (orchestrator, 2026-12-03)
+
+README blob `0e5e6f0ddfa238baa28c8141da9f36090c090663`. Mechanical edit only: every Performance memory cell for a run under 1 s now reads `— (run < 1 s)`, and the caption says why. `measure.sh` `monitor_run` samples anon at tick 0 and then once a second, so such a run has at most one early sample, never a peak (the rule found in the descartes review, F5, and applied to every README). Checked: the count of sub-second RESULT lines in the evidence file equals the count of dashed cells; no figure for a run of 1 s or more changed. Mathematics, table and citations are unchanged from the reviewed blob.
+
 Verdict: PASS

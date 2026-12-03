@@ -114,4 +114,9 @@ Reviewed blob `c860bd9` (`git hash-object amicable/README.md`).
 
 No findings remain. F1-F6 are all fixed.
 
+
+## Post-review change (orchestrator, 2026-12-03)
+
+README blob `6c534a36521f8cad21989346399705840c1cba69`. Mechanical edit only: every Performance memory cell for a run under 1 s now reads `— (run < 1 s)`, and the caption says why. `measure.sh` `monitor_run` samples anon at tick 0 and then once a second, so such a run has at most one early sample, never a peak (the rule found in the descartes review, F5, and applied to every README). Checked: the count of sub-second RESULT lines in the evidence file equals the count of dashed cells; no figure for a run of 1 s or more changed. Mathematics, table and citations are unchanged from the reviewed blob.
+
 Verdict: PASS

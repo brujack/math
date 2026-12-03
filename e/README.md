@@ -164,16 +164,16 @@ Output file: `e_<DIGITS>_digits.txt` in the current directory, with the same lay
 
 ## Performance
 
-Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root; `elapsed` is wall time, memory is the peak anonymous memory (`anon_peak`), and `unsampled` means the run finished before the first sample. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
+Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root; `elapsed` is wall time, memory is the maximum anonymous sample (`anon_peak`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
 
 | Digits         | Python time (s)                 | Python memory | Rust time (s) | Rust memory |
 | -------------- | ------------------------------- | ------------- | ------------- | ----------- |
-| 10             | 0.38                            | 5.9 MiB       | 0.00          | 2.6 MiB     |
-| 100            | 0.38                            | 5.0 MiB       | 0.00          | unsampled   |
-| 1,000          | 0.39                            | 5.6 MiB       | 0.00          | 2.7 MiB     |
-| 10,000         | 0.43                            | 3.6 MiB       | 0.00          | unsampled   |
-| 100,000        | 0.47                            | 6.5 MiB       | 0.01          | 4.2 MiB     |
-| 1,000,000      | 0.54                            | 7.1 MiB       | 0.13          | 11.6 MiB    |
+| 10             | 0.38                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 100            | 0.38                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 1,000          | 0.39                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 10,000         | 0.43                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 100,000        | 0.47                            | — (run < 1 s) | 0.01          | — (run < 1 s) |
+| 1,000,000      | 0.54                            | — (run < 1 s) | 0.13          | — (run < 1 s) |
 | 10,000,000     | 3.12                            | 161.2 MiB     | 1.91          | 98.5 MiB    |
 | 100,000,000    | 40.71                           | 966.2 MiB     | 28.21         | 994.6 MiB   |
 | 1,000,000,000  | failed (exit 1); ladder stopped |               | 61.40         | 4.80 GiB    |

@@ -94,4 +94,9 @@ Defects introduced by the fixes: none found. I re-read every changed line agains
 
 Not raised: at exactly 0 bits, rug's `Float::with_val` would panic rather than return garbage, so "leaving 0 to 99 bits" understates the panic case. The README already says the result is outside the guarantee, so this needs no change.
 
+
+## Post-review change (orchestrator, 2026-12-03)
+
+README blob `3782ccab845f6527f61b0db17d9c34b4e49ee418`. Mechanical edit only: every Performance memory cell for a run under 1 s now reads `— (run < 1 s)`, and the caption says why. `measure.sh` `monitor_run` samples anon at tick 0 and then once a second, so such a run has at most one early sample, never a peak (the rule found in the descartes review, F5, and applied to every README). Checked: the count of sub-second RESULT lines in the evidence file equals the count of dashed cells; no figure for a run of 1 s or more changed. Mathematics, table and citations are unchanged from the reviewed blob.
+
 Verdict: PASS

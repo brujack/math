@@ -337,16 +337,16 @@ For an independent set or a cover, a component settled by reduction or by foldin
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads, 247 GiB) on 2026-12-03 (UTC), release build `clique 0.2.0`, default `--threads` (48), with the 1-minute load average at the start of each run between 1.33 and 3.07. Command template: `clique --random <N> --time-limit 0` (density 50, seed 1 by default, so a clique search on a half-dense random graph). Sizes that finish in under 60 s were run three times (time is the median, memory the maximum of the three); the 4096-vertex size was run once, as longer runs are. Memory is the peak anonymous memory of the run's cgroup, sampled once a second. Stop rule: 600 s.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads, 247 GiB) on 2026-12-03 (UTC), release build `clique 0.2.0`, default `--threads` (48), with the 1-minute load average at the start of each run between 1.33 and 3.07. Command template: `clique --random <N> --time-limit 0` (density 50, seed 1 by default, so a clique search on a half-dense random graph). Sizes that finish in under 60 s were run three times (time is the median, memory the maximum of the three); the 4096-vertex size was run once, as longer runs are. Memory is the maximum anonymous sample of the run's cgroup; the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Stop rule: 600 s.
 
 | Vertices | Time | Peak memory |
 | -------: | ---: | ----------: |
-| 10 | 0.00 s | unsampled |
-| 100 | 0.00 s | unsampled |
+| 10 | 0.00 s | — (run < 1 s) |
+| 100 | 0.00 s | — (run < 1 s) |
 | 1000 | 1.49 s | 5.2 MiB |
 | 4096 | > 10 min | 10.1 MiB (at the 10 min stop) |
 
-`unsampled` means the run finished in under the one-second sampling interval. The 4096-vertex run was stopped by the 600 s limit, not finished; it had printed `Best so far: 18` at 268.5 s on stderr and no result. Raw captures: `docs/superpowers/evidence/readme-performance/clique.txt`.
+The 4096-vertex run was stopped by the 600 s limit, not finished; it had printed `Best so far: 18` at 268.5 s on stderr and no result. Raw captures: `docs/superpowers/evidence/readme-performance/clique.txt`.
 
 Practical limits, read from those rows: a half-dense random graph of 1000 vertices finishes in seconds; one of 4096 (the largest the program accepts) does not finish in ten minutes. Denser graphs are harder (see the 300-vertex, 90% example in Quick start, which does not finish in two seconds), and sparse independent-set and cover problems are far easier because reduction settles most of the graph. No figure here covers `--problem independent-set` or `vertex-cover`.
 

@@ -129,4 +129,9 @@ New defects introduced by the fixes: none found.
 - Prose elsewhere still cites `check.rs` as a whole (Departures, Correctness), which remains true.
 - `tests/test_project_readmes.py` does not exist in this worktree yet, so the R8 shape checks were applied by hand.
 
+
+## Post-review change (orchestrator, 2026-12-03)
+
+README blob `a26d4399fc7908b8ae9ff2f881243727b1ba74df`. Mechanical edit only: every Performance memory cell for a run under 1 s now reads `— (run < 1 s)`, and the caption says why. `measure.sh` `monitor_run` samples anon at tick 0 and then once a second, so such a run has at most one early sample, never a peak (the rule found in the descartes review, F5, and applied to every README). Checked: the count of sub-second RESULT lines in the evidence file equals the count of dashed cells; no figure for a run of 1 s or more changed. Mathematics, table and citations are unchanged from the reviewed blob.
+
 Verdict: PASS

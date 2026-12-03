@@ -179,17 +179,17 @@ Exit codes: 0 success; 1 N outside 1..12 or end of input at the prompt; 2 argume
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. Load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the peak anonymous memory of the process (`anon_peak_bytes`); `unsampled` means the run finished in under one sample interval. Python 3.14.8.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. Load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the maximum anonymous sample of the process (`anon_peak_bytes`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Python 3.14.8.
 
 | N   | Python time | Python memory         | Rust time         | Rust memory       |
 | --- | ----------- | --------------------- | ----------------- | ----------------- |
-| 1   | 0.04 s      | 6.5 MiB               | 0.00 s            | unsampled         |
-| 2   | 0.04 s      | 4.9 MiB               | 0.00 s            | unsampled         |
-| 3   | 0.04 s      | 5.2 MiB               | 0.00 s            | unsampled         |
-| 4   | 0.05 s      | 5.6 MiB               | 0.00 s            | unsampled         |
-| 5   | 0.14 s      | 4.9 MiB               | 0.00 s            | unsampled         |
-| 6   | 1.09 s      | 12.6 MiB              | 0.03 s            | 5.3 MiB           |
-| 7   | 10.74 s     | 47.0 MiB              | 0.39 s            | 18.8 MiB          |
+| 1   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
+| 2   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
+| 3   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
+| 4   | 0.05 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
+| 5   | 0.14 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
+| 6   | 1.09 s      | 12.6 MiB              | 0.03 s            | — (run < 1 s) |
+| 7   | 10.74 s     | 47.0 MiB              | 0.39 s            | — (run < 1 s) |
 | 8   | 109.80 s    | 1.04 GiB              | 4.37 s            | 383 MiB           |
 | 9   | > 10 min    | 11.2 GiB at the limit | 43.64 s           | 3.73 GiB          |
 | 10  | not run     | not run               | 436.69 s          | 37.3 GiB          |

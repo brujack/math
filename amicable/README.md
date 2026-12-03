@@ -149,17 +149,17 @@ amicable <N>
 
 ## Performance
 
-Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.12 and 1.66 at the start of each run. Commands: `python3 amicable/amicable.py N` and `amicable/amicable-rs/target/release/amicable N`, each under a 64 GB memory-limited scope and a 10-minute timeout. Memory is the peak anonymous memory sampled once a second; `unsampled` means the run finished in under one sample interval. Figures come from `docs/superpowers/evidence/readme-performance/amicable.txt`.
+Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.12 and 1.66 at the start of each run. Commands: `python3 amicable/amicable.py N` and `amicable/amicable-rs/target/release/amicable N`, each under a 64 GB memory-limited scope and a 10-minute timeout. Memory is the maximum anonymous sample; the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Figures come from `docs/superpowers/evidence/readme-performance/amicable.txt`.
 
 | N   | Python time (s)                | Python memory  | Rust time (s) | Rust memory |
 | --- | ------------------------------ | -------------- | ------------- | ----------- |
-| 1   | 0.04                           | 5.4 MiB        | 0.00          | unsampled   |
-| 2   | 0.04                           | 6.3 MiB        | 0.00          | unsampled   |
-| 3   | 0.04                           | 5.4 MiB        | 0.00          | unsampled   |
-| 4   | 0.04                           | 6.4 MiB        | 0.00          | unsampled   |
-| 5   | 0.11                           | 6.3 MiB        | 0.00          | unsampled   |
-| 6   | 1.40                           | 41.4 MiB       | 0.01          | 5.3 MiB     |
-| 7   | 27.21                          | 371.0 MiB      | 0.72          | 34.1 MiB    |
+| 1   | 0.04                           | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 2   | 0.04                           | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 3   | 0.04                           | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 4   | 0.04                           | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 5   | 0.11                           | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 6   | 1.40                           | 41.4 MiB       | 0.01          | — (run < 1 s) |
+| 7   | 27.21                          | 371.0 MiB      | 0.72          | — (run < 1 s) |
 | 8   | not applicable (capped at N=7) | not applicable | 10.26         | 383.0 MiB   |
 
 Practical limits: no run reached a stop reason (no timeout, no memory limit, no skip). Python's N=7 takes about 27 s and 371 MiB; its cap at N=7 is a deliberate limit in the program, not a measured failure. Rust at N=8 takes about 10 s and 383 MiB, and N=9 is refused by the argument parser.
