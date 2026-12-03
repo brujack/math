@@ -304,8 +304,14 @@ class TestLinks(RepoCase):
     def test_wrong_relative_root_link_fails(self) -> None:
         text = good_readme("x").replace("../README.md", "../../README.md")
         self.project(readme=text)
-        out = self.failures()
-        self.assertTrue(any("../README.md" in m for m in out))
+        self.assertIn("x/README.md: no link to ../README.md", self.failures())
+
+    def test_root_link_must_be_exact_not_a_suffix(self) -> None:
+        # sub/../README.md resolves to x/README.md, which exists, so only the
+        # exact-match rule can reject it.
+        text = good_readme("x").replace("../README.md", "sub/../README.md")
+        self.project(readme=text)
+        self.assertEqual(self.failures(), ["x/README.md: no link to ../README.md"])
 
 
 class TestBadges(RepoCase):
@@ -418,7 +424,9 @@ class TestTableGrammar(RepoCase):
     def test_unsupported_extension_fails(self) -> None:
         self.write("x/x.txt", "bs\n")
         self.project(readme=self.table_readme("`x.txt:bs`"))
-        self.assertTrue(any("x.txt" in m for m in self.failures()))
+        self.assertEqual(
+            self.failures(), ["x/README.md: `x.txt:bs`: unsupported file type .txt"]
+        )
 
     def test_omitted_column_for_absent_implementation(self) -> None:
         self.project(python=False)
@@ -456,7 +464,21 @@ class TestPythonSymbols(RepoCase):
     def test_syntax_error_fails(self) -> None:
         self.project()
         self.write("x/x.py", "def broken(:\n")
-        self.assertTrue(any("x.py" in m for m in self.failures()))
+        out = self.failures()
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(out[0].startswith("x/README.md: `x.py:bs`: cannot parse x.py:"))
+
+    def test_non_utf8_source_fails_without_crashing(self) -> None:
+        self.project()
+        (self.root / "x/x-rs/src/lib.rs").write_bytes(b"\xff\xfe fn bs() {}\n")
+        out = self.failures()
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(
+            out[0].startswith(
+                "x/README.md: `x-rs/src/lib.rs:bs`: cannot parse x-rs/src/lib.rs:"
+            ),
+            out,
+        )
 
 
 class TestRustSymbols(RepoCase):
