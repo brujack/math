@@ -136,8 +136,9 @@ image, with `<lang>` `python` or `rust`). No new badge data is published by this
 - **Limits:** each run is wrapped as `systemd-run --user --scope -p MemoryMax=64G -p
   MemorySwapMax=0 timeout 600 <command>`. The cgroup cap covers child processes (Python process
   pools included). The machine is strong but shared, not unlimited (operator, 2026-12-02).
-- **Builds:** Rust from `make <project>` (release); Python run with the main checkout's `.venv`
-  active.
+- **Builds:** Rust from `make <project>` (release); Python run with
+  `${HOME}/.cache/math-readme-measure/venv` (the sub-projects' pinned gmpy2 and mpmath; the main
+  `.venv` is root-scope only, see the V2 amendment).
 - **Instrument:** GNU `/usr/bin/time -v` for `Elapsed (wall clock) time`. Memory is the peak of
   the scope's anonymous memory: the scope is started with `--unit=<name>`, and `measure.sh` reads
   `anon` from `memory.stat` under the scope's cgroup (path from `/proc/<pid>/cgroup`) once a
