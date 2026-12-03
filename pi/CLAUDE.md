@@ -129,9 +129,9 @@ Module-level constants / state:
 **Update this file whenever you change the code.** Future Claude sessions rely on it — stale docs are worse than none. Specifically:
 
 - New or renamed function / constant → update Code Layout
-- Makefile target added or removed → update the Makefile bullet list here and in `README.md`
+- Makefile target added or removed → update the Makefile bullet list here and in `README.md` § Build and test
 - Dependency added → update Environment section and `scripts/crate_templates/python/install_deps.sh`, then `python3 scripts/render_crate_files.py --write`
-- Test class added or coverage % changes → update the Testing coverage table here and in `README.md`
+- Test class added or coverage % changes → update the Testing coverage table here and in `README.md` § Correctness
 - Behaviour or algorithm change → update Important Behavior
 
 Also update the top-level `CLAUDE.md` if the change affects the repository overview or quick-reference targets.

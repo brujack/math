@@ -790,7 +790,7 @@ acceptance:
     exit_code: 0
   - cmd: 'actionlint .github/workflows/scripts.yml'
     exit_code: 0
-  - cmd: 'python3 scripts/claude_md_budget.py'
+  - cmd: 'python3 scripts/claude_md_budget.py HEAD'
     exit_code: 0
   - cmd: 'bash -c "git check-ignore -q goldbach/goldbach-rs/goldbach_1e3.txt"'
     exit_code: 0
@@ -810,7 +810,7 @@ requirements: [R9, R14, R15]
 
 - `scripts.yml` `on.pull_request.paths`: add `README.md`, `*/README.md`, `*/*-rs/README.md`; do not add `*/*.py`.
 - `.gitignore`: add `goldbach_1e*.txt` beside the other generated-output patterns.
-- Root `CLAUDE.md`: replace the line `- [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added` with `- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)`; result ≤ 30000 bytes (`wc -c`, expected 29998).
+- Root `CLAUDE.md`: replace the line `- [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added` with `- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)`; result ≤ 30000 bytes (`wc -c`, expected 29998); the budget gate reads the committed file, so it runs after the orchestrator's commit.
 
 ### Task 36: Tree test, Backlog rows, plan index (last commit)
 

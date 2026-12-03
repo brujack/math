@@ -1,0 +1,1990 @@
+# measurement header: collatz
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T05:49:07Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+interpreter: python3 (python 3.14.8, gmpy2 2.3.2, mpmath 1.4.1)
+rust_binary: collatz/collatz-rs/target/release/collatz sha256=6fc317cce3bccc9a05795dcdc3a7881f605d928927bd1391eb21c10b409a63d1 version=none
+=== collatz py N=1 ===
+date_utc: 2026-12-03T05:52:08Z
+load_at_start: 2.43
+load_wait_s: 180
+unit: mrm-collatz-py-1-320197-56
+command: python3 collatz/collatz.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5808128
+output_bytes: 26
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15924
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2263
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=1 ===
+date_utc: 2026-12-03T05:52:08Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-1-320197-57
+command: python3 collatz/collatz.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 6791168
+output_bytes: 26
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15948
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2263
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=1 ===
+date_utc: 2026-12-03T05:52:08Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-1-320197-58
+command: python3 collatz/collatz.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5451776
+output_bytes: 26
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 95%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15928
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2263
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=1: ok elapsed_s=0.04 anon_peak=6791168 output_bytes=26
+=== collatz py N=2 ===
+date_utc: 2026-12-03T05:52:08Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-2-320197-59
+command: python3 collatz/collatz.py 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 4403200
+output_bytes: 66
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 2"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15960
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2263
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=2 ===
+date_utc: 2026-12-03T05:52:08Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-2-320197-60
+command: python3 collatz/collatz.py 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5185536
+output_bytes: 66
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 2"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 95%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15924
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2264
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=2 ===
+date_utc: 2026-12-03T05:52:08Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-2-320197-61
+command: python3 collatz/collatz.py 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 3555328
+output_bytes: 66
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 2"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15920
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2265
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=2: ok elapsed_s=0.04 anon_peak=5185536 output_bytes=66
+=== collatz py N=3 ===
+date_utc: 2026-12-03T05:52:09Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-3-320197-62
+command: python3 collatz/collatz.py 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5443584
+output_bytes: 130
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 3"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2265
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=3 ===
+date_utc: 2026-12-03T05:52:09Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-3-320197-63
+command: python3 collatz/collatz.py 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5296128
+output_bytes: 130
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 3"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15948
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2265
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=3 ===
+date_utc: 2026-12-03T05:52:09Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-3-320197-64
+command: python3 collatz/collatz.py 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 4706304
+output_bytes: 130
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 3"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15916
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2269
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=3: ok elapsed_s=0.04 anon_peak=5443584 output_bytes=130
+=== collatz py N=4 ===
+date_utc: 2026-12-03T05:52:09Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-4-320197-65
+command: python3 collatz/collatz.py 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 3809280
+output_bytes: 184
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 4"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15928
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2268
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=4 ===
+date_utc: 2026-12-03T05:52:09Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-4-320197-66
+command: python3 collatz/collatz.py 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4603904
+output_bytes: 184
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 4"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15960
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2264
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=4 ===
+date_utc: 2026-12-03T05:52:10Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-4-320197-67
+command: python3 collatz/collatz.py 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 5898240
+output_bytes: 184
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 4"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15956
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2265
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=4: ok elapsed_s=0.05 anon_peak=5898240 output_bytes=184
+=== collatz py N=5 ===
+date_utc: 2026-12-03T05:52:10Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-5-320197-68
+command: python3 collatz/collatz.py 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.14
+elapsed_script_clock_s: 0.18
+anon_peak_bytes: 5103616
+output_bytes: 274
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 5"
+	User time (seconds): 0.13
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 16668
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2559
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=5 ===
+date_utc: 2026-12-03T05:52:10Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-5-320197-69
+command: python3 collatz/collatz.py 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.14
+elapsed_script_clock_s: 0.18
+anon_peak_bytes: 4575232
+output_bytes: 274
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 5"
+	User time (seconds): 0.14
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17112
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2560
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=5 ===
+date_utc: 2026-12-03T05:52:10Z
+load_at_start: 2.43
+load_wait_s: 0
+unit: mrm-collatz-py-5-320197-70
+command: python3 collatz/collatz.py 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.14
+elapsed_script_clock_s: 0.19
+anon_peak_bytes: 4071424
+output_bytes: 274
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 5"
+	User time (seconds): 0.14
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17096
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2561
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=5: ok elapsed_s=0.14 anon_peak=5103616 output_bytes=274
+=== collatz py N=6 ===
+date_utc: 2026-12-03T05:52:12Z
+load_at_start: 2.31
+load_wait_s: 0
+unit: mrm-collatz-py-6-320197-71
+command: python3 collatz/collatz.py 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.08
+elapsed_script_clock_s: 1.12
+anon_peak_bytes: 13230080
+output_bytes: 373
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 6"
+	User time (seconds): 1.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 27480
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5198
+	Voluntary context switches: 1
+	Involuntary context switches: 18
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=6 ===
+date_utc: 2026-12-03T05:52:13Z
+load_at_start: 2.31
+load_wait_s: 0
+unit: mrm-collatz-py-6-320197-72
+command: python3 collatz/collatz.py 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.09
+elapsed_script_clock_s: 1.13
+anon_peak_bytes: 13234176
+output_bytes: 373
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 6"
+	User time (seconds): 1.07
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 27820
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5197
+	Voluntary context switches: 1
+	Involuntary context switches: 9
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=6 ===
+date_utc: 2026-12-03T05:52:14Z
+load_at_start: 2.31
+load_wait_s: 0
+unit: mrm-collatz-py-6-320197-73
+command: python3 collatz/collatz.py 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.09
+elapsed_script_clock_s: 1.13
+anon_peak_bytes: 13234176
+output_bytes: 373
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 6"
+	User time (seconds): 1.08
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 27848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5196
+	Voluntary context switches: 1
+	Involuntary context switches: 10
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=6: ok elapsed_s=1.09 anon_peak=13234176 output_bytes=373
+=== collatz py N=7 ===
+date_utc: 2026-12-03T05:52:25Z
+load_at_start: 2.31
+load_wait_s: 0
+unit: mrm-collatz-py-7-320197-74
+command: python3 collatz/collatz.py 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 10.76
+elapsed_script_clock_s: 10.80
+anon_peak_bytes: 49229824
+output_bytes: 493
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 7"
+	User time (seconds): 10.69
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:10.76
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 133456
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 31566
+	Voluntary context switches: 1
+	Involuntary context switches: 148
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=7 ===
+date_utc: 2026-12-03T05:52:36Z
+load_at_start: 2.11
+load_wait_s: 0
+unit: mrm-collatz-py-7-320197-75
+command: python3 collatz/collatz.py 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 10.69
+elapsed_script_clock_s: 10.72
+anon_peak_bytes: 49225728
+output_bytes: 493
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 7"
+	User time (seconds): 10.62
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:10.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 133036
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 31563
+	Voluntary context switches: 1
+	Involuntary context switches: 137
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz py N=7 ===
+date_utc: 2026-12-03T05:52:47Z
+load_at_start: 1.87
+load_wait_s: 0
+unit: mrm-collatz-py-7-320197-76
+command: python3 collatz/collatz.py 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 10.74
+elapsed_script_clock_s: 10.77
+anon_peak_bytes: 49233920
+output_bytes: 493
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 7"
+	User time (seconds): 10.67
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:10.74
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 133012
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 31564
+	Voluntary context switches: 1
+	Involuntary context switches: 124
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=7: ok elapsed_s=10.74 anon_peak=49233920 output_bytes=493
+=== collatz py N=8 ===
+date_utc: 2026-12-03T05:54:37Z
+load_at_start: 1.73
+load_wait_s: 0
+unit: mrm-collatz-py-8-320197-77
+command: python3 collatz/collatz.py 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 109.80
+elapsed_script_clock_s: 109.83
+anon_peak_bytes: 1119293440
+output_bytes: 571
+watcher: none
+--- time -v ---
+	Command being timed: "python3 collatz/collatz.py 8"
+	User time (seconds): 109.22
+	System time (seconds): 0.52
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:49.80
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1187512
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 295237
+	Voluntary context switches: 1
+	Involuntary context switches: 1332
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz py N=8: ok elapsed_s=109.80 anon_peak=1119293440 output_bytes=571
+=== collatz py N=9 ===
+date_utc: 2026-12-03T06:04:37Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-collatz-py-9-320197-78
+command: python3 collatz/collatz.py 9
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.02
+elapsed_script_clock_s: 600.02
+anon_peak_bytes: 12009238528
+output_bytes: 0
+watcher: none
+--- program stderr (last 5 lines) ---
+Warning: N=9 requires ~4000 MB and may be very slow in Python.
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT collatz py N=9: > 10 min
+=== collatz rs N=1 ===
+date_utc: 2026-12-03T06:04:37Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-1-320197-79
+command: collatz/collatz-rs/target/release/collatz 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 26
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 91%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2428
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 100
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=1 ===
+date_utc: 2026-12-03T06:04:37Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-1-320197-80
+command: collatz/collatz-rs/target/release/collatz 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 26
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2492
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 99
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=1 ===
+date_utc: 2026-12-03T06:04:37Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-1-320197-81
+command: collatz/collatz-rs/target/release/collatz 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 26
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2444
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 99
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=1: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=26
+=== collatz rs N=2 ===
+date_utc: 2026-12-03T06:04:37Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-2-320197-82
+command: collatz/collatz-rs/target/release/collatz 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 66
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2432
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 99
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=2 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-2-320197-83
+command: collatz/collatz-rs/target/release/collatz 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.02
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 66
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2488
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 100
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=2 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-2-320197-84
+command: collatz/collatz-rs/target/release/collatz 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 66
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 101
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=2: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=66
+=== collatz rs N=3 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-3-320197-85
+command: collatz/collatz-rs/target/release/collatz 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 130
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2424
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 102
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=3 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-3-320197-86
+command: collatz/collatz-rs/target/release/collatz 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 130
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2484
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 102
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=3 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-3-320197-87
+command: collatz/collatz-rs/target/release/collatz 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 130
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2488
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=3: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=130
+=== collatz rs N=4 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-4-320197-88
+command: collatz/collatz-rs/target/release/collatz 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 184
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 4"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2428
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 116
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=4 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-4-320197-89
+command: collatz/collatz-rs/target/release/collatz 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 184
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 4"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2440
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 115
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=4 ===
+date_utc: 2026-12-03T06:04:38Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-4-320197-90
+command: collatz/collatz-rs/target/release/collatz 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.02
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 184
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 4"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2416
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 115
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=4: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=184
+=== collatz rs N=5 ===
+date_utc: 2026-12-03T06:04:39Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-5-320197-91
+command: collatz/collatz-rs/target/release/collatz 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 274
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 5"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2832
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 303
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=5 ===
+date_utc: 2026-12-03T06:04:39Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-5-320197-92
+command: collatz/collatz-rs/target/release/collatz 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 274
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 5"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 80%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2872
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 303
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=5 ===
+date_utc: 2026-12-03T06:04:39Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-5-320197-93
+command: collatz/collatz-rs/target/release/collatz 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 274
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 5"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 80%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2816
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 301
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=5: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=274
+=== collatz rs N=6 ===
+date_utc: 2026-12-03T06:04:39Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-6-320197-94
+command: collatz/collatz-rs/target/release/collatz 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.03
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: 5599232
+output_bytes: 373
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 6"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6308
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2064
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=6 ===
+date_utc: 2026-12-03T06:04:39Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-6-320197-95
+command: collatz/collatz-rs/target/release/collatz 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.03
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5591040
+output_bytes: 373
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 6"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6276
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2060
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=6 ===
+date_utc: 2026-12-03T06:04:39Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-6-320197-96
+command: collatz/collatz-rs/target/release/collatz 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.03
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: 5591040
+output_bytes: 373
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 6"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6268
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2062
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=6: ok elapsed_s=0.03 anon_peak=5599232 output_bytes=373
+=== collatz rs N=7 ===
+date_utc: 2026-12-03T06:04:40Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-7-320197-97
+command: collatz/collatz-rs/target/release/collatz 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.41
+anon_peak_bytes: 19689472
+output_bytes: 493
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 7"
+	User time (seconds): 0.35
+	System time (seconds): 0.02
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 41596
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 19638
+	Voluntary context switches: 1
+	Involuntary context switches: 6
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=7 ===
+date_utc: 2026-12-03T06:04:40Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-7-320197-98
+command: collatz/collatz-rs/target/release/collatz 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.39
+elapsed_script_clock_s: 0.43
+anon_peak_bytes: 16494592
+output_bytes: 493
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 7"
+	User time (seconds): 0.37
+	System time (seconds): 0.02
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 41212
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 19638
+	Voluntary context switches: 1
+	Involuntary context switches: 7
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=7 ===
+date_utc: 2026-12-03T06:04:41Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-7-320197-99
+command: collatz/collatz-rs/target/release/collatz 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.39
+elapsed_script_clock_s: 0.43
+anon_peak_bytes: 4505600
+output_bytes: 493
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 7"
+	User time (seconds): 0.36
+	System time (seconds): 0.03
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 41600
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 19638
+	Voluntary context switches: 1
+	Involuntary context switches: 6
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=7: ok elapsed_s=0.39 anon_peak=19689472 output_bytes=493
+=== collatz rs N=8 ===
+date_utc: 2026-12-03T06:04:45Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-8-320197-100
+command: collatz/collatz-rs/target/release/collatz 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 4.33
+elapsed_script_clock_s: 4.37
+anon_peak_bytes: 401592320
+output_bytes: 571
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 8"
+	User time (seconds): 4.05
+	System time (seconds): 0.27
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.33
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 392960
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 195421
+	Voluntary context switches: 1
+	Involuntary context switches: 42
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=8 ===
+date_utc: 2026-12-03T06:04:50Z
+load_at_start: 1.01
+load_wait_s: 0
+unit: mrm-collatz-rs-8-320197-101
+command: collatz/collatz-rs/target/release/collatz 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 4.37
+elapsed_script_clock_s: 4.40
+anon_peak_bytes: 401596416
+output_bytes: 571
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 8"
+	User time (seconds): 4.08
+	System time (seconds): 0.28
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.37
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 392228
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 195421
+	Voluntary context switches: 1
+	Involuntary context switches: 56
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=8 ===
+date_utc: 2026-12-03T06:04:54Z
+load_at_start: 1.00
+load_wait_s: 0
+unit: mrm-collatz-rs-8-320197-102
+command: collatz/collatz-rs/target/release/collatz 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 4.37
+elapsed_script_clock_s: 4.41
+anon_peak_bytes: 401592320
+output_bytes: 571
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 8"
+	User time (seconds): 4.10
+	System time (seconds): 0.26
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.37
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 391780
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 195424
+	Voluntary context switches: 1
+	Involuntary context switches: 56
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=8: ok elapsed_s=4.37 anon_peak=401596416 output_bytes=571
+=== collatz rs N=9 ===
+date_utc: 2026-12-03T06:05:38Z
+load_at_start: 1.00
+load_wait_s: 0
+unit: mrm-collatz-rs-9-320197-103
+command: collatz/collatz-rs/target/release/collatz 9
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 43.64
+elapsed_script_clock_s: 43.68
+anon_peak_bytes: 4001595392
+output_bytes: 655
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 9"
+	User time (seconds): 40.54
+	System time (seconds): 3.07
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:43.64
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3906532
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1953235
+	Voluntary context switches: 1
+	Involuntary context switches: 541
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=9 ===
+date_utc: 2026-12-03T06:06:22Z
+load_at_start: 1.00
+load_wait_s: 0
+unit: mrm-collatz-rs-9-320197-104
+command: collatz/collatz-rs/target/release/collatz 9
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 43.79
+elapsed_script_clock_s: 43.83
+anon_peak_bytes: 4001599488
+output_bytes: 655
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 9"
+	User time (seconds): 40.82
+	System time (seconds): 2.95
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:43.79
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3907684
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1953236
+	Voluntary context switches: 1
+	Involuntary context switches: 539
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== collatz rs N=9 ===
+date_utc: 2026-12-03T06:07:06Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-collatz-rs-9-320197-105
+command: collatz/collatz-rs/target/release/collatz 9
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 43.55
+elapsed_script_clock_s: 43.60
+anon_peak_bytes: 4001595392
+output_bytes: 655
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 9"
+	User time (seconds): 40.60
+	System time (seconds): 2.92
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:43.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3906924
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1953233
+	Voluntary context switches: 1
+	Involuntary context switches: 463
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=9: ok elapsed_s=43.64 anon_peak=4001599488 output_bytes=655
+=== collatz rs N=10 ===
+date_utc: 2026-12-03T06:14:23Z
+load_at_start: 1.10
+load_wait_s: 0
+unit: mrm-collatz-rs-10-320197-106
+command: collatz/collatz-rs/target/release/collatz 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 436.69
+elapsed_script_clock_s: 436.73
+anon_peak_bytes: 40001597440
+output_bytes: 766
+watcher: none
+--- time -v ---
+	Command being timed: "collatz/collatz-rs/target/release/collatz 10"
+	User time (seconds): 405.91
+	System time (seconds): 30.57
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:16.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39057912
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 19531360
+	Voluntary context switches: 1
+	Involuntary context switches: 5332
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 72
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=10: ok elapsed_s=436.69 anon_peak=40001597440 output_bytes=766
+=== collatz rs N=11 ===
+date_utc: 2026-12-03T06:14:27Z
+load_at_start: 1.11
+load_wait_s: 0
+unit: mrm-collatz-rs-11-320197-107
+command: collatz/collatz-rs/target/release/collatz 11
+exit: 134
+scope_result: success
+outcome: fail
+elapsed_s: 1.08
+elapsed_script_clock_s: 1.12
+anon_peak_bytes: 1552384
+output_bytes: 0
+watcher: none
+--- program stderr (last 5 lines) ---
+Warning: N=11 may require significant time and memory.
+memory allocation of 400000000004 bytes failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--- time -v ---
+Command terminated by signal 6
+	Command being timed: "collatz/collatz-rs/target/release/collatz 11"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2488
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 96
+	Voluntary context switches: 3
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT collatz rs N=11: failed (exit 134); ladder stopped

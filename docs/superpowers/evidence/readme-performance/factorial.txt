@@ -1,0 +1,1619 @@
+# measurement header: factorial
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T06:34:33Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+interpreter: python3 (python 3.14.8, gmpy2 2.3.2, mpmath 1.4.1)
+rust_binary: factorial/factorial-rs/target/release/factorial sha256=7c1b1a764322649e455dcdfe04ff0d69e2202d7017f940d9145656e402039d3c version=factorial 0.2.0
+=== factorial py n=10 ===
+date_utc: 2026-12-03T06:34:33Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-10-320197-207
+command: python3 factorial/factorial.py 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.12
+anon_peak_bytes: 3883008
+output_bytes: 7
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22556
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3699
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=10 ===
+date_utc: 2026-12-03T06:34:34Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-10-320197-208
+command: python3 factorial/factorial.py 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.13
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 7
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 21772
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3699
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=10 ===
+date_utc: 2026-12-03T06:34:34Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-10-320197-209
+command: python3 factorial/factorial.py 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.17
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 7
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22584
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3699
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=10: ok elapsed_s=0.08 anon_peak=3883008 output_bytes=7
+=== factorial py n=100 ===
+date_utc: 2026-12-03T06:34:34Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-100-320197-210
+command: python3 factorial/factorial.py 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.11
+anon_peak_bytes: 4947968
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 100"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22940
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3698
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=100 ===
+date_utc: 2026-12-03T06:34:34Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-100-320197-211
+command: python3 factorial/factorial.py 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.12
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 100"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3698
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=100 ===
+date_utc: 2026-12-03T06:34:35Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-100-320197-212
+command: python3 factorial/factorial.py 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.12
+anon_peak_bytes: 3858432
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 100"
+	User time (seconds): 0.06
+	System time (seconds): 0.02
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 23012
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3702
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=100: ok elapsed_s=0.08 anon_peak=4947968 output_bytes=158
+=== factorial py n=1000 ===
+date_utc: 2026-12-03T06:34:35Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-1000-320197-213
+command: python3 factorial/factorial.py 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.11
+anon_peak_bytes: 4886528
+output_bytes: 2568
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 1000"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3697
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=1000 ===
+date_utc: 2026-12-03T06:34:35Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-1000-320197-214
+command: python3 factorial/factorial.py 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.13
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2568
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 1000"
+	User time (seconds): 0.07
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22148
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3699
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=1000 ===
+date_utc: 2026-12-03T06:34:35Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-1000-320197-215
+command: python3 factorial/factorial.py 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.08
+elapsed_script_clock_s: 0.12
+anon_peak_bytes: 4669440
+output_bytes: 2568
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 1000"
+	User time (seconds): 0.06
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22132
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3700
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=1000: ok elapsed_s=0.08 anon_peak=4886528 output_bytes=2568
+=== factorial py n=10000 ===
+date_utc: 2026-12-03T06:34:36Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-10000-320197-216
+command: python3 factorial/factorial.py 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.17
+elapsed_script_clock_s: 0.24
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 35660
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10000"
+	User time (seconds): 0.11
+	System time (seconds): 0.25
+	Percent of CPU this job got: 217%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24964
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 37009
+	Voluntary context switches: 416
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 80
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=10000 ===
+date_utc: 2026-12-03T06:34:36Z
+load_at_start: 1.31
+load_wait_s: 0
+unit: mrm-factorial-py-10000-320197-217
+command: python3 factorial/factorial.py 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.16
+elapsed_script_clock_s: 0.20
+anon_peak_bytes: 4268032
+output_bytes: 35660
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10000"
+	User time (seconds): 0.11
+	System time (seconds): 0.26
+	Percent of CPU this job got: 229%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24952
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 37660
+	Voluntary context switches: 411
+	Involuntary context switches: 12
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 80
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=10000 ===
+date_utc: 2026-12-03T06:34:36Z
+load_at_start: 1.28
+load_wait_s: 0
+unit: mrm-factorial-py-10000-320197-218
+command: python3 factorial/factorial.py 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.17
+elapsed_script_clock_s: 0.21
+anon_peak_bytes: 4272128
+output_bytes: 35660
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10000"
+	User time (seconds): 0.12
+	System time (seconds): 0.24
+	Percent of CPU this job got: 215%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24532
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 37741
+	Voluntary context switches: 394
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 80
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=10000: ok elapsed_s=0.17 anon_peak=4272128 output_bytes=35660
+=== factorial py n=100000 ===
+date_utc: 2026-12-03T06:34:37Z
+load_at_start: 1.28
+load_wait_s: 0
+unit: mrm-factorial-py-100000-320197-219
+command: python3 factorial/factorial.py 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.58
+elapsed_script_clock_s: 0.63
+anon_peak_bytes: 4149248
+output_bytes: 456574
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 100000"
+	User time (seconds): 0.41
+	System time (seconds): 0.92
+	Percent of CPU this job got: 227%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.58
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 27264
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 134703
+	Voluntary context switches: 1606
+	Involuntary context switches: 35
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=100000 ===
+date_utc: 2026-12-03T06:34:38Z
+load_at_start: 1.28
+load_wait_s: 0
+unit: mrm-factorial-py-100000-320197-220
+command: python3 factorial/factorial.py 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.59
+elapsed_script_clock_s: 0.63
+anon_peak_bytes: 4743168
+output_bytes: 456574
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 100000"
+	User time (seconds): 0.41
+	System time (seconds): 1.04
+	Percent of CPU this job got: 246%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 27144
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 135547
+	Voluntary context switches: 1382
+	Involuntary context switches: 14
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=100000 ===
+date_utc: 2026-12-03T06:34:38Z
+load_at_start: 1.28
+load_wait_s: 0
+unit: mrm-factorial-py-100000-320197-221
+command: python3 factorial/factorial.py 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.57
+elapsed_script_clock_s: 0.60
+anon_peak_bytes: 7032832
+output_bytes: 456574
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 100000"
+	User time (seconds): 0.41
+	System time (seconds): 1.03
+	Percent of CPU this job got: 250%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 26804
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 134363
+	Voluntary context switches: 1625
+	Involuntary context switches: 20
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=100000: ok elapsed_s=0.58 anon_peak=7032832 output_bytes=456574
+=== factorial py n=1000000 ===
+date_utc: 2026-12-03T06:34:46Z
+load_at_start: 1.28
+load_wait_s: 0
+unit: mrm-factorial-py-1000000-320197-222
+command: python3 factorial/factorial.py 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 7.72
+elapsed_script_clock_s: 7.75
+anon_peak_bytes: 34983936
+output_bytes: 5565709
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 1000000"
+	User time (seconds): 7.46
+	System time (seconds): 1.92
+	Percent of CPU this job got: 121%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.72
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 55624
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 264040
+	Voluntary context switches: 2752
+	Involuntary context switches: 140
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=1000000 ===
+date_utc: 2026-12-03T06:34:54Z
+load_at_start: 1.24
+load_wait_s: 0
+unit: mrm-factorial-py-1000000-320197-223
+command: python3 factorial/factorial.py 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 7.72
+elapsed_script_clock_s: 7.76
+anon_peak_bytes: 37486592
+output_bytes: 5565709
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 1000000"
+	User time (seconds): 7.46
+	System time (seconds): 2.07
+	Percent of CPU this job got: 123%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.72
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 55356
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 263257
+	Voluntary context switches: 2867
+	Involuntary context switches: 155
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial py n=1000000 ===
+date_utc: 2026-12-03T06:35:02Z
+load_at_start: 1.22
+load_wait_s: 0
+unit: mrm-factorial-py-1000000-320197-224
+command: python3 factorial/factorial.py 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 7.75
+elapsed_script_clock_s: 7.79
+anon_peak_bytes: 34594816
+output_bytes: 5565709
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 1000000"
+	User time (seconds): 7.49
+	System time (seconds): 1.99
+	Percent of CPU this job got: 122%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 53720
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 262957
+	Voluntary context switches: 2769
+	Involuntary context switches: 123
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=1000000: ok elapsed_s=7.72 anon_peak=37486592 output_bytes=5565709
+=== factorial py n=10000000 ===
+date_utc: 2026-12-03T06:39:30Z
+load_at_start: 1.19
+load_wait_s: 0
+unit: mrm-factorial-py-10000000-320197-225
+command: python3 factorial/factorial.py 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 267.44
+elapsed_script_clock_s: 267.49
+anon_peak_bytes: 335421440
+output_bytes: 65657060
+watcher: none
+--- time -v ---
+	Command being timed: "python3 factorial/factorial.py 10000000"
+	User time (seconds): 269.85
+	System time (seconds): 4.70
+	Percent of CPU this job got: 102%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:27.44
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 329728
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 674394
+	Voluntary context switches: 4570
+	Involuntary context switches: 3612
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 128256
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial py n=10000000: ok elapsed_s=267.44 anon_peak=335421440 output_bytes=65657060
+=== factorial py n=100000000 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.09
+load_wait_s: 0
+unit: mrm-factorial-py-100000000-320197-226
+command: python3 factorial/factorial.py 100000000
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.03
+elapsed_script_clock_s: 600.03
+anon_peak_bytes: 554262528
+output_bytes: 0
+watcher: none
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT factorial py n=100000000: > 10 min
+=== factorial rs n=10 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10-320197-227
+command: factorial/factorial-rs/target/release/factorial 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 7
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3220
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 395
+	Voluntary context switches: 86
+	Involuntary context switches: 6
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=10 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10-320197-228
+command: factorial/factorial-rs/target/release/factorial 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 7
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 366%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3224
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 395
+	Voluntary context switches: 109
+	Involuntary context switches: 32
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=10 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10-320197-229
+command: factorial/factorial-rs/target/release/factorial 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 7
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 397
+	Voluntary context switches: 89
+	Involuntary context switches: 8
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=10: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=7
+=== factorial rs n=100 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-100-320197-230
+command: factorial/factorial-rs/target/release/factorial 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100"
+	User time (seconds): 0.00
+	System time (seconds): 0.02
+	Percent of CPU this job got: 800%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3224
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 402
+	Voluntary context switches: 159
+	Involuntary context switches: 419
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=100 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-100-320197-231
+command: factorial/factorial-rs/target/release/factorial 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100"
+	User time (seconds): 0.01
+	System time (seconds): 0.02
+	Percent of CPU this job got: 825%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3016
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 399
+	Voluntary context switches: 267
+	Involuntary context switches: 1218
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=100 ===
+date_utc: 2026-12-03T06:49:30Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-100-320197-232
+command: factorial/factorial-rs/target/release/factorial 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 766%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3224
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 401
+	Voluntary context switches: 170
+	Involuntary context switches: 546
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=100: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=158
+=== factorial rs n=1000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-1000-320197-233
+command: factorial/factorial-rs/target/release/factorial 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2568
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 1000"
+	User time (seconds): 0.01
+	System time (seconds): 0.01
+	Percent of CPU this job got: 833%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 412
+	Voluntary context switches: 139
+	Involuntary context switches: 450
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=1000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-1000-320197-234
+command: factorial/factorial-rs/target/release/factorial 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2568
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 1000"
+	User time (seconds): 0.00
+	System time (seconds): 0.02
+	Percent of CPU this job got: 725%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 419
+	Voluntary context switches: 201
+	Involuntary context switches: 1481
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=1000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-1000-320197-235
+command: factorial/factorial-rs/target/release/factorial 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2568
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 1000"
+	User time (seconds): 0.01
+	System time (seconds): 0.01
+	Percent of CPU this job got: 750%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3288
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 417
+	Voluntary context switches: 176
+	Involuntary context switches: 638
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=1000: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=2568
+=== factorial rs n=10000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10000-320197-236
+command: factorial/factorial-rs/target/release/factorial 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: 2777088
+output_bytes: 35660
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10000"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1000%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3192
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 469
+	Voluntary context switches: 296
+	Involuntary context switches: 1668
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 80
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=10000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10000-320197-237
+command: factorial/factorial-rs/target/release/factorial 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: 2752512
+output_bytes: 35660
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10000"
+	User time (seconds): 0.03
+	System time (seconds): 0.02
+	Percent of CPU this job got: 983%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3224
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 469
+	Voluntary context switches: 305
+	Involuntary context switches: 1955
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 80
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=10000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10000-320197-238
+command: factorial/factorial-rs/target/release/factorial 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 35660
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10000"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1120%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3224
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 470
+	Voluntary context switches: 316
+	Involuntary context switches: 1143
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 80
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=10000: ok elapsed_s=0.00 anon_peak=2777088 output_bytes=35660
+=== factorial rs n=100000 ===
+date_utc: 2026-12-03T06:49:31Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-100000-320197-239
+command: factorial/factorial-rs/target/release/factorial 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.03
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: 4579328
+output_bytes: 456574
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100000"
+	User time (seconds): 0.09
+	System time (seconds): 0.03
+	Percent of CPU this job got: 409%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4824
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1207
+	Voluntary context switches: 808
+	Involuntary context switches: 3911
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=100000 ===
+date_utc: 2026-12-03T06:49:32Z
+load_at_start: 1.04
+load_wait_s: 1
+unit: mrm-factorial-rs-100000-320197-240
+command: factorial/factorial-rs/target/release/factorial 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.03
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: 4706304
+output_bytes: 456574
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100000"
+	User time (seconds): 0.06
+	System time (seconds): 0.05
+	Percent of CPU this job got: 381%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5208
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1156
+	Voluntary context switches: 694
+	Involuntary context switches: 4448
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=100000 ===
+date_utc: 2026-12-03T06:49:32Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-100000-320197-241
+command: factorial/factorial-rs/target/release/factorial 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.03
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: 4341760
+output_bytes: 456574
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100000"
+	User time (seconds): 0.07
+	System time (seconds): 0.03
+	Percent of CPU this job got: 340%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4824
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1203
+	Voluntary context switches: 607
+	Involuntary context switches: 3541
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=100000: ok elapsed_s=0.03 anon_peak=4706304 output_bytes=456574
+=== factorial rs n=1000000 ===
+date_utc: 2026-12-03T06:49:33Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-1000000-320197-242
+command: factorial/factorial-rs/target/release/factorial 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.58
+elapsed_script_clock_s: 0.61
+anon_peak_bytes: 4939776
+output_bytes: 5565709
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 1000000"
+	User time (seconds): 0.67
+	System time (seconds): 0.06
+	Percent of CPU this job got: 125%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.58
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 21928
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11388
+	Voluntary context switches: 1168
+	Involuntary context switches: 8622
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=1000000 ===
+date_utc: 2026-12-03T06:49:33Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-1000000-320197-243
+command: factorial/factorial-rs/target/release/factorial 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.57
+elapsed_script_clock_s: 0.60
+anon_peak_bytes: 5152768
+output_bytes: 5565709
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 1000000"
+	User time (seconds): 0.70
+	System time (seconds): 0.07
+	Percent of CPU this job got: 134%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22088
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11531
+	Voluntary context switches: 1382
+	Involuntary context switches: 7430
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=1000000 ===
+date_utc: 2026-12-03T06:49:34Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-1000000-320197-244
+command: factorial/factorial-rs/target/release/factorial 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.59
+elapsed_script_clock_s: 0.63
+anon_peak_bytes: 3178496
+output_bytes: 5565709
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 1000000"
+	User time (seconds): 0.67
+	System time (seconds): 0.07
+	Percent of CPU this job got: 127%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 21848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11408
+	Voluntary context switches: 1194
+	Involuntary context switches: 9958
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10880
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=1000000: ok elapsed_s=0.58 anon_peak=5152768 output_bytes=5565709
+=== factorial rs n=10000000 ===
+date_utc: 2026-12-03T06:49:46Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-factorial-rs-10000000-320197-245
+command: factorial/factorial-rs/target/release/factorial 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 11.44
+elapsed_script_clock_s: 11.47
+anon_peak_bytes: 222937088
+output_bytes: 65657060
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10000000"
+	User time (seconds): 12.76
+	System time (seconds): 0.43
+	Percent of CPU this job got: 115%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:11.44
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 217956
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 148712
+	Voluntary context switches: 1506
+	Involuntary context switches: 8441
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 128248
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=10000000 ===
+date_utc: 2026-12-03T06:49:57Z
+load_at_start: 1.03
+load_wait_s: 0
+unit: mrm-factorial-rs-10000000-320197-246
+command: factorial/factorial-rs/target/release/factorial 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 11.45
+elapsed_script_clock_s: 11.48
+anon_peak_bytes: 219156480
+output_bytes: 65657060
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10000000"
+	User time (seconds): 12.94
+	System time (seconds): 0.42
+	Percent of CPU this job got: 116%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:11.45
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 215512
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 146430
+	Voluntary context switches: 1704
+	Involuntary context switches: 7781
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 128248
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== factorial rs n=10000000 ===
+date_utc: 2026-12-03T06:50:09Z
+load_at_start: 1.11
+load_wait_s: 0
+unit: mrm-factorial-rs-10000000-320197-247
+command: factorial/factorial-rs/target/release/factorial 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 11.47
+elapsed_script_clock_s: 11.50
+anon_peak_bytes: 221687808
+output_bytes: 65657060
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 10000000"
+	User time (seconds): 12.88
+	System time (seconds): 0.41
+	Percent of CPU this job got: 115%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:11.47
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 217816
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 147041
+	Voluntary context switches: 1825
+	Involuntary context switches: 7727
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 128248
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=10000000: ok elapsed_s=11.45 anon_peak=222937088 output_bytes=65657060
+=== factorial rs n=100000000 ===
+date_utc: 2026-12-03T06:53:34Z
+load_at_start: 1.09
+load_wait_s: 0
+unit: mrm-factorial-rs-100000000-320197-248
+command: factorial/factorial-rs/target/release/factorial 100000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 204.66
+elapsed_script_clock_s: 204.70
+anon_peak_bytes: 2505912320
+output_bytes: 756570557
+watcher: none
+--- time -v ---
+	Command being timed: "factorial/factorial-rs/target/release/factorial 100000000"
+	User time (seconds): 259.73
+	System time (seconds): 8.91
+	Percent of CPU this job got: 131%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:24.66
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2438492
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4419499
+	Voluntary context switches: 1973
+	Involuntary context switches: 12008
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1477696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT factorial rs n=100000000: ok elapsed_s=204.66 anon_peak=2505912320 output_bytes=756570557
+=== factorial rs n=1000000000 ===
+date_utc: 2026-12-03T07:03:34Z
+load_at_start: 1.11
+load_wait_s: 0
+unit: mrm-factorial-rs-1000000000-320197-249
+command: factorial/factorial-rs/target/release/factorial 1000000000
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.03
+elapsed_script_clock_s: 600.03
+anon_peak_bytes: 12753895424
+output_bytes: 0
+watcher: none
+--- program stderr (last 5 lines) ---
+Backend: prime swing / rug+GMP / rayon (48 threads)
+Computing 1,000,000,000! ...
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT factorial rs n=1000000000: > 10 min

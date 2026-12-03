@@ -1,0 +1,583 @@
+# measurement header: triangle
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T08:01:10Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+interpreter: python3 (python 3.14.8, gmpy2 2.3.2, mpmath 1.4.1)
+=== triangle py input=sss ===
+date_utc: 2026-12-03T08:01:10Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-sss-320197-702
+command: python3 triangle/triangle.py -a 3 -b 4 -c 5 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 5689344
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 3 -b 4 -c 5 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2868
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=sss ===
+date_utc: 2026-12-03T08:01:10Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-sss-320197-703
+command: python3 triangle/triangle.py -a 3 -b 4 -c 5 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4472832
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 3 -b 4 -c 5 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18660
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2867
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=sss ===
+date_utc: 2026-12-03T08:01:10Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-sss-320197-704
+command: python3 triangle/triangle.py -a 3 -b 4 -c 5 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4849664
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 3 -b 4 -c 5 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18628
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2869
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT triangle py input=sss: ok elapsed_s=0.05 anon_peak=5689344 output_bytes=264
+=== triangle py input=sas ===
+date_utc: 2026-12-03T08:01:11Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-sas-320197-705
+command: python3 triangle/triangle.py -a 3 -b 4 -C 90 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 5148672
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 3 -b 4 -C 90 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2870
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=sas ===
+date_utc: 2026-12-03T08:01:11Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-sas-320197-706
+command: python3 triangle/triangle.py -a 3 -b 4 -C 90 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 5750784
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 3 -b 4 -C 90 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 96%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18648
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2867
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=sas ===
+date_utc: 2026-12-03T08:01:11Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-sas-320197-707
+command: python3 triangle/triangle.py -a 3 -b 4 -C 90 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 7344128
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 3 -b 4 -C 90 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18664
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2871
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT triangle py input=sas: ok elapsed_s=0.05 anon_peak=7344128 output_bytes=264
+=== triangle py input=asa ===
+date_utc: 2026-12-03T08:01:11Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-asa-320197-708
+command: python3 triangle/triangle.py -A 30 -B 60 -c 10 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 3796992
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -A 30 -B 60 -c 10 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18648
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2869
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=asa ===
+date_utc: 2026-12-03T08:01:11Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-asa-320197-709
+command: python3 triangle/triangle.py -A 30 -B 60 -c 10 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4870144
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -A 30 -B 60 -c 10 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18672
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2866
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=asa ===
+date_utc: 2026-12-03T08:01:12Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-asa-320197-710
+command: python3 triangle/triangle.py -A 30 -B 60 -c 10 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 5328896
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -A 30 -B 60 -c 10 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18648
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2867
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT triangle py input=asa: ok elapsed_s=0.05 anon_peak=5328896 output_bytes=264
+=== triangle py input=aas ===
+date_utc: 2026-12-03T08:01:12Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-aas-320197-711
+command: python3 triangle/triangle.py -A 30 -B 60 -a 5 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4632576
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -A 30 -B 60 -a 5 --no-draw"
+	User time (seconds): 0.05
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18244
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2869
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=aas ===
+date_utc: 2026-12-03T08:01:12Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-triangle-py-aas-320197-712
+command: python3 triangle/triangle.py -A 30 -B 60 -a 5 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 5332992
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -A 30 -B 60 -a 5 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18604
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2869
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=aas ===
+date_utc: 2026-12-03T08:01:12Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-triangle-py-aas-320197-713
+command: python3 triangle/triangle.py -A 30 -B 60 -a 5 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 5578752
+output_bytes: 264
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -A 30 -B 60 -a 5 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17828
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2866
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT triangle py input=aas: ok elapsed_s=0.05 anon_peak=5578752 output_bytes=264
+=== triangle py input=ssa2 ===
+date_utc: 2026-12-03T08:01:12Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-triangle-py-ssa2-320197-714
+command: python3 triangle/triangle.py -a 5 -b 6 -A 40 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4378624
+output_bytes: 550
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 5 -b 6 -A 40 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18632
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2869
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=ssa2 ===
+date_utc: 2026-12-03T08:01:12Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-triangle-py-ssa2-320197-715
+command: python3 triangle/triangle.py -a 5 -b 6 -A 40 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 4853760
+output_bytes: 550
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 5 -b 6 -A 40 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 96%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18648
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2868
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== triangle py input=ssa2 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-triangle-py-ssa2-320197-716
+command: python3 triangle/triangle.py -a 5 -b 6 -A 40 --no-draw
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.05
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 7389184
+output_bytes: 550
+watcher: none
+--- time -v ---
+	Command being timed: "python3 triangle/triangle.py -a 5 -b 6 -A 40 --no-draw"
+	User time (seconds): 0.04
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18628
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2868
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT triangle py input=ssa2: ok elapsed_s=0.05 anon_peak=7389184 output_bytes=550

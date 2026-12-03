@@ -301,10 +301,12 @@ teardown() {
 }
 
 @test "a doc-only change in a twinned dir runs neither suite" {
+    setup_harness_stub # a README.md push also triggers the (stubbed) README check
     export MOCK_GIT_DIFF_NAMES="descartes/README.md"
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes"
 }
 
@@ -542,10 +544,12 @@ teardown() {
 }
 
 @test "a non-.sh file in a sub-project does not trigger lint-hooks" {
+    setup_harness_stub # a README.md push also triggers the (stubbed) README check
     export MOCK_GIT_DIFF_NAMES=$'amicable/README.md\namicable/install_deps.sh.bak'
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_no_match "^make"
 }
 
@@ -878,7 +882,7 @@ run_in_pgroup() {
     [ "$(grep -c 'args=-m unittest tests.test_mutants_exclusions' "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
 
-@test "unrelated push does not run the mutants exclusion check" {
+@test "a README.md push does not run the mutants exclusion check" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" \
@@ -928,7 +932,7 @@ run_in_pgroup() {
     assert_no_match "tests.test_mutants_equivalent"
 }
 
-@test "unrelated push does not run the equivalents check" {
+@test "a README.md push does not run the equivalents check" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" \
@@ -946,6 +950,79 @@ run_in_pgroup() {
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"mutants equivalents check failed"* ]]
+}
+
+# --- project README check (R13) ------------------------------------------------
+# A README, module, crate src, docs/ or LICENSE change can break the README contract,
+# so the push runs tests.test_project_readmes (stubbed python3 here).
+assert_readme_check_runs() { # <changed path>
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="$1"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
+}
+
+@test "README.md push runs the project README check" {
+    assert_readme_check_runs "pi/README.md"
+}
+
+@test "root README.md push runs the project README check" {
+    assert_readme_check_runs "README.md"
+}
+
+@test "sub-project module push runs the project README check" {
+    assert_readme_check_runs "pi/pi.py"
+}
+
+@test "each of the 10 module paths alone runs the project README check once" {
+    setup_harness_stub
+    local entry dir module count=0
+    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pi:pi sq:sq triangle:triangle; do
+        dir="${entry%%:*}"
+        module="${entry##*:}"
+        : > "${MOCK_CALLS_FILE}"
+        export MOCK_GIT_DIFF_NAMES="${dir}/${module}.py"
+        run bash "${PG_HOOK}" \
+            <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        [ "$status" -eq 0 ]
+        [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
+        count=$((count + 1))
+    done
+    [ "${count}" -eq 10 ]
+}
+
+@test "crate src push runs the project README check" {
+    assert_readme_check_runs "pi/pi-rs/src/lib.rs"
+}
+
+@test "docs/ push runs the project README check" {
+    assert_readme_check_runs "docs/notes.md"
+}
+
+@test "LICENSE push runs the project README check" {
+    assert_readme_check_runs "LICENSE"
+}
+
+@test "non-matching push does not run the project README check" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="renovate.json"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    [ "$status" -eq 0 ]
+    assert_no_match "tests.test_project_readmes"
+}
+
+@test "failing project README check refuses the push" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="pi/README.md"
+    MOCK_PYTHON_FAIL_DIR="$(basename "${MOCK_GIT_SHOW_TOPLEVEL}")"
+    export MOCK_PYTHON_FAIL_DIR
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    [ "$status" -eq 1 ]
+    [[ "${output}" == *"project README check failed"* ]]
 }
 
 # Each of the 10 Python module paths must trigger the equivalents check on its
@@ -1082,10 +1159,12 @@ assert_log_lacks() { # <file> <fixed string>
 # R17 exemption (which needs origin's one URL to equal the URL argument) cannot apply and the
 # gates run. The exempt behaviour is covered below against a real fixture repository.
 @test "gates: a docs-only push reaches the recorder when the exemption does not apply" {
+    setup_harness_stub # a README.md push also triggers the (stubbed) README check
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
         <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_log_has "${GATES_LOG}" "url=${PUSH_URL}"
     assert_log_has "${ORDER_LOG}" "gates"
 }
@@ -1219,9 +1298,16 @@ assert_no_fetch() {
 @test "exempt: a docs-only update of an existing branch passes offline and fetches nothing" {
     exempt_fixture
     exempt_commit docs/notes.md "more notes"
+    # A docs/ change also runs the project README check; the fixture repo has no
+    # tests/test_project_readmes module, so stub python3 ahead of the real one and record the call.
+    mkdir -p "${BATS_TEST_TMPDIR}/readme-stub"
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "${BATS_TEST_TMPDIR}/readme-calls" > "${BATS_TEST_TMPDIR}/readme-stub/python3"
+    chmod +x "${BATS_TEST_TMPDIR}/readme-stub/python3"
+    NO_MOCK_PATH="${BATS_TEST_TMPDIR}/readme-stub:${NO_MOCK_PATH}"
     run_exempt_hook "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"${EXEMPT_LINE}"* ]]
+    grep -qxF -- "-m unittest tests.test_project_readmes" "${BATS_TEST_TMPDIR}/readme-calls"
     assert_no_fetch
     if [ -e "${ORDER_LOG}" ]; then
         printf 'the recorder or make ran on an exempt push: %s\n' "$(cat "${ORDER_LOG}")" >&2
@@ -1383,11 +1469,12 @@ assert_no_mutants_run() {
     [[ "${output}" == *"mutation gate items: script not found; push continues"* ]]
 }
 
-@test "items: an unrelated push prints nothing and never calls the items script or gh" {
+@test "items: a README.md push prints nothing and never calls the items script or gh" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     [[ "${output}" != *"item"* ]]
     [ ! -e "${ITEMS_LOG}" ]
     assert_no_match "^gh "
@@ -1430,6 +1517,7 @@ assert_no_mutants_run() {
     export MOCK_GIT_DIFF_NAMES="sq/sq-rs/README.md"
     run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
     [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     [ ! -e "${ITEMS_LOG}" ]
 }
 
