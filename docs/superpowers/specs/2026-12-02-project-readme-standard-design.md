@@ -399,3 +399,32 @@ Stopped: reviewer recommended stopping in round 1
 - R16 -> `docs/superpowers/evidence/readme-performance/<project>.txt` exists for each of the 15 projects and holds, for every run behind that project's `## Performance` table, the raw `/usr/bin/time -v` capture (or, for a run stopped at the 10-minute cap, the line recording that `time` wrote no report; a row cited from zeta's recorded runs has its capture in `zeta/results/runs/<run>/err.txt` instead), the 1-minute load average at start and the watcher's result as a count with PID and `comm` only (no command lines); `docs/superpowers/evidence/readme-performance/measure.sh` holds the procedure that produced them. — Phase 3 spec alignment (2026-12-03): a run killed at the cap never gets a `time -v` report, and zeta's cited N = 7 rows come from the results-page runs, whose captures live with those runs.
 - finding R11 (2026-12-03, reviewer A): DIFFERS — All 15 tables sit under ## Algorithm with Step, Mathematics and the right Python/Rust columns, but rows are not one per formula: collatz states the recurrence L(n) = 1 + L(T(n)) and the parity heuristic drift (1/2)·ln(3/4) in ## The mathematics, and its 5-row table has no row for either (the recurrence is folded into the back-fill row), whereas amicable/goldbach include 'no code' rows for analysis formulas.
 - R11 reviewed: fixed by "docs(readme): one math-to-code row per stated item"
+
+## Spec alignment (2026-12-03)
+
+- spec: docs/superpowers/specs/2026-12-02-project-readme-standard-design.md
+- anchor: 93d635dd427298f8f34ec115fa061a92f571b396
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- R4 reviewed: fixed by "docs(readme): spec alignment fixes for R4, R5 and R7"
+- R5 reviewed: fixed by "docs(readme): spec alignment fixes for R4, R5 and R7"
+- R7 reviewed: fixed by "docs(readme): spec alignment fixes for R4, R5 and R7"
+- R10 reviewed: fixed by "docs(backlog): complete the Rust CLI gap rows"
+- R11 reviewed: fixed by "docs(readme): table rows for stated estimates and theorems"
+- R11 reviewed: fixed by "docs(readme): one math-to-code row per stated item"
+
+### Verifications
+
+- V1: Each project's V5 reviewer ran the Quick start and Usage commands from a scratch directory and recorded the outputs in docs/superpowers/evidence/readme-review/<project>.md; examples were corrected where output differed (e.g. triangle F1).
+- V2: docs/superpowers/evidence/readme-performance/<project>.txt for all 15 projects, produced one run at a time by measure.sh (load gate, watcher, 10 min and 64G caps); each README caption cites the file; the e py 1e9 failure is re-run with stdout kept at the end of e.txt.
+- V3: Citations checked during V5 review (OEIS ids, DOIs and arXiv ids opened via crossref/arXiv/OEIS); per-project notes in docs/superpowers/evidence/readme-review/.
+- V4: tests.test_project_readmes red on origin/master (15 projects plus root fail, incl. e/README.md missing) and green at the branch head (Ran 3 tests, OK); fails on each seeded defect; the blank-line cfg(test) case (bug-scan F1) added in cfca1ab.
+- V5: 15 review records in docs/superpowers/evidence/readme-review/, each ending Verdict: PASS. Rows added later in Phase 3 (25ed450, 3d01df7) were checked by five branch-code-review reviewers against the cited code (round 5, one finding fixed in 3d01df7).
