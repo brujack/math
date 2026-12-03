@@ -1,0 +1,1198 @@
+# measurement header: twin-primes
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T08:01:13Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+rust_binary: twin-primes/twin-primes-rs/target/release/twin-primes sha256=624454b21ac8fe567c892d509d55ce361b24415cfa065f412a966a2efc02b504 version=none
+=== twin-primes rs N=1 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-1-320197-717
+command: twin-primes/twin-primes-rs/target/release/twin-primes 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 12
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2500
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 100
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=1 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-1-320197-718
+command: twin-primes/twin-primes-rs/target/release/twin-primes 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 12
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 103
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=1 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-1-320197-719
+command: twin-primes/twin-primes-rs/target/release/twin-primes 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 12
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 101
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=1: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=12
+=== twin-primes rs N=2 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-2-320197-720
+command: twin-primes/twin-primes-rs/target/release/twin-primes 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 60
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2432
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 100
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=2 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-2-320197-721
+command: twin-primes/twin-primes-rs/target/release/twin-primes 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 60
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 101
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=2 ===
+date_utc: 2026-12-03T08:01:13Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-2-320197-722
+command: twin-primes/twin-primes-rs/target/release/twin-primes 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 60
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 90%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 100
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=2: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=60
+=== twin-primes rs N=3 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-3-320197-723
+command: twin-primes/twin-primes-rs/target/release/twin-primes 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 330
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 98
+	Voluntary context switches: 0
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=3 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-3-320197-724
+command: twin-primes/twin-primes-rs/target/release/twin-primes 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 330
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 101
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=3 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-3-320197-725
+command: twin-primes/twin-primes-rs/target/release/twin-primes 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 330
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2384
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 101
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=3: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=330
+=== twin-primes rs N=4 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-4-320197-726
+command: twin-primes/twin-primes-rs/target/release/twin-primes 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2370
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 4"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2392
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 0
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=4 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-4-320197-727
+command: twin-primes/twin-primes-rs/target/release/twin-primes 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2370
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 4"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2392
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 0
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=4 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-4-320197-728
+command: twin-primes/twin-primes-rs/target/release/twin-primes 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2370
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 4"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 102
+	Voluntary context switches: 0
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=4: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=2370
+=== twin-primes rs N=5 ===
+date_utc: 2026-12-03T08:01:14Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-5-320197-729
+command: twin-primes/twin-primes-rs/target/release/twin-primes 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 16636
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 5"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2388
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 138
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=5 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-5-320197-730
+command: twin-primes/twin-primes-rs/target/release/twin-primes 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 16636
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 5"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 135
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=5 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-5-320197-731
+command: twin-primes/twin-primes-rs/target/release/twin-primes 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 16636
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 5"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 138
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=5: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=16636
+=== twin-primes rs N=6 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-6-320197-732
+command: twin-primes/twin-primes-rs/target/release/twin-primes 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 127756
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 6"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2804
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 262
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 264
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=6 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-6-320197-733
+command: twin-primes/twin-primes-rs/target/release/twin-primes 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 127756
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 6"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 264
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 264
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=6 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-6-320197-734
+command: twin-primes/twin-primes-rs/target/release/twin-primes 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 127756
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 6"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2792
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 266
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 264
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=6: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=127756
+=== twin-primes rs N=7 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-7-320197-735
+command: twin-primes/twin-primes-rs/target/release/twin-primes 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.02
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: 8192
+output_bytes: 1042354
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 7"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 274
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 2048
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=7 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-7-320197-736
+command: twin-primes/twin-primes-rs/target/release/twin-primes 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1042354
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 7"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2772
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 274
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 2048
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=7 ===
+date_utc: 2026-12-03T08:01:15Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-7-320197-737
+command: twin-primes/twin-primes-rs/target/release/twin-primes 7
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1042354
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 7"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 94%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2780
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 275
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 2048
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=7: ok elapsed_s=0.01 anon_peak=8192 output_bytes=1042354
+=== twin-primes rs N=8 ===
+date_utc: 2026-12-03T08:01:16Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-8-320197-738
+command: twin-primes/twin-primes-rs/target/release/twin-primes 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.16
+elapsed_script_clock_s: 0.21
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 8668994
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 8"
+	User time (seconds): 0.16
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2772
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 285
+	Voluntary context switches: 1
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16944
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=8 ===
+date_utc: 2026-12-03T08:01:16Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-8-320197-739
+command: twin-primes/twin-primes-rs/target/release/twin-primes 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.16
+elapsed_script_clock_s: 0.20
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 8668994
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 8"
+	User time (seconds): 0.16
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2788
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 287
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16944
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=8 ===
+date_utc: 2026-12-03T08:01:16Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-8-320197-740
+command: twin-primes/twin-primes-rs/target/release/twin-primes 8
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.16
+elapsed_script_clock_s: 0.20
+anon_peak_bytes: 16384
+output_bytes: 8668994
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 8"
+	User time (seconds): 0.16
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2768
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 286
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16944
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=8: ok elapsed_s=0.16 anon_peak=16384 output_bytes=8668994
+=== twin-primes rs N=9 ===
+date_utc: 2026-12-03T08:01:18Z
+load_at_start: 2.47
+load_wait_s: 0
+unit: mrm-twin-primes-rs-9-320197-741
+command: twin-primes/twin-primes-rs/target/release/twin-primes 9
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.61
+elapsed_script_clock_s: 1.64
+anon_peak_bytes: 1970176
+output_bytes: 74321262
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 9"
+	User time (seconds): 1.54
+	System time (seconds): 0.05
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.61
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2884
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 291
+	Voluntary context switches: 2
+	Involuntary context switches: 29
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 145168
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=9 ===
+date_utc: 2026-12-03T08:01:20Z
+load_at_start: 2.35
+load_wait_s: 0
+unit: mrm-twin-primes-rs-9-320197-742
+command: twin-primes/twin-primes-rs/target/release/twin-primes 9
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.57
+elapsed_script_clock_s: 1.61
+anon_peak_bytes: 1970176
+output_bytes: 74321262
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 9"
+	User time (seconds): 1.51
+	System time (seconds): 0.06
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 291
+	Voluntary context switches: 1
+	Involuntary context switches: 25
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 145168
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=9 ===
+date_utc: 2026-12-03T08:01:22Z
+load_at_start: 2.35
+load_wait_s: 0
+unit: mrm-twin-primes-rs-9-320197-743
+command: twin-primes/twin-primes-rs/target/release/twin-primes 9
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.59
+elapsed_script_clock_s: 1.64
+anon_peak_bytes: 1966080
+output_bytes: 74321262
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 9"
+	User time (seconds): 1.52
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2884
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 293
+	Voluntary context switches: 2
+	Involuntary context switches: 18
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 145168
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=9: ok elapsed_s=1.59 anon_peak=1970176 output_bytes=74321262
+=== twin-primes rs N=10 ===
+date_utc: 2026-12-03T08:01:38Z
+load_at_start: 2.35
+load_wait_s: 0
+unit: mrm-twin-primes-rs-10-320197-744
+command: twin-primes/twin-primes-rs/target/release/twin-primes 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 16.33
+elapsed_script_clock_s: 16.36
+anon_peak_bytes: 2056192
+output_bytes: 650037414
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 10"
+	User time (seconds): 15.84
+	System time (seconds): 0.46
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:16.33
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2856
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 304
+	Voluntary context switches: 4
+	Involuntary context switches: 185
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1269616
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=10 ===
+date_utc: 2026-12-03T08:01:55Z
+load_at_start: 2.10
+load_wait_s: 0
+unit: mrm-twin-primes-rs-10-320197-745
+command: twin-primes/twin-primes-rs/target/release/twin-primes 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 16.39
+elapsed_script_clock_s: 16.42
+anon_peak_bytes: 2056192
+output_bytes: 650037414
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 10"
+	User time (seconds): 15.87
+	System time (seconds): 0.50
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:16.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2812
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 302
+	Voluntary context switches: 4
+	Involuntary context switches: 202
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1269616
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== twin-primes rs N=10 ===
+date_utc: 2026-12-03T08:02:11Z
+load_at_start: 1.86
+load_wait_s: 0
+unit: mrm-twin-primes-rs-10-320197-746
+command: twin-primes/twin-primes-rs/target/release/twin-primes 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 16.32
+elapsed_script_clock_s: 16.36
+anon_peak_bytes: 2052096
+output_bytes: 650037414
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 10"
+	User time (seconds): 15.80
+	System time (seconds): 0.50
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:16.32
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2780
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 305
+	Voluntary context switches: 4
+	Involuntary context switches: 208
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1269616
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=10: ok elapsed_s=16.33 anon_peak=2056192 output_bytes=650037414
+=== twin-primes rs N=11 ===
+date_utc: 2026-12-03T08:05:18Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-twin-primes-rs-11-320197-747
+command: twin-primes/twin-primes-rs/target/release/twin-primes 11
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 186.67
+elapsed_script_clock_s: 186.72
+anon_peak_bytes: 2121728
+output_bytes: 5771085008
+watcher: none
+--- time -v ---
+	Command being timed: "twin-primes/twin-primes-rs/target/release/twin-primes 11"
+	User time (seconds): 181.97
+	System time (seconds): 4.50
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:06.67
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3176
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 396
+	Voluntary context switches: 45
+	Involuntary context switches: 2492
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 11271816
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT twin-primes rs N=11: ok elapsed_s=186.67 anon_peak=2121728 output_bytes=5771085008
+RESULT twin-primes rs N=12: skipped: projected N=12

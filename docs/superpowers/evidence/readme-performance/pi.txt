@@ -1,0 +1,1849 @@
+# measurement header: pi
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T07:28:05Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+interpreter: python3 (python 3.14.8, gmpy2 2.3.2, mpmath 1.4.1)
+rust_binary: pi/pi-rs/target/release/pi sha256=975954c5aecca0bff52cd160907a81f22c8419191052740628cebb9a371a12ca version=none
+=== pi py digits=10 ===
+date_utc: 2026-12-03T07:28:05Z
+load_at_start: 1.58
+load_wait_s: 0
+unit: mrm-pi-py-10-320197-616
+command: python3 pi/pi.py 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.39
+elapsed_script_clock_s: 0.42
+anon_peak_bytes: 6303744
+output_bytes: 152
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10"
+	User time (seconds): 0.12
+	System time (seconds): 0.02
+	Percent of CPU this job got: 36%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30328
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10220
+	Voluntary context switches: 34
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=10 ===
+date_utc: 2026-12-03T07:28:06Z
+load_at_start: 1.58
+load_wait_s: 0
+unit: mrm-pi-py-10-320197-617
+command: python3 pi/pi.py 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.41
+anon_peak_bytes: 6205440
+output_bytes: 152
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10"
+	User time (seconds): 0.10
+	System time (seconds): 0.02
+	Percent of CPU this job got: 35%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30300
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10224
+	Voluntary context switches: 33
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=10 ===
+date_utc: 2026-12-03T07:28:06Z
+load_at_start: 1.58
+load_wait_s: 0
+unit: mrm-pi-py-10-320197-618
+command: python3 pi/pi.py 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.39
+elapsed_script_clock_s: 0.42
+anon_peak_bytes: 6938624
+output_bytes: 152
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10"
+	User time (seconds): 0.10
+	System time (seconds): 0.03
+	Percent of CPU this job got: 37%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30376
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10228
+	Voluntary context switches: 33
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=10: ok elapsed_s=0.39 anon_peak=6938624 output_bytes=152
+=== pi py digits=100 ===
+date_utc: 2026-12-03T07:28:07Z
+load_at_start: 1.58
+load_wait_s: 0
+unit: mrm-pi-py-100-320197-619
+command: python3 pi/pi.py 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.41
+anon_peak_bytes: 5726208
+output_bytes: 244
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100"
+	User time (seconds): 0.10
+	System time (seconds): 0.02
+	Percent of CPU this job got: 34%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10237
+	Voluntary context switches: 33
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=100 ===
+date_utc: 2026-12-03T07:28:07Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-100-320197-620
+command: python3 pi/pi.py 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.42
+anon_peak_bytes: 3846144
+output_bytes: 244
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100"
+	User time (seconds): 0.10
+	System time (seconds): 0.02
+	Percent of CPU this job got: 35%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10228
+	Voluntary context switches: 33
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=100 ===
+date_utc: 2026-12-03T07:28:08Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-100-320197-621
+command: python3 pi/pi.py 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.42
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 244
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100"
+	User time (seconds): 0.11
+	System time (seconds): 0.02
+	Percent of CPU this job got: 35%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30276
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10224
+	Voluntary context switches: 33
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=100: ok elapsed_s=0.38 anon_peak=5726208 output_bytes=244
+=== pi py digits=1000 ===
+date_utc: 2026-12-03T07:28:08Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-1000-320197-622
+command: python3 pi/pi.py 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.42
+anon_peak_bytes: 4870144
+output_bytes: 1148
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 1000"
+	User time (seconds): 0.10
+	System time (seconds): 0.03
+	Percent of CPU this job got: 35%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30348
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10231
+	Voluntary context switches: 33
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=1000 ===
+date_utc: 2026-12-03T07:28:09Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-1000-320197-623
+command: python3 pi/pi.py 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.41
+anon_peak_bytes: 7135232
+output_bytes: 1148
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 1000"
+	User time (seconds): 0.10
+	System time (seconds): 0.03
+	Percent of CPU this job got: 35%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30300
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10236
+	Voluntary context switches: 32
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=1000 ===
+date_utc: 2026-12-03T07:28:09Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-1000-320197-624
+command: python3 pi/pi.py 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.38
+elapsed_script_clock_s: 0.41
+anon_peak_bytes: 5550080
+output_bytes: 1148
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 1000"
+	User time (seconds): 0.10
+	System time (seconds): 0.02
+	Percent of CPU this job got: 35%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30352
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10227
+	Voluntary context switches: 32
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=1000: ok elapsed_s=0.38 anon_peak=7135232 output_bytes=1148
+=== pi py digits=10000 ===
+date_utc: 2026-12-03T07:28:10Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-10000-320197-625
+command: python3 pi/pi.py 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.39
+elapsed_script_clock_s: 0.43
+anon_peak_bytes: 6201344
+output_bytes: 10150
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10000"
+	User time (seconds): 0.11
+	System time (seconds): 0.07
+	Percent of CPU this job got: 46%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29904
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 17163
+	Voluntary context switches: 124
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=10000 ===
+date_utc: 2026-12-03T07:28:10Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-10000-320197-626
+command: python3 pi/pi.py 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.40
+elapsed_script_clock_s: 0.44
+anon_peak_bytes: 5156864
+output_bytes: 10150
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10000"
+	User time (seconds): 0.12
+	System time (seconds): 0.07
+	Percent of CPU this job got: 47%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.40
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30252
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 17132
+	Voluntary context switches: 125
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=10000 ===
+date_utc: 2026-12-03T07:28:11Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-10000-320197-627
+command: python3 pi/pi.py 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.39
+elapsed_script_clock_s: 0.42
+anon_peak_bytes: 6459392
+output_bytes: 10150
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10000"
+	User time (seconds): 0.11
+	System time (seconds): 0.06
+	Percent of CPU this job got: 46%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 17111
+	Voluntary context switches: 119
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=10000: ok elapsed_s=0.39 anon_peak=6459392 output_bytes=10150
+=== pi py digits=100000 ===
+date_utc: 2026-12-03T07:28:12Z
+load_at_start: 1.45
+load_wait_s: 0
+unit: mrm-pi-py-100000-320197-628
+command: python3 pi/pi.py 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.47
+elapsed_script_clock_s: 0.51
+anon_peak_bytes: 5181440
+output_bytes: 100152
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100000"
+	User time (seconds): 0.21
+	System time (seconds): 0.24
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.47
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30888
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 47568
+	Voluntary context switches: 526
+	Involuntary context switches: 10
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=100000 ===
+date_utc: 2026-12-03T07:28:12Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-pi-py-100000-320197-629
+command: python3 pi/pi.py 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.48
+elapsed_script_clock_s: 0.52
+anon_peak_bytes: 5918720
+output_bytes: 100152
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100000"
+	User time (seconds): 0.19
+	System time (seconds): 0.31
+	Percent of CPU this job got: 105%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.48
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 30972
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 48794
+	Voluntary context switches: 532
+	Involuntary context switches: 13
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=100000 ===
+date_utc: 2026-12-03T07:28:13Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-pi-py-100000-320197-630
+command: python3 pi/pi.py 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.48
+elapsed_script_clock_s: 0.51
+anon_peak_bytes: 6340608
+output_bytes: 100152
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100000"
+	User time (seconds): 0.21
+	System time (seconds): 0.32
+	Percent of CPU this job got: 112%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.48
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 31468
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 47720
+	Voluntary context switches: 538
+	Involuntary context switches: 7
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=100000: ok elapsed_s=0.48 anon_peak=6340608 output_bytes=100152
+=== pi py digits=1000000 ===
+date_utc: 2026-12-03T07:28:14Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-pi-py-1000000-320197-631
+command: python3 pi/pi.py 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.69
+elapsed_script_clock_s: 0.73
+anon_peak_bytes: 4874240
+output_bytes: 1000156
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 1000000"
+	User time (seconds): 0.86
+	System time (seconds): 0.36
+	Percent of CPU this job got: 176%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 45724
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 65162
+	Voluntary context switches: 570
+	Involuntary context switches: 45
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=1000000 ===
+date_utc: 2026-12-03T07:28:14Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-pi-py-1000000-320197-632
+command: python3 pi/pi.py 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.70
+elapsed_script_clock_s: 0.74
+anon_peak_bytes: 3788800
+output_bytes: 1000156
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 1000000"
+	User time (seconds): 0.87
+	System time (seconds): 0.33
+	Percent of CPU this job got: 172%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.70
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 46296
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 65381
+	Voluntary context switches: 572
+	Involuntary context switches: 33
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=1000000 ===
+date_utc: 2026-12-03T07:28:15Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-pi-py-1000000-320197-633
+command: python3 pi/pi.py 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.69
+elapsed_script_clock_s: 0.73
+anon_peak_bytes: 6426624
+output_bytes: 1000156
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 1000000"
+	User time (seconds): 0.88
+	System time (seconds): 0.35
+	Percent of CPU this job got: 178%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 45420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 64590
+	Voluntary context switches: 515
+	Involuntary context switches: 41
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=1000000: ok elapsed_s=0.69 anon_peak=6426624 output_bytes=1000156
+=== pi py digits=10000000 ===
+date_utc: 2026-12-03T07:28:22Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-pi-py-10000000-320197-634
+command: python3 pi/pi.py 10000000 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 6.14
+elapsed_script_clock_s: 6.18
+anon_peak_bytes: 251805696
+output_bytes: 10000158
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10000000 --yes"
+	User time (seconds): 10.29
+	System time (seconds): 0.87
+	Percent of CPU this job got: 181%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 183180
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 273299
+	Voluntary context switches: 1457
+	Involuntary context switches: 422
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 19552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=10000000 ===
+date_utc: 2026-12-03T07:28:28Z
+load_at_start: 1.42
+load_wait_s: 0
+unit: mrm-pi-py-10000000-320197-635
+command: python3 pi/pi.py 10000000 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 6.15
+elapsed_script_clock_s: 6.19
+anon_peak_bytes: 253702144
+output_bytes: 10000158
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10000000 --yes"
+	User time (seconds): 10.28
+	System time (seconds): 0.90
+	Percent of CPU this job got: 181%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 183116
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 272973
+	Voluntary context switches: 1487
+	Involuntary context switches: 480
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 19552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi py digits=10000000 ===
+date_utc: 2026-12-03T07:28:34Z
+load_at_start: 1.39
+load_wait_s: 0
+unit: mrm-pi-py-10000000-320197-636
+command: python3 pi/pi.py 10000000 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 6.15
+elapsed_script_clock_s: 6.19
+anon_peak_bytes: 254140416
+output_bytes: 10000158
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 10000000 --yes"
+	User time (seconds): 10.23
+	System time (seconds): 0.95
+	Percent of CPU this job got: 181%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 183708
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 273499
+	Voluntary context switches: 1500
+	Involuntary context switches: 435
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 19552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=10000000: ok elapsed_s=6.15 anon_peak=254140416 output_bytes=10000158
+=== pi py digits=100000000 ===
+date_utc: 2026-12-03T07:30:02Z
+load_at_start: 1.35
+load_wait_s: 0
+unit: mrm-pi-py-100000000-320197-637
+command: python3 pi/pi.py 100000000 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 87.35
+elapsed_script_clock_s: 87.38
+anon_peak_bytes: 1878089728
+output_bytes: 100000160
+watcher: none
+--- time -v ---
+	Command being timed: "python3 pi/pi.py 100000000 --yes"
+	User time (seconds): 157.26
+	System time (seconds): 8.96
+	Percent of CPU this job got: 190%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:27.35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1608732
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3587557
+	Voluntary context switches: 10490
+	Involuntary context switches: 4235
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 195400
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi py digits=100000000: ok elapsed_s=87.35 anon_peak=1878089728 output_bytes=100000160
+=== pi py digits=1000000000 ===
+date_utc: 2026-12-03T07:40:02Z
+load_at_start: 1.27
+load_wait_s: 0
+unit: mrm-pi-py-1000000000-320197-638
+command: python3 pi/pi.py 1000000000 --yes
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.03
+elapsed_script_clock_s: 600.03
+anon_peak_bytes: 15646973952
+output_bytes: 0
+watcher: none
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT pi py digits=1000000000: > 10 min
+=== pi rs digits=10 ===
+date_utc: 2026-12-03T07:40:02Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10-320197-639
+command: pi/pi-rs/target/release/pi 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 300%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4088
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 419
+	Voluntary context switches: 61
+	Involuntary context switches: 6
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=10 ===
+date_utc: 2026-12-03T07:40:02Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10-320197-640
+command: pi/pi-rs/target/release/pi 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: 2772992
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4084
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 420
+	Voluntary context switches: 72
+	Involuntary context switches: 17
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=10 ===
+date_utc: 2026-12-03T07:40:02Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10-320197-641
+command: pi/pi-rs/target/release/pi 10
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 158
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 250%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4076
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 420
+	Voluntary context switches: 90
+	Involuntary context switches: 21
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=10: ok elapsed_s=0.00 anon_peak=2772992 output_bytes=158
+=== pi rs digits=100 ===
+date_utc: 2026-12-03T07:40:02Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-100-320197-642
+command: pi/pi-rs/target/release/pi 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 250
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4416
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 421
+	Voluntary context switches: 79
+	Involuntary context switches: 17
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=100 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-100-320197-643
+command: pi/pi-rs/target/release/pi 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 250
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 300%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4008
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 419
+	Voluntary context switches: 90
+	Involuntary context switches: 20
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=100 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-100-320197-644
+command: pi/pi-rs/target/release/pi 100
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.06
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 250
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4376
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 422
+	Voluntary context switches: 84
+	Involuntary context switches: 26
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=100: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=250
+=== pi rs digits=1000 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-1000-320197-645
+command: pi/pi-rs/target/release/pi 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1154
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4376
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 428
+	Voluntary context switches: 73
+	Involuntary context switches: 16
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=1000 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-1000-320197-646
+command: pi/pi-rs/target/release/pi 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: 2781184
+output_bytes: 1154
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 225%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 428
+	Voluntary context switches: 66
+	Involuntary context switches: 22
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=1000 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-1000-320197-647
+command: pi/pi-rs/target/release/pi 1000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1154
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 225%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 426
+	Voluntary context switches: 72
+	Involuntary context switches: 19
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=1000: ok elapsed_s=0.00 anon_peak=2781184 output_bytes=1154
+=== pi rs digits=10000 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10000-320197-648
+command: pi/pi-rs/target/release/pi 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 10156
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10000"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 325%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 470
+	Voluntary context switches: 103
+	Involuntary context switches: 18
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=10000 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10000-320197-649
+command: pi/pi-rs/target/release/pi 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 10156
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10000"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 275%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 467
+	Voluntary context switches: 92
+	Involuntary context switches: 8
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=10000 ===
+date_utc: 2026-12-03T07:40:03Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10000-320197-650
+command: pi/pi-rs/target/release/pi 10000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 10156
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10000"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 275%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 470
+	Voluntary context switches: 87
+	Involuntary context switches: 18
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=10000: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=10156
+=== pi rs digits=100000 ===
+date_utc: 2026-12-03T07:40:04Z
+load_at_start: 1.05
+load_wait_s: 1
+unit: mrm-pi-rs-100000-320197-651
+command: pi/pi-rs/target/release/pi 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 100158
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100000"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 250%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5256
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1390
+	Voluntary context switches: 155
+	Involuntary context switches: 238
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=100000 ===
+date_utc: 2026-12-03T07:40:04Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-100000-320197-652
+command: pi/pi-rs/target/release/pi 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: 5242880
+output_bytes: 100158
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100000"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 262%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4784
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1392
+	Voluntary context switches: 165
+	Involuntary context switches: 367
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=100000 ===
+date_utc: 2026-12-03T07:40:04Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-100000-320197-653
+command: pi/pi-rs/target/release/pi 100000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: 5173248
+output_bytes: 100158
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100000"
+	User time (seconds): 0.02
+	System time (seconds): 0.01
+	Percent of CPU this job got: 256%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5160
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1391
+	Voluntary context switches: 168
+	Involuntary context switches: 213
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 216
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=100000: ok elapsed_s=0.01 anon_peak=5242880 output_bytes=100158
+=== pi rs digits=1000000 ===
+date_utc: 2026-12-03T07:40:04Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-1000000-320197-654
+command: pi/pi-rs/target/release/pi 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.21
+elapsed_script_clock_s: 0.25
+anon_peak_bytes: 13393920
+output_bytes: 1000162
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000000"
+	User time (seconds): 0.40
+	System time (seconds): 0.07
+	Percent of CPU this job got: 222%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.21
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 23764
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 18000
+	Voluntary context switches: 346
+	Involuntary context switches: 703
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=1000000 ===
+date_utc: 2026-12-03T07:40:05Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-1000000-320197-655
+command: pi/pi-rs/target/release/pi 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.22
+elapsed_script_clock_s: 0.26
+anon_peak_bytes: 16216064
+output_bytes: 1000162
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000000"
+	User time (seconds): 0.44
+	System time (seconds): 0.08
+	Percent of CPU this job got: 236%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24260
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 17963
+	Voluntary context switches: 479
+	Involuntary context switches: 1086
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=1000000 ===
+date_utc: 2026-12-03T07:40:05Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-1000000-320197-656
+command: pi/pi-rs/target/release/pi 1000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.22
+elapsed_script_clock_s: 0.26
+anon_peak_bytes: 13434880
+output_bytes: 1000162
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000000"
+	User time (seconds): 0.43
+	System time (seconds): 0.06
+	Percent of CPU this job got: 219%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22540
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 17509
+	Voluntary context switches: 391
+	Involuntary context switches: 785
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1976
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=1000000: ok elapsed_s=0.22 anon_peak=16216064 output_bytes=1000162
+=== pi rs digits=10000000 ===
+date_utc: 2026-12-03T07:40:08Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10000000-320197-657
+command: pi/pi-rs/target/release/pi 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 3.29
+elapsed_script_clock_s: 3.33
+anon_peak_bytes: 208965632
+output_bytes: 10000164
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10000000"
+	User time (seconds): 6.88
+	System time (seconds): 0.48
+	Percent of CPU this job got: 223%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.29
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 199708
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 194984
+	Voluntary context switches: 517
+	Involuntary context switches: 575
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 19552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=10000000 ===
+date_utc: 2026-12-03T07:40:12Z
+load_at_start: 1.05
+load_wait_s: 0
+unit: mrm-pi-rs-10000000-320197-658
+command: pi/pi-rs/target/release/pi 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 3.24
+elapsed_script_clock_s: 3.27
+anon_peak_bytes: 208998400
+output_bytes: 10000164
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10000000"
+	User time (seconds): 6.87
+	System time (seconds): 0.51
+	Percent of CPU this job got: 227%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.24
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 202024
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 209900
+	Voluntary context switches: 567
+	Involuntary context switches: 439
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 19552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=10000000 ===
+date_utc: 2026-12-03T07:40:15Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-pi-rs-10000000-320197-659
+command: pi/pi-rs/target/release/pi 10000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 3.26
+elapsed_script_clock_s: 3.30
+anon_peak_bytes: 190255104
+output_bytes: 10000164
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 10000000"
+	User time (seconds): 7.15
+	System time (seconds): 0.47
+	Percent of CPU this job got: 233%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.26
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 192348
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 200220
+	Voluntary context switches: 553
+	Involuntary context switches: 431
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 19552
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=10000000: ok elapsed_s=3.26 anon_peak=208998400 output_bytes=10000164
+=== pi rs digits=100000000 ===
+date_utc: 2026-12-03T07:41:05Z
+load_at_start: 1.04
+load_wait_s: 0
+unit: mrm-pi-rs-100000000-320197-660
+command: pi/pi-rs/target/release/pi 100000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 49.32
+elapsed_script_clock_s: 49.36
+anon_peak_bytes: 1979183104
+output_bytes: 100000166
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100000000"
+	User time (seconds): 118.36
+	System time (seconds): 5.83
+	Percent of CPU this job got: 251%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:49.32
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2126984
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2619159
+	Voluntary context switches: 944
+	Involuntary context switches: 2080
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 195360
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=100000000 ===
+date_utc: 2026-12-03T07:41:53Z
+load_at_start: 2.07
+load_wait_s: 0
+unit: mrm-pi-rs-100000000-320197-661
+command: pi/pi-rs/target/release/pi 100000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 48.58
+elapsed_script_clock_s: 48.61
+anon_peak_bytes: 1876094976
+output_bytes: 100000166
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100000000"
+	User time (seconds): 117.42
+	System time (seconds): 5.86
+	Percent of CPU this job got: 253%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:48.58
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1828172
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2748119
+	Voluntary context switches: 982
+	Involuntary context switches: 2137
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 195360
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== pi rs digits=100000000 ===
+date_utc: 2026-12-03T07:42:42Z
+load_at_start: 1.92
+load_wait_s: 0
+unit: mrm-pi-rs-100000000-320197-662
+command: pi/pi-rs/target/release/pi 100000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 48.85
+elapsed_script_clock_s: 48.89
+anon_peak_bytes: 1893646336
+output_bytes: 100000166
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 100000000"
+	User time (seconds): 118.42
+	System time (seconds): 5.82
+	Percent of CPU this job got: 254%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:48.85
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1974252
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2663324
+	Voluntary context switches: 936
+	Involuntary context switches: 2514
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 195360
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=100000000: ok elapsed_s=48.85 anon_peak=1979183104 output_bytes=100000166
+=== pi rs digits=1000000000 ===
+date_utc: 2026-12-03T07:48:40Z
+load_at_start: 1.59
+load_wait_s: 0
+unit: mrm-pi-rs-1000000000-320197-663
+command: pi/pi-rs/target/release/pi 1000000000
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 357.41
+elapsed_script_clock_s: 357.45
+anon_peak_bytes: 12979240960
+output_bytes: 1000000172
+watcher: none
+--- time -v ---
+	Command being timed: "pi/pi-rs/target/release/pi 1000000000"
+	User time (seconds): 1487.92
+	System time (seconds): 74.36
+	Percent of CPU this job got: 437%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:57.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12672916
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 37370951
+	Voluntary context switches: 3874
+	Involuntary context switches: 18324
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1953408
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT pi rs digits=1000000000: ok elapsed_s=357.41 anon_peak=12979240960 output_bytes=1000000172
+=== pi rs digits=10000000000 ===
+date_utc: 2026-12-03T07:55:11Z
+load_at_start: 1.21
+load_wait_s: 0
+unit: mrm-pi-rs-10000000000-320197-664
+command: pi/pi-rs/target/release/pi 10000000000
+exit: 143
+scope_result: oom-kill
+outcome: oom
+elapsed_s: 386.15
+elapsed_script_clock_s: 386.15
+anon_peak_bytes: 68122976256
+output_bytes: 0
+watcher: none
+--- program stderr (last 5 lines) ---
+Warning: very large numbers may take a long time.
+  Series: 714,285,724 terms, 48 threads, threshold 512
+  Computing series:    0%  (1,635,260 / 714,285,724 terms)     Computing series:    0%  (2,933,790 / 714,285,724 terms)     Computing series:    0%  (4,120,282 / 714,285,724 terms)     Computing series:    0%  (5,011,168 / 714,285,724 terms)     Computing series:    0%  (6,369,140 / 714,285,724 terms)     Computing series:    1%  (7,739,463 / 714,285,724 terms)     Computing series:    1%  (8,399,815 / 714,285,724 terms)     Computing series:    1%  (8,677,786 / 714,285,724 terms)     Computing series:    1%  (9,573,978 / 714,285,724 terms)     Computing series:    1%  (10,897,986 / 714,285,724 terms)     Computing series:    1%  (12,193,535 / 714,285,724 terms)     Computing series:    1%  (13,144,101 / 714,285,724 terms)     Computing series:    2%  (14,316,941 / 714,285,724 terms)     Computing series:    2%  (15,524,411 / 714,285,724 terms)     Computing series:    2%  (16,397,145 / 714,285,724 terms)     Computing series:    2%  (16,721,979 / 714,285,724 terms)     Computing series:    2%  (16,894,024 / 714,285,724 terms)     Computing series:    2%  (17,086,674 / 714,285,724 terms)     Computing series:    2%  (17,432,462 / 714,285,724 terms)     Computing series:    2%  (18,107,357 / 714,285,724 terms)     Computing series:    2%  (19,071,075 / 714,285,724 terms)     Computing series:    2%  (20,240,492 / 714,285,724 terms)     Computing series:    2%  (21,411,381 / 714,285,724 terms)     Computing series:    3%  (22,444,884 / 714,285,724 terms)     Computing series:    3%  (23,577,513 / 714,285,724 terms)     Computing series:    3%  (24,480,964 / 714,285,724 terms)     Computing series:    3%  (25,323,764 / 714,285,724 terms)     Computing series:    3%  (26,225,404 / 714,285,724 terms)     Computing series:    3%  (27,120,943 / 714,285,724 terms)     Computing series:    3%  (28,134,614 / 714,285,724 terms)     Computing series:    4%  (29,160,991 / 714,285,724 terms)     Computing series:    4%  (30,215,675 / 714,285,724 terms)     Computing series:    4%  (31,238,431 / 714,285,724 terms)     Computing series:    4%  (31,956,539 / 714,285,724 terms)     Computing series:    4%  (32,631,978 / 714,285,724 terms)     Computing series:    4%  (33,040,416 / 714,285,724 terms)     Computing series:    4%  (33,390,914 / 714,285,724 terms)     Computing series:    4%  (33,602,217 / 714,285,724 terms)     Computing series:    4%  (33,814,142 / 714,285,724 terms)     Computing series:    4%  (34,006,673 / 714,285,724 terms)     Computing series:    4%  (34,236,736 / 714,285,724 terms)     Computing series:    4%  (34,477,759 / 714,285,724 terms)     Computing series:    4%  (34,681,015 / 714,285,724 terms)     Computing series:    4%  (35,039,801 / 714,285,724 terms)     Computing series:    4%  (35,533,861 / 714,285,724 terms)     Computing series:    5%  (36,221,096 / 714,285,724 terms)     Computing series:    5%  (36,949,265 / 714,285,724 terms)     Computing series:    5%  (37,727,774 / 714,285,724 terms)     Computing series:    5%  (38,786,754 / 714,285,724 terms)     Computing series:    5%  (39,805,022 / 714,285,724 terms)     Computing series:    5%  (40,737,303 / 714,285,724 terms)     Computing series:    5%  (41,644,564 / 714,285,724 terms)     Computing series:    5%  (42,630,462 / 714,285,724 terms)     Computing series:    6%  (43,560,592 / 714,285,724 terms)     Computing series:    6%  (44,386,333 / 714,285,724 terms)     Computing series:    6%  (45,230,756 / 714,285,724 terms)     Computing series:    6%  (46,321,444 / 714,285,724 terms)     Computing series:    6%  (47,212,993 / 714,285,724 terms)     Computing series:    6%  (48,065,428 / 714,285,724 terms)     Computing series:    6%  (48,822,455 / 714,285,724 terms)     Computing series:    6%  (49,585,608 / 714,285,724 terms)     Computing series:    7%  (50,408,445 / 714,285,724 terms)     Computing series:    7%  (51,075,407 / 714,285,724 terms)     Computing series:    7%  (51,741,724 / 714,285,724 terms)     Computing series:    7%  (52,480,338 / 714,285,724 terms)     Computing series:    7%  (53,264,389 / 714,285,724 terms)     Computing series:    7%  (53,994,311 / 714,285,724 terms)     Computing series:    7%  (54,764,433 / 714,285,724 terms)     Computing series:    7%  (55,674,516 / 714,285,724 terms)     Computing series:    7%  (56,582,267 / 714,285,724 terms)     Computing series:    8%  (57,435,707 / 714,285,724 terms)     Computing series:    8%  (58,474,559 / 714,285,724 terms)     Computing series:    8%  (59,483,667 / 714,285,724 terms)     Computing series:    8%  (60,463,662 / 714,285,724 terms)     Computing series:    8%  (61,172,015 / 714,285,724 terms)     Computing series:    8%  (61,948,842 / 714,285,724 terms)     Computing series:    8%  (62,874,687 / 714,285,724 terms)     Computing series:    8%  (63,631,336 / 714,285,724 terms)     Computing series:    8%  (64,276,805 / 714,285,724 terms)     Computing series:    9%  (64,706,161 / 714,285,724 terms)     Computing series:    9%  (65,393,204 / 714,285,724 terms)     Computing series:    9%  (65,986,046 / 714,285,724 terms)     Computing series:    9%  (66,413,851 / 714,285,724 terms)     Computing series:    9%  (66,614,461 / 714,285,724 terms)     Computing series:    9%  (66,935,261 / 714,285,724 terms)     Computing series:    9%  (67,230,212 / 714,285,724 terms)     Computing series:    9%  (67,524,568 / 714,285,724 terms)     Computing series:    9%  (67,615,488 / 714,285,724 terms)     Computing series:    9%  (67,798,410 / 714,285,724 terms)     Computing series:    9%  (67,988,795 / 714,285,724 terms)     Computing series:    9%  (68,169,217 / 714,285,724 terms)     Computing series:    9%  (68,362,076 / 714,285,724 terms)     Computing series:    9%  (68,599,816 / 714,285,724 terms)     Computing series:    9%  (68,910,903 / 714,285,724 terms)     Computing series:    9%  (69,200,992 / 714,285,724 terms)     Computing series:    9%  (69,481,929 / 714,285,724 terms)     Computing series:    9%  (69,775,782 / 714,285,724 terms)     Computing series:    9%  (70,074,604 / 714,285,724 terms)     Computing series:    9%  (70,334,347 / 714,285,724 terms)     Computing series:    9%  (70,536,952 / 714,285,724 terms)     Computing series:    9%  (70,827,325 / 714,285,724 terms)     Computing series:    9%  (71,159,291 / 714,285,724 terms)     Computing series:   10%  (71,680,217 / 714,285,724 terms)     Computing series:   10%  (72,152,659 / 714,285,724 terms)     Computing series:   10%  (72,684,586 / 714,285,724 terms)     Computing series:   10%  (73,236,335 / 714,285,724 terms)     Computing series:   10%  (73,820,136 / 714,285,724 terms)     Computing series:   10%  (74,283,366 / 714,285,724 terms)     Computing series:   10%  (74,612,385 / 714,285,724 terms)     Computing series:   10%  (74,907,626 / 714,285,724 terms)     Computing series:   10%  (75,497,889 / 714,285,724 terms)     Computing series:   10%  (76,126,198 / 714,285,724 terms)     Computing series:   10%  (76,880,728 / 714,285,724 terms)     Computing series:   10%  (77,634,070 / 714,285,724 terms)     Computing series:   10%  (78,399,767 / 714,285,724 terms)     Computing series:   11%  (79,295,249 / 714,285,724 terms)     Computing series:   11%  (80,159,022 / 714,285,724 terms)     Computing series:   11%  (80,947,561 / 714,285,724 terms)     Computing series:   11%  (81,681,269 / 714,285,724 terms)     Computing series:   11%  (82,397,850 / 714,285,724 terms)     Computing series:   11%  (83,215,357 / 714,285,724 terms)     Computing series:   11%  (84,151,238 / 714,285,724 terms)     Computing series:   11%  (85,099,735 / 714,285,724 terms)     Computing series:   12%  (86,030,167 / 714,285,724 terms)     Computing series:   12%  (86,936,013 / 714,285,724 terms)     Computing series:   12%  (87,793,554 / 714,285,724 terms)     Computing series:   12%  (88,685,097 / 714,285,724 terms)     Computing series:   12%  (89,320,501 / 714,285,724 terms)     Computing series:   12%  (89,999,245 / 714,285,724 terms)     Computing series:   12%  (90,569,685 / 714,285,724 terms)     Computing series:   12%  (91,311,199 / 714,285,724 terms)     Computing series:   12%  (92,129,772 / 714,285,724 terms)     Computing series:   12%  (92,830,087 / 714,285,724 terms)     Computing series:   13%  (93,491,037 / 714,285,724 terms)     Computing series:   13%  (94,090,006 / 714,285,724 terms)     Computing series:   13%  (94,684,579 / 714,285,724 terms)     Computing series:   13%  (95,319,238 / 714,285,724 terms)     Computing series:   13%  (95,873,207 / 714,285,724 terms)     Computing series:   13%  (96,420,728 / 714,285,724 terms)     Computing series:   13%  (97,046,020 / 714,285,724 terms)     Computing series:   13%  (97,663,365 / 714,285,724 terms)     Computing series:   13%  (98,323,607 / 714,285,724 terms)     Computing series:   13%  (98,874,655 / 714,285,724 terms)     Computing series:   13%  (99,535,498 / 714,285,724 terms)     Computing series:   14%  (100,177,882 / 714,285,724 terms)     Computing series:   14%  (100,798,055 / 714,285,724 terms)     Computing series:   14%  (101,437,422 / 714,285,724 terms)     Computing series:   14%  (102,035,470 / 714,285,724 terms)     Computing series:   14%  (102,765,004 / 714,285,724 terms)     Computing series:   14%  (103,373,720 / 714,285,724 terms)     Computing series:   14%  (104,015,793 / 714,285,724 terms)     Computing series:   14%  (104,607,511 / 714,285,724 terms)     Computing series:   14%  (105,309,423 / 714,285,724 terms)     Computing series:   14%  (105,863,257 / 714,285,724 terms)     Computing series:   14%  (106,485,925 / 714,285,724 terms)     Computing series:   14%  (106,992,954 / 714,285,724 terms)     Computing series:   15%  (107,604,511 / 714,285,724 terms)     Computing series:   15%  (108,274,225 / 714,285,724 terms)     Computing series:   15%  (109,028,109 / 714,285,724 terms)     Computing series:   15%  (109,706,158 / 714,285,724 terms)     Computing series:   15%  (110,241,595 / 714,285,724 terms)     Computing series:   15%  (110,880,738 / 714,285,724 terms)     Computing series:   15%  (111,511,259 / 714,285,724 terms)     Computing series:   15%  (112,157,098 / 714,285,724 terms)     Computing series:   15%  (112,659,117 / 714,285,724 terms)     Computing series:   15%  (113,337,499 / 714,285,724 terms)     Computing series:   15%  (114,160,126 / 714,285,724 terms)     Computing series:   16%  (115,128,526 / 714,285,724 terms)     Computing series:   16%  (115,918,460 / 714,285,724 terms)     Computing series:   16%  (116,828,096 / 714,285,724 terms)     Computing series:   16%  (117,646,600 / 714,285,724 terms)     Computing series:   16%  (118,595,722 / 714,285,724 terms)     Computing series:   16%  (119,306,550 / 714,285,724 terms)     Computing series:   16%  (119,951,105 / 714,285,724 terms)     Computing series:   16%  (120,604,972 / 714,285,724 terms)     Computing series:   16%  (121,291,544 / 714,285,724 terms)     Computing series:   17%  (122,036,440 / 714,285,724 terms)     Computing series:   17%  (122,789,445 / 714,285,724 terms)     Computing series:   17%  (123,677,833 / 714,285,724 terms)     Computing series:   17%  (124,492,041 / 714,285,724 terms)     Computing series:   17%  (125,217,373 / 714,285,724 terms)     Computing series:   17%  (125,847,675 / 714,285,724 terms)     Computing series:   17%  (126,532,263 / 714,285,724 terms)     Computing series:   17%  (127,065,728 / 714,285,724 terms)     Computing series:   17%  (127,511,412 / 714,285,724 terms)     Computing series:   17%  (127,838,638 / 714,285,724 terms)     Computing series:   17%  (128,361,216 / 714,285,724 terms)     Computing series:   18%  (128,901,808 / 714,285,724 terms)     Computing series:   18%  (129,523,290 / 714,285,724 terms)     Computing series:   18%  (130,098,276 / 714,285,724 terms)     Computing series:   18%  (130,687,941 / 714,285,724 terms)     Computing series:   18%  (131,249,843 / 714,285,724 terms)     Computing series:   18%  (131,748,193 / 714,285,724 terms)     Computing series:   18%  (132,136,576 / 714,285,724 terms)     Computing series:   18%  (132,519,610 / 714,285,724 terms)     Computing series:   18%  (132,884,813 / 714,285,724 terms)     Computing series:   18%  (133,174,794 / 714,285,724 terms)     Computing series:   18%  (133,554,555 / 714,285,724 terms)     Computing series:   18%  (133,978,495 / 714,285,724 terms)     Computing series:   18%  (134,474,595 / 714,285,724 terms)     Computing series:   18%  (134,869,353 / 714,285,724 terms)     Computing series:   18%  (135,256,728 / 714,285,724 terms)     Computing series:   18%  (135,696,589 / 714,285,724 terms)     Computing series:   19%  (136,132,316 / 714,285,724 terms)     Computing series:   19%  (136,474,940 / 714,285,724 terms)     Computing series:   19%  (136,686,710 / 714,285,724 terms)     Computing series:   19%  (136,853,688 / 714,285,724 terms)     Computing series:   19%  (137,107,467 / 714,285,724 terms)     Computing series:   19%  (137,313,685 / 714,285,724 terms)     Computing series:   19%  (137,503,465 / 714,285,724 terms)     Computing series:   19%  (137,645,495 / 714,285,724 terms)     Computing series:   19%  (137,842,582 / 714,285,724 terms)     Computing series:   19%  (138,049,780 / 714,285,724 terms)     Computing series:   19%  (138,247,071 / 714,285,724 terms)     Computing series:   19%  (138,417,629 / 714,285,724 terms)     Computing series:   19%  (138,607,340 / 714,285,724 terms)     Computing series:   19%  (138,785,129 / 714,285,724 terms)     Computing series:   19%  (138,932,700 / 714,285,724 terms)     Computing series:   19%  (139,067,727 / 714,285,724 terms)     Computing series:   19%  (139,265,692 / 714,285,724 terms)     Computing series:   19%  (139,561,394 / 714,285,724 terms)     Computing series:   19%  (139,855,242 / 714,285,724 terms)     Computing series:   19%  (140,088,214 / 714,285,724 terms)     Computing series:   19%  (140,364,992 / 714,285,724 terms)     Computing series:   19%  (140,756,079 / 714,285,724 terms)     Computing series:   19%  (141,151,261 / 714,285,724 terms)     Computing series:   19%  (141,447,584 / 714,285,724 terms)     Computing series:   19%  (141,677,116 / 714,285,724 terms)     Computing series:   19%  (141,959,819 / 714,285,724 terms)     Computing series:   19%  (142,420,539 / 714,285,724 terms)     Computing series:   19%  (142,799,242 / 714,285,724 terms)     Computing series:   20%  (143,184,633 / 714,285,724 terms)     Computing series:   20%  (143,512,287 / 714,285,724 terms)     Computing series:   20%  (143,983,371 / 714,285,724 terms)     Computing series:   20%  (144,453,164 / 714,285,724 terms)     Computing series:   20%  (144,825,513 / 714,285,724 terms)     Computing series:   20%  (145,072,965 / 714,285,724 terms)     Computing series:   20%  (145,341,214 / 714,285,724 terms)     Computing series:   20%  (145,688,407 / 714,285,724 terms)     Computing series:   20%  (145,938,661 / 714,285,724 terms)     Computing series:   20%  (146,280,629 / 714,285,724 terms)     Computing series:   20%  (146,621,513 / 714,285,724 terms)     Computing series:   20%  (147,068,053 / 714,285,724 terms)     Computing series:   20%  (147,472,566 / 714,285,724 terms)     Computing series:   20%  (147,943,571 / 714,285,724 terms)     Computing series:   20%  (148,248,644 / 714,285,724 terms)     Computing series:   20%  (148,571,496 / 714,285,724 terms)     Computing series:   20%  (148,823,167 / 714,285,724 terms)     Computing series:   20%  (149,078,342 / 714,285,724 terms)     Computing series:   20%  (149,408,720 / 714,285,724 terms)     Computing series:   20%  (149,739,438 / 714,285,724 terms)     Computing series:   21%  (150,157,301 / 714,285,724 terms)     Computing series:   21%  (150,567,238 / 714,285,724 terms)     Computing series:   21%  (151,040,020 / 714,285,724 terms)     Computing series:   21%  (151,489,126 / 714,285,724 terms)     Computing series:   21%  (151,863,748 / 714,285,724 terms)     Computing series:   21%  (152,287,978 / 714,285,724 terms)     Computing series:   21%  (152,676,905 / 714,285,724 terms)     Computing series:   21%  (153,184,522 / 714,285,724 terms)     Computing series:   21%  (153,590,443 / 714,285,724 terms)     Computing series:   21%  (154,198,413 / 714,285,724 terms)     Computing series:   21%  (154,683,826 / 714,285,724 terms)     Computing series:   21%  (155,251,853 / 714,285,724 terms)     Computing series:   21%  (155,786,070 / 714,285,724 terms)     Computing series:   21%  (156,278,365 / 714,285,724 terms)     Computing series:   21%  (156,786,341 / 714,285,724 terms)     Computing series:   22%  (157,202,419 / 714,285,724 terms)     Computing series:   22%  (157,620,566 / 714,285,724 terms)     Computing series:   22%  (158,062,065 / 714,285,724 terms)     Computing series:   22%  (158,615,043 / 714,285,724 terms)     Computing series:   22%  (159,231,313 / 714,285,724 terms)     Computing series:   22%  (159,868,134 / 714,285,724 terms)     Computing series:   22%  (160,480,527 / 714,285,724 terms)     Computing series:   22%  (161,143,185 / 714,285,724 terms)     Computing series:   22%  (161,747,810 / 714,285,724 terms)     Computing series:   22%  (162,364,267 / 714,285,724 terms)     Computing series:   22%  (162,949,064 / 714,285,724 terms)     Computing series:   22%  (163,562,210 / 714,285,724 terms)     Computing series:   22%  (164,244,819 / 714,285,724 terms)     Computing series:   23%  (164,997,235 / 714,285,724 terms)     Computing series:   23%  (165,797,389 / 714,285,724 terms)     Computing series:   23%  (166,606,198 / 714,285,724 terms)     Computing series:   23%  (167,245,296 / 714,285,724 terms)     Computing series:   23%  (167,943,579 / 714,285,724 terms)     Computing series:   23%  (168,577,843 / 714,285,724 terms)     Computing series:   23%  (169,227,758 / 714,285,724 terms)     Computing series:   23%  (169,872,171 / 714,285,724 terms)     Computing series:   23%  (170,518,285 / 714,285,724 terms)     Computing series:   23%  (171,218,537 / 714,285,724 terms)     Computing series:   24%  (171,995,972 / 714,285,724 terms)     Computing series:   24%  (172,637,365 / 714,285,724 terms)     Computing series:   24%  (173,311,319 / 714,285,724 terms)     Computing series:   24%  (173,875,438 / 714,285,724 terms)     Computing series:   24%  (174,616,029 / 714,285,724 terms)     Computing series:   24%  (175,189,310 / 714,285,724 terms)     Computing series:   24%  (175,735,192 / 714,285,724 terms)     Computing series:   24%  (176,351,967 / 714,285,724 terms)     Computing series:   24%  (176,955,803 / 714,285,724 terms)     Computing series:   24%  (177,663,299 / 714,285,724 terms)     Computing series:   24%  (178,251,190 / 714,285,724 terms)     Computing series:   25%  (178,967,310 / 714,285,724 terms)     Computing series:   25%  (179,684,663 / 714,285,724 terms)     Computing series:   25%  (180,467,607 / 714,285,724 terms)     Computing series:   25%  (181,098,398 / 714,285,724 terms)     Computing series:   25%  (181,750,208 / 714,285,724 terms)     Computing series:   25%  (182,472,494 / 714,285,724 terms)     Computing series:   25%  (183,255,782 / 714,285,724 terms)     Computing series:   25%  (183,892,525 / 714,285,724 terms)     Computing series:   25%  (184,572,255 / 714,285,724 terms)     Computing series:   25%  (185,175,826 / 714,285,724 terms)     Computing series:   26%  (185,853,507 / 714,285,724 terms)     Computing series:   26%  (186,502,902 / 714,285,724 terms)     Computing series:   26%  (187,145,153 / 714,285,724 terms)     Computing series:   26%  (187,718,563 / 714,285,724 terms)     Computing series:   26%  (188,353,355 / 714,285,724 terms)     Computing series:   26%  (188,886,141 / 714,285,724 terms)     Computing series:   26%  (189,487,788 / 714,285,724 terms)     Computing series:   26%  (189,986,298 / 714,285,724 terms)     Computing series:   26%  (190,437,987 / 714,285,724 terms)     Computing series:   26%  (190,876,175 / 714,285,724 terms)     Computing series:   26%  (191,452,970 / 714,285,724 terms)     Computing series:   26%  (192,049,228 / 714,285,724 terms)     Computing series:   26%  (192,755,598 / 714,285,724 terms)     Computing series:   27%  (193,314,576 / 714,285,724 terms)     Computing series:   27%  (193,970,977 / 714,285,724 terms)     Computing series:   27%  (194,622,417 / 714,285,724 terms)     Computing series:   27%  (195,224,090 / 714,285,724 terms)     Computing series:   27%  (195,769,023 / 714,285,724 terms)     Computing series:   27%  (196,183,056 / 714,285,724 terms)     Computing series:   27%  (196,644,039 / 714,285,724 terms)     Computing series:   27%  (197,080,127 / 714,285,724 terms)     Computing series:   27%  (197,629,204 / 714,285,724 terms)     Computing series:   27%  (198,342,896 / 714,285,724 terms)     Computing series:   27%  (198,944,381 / 714,285,724 terms)     Computing series:   27%  (199,435,303 / 714,285,724 terms)     Computing series:   27%  (199,985,203 / 714,285,724 terms)     Computing series:   28%  (200,537,542 / 714,285,724 terms)     Computing series:   28%  (201,039,995 / 714,285,724 terms)     Computing series:   28%  (201,470,114 / 714,285,724 terms)     Computing series:   28%  (201,820,613 / 714,285,724 terms)     Computing series:   28%  (202,355,301 / 714,285,724 terms)     Computing series:   28%  (202,934,858 / 714,285,724 terms)     Computing series:   28%  (203,594,649 / 714,285,724 terms)     Computing series:   28%  (204,169,570 / 714,285,724 terms)     Computing series:   28%  (204,692,582 / 714,285,724 terms)     Computing series:   28%  (205,323,612 / 714,285,724 terms)     Computing series:   28%  (205,895,960 / 714,285,724 terms)     Computing series:   28%  (206,448,025 / 714,285,724 terms)     Computing series:   28%  (206,865,112 / 714,285,724 terms)     Computing series:   29%  (207,372,064 / 714,285,724 terms)     Computing series:   29%  (207,927,374 / 714,285,724 terms)     Computing series:   29%  (208,554,118 / 714,285,724 terms)     Computing series:   29%  (209,187,129 / 714,285,724 terms)     Computing series:   29%  (209,716,106 / 714,285,724 terms)     Computing series:   29%  (210,228,811 / 714,285,724 terms)     Computing series:   29%  (210,669,190 / 714,285,724 terms)     Computing series:   29%  (211,143,639 / 714,285,724 terms)     Computing series:   29%  (211,548,469 / 714,285,724 terms)     Computing series:   29%  (211,814,536 / 714,285,724 terms)     Computing series:   29%  (212,128,711 / 714,285,724 terms)     Computing series:   29%  (212,519,849 / 714,285,724 terms)     Computing series:   29%  (213,024,704 / 714,285,724 terms)     Computing series:   29%  (213,491,490 / 714,285,724 terms)     Computing series:   29%  (213,925,967 / 714,285,724 terms)     Computing series:   30%  (214,338,727 / 714,285,724 terms)     Computing series:   30%  (214,823,194 / 714,285,724 terms)     Computing series:   30%  (215,333,774 / 714,285,724 terms)     Computing series:   30%  (215,825,490 / 714,285,724 terms)     Computing series:   30%  (216,309,275 / 714,285,724 terms)     Computing series:   30%  (216,754,439 / 714,285,724 terms)     Computing series:   30%  (217,324,362 / 714,285,724 terms)     Computing series:   30%  (217,975,853 / 714,285,724 terms)     Computing series:   30%  (218,693,189 / 714,285,724 terms)     Computing series:   30%  (219,262,452 / 714,285,724 terms)     Computing series:   30%  (219,881,803 / 714,285,724 terms)     Computing series:   30%  (220,473,869 / 714,285,724 terms)     Computing series:   30%  (221,098,419 / 714,285,724 terms)     Computing series:   31%  (221,666,545 / 714,285,724 terms)     Computing series:   31%  (222,059,244 / 714,285,724 terms)     Computing series:   31%  (222,469,263 / 714,285,724 terms)     Computing series:   31%  (223,002,210 / 714,285,724 terms)     Computing series:   31%  (223,490,978 / 714,285,724 terms)     Computing series:   31%  (223,970,712 / 714,285,724 terms)     Computing series:   31%  (224,408,588 / 714,285,724 terms)     Computing series:   31%  (224,827,321 / 714,285,724 terms)     Computing series:   31%  (225,356,129 / 714,285,724 terms)     Computing series:   31%  (225,947,245 / 714,285,724 terms)     Computing series:   31%  (226,563,341 / 714,285,724 terms)     Computing series:   31%  (227,150,173 / 714,285,724 terms)     Computing series:   31%  (227,775,465 / 714,285,724 terms)     Computing series:   31%  (228,371,987 / 714,285,724 terms)     Computing series:   32%  (229,040,517 / 714,285,724 terms)     Computing series:   32%  (229,692,921 / 714,285,724 terms)     Computing series:   32%  (230,374,123 / 714,285,724 terms)     Computing series:   32%  (230,944,028 / 714,285,724 terms)     Computing series:   32%  (231,603,421 / 714,285,724 terms)     Computing series:   32%  (232,329,935 / 714,285,724 terms)     Computing series:   32%  (232,970,882 / 714,285,724 terms)     Computing series:   32%  (233,584,892 / 714,285,724 terms)     Computing series:   32%  (234,156,531 / 714,285,724 terms)     Computing series:   32%  (234,822,895 / 714,285,724 terms)     Computing series:   32%  (235,485,620 / 714,285,724 terms)     Computing series:   33%  (236,093,910 / 714,285,724 terms)     Computing series:   33%  (236,656,449 / 714,285,724 terms)     Computing series:   33%  (237,177,396 / 714,285,724 terms)     Computing series:   33%  (237,782,324 / 714,285,724 terms)     Computing series:   33%  (238,341,225 / 714,285,724 terms)     Computing series:   33%  (238,793,557 / 714,285,724 terms)     Computing series:   33%  (239,302,316 / 714,285,724 terms)     Computing series:   33%  (239,781,335 / 714,285,724 terms)     Computing series:   33%  (240,356,634 / 714,285,724 terms)     Computing series:   33%  (240,972,924 / 714,285,724 terms)     Computing series:   33%  (241,501,754 / 714,285,724 terms)     Computing series:   33%  (242,109,849 / 714,285,724 terms)     Computing series:   33%  (242,720,104 / 714,285,724 terms)     Computing series:   34%  (243,427,499 / 714,285,724 terms)     Computing series:   34%  (243,984,364 / 714,285,724 terms)     Computing series:   34%  (244,708,575 / 714,285,724 terms)     Computing series:   34%  (245,361,959 / 714,285,724 terms)     Computing series:   34%  (246,037,580 / 714,285,724 terms)     Computing series:   34%  (246,692,590 / 714,285,724 terms)     Computing series:   34%  (247,398,532 / 714,285,724 terms)     Computing series:   34%  (248,179,596 / 714,285,724 terms)     Computing series:   34%  (248,871,386 / 714,285,724 terms)     Computing series:   34%  (249,508,120 / 714,285,724 terms)     Computing series:   35%  (250,116,973 / 714,285,724 terms)     Computing series:   35%  (250,820,495 / 714,285,724 terms)     Computing series:   35%  (251,473,689 / 714,285,724 terms)     Computing series:   35%  (252,010,437 / 714,285,724 terms)     Computing series:   35%  (252,598,198 / 714,285,724 terms)     Computing series:   35%  (253,209,570 / 714,285,724 terms)     Computing series:   35%  (253,849,596 / 714,285,724 terms)     Computing series:   35%  (254,434,045 / 714,285,724 terms)     Computing series:   35%  (255,018,722 / 714,285,724 terms)     Computing series:   35%  (255,620,277 / 714,285,724 terms)     Computing series:   35%  (256,299,517 / 714,285,724 terms)     Computing series:   35%  (256,981,683 / 714,285,724 terms)     Computing series:   36%  (257,730,765 / 714,285,724 terms)     Computing series:   36%  (258,313,415 / 714,285,724 terms)     Computing series:   36%  (259,082,475 / 714,285,724 terms)     Computing series:   36%  (259,788,641 / 714,285,724 terms)     Computing series:   36%  (260,587,626 / 714,285,724 terms)     Computing series:   36%  (261,167,689 / 714,285,724 terms)     Computing series:   36%  (261,785,871 / 714,285,724 terms)     Computing series:   36%  (262,373,168 / 714,285,724 terms)     Computing series:   36%  (263,010,461 / 714,285,724 terms)     Computing series:   36%  (263,633,174 / 714,285,724 terms)     Computing series:   36%  (264,243,520 / 714,285,724 terms)     Computing series:   37%  (264,855,279 / 714,285,724 terms)     Computing series:   37%  (265,600,102 / 714,285,724 terms)     Computing series:   37%  (266,234,084 / 714,285,724 terms)     Computing series:   37%  (266,752,312 / 714,285,724 terms)     Computing series:   37%  (267,254,376 / 714,285,724 terms)     Computing series:   37%  (267,733,322 / 714,285,724 terms)     Computing series:   37%  (268,184,180 / 714,285,724 terms)     Computing series:   37%  (268,589,076 / 714,285,724 terms)     Computing series:   37%  (269,083,341 / 714,285,724 terms)     Computing series:   37%  (269,569,759 / 714,285,724 terms)     Computing series:   37%  (270,105,090 / 714,285,724 terms)     Computing series:   37%  (270,569,534 / 714,285,724 terms)     Computing series:   37%  (271,061,109 / 714,285,724 terms)     Computing series:   38%  (271,548,391 / 714,285,724 terms)     Computing series:   38%  (272,092,149 / 714,285,724 terms)     Computing series:   38%  (272,525,149 / 714,285,724 terms)     Computing series:   38%  (272,840,453 / 714,285,724 terms)     Computing series:   38%  (273,185,082 / 714,285,724 terms)     Computing series:   38%  (273,542,221 / 714,285,724 terms)     Computing series:   38%  (274,002,859 / 714,285,724 terms)     Computing series:   38%  (274,360,099 / 714,285,724 terms)     Computing series:   38%  (274,768,525 / 714,285,724 terms)     Computing series:   38%  (275,173,065 / 714,285,724 terms)     Computing series:   38%  (275,554,965 / 714,285,724 terms)     Computing series:   38%  (275,976,589 / 714,285,724 terms)     Computing series:   38%  (276,239,642 / 714,285,724 terms)     Computing series:   38%  (276,593,815 / 714,285,724 terms)     Computing series:   38%  (276,876,270 / 714,285,724 terms)     Computing series:   38%  (277,252,221 / 714,285,724 terms)     Computing series:   38%  (277,622,094 / 714,285,724 terms)     Computing series:   38%  (277,918,834 / 714,285,724 terms)     Computing series:   38%  (278,298,143 / 714,285,724 terms)     Computing series:   39%  (278,627,463 / 714,285,724 terms)     Computing series:   39%  (279,079,256 / 714,285,724 terms)     Computing series:   39%  (279,410,197 / 714,285,724 terms)     Computing series:   39%  (279,760,160 / 714,285,724 terms)     Computing series:   39%  (280,039,427 / 714,285,724 terms)     Computing series:   39%  (280,461,339 / 714,285,724 terms)     Computing series:   39%  (280,916,018 / 714,285,724 terms)     Computing series:   39%  (281,376,371 / 714,285,724 terms)     Computing series:   39%  (281,793,509 / 714,285,724 terms)     Computing series:   39%  (282,266,957 / 714,285,724 terms)     Computing series:   39%  (282,743,245 / 714,285,724 terms)     Computing series:   39%  (283,183,428 / 714,285,724 terms)     Computing series:   39%  (283,525,983 / 714,285,724 terms)     Computing series:   39%  (283,866,993 / 714,285,724 terms)     Computing series:   39%  (284,249,869 / 714,285,724 terms)     Computing series:   39%  (284,671,864 / 714,285,724 terms)     Computing series:   39%  (284,997,602 / 714,285,724 terms)     Computing series:   39%  (285,482,688 / 714,285,724 terms)     Computing series:   40%  (285,960,358 / 714,285,724 terms)     Computing series:   40%  (286,532,320 / 714,285,724 terms)     Computing series:   40%  (286,918,675 / 714,285,724 terms)     Computing series:   40%  (287,298,019 / 714,285,724 terms)     Computing series:   40%  (287,675,767 / 714,285,724 terms)     Computing series:   40%  (288,100,730 / 714,285,724 terms)     Computing series:   40%  (288,460,161 / 714,285,724 terms)     Computing series:   40%  (288,764,086 / 714,285,724 terms)     Computing series:   40%  (289,102,334 / 714,285,724 terms)     Computing series:   40%  (289,509,355 / 714,285,724 terms)     Computing series:   40%  (289,972,648 / 714,285,724 terms)     Computing series:   40%  (290,442,458 / 714,285,724 terms)     Computing series:   40%  (290,896,605 / 714,285,724 terms)     Computing series:   40%  (291,323,927 / 714,285,724 terms)     Computing series:   40%  (291,666,532 / 714,285,724 terms)     Computing series:   40%  (292,030,765 / 714,285,724 terms)     Computing series:   40%  (292,404,242 / 714,285,724 terms)     Computing series:   40%  (292,773,230 / 714,285,724 terms)     Computing series:   41%  (293,094,321 / 714,285,724 terms)     Computing series:   41%  (293,313,234 / 714,285,724 terms)     Computing series:   41%  (293,663,283 / 714,285,724 terms)     Computing series:   41%  (294,033,856 / 714,285,724 terms)     Computing series:   41%  (294,417,968 / 714,285,724 terms)     Computing series:   41%  (294,730,459 / 714,285,724 terms)     Computing series:   41%  (295,115,003 / 714,285,724 terms)     Computing series:   41%  (295,496,040 / 714,285,724 terms)     Computing series:   41%  (295,812,116 / 714,285,724 terms)     Computing series:   41%  (296,139,462 / 714,285,724 terms)     Computing series:   41%  (296,390,924 / 714,285,724 terms)     Computing series:   41%  (296,628,866 / 714,285,724 terms)     Computing series:   41%  (296,768,478 / 714,285,724 terms)     Computing series:   41%  (297,089,956 / 714,285,724 terms)     Computing series:   41%  (297,394,446 / 714,285,724 terms)     Computing series:   41%  (297,827,693 / 714,285,724 terms)     Computing series:   41%  (298,079,361 / 714,285,724 terms)     Computing series:   41%  (298,371,320 / 714,285,724 terms)     Computing series:   41%  (298,699,393 / 714,285,724 terms)     Computing series:   41%  (299,125,048 / 714,285,724 terms)     Computing series:   41%  (299,484,701 / 714,285,724 terms)     Computing series:   41%  (299,738,569 / 714,285,724 terms)     Computing series:   42%  (300,018,077 / 714,285,724 terms)     Computing series:   42%  (300,397,395 / 714,285,724 terms)     Computing series:   42%  (300,832,269 / 714,285,724 terms)     Computing series:   42%  (301,280,600 / 714,285,724 terms)     Computing series:   42%  (301,677,296 / 714,285,724 terms)     Computing series:   42%  (302,133,115 / 714,285,724 terms)     Computing series:   42%  (302,668,200 / 714,285,724 terms)     Computing series:   42%  (303,118,087 / 714,285,724 terms)     Computing series:   42%  (303,531,765 / 714,285,724 terms)     Computing series:   42%  (303,921,773 / 714,285,724 terms)     Computing series:   42%  (304,373,972 / 714,285,724 terms)     Computing series:   42%  (304,798,641 / 714,285,724 terms)     Computing series:   42%  (305,253,071 / 714,285,724 terms)     Computing series:   42%  (305,699,610 / 714,285,724 terms)     Computing series:   42%  (306,278,056 / 714,285,724 terms)     Computing series:   42%  (306,823,636 / 714,285,724 terms)     Computing series:   43%  (307,309,850 / 714,285,724 terms)     Computing series:   43%  (307,712,488 / 714,285,724 terms)     Computing series:   43%  (308,104,005 / 714,285,724 terms)     Computing series:   43%  (308,578,658 / 714,285,724 terms)     Computing series:   43%  (309,014,935 / 714,285,724 terms)     Computing series:   43%  (309,455,430 / 714,285,724 terms)     Computing series:   43%  (309,821,252 / 714,285,724 terms)     Computing series:   43%  (310,288,987 / 714,285,724 terms)     Computing series:   43%  (310,850,033 / 714,285,724 terms)     Computing series:   43%  (311,420,109 / 714,285,724 terms)     Computing series:   43%  (311,864,604 / 714,285,724 terms)     Computing series:   43%  (312,291,048 / 714,285,724 terms)     Computing series:   43%  (312,696,439 / 714,285,724 terms)     Computing series:   43%  (313,187,380 / 714,285,724 terms)     Computing series:   43%  (313,610,840 / 714,285,724 terms)     Computing series:   43%  (314,019,636 / 714,285,724 terms)     Computing series:   44%  (314,472,051 / 714,285,724 terms)     Computing series:   44%  (315,056,380 / 714,285,724 terms)     Computing series:   44%  (315,624,437 / 714,285,724 terms)     Computing series:   44%  (316,138,559 / 714,285,724 terms)     Computing series:   44%  (316,622,089 / 714,285,724 terms)     Computing series:   44%  (317,141,864 / 714,285,724 terms)     Computing series:   44%  (317,614,384 / 714,285,724 terms)     Computing series:   44%  (317,998,583 / 714,285,724 terms)     Computing series:   44%  (318,378,053 / 714,285,724 terms)     Computing series:   44%  (318,747,895 / 714,285,724 terms)     Computing series:   44%  (319,183,690 / 714,285,724 terms)     Computing series:   44%  (319,562,655 / 714,285,724 terms)     Computing series:   44%  (320,026,279 / 714,285,724 terms)     Computing series:   44%  (320,477,874 / 714,285,724 terms)     Computing series:   44%  (320,906,085 / 714,285,724 terms)     Computing series:   44%  (321,297,392 / 714,285,724 terms)     Computing series:   45%  (321,723,187 / 714,285,724 terms)     Computing series:   45%  (322,161,573 / 714,285,724 terms)     Computing series:   45%  (322,589,844 / 714,285,724 terms)     Computing series:   45%  (322,922,080 / 714,285,724 terms)     Computing series:   45%  (323,294,079 / 714,285,724 terms)     Computing series:   45%  (323,715,965 / 714,285,724 terms)     Computing series:   45%  (324,202,200 / 714,285,724 terms)     Computing series:   45%  (324,648,075 / 714,285,724 terms)     Computing series:   45%  (325,021,374 / 714,285,724 terms)     Computing series:   45%  (325,464,826 / 714,285,724 terms)     Computing series:   45%  (325,919,711 / 714,285,724 terms)     Computing series:   45%  (326,387,616 / 714,285,724 terms)     Computing series:   45%  (326,899,636 / 714,285,724 terms)     Computing series:   45%  (327,354,879 / 714,285,724 terms)     Computing series:   45%  (327,837,786 / 714,285,724 terms)     Computing series:   45%  (328,241,048 / 714,285,724 terms)     Computing series:   46%  (328,663,932 / 714,285,724 terms)     Computing series:   46%  (329,149,113 / 714,285,724 terms)     Computing series:   46%  (329,688,620 / 714,285,724 terms)     Computing series:   46%  (330,051,628 / 714,285,724 terms)     Computing series:   46%  (330,321,543 / 714,285,724 terms)     Computing series:   46%  (330,779,989 / 714,285,724 terms)     Computing series:   46%  (331,303,744 / 714,285,724 terms)     Computing series:   46%  (331,895,948 / 714,285,724 terms)     Computing series:   46%  (332,255,794 / 714,285,724 terms)     Computing series:   46%  (332,569,028 / 714,285,724 terms)     Computing series:   46%  (333,014,739 / 714,285,724 terms)     Computing series:   46%  (333,560,613 / 714,285,724 terms)     Computing series:   46%  (334,011,406 / 714,285,724 terms)     Computing series:   46%  (334,300,362 / 714,285,724 terms)     Computing series:   46%  (334,708,612 / 714,285,724 terms)     Computing series:   46%  (335,190,084 / 714,285,724 terms)     Computing series:   46%  (335,689,124 / 714,285,724 terms)     Computing series:   47%  (336,228,950 / 714,285,724 terms)     Computing series:   47%  (336,788,169 / 714,285,724 terms)     Computing series:   47%  (337,433,946 / 714,285,724 terms)     Computing series:   47%  (337,985,471 / 714,285,724 terms)     Computing series:   47%  (338,590,867 / 714,285,724 terms)     Computing series:   47%  (339,204,228 / 714,285,724 terms)     Computing series:   47%  (339,856,012 / 714,285,724 terms)     Computing series:   47%  (340,404,807 / 714,285,724 terms)     Computing series:   47%  (340,917,012 / 714,285,724 terms)     Computing series:   47%  (341,442,816 / 714,285,724 terms)     Computing series:   47%  (342,129,434 / 714,285,724 terms)     Computing series:   47%  (342,754,658 / 714,285,724 terms)     Computing series:   48%  (343,384,554 / 714,285,724 terms)     Computing series:   48%  (343,867,835 / 714,285,724 terms)     Computing series:   48%  (344,498,481 / 714,285,724 terms)     Computing series:   48%  (345,042,584 / 714,285,724 terms)     Computing series:   48%  (345,577,369 / 714,285,724 terms)     Computing series:   48%  (346,076,980 / 714,285,724 terms)     Computing series:   48%  (346,506,964 / 714,285,724 terms)     Computing series:   48%  (346,986,011 / 714,285,724 terms)     Computing series:   48%  (347,489,246 / 714,285,724 terms)     Computing series:   48%  (348,029,437 / 714,285,724 terms)     Computing series:   48%  (348,652,745 / 714,285,724 terms)     Computing series:   48%  (349,244,918 / 714,285,724 terms)     Computing series:   48%  (349,840,863 / 714,285,724 terms)     Computing series:   49%  (350,433,736 / 714,285,724 terms)     Computing series:   49%  (350,999,512 / 714,285,724 terms)     Computing series:   49%  (351,549,149 / 714,285,724 terms)     Computing series:   49%  (352,109,253 / 714,285,724 terms)     Computing series:   49%  (352,670,375 / 714,285,724 terms)     Computing series:   49%  (353,229,710 / 714,285,724 terms)     Computing series:   49%  (353,882,574 / 714,285,724 terms)     Computing series:   49%  (354,597,303 / 714,285,724 terms)     Computing series:   49%  (355,207,116 / 714,285,724 terms)     Computing series:   49%  (355,869,059 / 714,285,724 terms)     Computing series:   49%  (356,392,955 / 714,285,724 terms)     Computing series:   49%  (356,980,033 / 714,285,724 terms)     Computing series:   50%  (357,509,251 / 714,285,724 terms)     Computing series:   50%  (358,068,671 / 714,285,724 terms)     Computing series:   50%  (358,493,460 / 714,285,724 terms)     Computing series:   50%  (358,949,355 / 714,285,724 terms)     Computing series:   50%  (359,395,534 / 714,285,724 terms)     Computing series:   50%  (359,873,129 / 714,285,724 terms)     Computing series:   50%  (360,329,439 / 714,285,724 terms)     Computing series:   50%  (360,868,190 / 714,285,724 terms)     Computing series:   50%  (361,331,617 / 714,285,724 terms)     Computing series:   50%  (361,823,847 / 714,285,724 terms)     Computing series:   50%  (362,294,742 / 714,285,724 terms)     Computing series:   50%  (362,791,479 / 714,285,724 terms)     Computing series:   50%  (363,307,402 / 714,285,724 terms)     Computing series:   50%  (363,860,969 / 714,285,724 terms)     Computing series:   51%  (364,475,252 / 714,285,724 terms)     Computing series:   51%  (365,010,009 / 714,285,724 terms)     Computing series:   51%  (365,622,679 / 714,285,724 terms)     Computing series:   51%  (366,187,732 / 714,285,724 terms)     Computing series:   51%  (366,824,594 / 714,285,724 terms)     Computing series:   51%  (367,382,040 / 714,285,724 terms)     Computing series:   51%  (368,004,739 / 714,285,724 terms)     Computing series:   51%  (368,495,622 / 714,285,724 terms)     Computing series:   51%  (369,076,647 / 714,285,724 terms)     Computing series:   51%  (369,691,822 / 714,285,724 terms)     Computing series:   51%  (370,209,173 / 714,285,724 terms)     Computing series:   51%  (370,704,564 / 714,285,724 terms)     Computing series:   51%  (371,096,469 / 714,285,724 terms)     Computing series:   52%  (371,619,972 / 714,285,724 terms)     Computing series:   52%  (372,160,137 / 714,285,724 terms)     Computing series:   52%  (372,709,307 / 714,285,724 terms)     Computing series:   52%  (373,158,224 / 714,285,724 terms)     Computing series:   52%  (373,565,035 / 714,285,724 terms)     Computing series:   52%  (374,051,192 / 714,285,724 terms)     Computing series:   52%  (374,599,478 / 714,285,724 terms)     Computing series:   52%  (375,131,343 / 714,285,724 terms)     Computing series:   52%  (375,714,245 / 714,285,724 terms)     Computing series:   52%  (376,210,523 / 714,285,724 terms)     Computing series:   52%  (376,720,728 / 714,285,724 terms)     Computing series:   52%  (377,129,953 / 714,285,724 terms)     Computing series:   52%  (377,686,396 / 714,285,724 terms)     Computing series:   52%  (378,205,728 / 714,285,724 terms)     Computing series:   53%  (378,810,893 / 714,285,724 terms)     Computing series:   53%  (379,360,733 / 714,285,724 terms)     Computing series:   53%  (379,953,181 / 714,285,724 terms)     Computing series:   53%  (380,583,576 / 714,285,724 terms)     Computing series:   53%  (381,171,221 / 714,285,724 terms)     Computing series:   53%  (381,794,918 / 714,285,724 terms)     Computing series:   53%  (382,334,607 / 714,285,724 terms)     Computing series:   53%  (382,922,340 / 714,285,724 terms)     Computing series:   53%  (383,461,966 / 714,285,724 terms)     Computing series:   53%  (383,960,518 / 714,285,724 terms)     Computing series:   53%  (384,442,247 / 714,285,724 terms)     Computing series:   53%  (384,931,374 / 714,285,724 terms)     Computing series:   53%  (385,449,234 / 714,285,724 terms)     Computing series:   54%  (385,883,443 / 714,285,724 terms)     Computing series:   54%  (386,363,163 / 714,285,724 terms)     Computing series:   54%  (386,859,366 / 714,285,724 terms)     Computing series:   54%  (387,385,935 / 714,285,724 terms)     Computing series:   54%  (387,925,087 / 714,285,724 terms)     Computing series:   54%  (388,322,002 / 714,285,724 terms)     Computing series:   54%  (388,769,771 / 714,285,724 terms)     Computing series:   54%  (389,195,353 / 714,285,724 terms)     Computing series:   54%  (389,719,523 / 714,285,724 terms)     Computing series:   54%  (390,264,947 / 714,285,724 terms)     Computing series:   54%  (390,713,653 / 714,285,724 terms)     Computing series:   54%  (391,080,087 / 714,285,724 terms)     Computing series:   54%  (391,466,596 / 714,285,724 terms)     Computing series:   54%  (392,022,432 / 714,285,724 terms)     Computing series:   54%  (392,547,622 / 714,285,724 terms)     Computing series:   55%  (393,055,128 / 714,285,724 terms)     Computing series:   55%  (393,488,902 / 714,285,724 terms)     Computing series:   55%  (394,033,001 / 714,285,724 terms)     Computing series:   55%  (394,639,464 / 714,285,724 terms)     Computing series:   55%  (395,270,030 / 714,285,724 terms)     Computing series:   55%  (395,806,887 / 714,285,724 terms)     Computing series:   55%  (396,323,965 / 714,285,724 terms)     Computing series:   55%  (396,787,785 / 714,285,724 terms)     Computing series:   55%  (397,296,718 / 714,285,724 terms)     Computing series:   55%  (397,835,617 / 714,285,724 terms)     Computing series:   55%  (398,356,749 / 714,285,724 terms)     Computing series:   55%  (398,915,055 / 714,285,724 terms)     Computing series:   55%  (399,405,469 / 714,285,724 terms)     Computing series:   56%  (400,013,986 / 714,285,724 terms)     Computing series:   56%  (400,546,730 / 714,285,724 terms)     Computing series:   56%  (401,175,500 / 714,285,724 terms)     Computing series:   56%  (401,637,521 / 714,285,724 terms)     Computing series:   56%  (402,094,161 / 714,285,724 terms)     Computing series:   56%  (402,462,845 / 714,285,724 terms)     Computing series:   56%  (402,860,135 / 714,285,724 terms)     Computing series:   56%  (403,282,749 / 714,285,724 terms)     Computing series:   56%  (403,719,847 / 714,285,724 terms)     Computing series:   56%  (404,199,492 / 714,285,724 terms)     Computing series:   56%  (404,628,990 / 714,285,724 terms)     Computing series:   56%  (405,059,865 / 714,285,724 terms)     Computing series:   56%  (405,530,248 / 714,285,724 terms)     Computing series:   56%  (405,968,587 / 714,285,724 terms)     Computing series:   56%  (406,447,174 / 714,285,724 terms)     Computing series:   56%  (406,816,480 / 714,285,724 terms)     Computing series:   57%  (407,301,338 / 714,285,724 terms)     Computing series:   57%  (407,781,758 / 714,285,724 terms)     Computing series:   57%  (408,351,290 / 714,285,724 terms)     Computing series:   57%  (408,883,567 / 714,285,724 terms)     Computing series:   57%  (409,412,433 / 714,285,724 terms)     Computing series:   57%  (409,977,997 / 714,285,724 terms)     Computing series:   57%  (410,510,381 / 714,285,724 terms)     Computing series:   57%  (411,038,457 / 714,285,724 terms)     Computing series:   57%  (411,507,910 / 714,285,724 terms)     Computing series:   57%  (411,989,481 / 714,285,724 terms)     Computing series:   57%  (412,470,261 / 714,285,724 terms)     Computing series:   57%  (412,948,433 / 714,285,724 terms)     Computing series:   57%  (413,450,674 / 714,285,724 terms)     Computing series:   57%  (413,967,859 / 714,285,724 terms)     Computing series:   58%  (414,581,255 / 714,285,724 terms)     Computing series:   58%  (415,111,212 / 714,285,724 terms)     Computing series:   58%  (415,643,483 / 714,285,724 terms)     Computing series:   58%  (416,095,839 / 714,285,724 terms)     Computing series:   58%  (416,536,858 / 714,285,724 terms)     Computing series:   58%  (416,986,982 / 714,285,724 terms)     Computing series:   58%  (417,410,098 / 714,285,724 terms)     Computing series:   58%  (417,857,132 / 714,285,724 terms)     Computing series:   58%  (418,287,306 / 714,285,724 terms)     Computing series:   58%  (418,785,523 / 714,285,724 terms)     Computing series:   58%  (419,197,298 / 714,285,724 terms)     Computing series:   58%  (419,745,720 / 714,285,724 terms)     Computing series:   58%  (420,233,649 / 714,285,724 terms)     Computing series:   58%  (420,793,571 / 714,285,724 terms)     Computing series:   58%  (421,258,379 / 714,285,724 terms)     Computing series:   59%  (421,746,407 / 714,285,724 terms)     Computing series:   59%  (422,256,952 / 714,285,724 terms)     Computing series:   59%  (422,725,358 / 714,285,724 terms)     Computing series:   59%  (423,271,790 / 714,285,724 terms)     Computing series:   59%  (423,740,412 / 714,285,724 terms)     Computing series:   59%  (424,237,722 / 714,285,724 terms)     Computing series:   59%  (424,624,596 / 714,285,724 terms)     Computing series:   59%  (425,043,070 / 714,285,724 terms)     Computing series:   59%  (425,447,695 / 714,285,724 terms)     Computing series:   59%  (425,845,623 / 714,285,724 terms)     Computing series:   59%  (426,281,831 / 714,285,724 terms)     Computing series:   59%  (426,633,154 / 714,285,724 terms)     Computing series:   59%  (427,131,449 / 714,285,724 terms)     Computing series:   59%  (427,601,628 / 714,285,724 terms)     Computing series:   59%  (428,075,227 / 714,285,724 terms)     Computing series:   59%  (428,454,755 / 714,285,724 terms)     Computing series:   60%  (428,794,024 / 714,285,724 terms)     Computing series:   60%  (429,143,723 / 714,285,724 terms)     Computing series:   60%  (429,584,482 / 714,285,724 terms)     Computing series:   60%  (429,985,057 / 714,285,724 terms)     Computing series:   60%  (430,352,173 / 714,285,724 terms)     Computing series:   60%  (430,742,754 / 714,285,724 terms)     Computing series:   60%  (431,203,807 / 714,285,724 terms)     Computing series:   60%  (431,747,130 / 714,285,724 terms)     Computing series:   60%  (432,268,931 / 714,285,724 terms)     Computing series:   60%  (432,769,877 / 714,285,724 terms)     Computing series:   60%  (433,144,028 / 714,285,724 terms)     Computing series:   60%  (433,519,196 / 714,285,724 terms)     Computing series:   60%  (433,893,676 / 714,285,724 terms)     Computing series:   60%  (434,264,338 / 714,285,724 terms)     Computing series:   60%  (434,524,021 / 714,285,724 terms)     Computing series:   60%  (434,848,495 / 714,285,724 terms)     Computing series:   60%  (435,230,472 / 714,285,724 terms)     Computing series:   60%  (435,682,900 / 714,285,724 terms)     Computing series:   61%  (436,137,822 / 714,285,724 terms)     Computing series:   61%  (436,598,527 / 714,285,724 terms)     Computing series:   61%  (437,081,172 / 714,285,724 terms)     Computing series:   61%  (437,625,440 / 714,285,724 terms)     Computing series:   61%  (438,063,199 / 714,285,724 terms)     Computing series:   61%  (438,470,820 / 714,285,724 terms)     Computing series:   61%  (438,853,995 / 714,285,724 terms)     Computing series:   61%  (439,348,313 / 714,285,724 terms)     Computing series:   61%  (439,762,863 / 714,285,724 terms)     Computing series:   61%  (440,112,743 / 714,285,724 terms)     Computing series:   61%  (440,566,845 / 714,285,724 terms)     Computing series:   61%  (441,020,515 / 714,285,724 terms)     Computing series:   61%  (441,591,287 / 714,285,724 terms)     Computing series:   61%  (441,953,740 / 714,285,724 terms)     Computing series:   61%  (442,398,756 / 714,285,724 terms)     Computing series:   61%  (442,712,675 / 714,285,724 terms)     Computing series:   62%  (443,250,265 / 714,285,724 terms)     Computing series:   62%  (443,538,821 / 714,285,724 terms)     Computing series:   62%  (443,844,090 / 714,285,724 terms)     Computing series:   62%  (444,045,081 / 714,285,724 terms)     Computing series:   62%  (444,351,235 / 714,285,724 terms)     Computing series:   62%  (444,629,255 / 714,285,724 terms)     Computing series:   62%  (444,889,751 / 714,285,724 terms)     Computing series:   62%  (445,169,486 / 714,285,724 terms)     Computing series:   62%  (445,489,855 / 714,285,724 terms)     Computing series:   62%  (445,834,026 / 714,285,724 terms)     Computing series:   62%  (446,161,598 / 714,285,724 terms)     Computing series:   62%  (446,492,401 / 714,285,724 terms)     Computing series:   62%  (446,850,867 / 714,285,724 terms)     Computing series:   62%  (447,264,751 / 714,285,724 terms)     Computing series:   62%  (447,586,993 / 714,285,724 terms)     Computing series:   62%  (447,959,100 / 714,285,724 terms)     Computing series:   62%  (448,313,501 / 714,285,724 terms)     Computing series:   62%  (448,766,057 / 714,285,724 terms)     Computing series:   62%  (449,176,311 / 714,285,724 terms)     Computing series:   62%  (449,638,059 / 714,285,724 terms)     Computing series:   63%  (450,096,114 / 714,285,724 terms)     Computing series:   63%  (450,610,894 / 714,285,724 terms)     Computing series:   63%  (451,120,289 / 714,285,724 terms)     Computing series:   63%  (451,528,141 / 714,285,724 terms)     Computing series:   63%  (451,881,129 / 714,285,724 terms)     Computing series:   63%  (452,227,003 / 714,285,724 terms)     Computing series:   63%  (452,583,094 / 714,285,724 terms)     Computing series:   63%  (452,920,260 / 714,285,724 terms)     Computing series:   63%  (453,195,883 / 714,285,724 terms)     Computing series:   63%  (453,534,859 / 714,285,724 terms)     Computing series:   63%  (453,842,892 / 714,285,724 terms)     Computing series:   63%  (454,213,909 / 714,285,724 terms)     Computing series:   63%  (454,490,794 / 714,285,724 terms)     Computing series:   63%  (454,871,809 / 714,285,724 terms)     Computing series:   63%  (455,202,513 / 714,285,724 terms)     Computing series:   63%  (455,622,203 / 714,285,724 terms)     Computing series:   63%  (455,895,460 / 714,285,724 terms)     Computing series:   63%  (456,305,170 / 714,285,724 terms)     Computing series:   63%  (456,693,306 / 714,285,724 terms)     Computing series:   64%  (457,219,952 / 714,285,724 terms)     Computing series:   64%  (457,633,529 / 714,285,724 terms)     Computing series:   64%  (458,129,139 / 714,285,724 terms)     Computing series:   64%  (458,672,878 / 714,285,724 terms)     Computing series:   64%  (459,251,510 / 714,285,724 terms)     Computing series:   64%  (459,804,580 / 714,285,724 terms)     Computing series:   64%  (460,261,201 / 714,285,724 terms)     Computing series:   64%  (460,785,938 / 714,285,724 terms)     Computing series:   64%  (461,347,485 / 714,285,724 terms)     Computing series:   64%  (461,968,157 / 714,285,724 terms)     Computing series:   64%  (462,415,999 / 714,285,724 terms)     Computing series:   64%  (462,881,890 / 714,285,724 terms)     Computing series:   64%  (463,346,582 / 714,285,724 terms)     Computing series:   64%  (463,893,049 / 714,285,724 terms)     Computing series:   65%  (464,288,386 / 714,285,724 terms)     Computing series:   65%  (464,638,965 / 714,285,724 terms)     Computing series:   65%  (464,972,558 / 714,285,724 terms)     Computing series:   65%  (465,432,249 / 714,285,724 terms)     Computing series:   65%  (465,895,569 / 714,285,724 terms)     Computing series:   65%  (466,369,373 / 714,285,724 terms)     Computing series:   65%  (466,823,677 / 714,285,724 terms)     Computing series:   65%  (467,354,585 / 714,285,724 terms)     Computing series:   65%  (467,812,465 / 714,285,724 terms)     Computing series:   65%  (468,321,458 / 714,285,724 terms)     Computing series:   65%  (468,820,034 / 714,285,724 terms)     Computing series:   65%  (469,286,229 / 714,285,724 terms)     Computing series:   65%  (469,728,329 / 714,285,724 terms)     Computing series:   65%  (470,194,433 / 714,285,724 terms)     Computing series:   65%  (470,771,214 / 714,285,724 terms)     Computing series:   65%  (471,397,669 / 714,285,724 terms)     Computing series:   66%  (471,991,767 / 714,285,724 terms)     Computing series:   66%  (472,498,603 / 714,285,724 terms)     Computing series:   66%  (473,121,361 / 714,285,724 terms)     Computing series:   66%  (473,688,306 / 714,285,724 terms)     Computing series:   66%  (474,214,890 / 714,285,724 terms)     Computing series:   66%  (474,599,286 / 714,285,724 terms)     Computing series:   66%  (474,998,251 / 714,285,724 terms)     Computing series:   66%  (475,387,877 / 714,285,724 terms)     Computing series:   66%  (475,797,267 / 714,285,724 terms)     Computing series:   66%  (476,138,557 / 714,285,724 terms)     Computing series:   66%  (476,545,814 / 714,285,724 terms)     Computing series:   66%  (476,959,619 / 714,285,724 terms)     Computing series:   66%  (477,347,773 / 714,285,724 terms)     Computing series:   66%  (477,673,494 / 714,285,724 terms)     Computing series:   66%  (478,120,251 / 714,285,724 terms)     Computing series:   67%  (478,590,402 / 714,285,724 terms)     Computing series:   67%  (478,993,924 / 714,285,724 terms)     Computing series:   67%  (479,342,433 / 714,285,724 terms)     Computing series:   67%  (479,714,080 / 714,285,724 terms)     Computing series:   67%  (480,326,193 / 714,285,724 terms)     Computing series:   67%  (480,866,092 / 714,285,724 terms)     Computing series:   67%  (481,430,942 / 714,285,724 terms)     Computing series:   67%  (481,780,049 / 714,285,724 terms)     Computing series:   67%  (482,349,435 / 714,285,724 terms)     Computing series:   67%  (482,930,303 / 714,285,724 terms)     Computing series:   67%  (483,545,411 / 714,285,724 terms)     Computing series:   67%  (483,974,239 / 714,285,724 terms)     Computing series:   67%  (484,382,650 / 714,285,724 terms)     Computing series:   67%  (484,925,749 / 714,285,724 terms)     Computing series:   67%  (485,464,956 / 714,285,724 terms)     Computing series:   68%  (486,015,410 / 714,285,724 terms)     Computing series:   68%  (486,346,568 / 714,285,724 terms)     Computing series:   68%  (486,811,538 / 714,285,724 terms)     Computing series:   68%  (487,203,132 / 714,285,724 terms)     Computing series:   68%  (487,663,894 / 714,285,724 terms)     Computing series:   68%  (488,005,639 / 714,285,724 terms)     Computing series:   68%  (488,487,766 / 714,285,724 terms)     Computing series:   68%  (488,900,011 / 714,285,724 terms)     Computing series:   68%  (489,397,941 / 714,285,724 terms)     Computing series:   68%  (489,847,844 / 714,285,724 terms)     Computing series:   68%  (490,418,467 / 714,285,724 terms)     Computing series:   68%  (490,953,255 / 714,285,724 terms)     Computing series:   68%  (491,473,349 / 714,285,724 terms)     Computing series:   68%  (491,952,627 / 714,285,724 terms)     Computing series:   68%  (492,433,053 / 714,285,724 terms)     Computing series:   69%  (493,017,647 / 714,285,724 terms)     Computing series:   69%  (493,494,231 / 714,285,724 terms)     Computing series:   69%  (494,017,089 / 714,285,724 terms)     Computing series:   69%  (494,436,371 / 714,285,724 terms)     Computing series:   69%  (494,978,691 / 714,285,724 terms)     Computing series:   69%  (495,524,024 / 714,285,724 terms)     Computing series:   69%  (496,018,915 / 714,285,724 terms)     Computing series:   69%  (496,455,073 / 714,285,724 terms)     Computing series:   69%  (496,906,174 / 714,285,724 terms)     Computing series:   69%  (497,427,572 / 714,285,724 terms)     Computing series:   69%  (497,866,334 / 714,285,724 terms)     Computing series:   69%  (498,297,777 / 714,285,724 terms)     Computing series:   69%  (498,650,948 / 714,285,724 terms)     Computing series:   69%  (499,042,750 / 714,285,724 terms)     Computing series:   69%  (499,449,760 / 714,285,724 terms)     Computing series:   69%  (499,880,086 / 714,285,724 terms)     Computing series:   70%  (500,273,732 / 714,285,724 terms)     Computing series:   70%  (500,672,064 / 714,285,724 terms)     Computing series:   70%  (501,140,603 / 714,285,724 terms)     Computing series:   70%  (501,646,873 / 714,285,724 terms)     Computing series:   70%  (502,216,681 / 714,285,724 terms)     Computing series:   70%  (502,724,588 / 714,285,724 terms)     Computing series:   70%  (503,212,558 / 714,285,724 terms)     Computing series:   70%  (503,723,755 / 714,285,724 terms)     Computing series:   70%  (504,292,839 / 714,285,724 terms)     Computing series:   70%  (504,846,579 / 714,285,724 terms)     Computing series:   70%  (505,334,599 / 714,285,724 terms)     Computing series:   70%  (505,804,126 / 714,285,724 terms)     Computing series:   70%  (506,239,619 / 714,285,724 terms)     Computing series:   70%  (506,777,653 / 714,285,724 terms)     Computing series:   71%  (507,286,074 / 714,285,724 terms)     Computing series:   71%  (507,801,275 / 714,285,724 terms)     Computing series:   71%  (508,169,578 / 714,285,724 terms)     Computing series:   71%  (508,550,631 / 714,285,724 terms)     Computing series:   71%  (508,914,395 / 714,285,724 terms)     Computing series:   71%  (509,286,319 / 714,285,724 terms)     Computing series:   71%  (509,661,569 / 714,285,724 terms)     Computing series:   71%  (510,039,902 / 714,285,724 terms)     Computing series:   71%  (510,442,688 / 714,285,724 terms)     Computing series:   71%  (510,814,672 / 714,285,724 terms)     Computing series:   71%  (511,284,027 / 714,285,724 terms)     Computing series:   71%  (511,754,020 / 714,285,724 terms)     Computing series:   71%  (512,284,063 / 714,285,724 terms)     Computing series:   71%  (512,703,962 / 714,285,724 terms)     Computing series:   71%  (513,136,642 / 714,285,724 terms)     Computing series:   71%  (513,574,674 / 714,285,724 terms)     Computing series:   71%  (514,129,280 / 714,285,724 terms)     Computing series:   72%  (514,658,805 / 714,285,724 terms)     Computing series:   72%  (515,138,613 / 714,285,724 terms)     Computing series:   72%  (515,679,340 / 714,285,724 terms)     Computing series:   72%  (516,198,465 / 714,285,724 terms)     Computing series:   72%  (516,852,396 / 714,285,724 terms)     Computing series:   72%  (517,372,893 / 714,285,724 terms)     Computing series:   72%  (517,860,192 / 714,285,724 terms)     Computing series:   72%  (518,277,088 / 714,285,724 terms)     Computing series:   72%  (518,691,166 / 714,285,724 terms)     Computing series:   72%  (519,119,371 / 714,285,724 terms)     Computing series:   72%  (519,487,615 / 714,285,724 terms)     Computing series:   72%  (519,993,086 / 714,285,724 terms)     Computing series:   72%  (520,428,213 / 714,285,724 terms)     Computing series:   72%  (520,981,861 / 714,285,724 terms)     Computing series:   73%  (521,499,103 / 714,285,724 terms)     Computing series:   73%  (522,018,847 / 714,285,724 terms)     Computing series:   73%  (522,617,292 / 714,285,724 terms)     Computing series:   73%  (523,101,013 / 714,285,724 terms)     Computing series:   73%  (523,693,012 / 714,285,724 terms)     Computing series:   73%  (524,115,285 / 714,285,724 terms)     Computing series:   73%  (524,652,625 / 714,285,724 terms)     Computing series:   73%  (525,125,007 / 714,285,724 terms)     Computing series:   73%  (525,697,628 / 714,285,724 terms)     Computing series:   73%  (526,385,541 / 714,285,724 terms)     Computing series:   73%  (527,095,282 / 714,285,724 terms)     Computing series:   73%  (527,779,614 / 714,285,724 terms)     Computing series:   73%  (528,370,982 / 714,285,724 terms)     Computing series:   74%  (529,124,000 / 714,285,724 terms)     Computing series:   74%  (529,780,583 / 714,285,724 terms)     Computing series:   74%  (530,365,224 / 714,285,724 terms)     Computing series:   74%  (530,827,015 / 714,285,724 terms)     Computing series:   74%  (531,353,562 / 714,285,724 terms)     Computing series:   74%  (531,870,461 / 714,285,724 terms)     Computing series:   74%  (532,424,077 / 714,285,724 terms)     Computing series:   74%  (532,926,520 / 714,285,724 terms)     Computing series:   74%  (533,456,197 / 714,285,724 terms)     Computing series:   74%  (533,994,826 / 714,285,724 terms)     Computing series:   74%  (534,576,829 / 714,285,724 terms)     Computing series:   74%  (535,068,561 / 714,285,724 terms)     Computing series:   74%  (535,607,731 / 714,285,724 terms)     Computing series:   75%  (536,089,832 / 714,285,724 terms)     Computing series:   75%  (536,529,304 / 714,285,724 terms)     Computing series:   75%  (536,835,076 / 714,285,724 terms)     Computing series:   75%  (537,267,720 / 714,285,724 terms)     Computing series:   75%  (537,780,504 / 714,285,724 terms)     Computing series:   75%  (538,422,107 / 714,285,724 terms)     Computing series:   75%  (538,877,904 / 714,285,724 terms)     Computing series:   75%  (539,352,183 / 714,285,724 terms)     Computing series:   75%  (539,952,863 / 714,285,724 terms)     Computing series:   75%  (540,654,394 / 714,285,724 terms)     Computing series:   75%  (541,243,772 / 714,285,724 terms)     Computing series:   75%  (541,751,017 / 714,285,724 terms)     Computing series:   75%  (542,293,391 / 714,285,724 terms)     Computing series:   75%  (542,827,131 / 714,285,724 terms)     Computing series:   76%  (543,416,948 / 714,285,724 terms)     Computing series:   76%  (543,861,616 / 714,285,724 terms)     Computing series:   76%  (544,327,291 / 714,285,724 terms)     Computing series:   76%  (544,837,511 / 714,285,724 terms)     Computing series:   76%  (545,397,344 / 714,285,724 terms)     Computing series:   76%  (545,862,379 / 714,285,724 terms)     Computing series:   76%  (546,362,109 / 714,285,724 terms)     Computing series:   76%  (546,768,014 / 714,285,724 terms)     Computing series:   76%  (547,189,408 / 714,285,724 terms)     Computing series:   76%  (547,550,124 / 714,285,724 terms)     Computing series:   76%  (547,925,550 / 714,285,724 terms)     Computing series:   76%  (548,199,932 / 714,285,724 terms)     Computing series:   76%  (548,528,886 / 714,285,724 terms)     Computing series:   76%  (548,802,764 / 714,285,724 terms)     Computing series:   76%  (549,057,530 / 714,285,724 terms)     Computing series:   76%  (549,434,460 / 714,285,724 terms)     Computing series:   76%  (549,785,726 / 714,285,724 terms)     Computing series:   77%  (550,137,223 / 714,285,724 terms)     Computing series:   77%  (550,443,738 / 714,285,724 terms)     Computing series:   77%  (550,850,236 / 714,285,724 terms)     Computing series:   77%  (551,313,694 / 714,285,724 terms)     Computing series:   77%  (551,703,517 / 714,285,724 terms)     Computing series:   77%  (552,185,642 / 714,285,724 terms)     Computing series:   77%  (552,649,807 / 714,285,724 terms)     Computing series:   77%  (553,210,535 / 714,285,724 terms)     Computing series:   77%  (553,722,872 / 714,285,724 terms)     Computing series:   77%  (554,191,664 / 714,285,724 terms)     Computing series:   77%  (554,694,981 / 714,285,724 terms)     Computing series:   77%  (555,206,617 / 714,285,724 terms)     Computing series:   77%  (555,674,919 / 714,285,724 terms)     Computing series:   77%  (556,083,718 / 714,285,724 terms)     Computing series:   77%  (556,601,257 / 714,285,724 terms)     Computing series:   77%  (557,005,907 / 714,285,724 terms)     Computing series:   78%  (557,450,027 / 714,285,724 terms)     Computing series:   78%  (557,787,734 / 714,285,724 terms)     Computing series:   78%  (558,195,771 / 714,285,724 terms)     Computing series:   78%  (558,581,753 / 714,285,724 terms)     Computing series:   78%  (558,981,679 / 714,285,724 terms)     Computing series:   78%  (559,287,018 / 714,285,724 terms)     Computing series:   78%  (559,654,872 / 714,285,724 terms)     Computing series:   78%  (560,065,178 / 714,285,724 terms)     Computing series:   78%  (560,509,450 / 714,285,724 terms)     Computing series:   78%  (560,885,768 / 714,285,724 terms)     Computing series:   78%  (561,272,067 / 714,285,724 terms)     Computing series:   78%  (561,782,181 / 714,285,724 terms)     Computing series:   78%  (562,337,007 / 714,285,724 terms)     Computing series:   78%  (562,817,683 / 714,285,724 terms)     Computing series:   78%  (563,143,212 / 714,285,724 terms)     Computing series:   78%  (563,586,438 / 714,285,724 terms)     Computing series:   78%  (564,033,627 / 714,285,724 terms)     Computing series:   79%  (564,581,701 / 714,285,724 terms)     Computing series:   79%  (564,954,595 / 714,285,724 terms)     Computing series:   79%  (565,344,401 / 714,285,724 terms)     Computing series:   79%  (565,675,904 / 714,285,724 terms)     Computing series:   79%  (566,158,991 / 714,285,724 terms)     Computing series:   79%  (566,622,661 / 714,285,724 terms)     Computing series:   79%  (567,019,216 / 714,285,724 terms)     Computing series:   79%  (567,345,800 / 714,285,724 terms)     Computing series:   79%  (567,681,508 / 714,285,724 terms)     Computing series:   79%  (568,118,751 / 714,285,724 terms)     Computing series:   79%  (568,581,157 / 714,285,724 terms)     Computing series:   79%  (568,954,313 / 714,285,724 terms)     Computing series:   79%  (569,275,874 / 714,285,724 terms)     Computing series:   79%  (569,639,256 / 714,285,724 terms)     Computing series:   79%  (570,070,727 / 714,285,724 terms)     Computing series:   79%  (570,448,787 / 714,285,724 terms)     Computing series:   79%  (570,809,481 / 714,285,724 terms)     Computing series:   79%  (571,141,476 / 714,285,724 terms)     Computing series:   80%  (571,516,187 / 714,285,724 terms)     Computing series:   80%  (571,855,822 / 714,285,724 terms)     Computing series:   80%  (572,224,576 / 714,285,724 terms)     Computing series:   80%  (572,537,190 / 714,285,724 terms)     Computing series:   80%  (573,036,891 / 714,285,724 terms)     Computing series:   80%  (573,390,844 / 714,285,724 terms)     Computing series:   80%  (573,879,626 / 714,285,724 terms)     Computing series:   80%  (574,245,567 / 714,285,724 terms)     Computing series:   80%  (574,720,858 / 714,285,724 terms)     Computing series:   80%  (575,115,188 / 714,285,724 terms)     Computing series:   80%  (575,531,357 / 714,285,724 terms)     Computing series:   80%  (575,891,329 / 714,285,724 terms)     Computing series:   80%  (576,315,946 / 714,285,724 terms)     Computing series:   80%  (576,757,951 / 714,285,724 terms)     Computing series:   80%  (577,126,971 / 714,285,724 terms)     Computing series:   80%  (577,562,118 / 714,285,724 terms)     Computing series:   80%  (577,933,445 / 714,285,724 terms)     Computing series:   80%  (578,462,973 / 714,285,724 terms)     Computing series:   81%  (578,937,982 / 714,285,724 terms)     Computing series:   81%  (579,426,371 / 714,285,724 terms)     Computing series:   81%  (579,803,414 / 714,285,724 terms)     Computing series:   81%  (580,248,254 / 714,285,724 terms)     Computing series:   81%  (580,740,933 / 714,285,724 terms)     Computing series:   81%  (581,242,815 / 714,285,724 terms)     Computing series:   81%  (581,771,566 / 714,285,724 terms)     Computing series:   81%  (582,370,455 / 714,285,724 terms)     Computing series:   81%  (583,007,270 / 714,285,724 terms)     Computing series:   81%  (583,555,368 / 714,285,724 terms)     Computing series:   81%  (584,171,090 / 714,285,724 terms)     Computing series:   81%  (584,607,609 / 714,285,724 terms)     Computing series:   81%  (585,146,769 / 714,285,724 terms)     Computing series:   81%  (585,629,588 / 714,285,724 terms)     Computing series:   82%  (586,157,159 / 714,285,724 terms)     Computing series:   82%  (586,533,093 / 714,285,724 terms)     Computing series:   82%  (587,000,856 / 714,285,724 terms)     Computing series:   82%  (587,478,297 / 714,285,724 terms)     Computing series:   82%  (588,011,793 / 714,285,724 terms)     Computing series:   82%  (588,486,631 / 714,285,724 terms)     Computing series:   82%  (588,901,914 / 714,285,724 terms)     Computing series:   82%  (589,341,056 / 714,285,724 terms)     Computing series:   82%  (589,783,149 / 714,285,724 terms)     Computing series:   82%  (590,219,656 / 714,285,724 terms)     Computing series:   82%  (590,620,803 / 714,285,724 terms)     Computing series:   82%  (590,968,660 / 714,285,724 terms)     Computing series:   82%  (591,453,525 / 714,285,724 terms)     Computing series:   82%  (591,893,794 / 714,285,724 terms)     Computing series:   82%  (592,483,311 / 714,285,724 terms)     Computing series:   83%  (592,935,978 / 714,285,724 terms)     Computing series:   83%  (593,484,022 / 714,285,724 terms)     Computing series:   83%  (593,887,920 / 714,285,724 terms)     Computing series:   83%  (594,392,306 / 714,285,724 terms)     Computing series:   83%  (594,805,748 / 714,285,724 terms)     Computing series:   83%  (595,248,741 / 714,285,724 terms)     Computing series:   83%  (595,638,855 / 714,285,724 terms)     Computing series:   83%  (596,017,503 / 714,285,724 terms)     Computing series:   83%  (596,449,509 / 714,285,724 terms)     Computing series:   83%  (596,904,704 / 714,285,724 terms)     Computing series:   83%  (597,295,595 / 714,285,724 terms)     Computing series:   83%  (597,684,019 / 714,285,724 terms)     Computing series:   83%  (598,043,027 / 714,285,724 terms)     Computing series:   83%  (598,382,897 / 714,285,724 terms)     Computing series:   83%  (598,763,003 / 714,285,724 terms)     Computing series:   83%  (599,083,705 / 714,285,724 terms)     Computing series:   83%  (599,455,128 / 714,285,724 terms)     Computing series:   83%  (599,786,461 / 714,285,724 terms)     Computing series:   84%  (600,200,888 / 714,285,724 terms)     Computing series:   84%  (600,569,733 / 714,285,724 terms)     Computing series:   84%  (600,944,172 / 714,285,724 terms)     Computing series:   84%  (601,305,256 / 714,285,724 terms)     Computing series:   84%  (601,737,182 / 714,285,724 terms)     Computing series:   84%  (602,139,286 / 714,285,724 terms)     Computing series:   84%  (602,567,849 / 714,285,724 terms)     Computing series:   84%  (602,930,445 / 714,285,724 terms)     Computing series:   84%  (603,400,617 / 714,285,724 terms)     Computing series:   84%  (603,938,829 / 714,285,724 terms)     Computing series:   84%  (604,490,250 / 714,285,724 terms)     Computing series:   84%  (605,086,294 / 714,285,724 terms)     Computing series:   84%  (605,630,434 / 714,285,724 terms)     Computing series:   84%  (606,204,652 / 714,285,724 terms)     Computing series:   84%  (606,753,116 / 714,285,724 terms)     Computing series:   85%  (607,193,619 / 714,285,724 terms)     Computing series:   85%  (607,634,147 / 714,285,724 terms)     Computing series:   85%  (608,095,477 / 714,285,724 terms)     Computing series:   85%  (608,595,664 / 714,285,724 terms)     Computing series:   85%  (609,033,630 / 714,285,724 terms)     Computing series:   85%  (609,433,788 / 714,285,724 terms)     Computing series:   85%  (609,995,179 / 714,285,724 terms)     Computing series:   85%  (610,674,716 / 714,285,724 terms)     Computing series:   85%  (611,290,205 / 714,285,724 terms)     Computing series:   85%  (611,822,490 / 714,285,724 terms)     Computing series:   85%  (612,299,155 / 714,285,724 terms)     Computing series:   85%  (612,901,061 / 714,285,724 terms)     Computing series:   85%  (613,453,099 / 714,285,724 terms)     Computing series:   85%  (613,971,062 / 714,285,724 terms)     Computing series:   86%  (614,421,077 / 714,285,724 terms)     Computing series:   86%  (614,940,109 / 714,285,724 terms)     Computing series:   86%  (615,519,451 / 714,285,724 terms)     Computing series:   86%  (616,095,708 / 714,285,724 terms)     Computing series:   86%  (616,709,611 / 714,285,724 terms)     Computing series:   86%  (617,282,740 / 714,285,724 terms)     Computing series:   86%  (617,853,969 / 714,285,724 terms)     Computing series:   86%  (618,337,736 / 714,285,724 terms)     Computing series:   86%  (618,771,986 / 714,285,724 terms)     Computing series:   86%  (619,258,942 / 714,285,724 terms)     Computing series:   86%  (619,747,982 / 714,285,724 terms)     Computing series:   86%  (620,173,323 / 714,285,724 terms)     Computing series:   86%  (620,510,687 / 714,285,724 terms)     Computing series:   86%  (620,850,558 / 714,285,724 terms)     Computing series:   86%  (621,344,055 / 714,285,724 terms)     Computing series:   87%  (621,777,904 / 714,285,724 terms)     Computing series:   87%  (622,165,605 / 714,285,724 terms)     Computing series:   87%  (622,489,860 / 714,285,724 terms)     Computing series:   87%  (622,887,122 / 714,285,724 terms)     Computing series:   87%  (623,347,324 / 714,285,724 terms)     Computing series:   87%  (623,803,032 / 714,285,724 terms)     Computing series:   87%  (624,231,590 / 714,285,724 terms)     Computing series:   87%  (624,579,086 / 714,285,724 terms)     Computing series:   87%  (625,000,550 / 714,285,724 terms)     Computing series:   87%  (625,416,053 / 714,285,724 terms)     Computing series:   87%  (625,810,581 / 714,285,724 terms)     Computing series:   87%  (626,165,330 / 714,285,724 terms)     Computing series:   87%  (626,570,408 / 714,285,724 terms)     Computing series:   87%  (626,928,402 / 714,285,724 terms)     Computing series:   87%  (627,391,746 / 714,285,724 terms)     Computing series:   87%  (627,849,617 / 714,285,724 terms)     Computing series:   87%  (628,272,355 / 714,285,724 terms)     Computing series:   88%  (628,663,741 / 714,285,724 terms)     Computing series:   88%  (629,022,272 / 714,285,724 terms)     Computing series:   88%  (629,523,624 / 714,285,724 terms)     Computing series:   88%  (629,946,265 / 714,285,724 terms)     Computing series:   88%  (630,386,537 / 714,285,724 terms)     Computing series:   88%  (630,665,286 / 714,285,724 terms)     Computing series:   88%  (631,035,435 / 714,285,724 terms)     Computing series:   88%  (631,477,922 / 714,285,724 terms)     Computing series:   88%  (631,900,386 / 714,285,724 terms)     Computing series:   88%  (632,242,303 / 714,285,724 terms)     Computing series:   88%  (632,556,165 / 714,285,724 terms)     Computing series:   88%  (633,060,074 / 714,285,724 terms)     Computing series:   88%  (633,583,481 / 714,285,724 terms)     Computing series:   88%  (634,100,838 / 714,285,724 terms)     Computing series:   88%  (634,636,571 / 714,285,724 terms)     Computing series:   88%  (635,168,790 / 714,285,724 terms)     Computing series:   89%  (635,818,415 / 714,285,724 terms)     Computing series:   89%  (636,510,152 / 714,285,724 terms)     Computing series:   89%  (637,151,367 / 714,285,724 terms)     Computing series:   89%  (637,739,102 / 714,285,724 terms)     Computing series:   89%  (638,242,125 / 714,285,724 terms)     Computing series:   89%  (638,804,902 / 714,285,724 terms)     Computing series:   89%  (639,262,584 / 714,285,724 terms)     Computing series:   89%  (639,878,255 / 714,285,724 terms)     Computing series:   89%  (640,414,032 / 714,285,724 terms)     Computing series:   89%  (641,024,911 / 714,285,724 terms)     Computing series:   89%  (641,521,499 / 714,285,724 terms)     Computing series:   89%  (642,162,759 / 714,285,724 terms)     Computing series:   89%  (642,724,768 / 714,285,724 terms)     Computing series:   90%  (643,280,925 / 714,285,724 terms)     Computing series:   90%  (643,669,251 / 714,285,724 terms)     Computing series:   90%  (643,981,927 / 714,285,724 terms)     Computing series:   90%  (644,364,760 / 714,285,724 terms)     Computing series:   90%  (644,786,382 / 714,285,724 terms)     Computing series:   90%  (645,332,205 / 714,285,724 terms)     Computing series:   90%  (645,774,593 / 714,285,724 terms)     Computing series:   90%  (646,352,045 / 714,285,724 terms)     Computing series:   90%  (646,900,332 / 714,285,724 terms)     Computing series:   90%  (647,592,858 / 714,285,724 terms)     Computing series:   90%  (648,212,268 / 714,285,724 terms)     Computing series:   90%  (648,784,587 / 714,285,724 terms)     Computing series:   90%  (649,397,937 / 714,285,724 terms)     Computing series:   90%  (649,954,091 / 714,285,724 terms)     Computing series:   91%  (650,611,831 / 714,285,724 terms)     Computing series:   91%  (651,162,251 / 714,285,724 terms)     Computing series:   91%  (651,901,153 / 714,285,724 terms)     Computing series:   91%  (652,414,751 / 714,285,724 terms)     Computing series:   91%  (652,980,224 / 714,285,724 terms)     Computing series:   91%  (653,574,906 / 714,285,724 terms)     Computing series:   91%  (654,193,634 / 714,285,724 terms)     Computing series:   91%  (654,787,569 / 714,285,724 terms)     Computing series:   91%  (655,292,591 / 714,285,724 terms)     Computing series:   91%  (655,853,344 / 714,285,724 terms)     Computing series:   91%  (656,410,450 / 714,285,724 terms)     Computing series:   91%  (656,928,451 / 714,285,724 terms)     Computing series:   92%  (657,355,966 / 714,285,724 terms)     Computing series:   92%  (657,684,524 / 714,285,724 terms)     Computing series:   92%  (658,092,885 / 714,285,724 terms)     Computing series:   92%  (658,464,888 / 714,285,724 terms)     Computing series:   92%  (658,761,725 / 714,285,724 terms)     Computing series:   92%  (659,008,009 / 714,285,724 terms)     Computing series:   92%  (659,395,183 / 714,285,724 terms)     Computing series:   92%  (659,976,718 / 714,285,724 terms)     Computing series:   92%  (660,604,978 / 714,285,724 terms)     Computing series:   92%  (661,140,906 / 714,285,724 terms)     Computing series:   92%  (661,675,510 / 714,285,724 terms)     Computing series:   92%  (662,227,753 / 714,285,724 terms)     Computing series:   92%  (662,963,610 / 714,285,724 terms)     Computing series:   92%  (663,591,781 / 714,285,724 terms)     Computing series:   92%  (664,166,934 / 714,285,724 terms)     Computing series:   93%  (664,693,874 / 714,285,724 terms)     Computing series:   93%  (665,340,414 / 714,285,724 terms)     Computing series:   93%  (665,964,538 / 714,285,724 terms)     Computing series:   93%  (666,613,756 / 714,285,724 terms)     Computing series:   93%  (667,193,389 / 714,285,724 terms)     Computing series:   93%  (667,785,101 / 714,285,724 terms)     Computing series:   93%  (668,381,936 / 714,285,724 terms)     Computing series:   93%  (668,967,126 / 714,285,724 terms)     Computing series:   93%  (669,478,323 / 714,285,724 terms)     Computing series:   93%  (669,978,576 / 714,285,724 terms)     Computing series:   93%  (670,390,787 / 714,285,724 terms)     Computing series:   93%  (670,777,364 / 714,285,724 terms)     Computing series:   93%  (671,104,533 / 714,285,724 terms)     Computing series:   94%  (671,580,154 / 714,285,724 terms)     Computing series:   94%  (672,053,160 / 714,285,724 terms)     Computing series:   94%  (672,472,285 / 714,285,724 terms)     Computing series:   94%  (672,804,647 / 714,285,724 terms)     Computing series:   94%  (673,120,682 / 714,285,724 terms)     Computing series:   94%  (673,602,044 / 714,285,724 terms)     Computing series:   94%  (674,081,535 / 714,285,724 terms)     Computing series:   94%  (674,652,849 / 714,285,724 terms)     Computing series:   94%  (675,139,843 / 714,285,724 terms)     Computing series:   94%  (675,683,334 / 714,285,724 terms)     Computing series:   94%  (676,205,528 / 714,285,724 terms)     Computing series:   94%  (676,760,350 / 714,285,724 terms)     Computing series:   94%  (677,275,731 / 714,285,724 terms)     Computing series:   94%  (677,732,162 / 714,285,724 terms)     Computing series:   94%  (678,168,508 / 714,285,724 terms)     Computing series:   95%  (678,616,231 / 714,285,724 terms)     Computing series:   95%  (679,122,533 / 714,285,724 terms)     Computing series:   95%  (679,547,740 / 714,285,724 terms)     Computing series:   95%  (680,001,735 / 714,285,724 terms)     Computing series:   95%  (680,450,335 / 714,285,724 terms)     Computing series:   95%  (680,885,298 / 714,285,724 terms)     Computing series:   95%  (681,274,772 / 714,285,724 terms)     Computing series:   95%  (681,734,427 / 714,285,724 terms)     Computing series:   95%  (682,116,309 / 714,285,724 terms)     Computing series:   95%  (682,495,223 / 714,285,724 terms)     Computing series:   95%  (682,780,508 / 714,285,724 terms)     Computing series:   95%  (683,119,312 / 714,285,724 terms)     Computing series:   95%  (683,452,586 / 714,285,724 terms)     Computing series:   95%  (683,827,408 / 714,285,724 terms)     Computing series:   95%  (684,129,492 / 714,285,724 terms)     Computing series:   95%  (684,456,201 / 714,285,724 terms)     Computing series:   95%  (684,973,446 / 714,285,724 terms)     Computing series:   95%  (685,481,455 / 714,285,724 terms)     Computing series:   96%  (686,066,138 / 714,285,724 terms)     Computing series:   96%  (686,554,483 / 714,285,724 terms)     Computing series:   96%  (687,192,156 / 714,285,724 terms)     Computing series:   96%  (687,793,634 / 714,285,724 terms)     Computing series:   96%  (688,513,503 / 714,285,724 terms)     Computing series:   96%  (689,065,178 / 714,285,724 terms)     Computing series:   96%  (689,572,272 / 714,285,724 terms)     Computing series:   96%  (690,087,560 / 714,285,724 terms)     Computing series:   96%  (690,628,667 / 714,285,724 terms)     Computing series:   96%  (691,146,443 / 714,285,724 terms)     Computing series:   96%  (691,741,173 / 714,285,724 terms)     Computing series:   96%  (692,343,463 / 714,285,724 terms)     Computing series:   97%  (692,973,607 / 714,285,724 terms)     Computing series:   97%  (693,621,184 / 714,285,724 terms)     Computing series:   97%  (694,368,054 / 714,285,724 terms)     Computing series:   97%  (695,101,319 / 714,285,724 terms)     Computing series:   97%  (695,841,240 / 714,285,724 terms)     Computing series:   97%  (696,426,155 / 714,285,724 terms)     Computing series:   97%  (697,063,892 / 714,285,724 terms)     Computing series:   97%  (697,691,936 / 714,285,724 terms)     Computing series:   97%  (698,381,788 / 714,285,724 terms)     Computing series:   97%  (698,987,197 / 714,285,724 terms)     Computing series:   97%  (699,648,702 / 714,285,724 terms)     Computing series:   98%  (700,364,893 / 714,285,724 terms)     Computing series:   98%  (701,137,515 / 714,285,724 terms)     Computing series:   98%  (701,883,418 / 714,285,724 terms)     Computing series:   98%  (702,572,846 / 714,285,724 terms)     Computing series:   98%  (703,158,904 / 714,285,724 terms)     Computing series:   98%  (703,687,326 / 714,285,724 terms)     Computing series:   98%  (704,328,916 / 714,285,724 terms)     Computing series:   98%  (704,828,805 / 714,285,724 terms)     Computing series:   98%  (705,461,362 / 714,285,724 terms)     Computing series:   98%  (706,145,065 / 714,285,724 terms)     Computing series:   98%  (706,884,161 / 714,285,724 terms)     Computing series:   99%  (707,554,448 / 714,285,724 terms)     Computing series:   99%  (708,294,068 / 714,285,724 terms)     Computing series:   99%  (709,069,253 / 714,285,724 terms)     Computing series:   99%  (709,915,818 / 714,285,724 terms)     Computing series:   99%  (710,716,512 / 714,285,724 terms)     Computing series:   99%  (711,585,780 / 714,285,724 terms)     Computing series:   99%  (712,412,682 / 714,285,724 terms)     Computing series:   99%  (713,403,642 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)     Computing series:  100%  (714,285,724 / 714,285,724 terms)   --- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT pi rs digits=10000000000: > 64 GB

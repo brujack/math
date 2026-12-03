@@ -1,0 +1,376 @@
+# measurement header: clique
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T05:38:31Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+rust_binary: clique/clique-rs/target/release/clique sha256=eb47269980fd45d4a1d522fc29887c3502013bc1f7a116075fc47c04f638c45e version=clique 0.2.0
+=== clique rs vertices=10 ===
+date_utc: 2026-12-03T05:38:31Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-10-320197-46
+command: clique/clique-rs/target/release/clique --random 10 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 96
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 10 --time-limit 0"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 433%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3636
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 430
+	Voluntary context switches: 159
+	Involuntary context switches: 9
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== clique rs vertices=10 ===
+date_utc: 2026-12-03T05:38:32Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-10-320197-47
+command: clique/clique-rs/target/release/clique --random 10 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 96
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 10 --time-limit 0"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 375%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3624
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 422
+	Voluntary context switches: 246
+	Involuntary context switches: 14
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== clique rs vertices=10 ===
+date_utc: 2026-12-03T05:38:32Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-10-320197-48
+command: clique/clique-rs/target/release/clique --random 10 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 96
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 10 --time-limit 0"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3636
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 434
+	Voluntary context switches: 229
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT clique rs vertices=10: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=96
+=== clique rs vertices=100 ===
+date_utc: 2026-12-03T05:38:32Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-100-320197-49
+command: clique/clique-rs/target/release/clique --random 100 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 119
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 100 --time-limit 0"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 600%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3604
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 477
+	Voluntary context switches: 181
+	Involuntary context switches: 251
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== clique rs vertices=100 ===
+date_utc: 2026-12-03T05:38:32Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-100-320197-50
+command: clique/clique-rs/target/release/clique --random 100 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 119
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 100 --time-limit 0"
+	User time (seconds): 0.00
+	System time (seconds): 0.02
+	Percent of CPU this job got: 625%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3608
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 480
+	Voluntary context switches: 184
+	Involuntary context switches: 251
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== clique rs vertices=100 ===
+date_utc: 2026-12-03T05:38:32Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-100-320197-51
+command: clique/clique-rs/target/release/clique --random 100 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 119
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 100 --time-limit 0"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3632
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 463
+	Voluntary context switches: 138
+	Involuntary context switches: 285
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT clique rs vertices=100: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=119
+=== clique rs vertices=1000 ===
+date_utc: 2026-12-03T05:38:34Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-1000-320197-52
+command: clique/clique-rs/target/release/clique --random 1000 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.45
+elapsed_script_clock_s: 1.49
+anon_peak_bytes: 5480448
+output_bytes: 150
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 1000 --time-limit 0"
+	User time (seconds): 67.00
+	System time (seconds): 0.02
+	Percent of CPU this job got: 4609%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.45
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4016
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1148
+	Voluntary context switches: 565
+	Involuntary context switches: 1602
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== clique rs vertices=1000 ===
+date_utc: 2026-12-03T05:38:35Z
+load_at_start: 1.33
+load_wait_s: 0
+unit: mrm-clique-rs-1000-320197-53
+command: clique/clique-rs/target/release/clique --random 1000 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.51
+elapsed_script_clock_s: 1.54
+anon_peak_bytes: 5181440
+output_bytes: 154
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 1000 --time-limit 0"
+	User time (seconds): 68.47
+	System time (seconds): 0.02
+	Percent of CPU this job got: 4521%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.51
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3956
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1133
+	Voluntary context switches: 404
+	Involuntary context switches: 2115
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== clique rs vertices=1000 ===
+date_utc: 2026-12-03T05:39:07Z
+load_at_start: 3.07
+load_wait_s: 30
+unit: mrm-clique-rs-1000-320197-54
+command: clique/clique-rs/target/release/clique --random 1000 --time-limit 0
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.49
+elapsed_script_clock_s: 1.53
+anon_peak_bytes: 5394432
+output_bytes: 154
+watcher: none
+--- time -v ---
+	Command being timed: "clique/clique-rs/target/release/clique --random 1000 --time-limit 0"
+	User time (seconds): 68.96
+	System time (seconds): 0.03
+	Percent of CPU this job got: 4612%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.49
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4024
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1142
+	Voluntary context switches: 486
+	Involuntary context switches: 1783
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT clique rs vertices=1000: ok elapsed_s=1.49 anon_peak=5480448 output_bytes=154
+=== clique rs vertices=4096 ===
+date_utc: 2026-12-03T05:49:07Z
+load_at_start: 3.07
+load_wait_s: 0
+unit: mrm-clique-rs-4096-320197-55
+command: clique/clique-rs/target/release/clique --random 4096 --time-limit 0
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.03
+elapsed_script_clock_s: 600.03
+anon_peak_bytes: 10551296
+output_bytes: 0
+watcher: none
+--- program stderr (last 5 lines) ---
+Best so far: 14 at 0.1s
+Best so far: 15 at 0.1s
+Best so far: 16 at 0.1s
+Best so far: 17 at 1.2s
+Best so far: 18 at 268.5s
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT clique rs vertices=4096: > 10 min

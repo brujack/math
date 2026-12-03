@@ -1,0 +1,985 @@
+# measurement header: fib
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T07:03:34Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+interpreter: python3 (python 3.14.8, gmpy2 2.3.2, mpmath 1.4.1)
+rust_binary: fib/fib-rs/target/release/fib sha256=1e700b0f93227ec242ba74e1f0cc1670528c44d740897f2c2f7c9047b9057428 version=none
+=== fib py N=1 ===
+date_utc: 2026-12-03T07:03:34Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-1-320197-250
+command: python3 fib/fib.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 313
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15932
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2223
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=1 ===
+date_utc: 2026-12-03T07:03:34Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-1-320197-251
+command: python3 fib/fib.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.10
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 313
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 1"
+	User time (seconds): 0.02
+	System time (seconds): 0.01
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15508
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2223
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=1 ===
+date_utc: 2026-12-03T07:03:34Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-1-320197-252
+command: python3 fib/fib.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 313
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2223
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib py N=1: ok elapsed_s=0.04 anon_peak=unsampled output_bytes=313
+=== fib py N=2 ===
+date_utc: 2026-12-03T07:03:35Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-2-320197-253
+command: python3 fib/fib.py 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.07
+anon_peak_bytes: 5210112
+output_bytes: 24678
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 2"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15956
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2230
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=2 ===
+date_utc: 2026-12-03T07:03:35Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-2-320197-254
+command: python3 fib/fib.py 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 24678
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 2"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 95%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2230
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=2 ===
+date_utc: 2026-12-03T07:03:35Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-2-320197-255
+command: python3 fib/fib.py 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 3600384
+output_bytes: 24678
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 2"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15944
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2231
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib py N=2: ok elapsed_s=0.04 anon_peak=5210112 output_bytes=24678
+=== fib py N=3 ===
+date_utc: 2026-12-03T07:03:35Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-3-320197-256
+command: python3 fib/fib.py 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.06
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: 6250496
+output_bytes: 2399521
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 3"
+	User time (seconds): 0.06
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18220
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2848
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=3 ===
+date_utc: 2026-12-03T07:03:35Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-3-320197-257
+command: python3 fib/fib.py 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.06
+elapsed_script_clock_s: 0.10
+anon_peak_bytes: 5644288
+output_bytes: 2399521
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 3"
+	User time (seconds): 0.05
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18240
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2849
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=3 ===
+date_utc: 2026-12-03T07:03:36Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-3-320197-258
+command: python3 fib/fib.py 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.06
+elapsed_script_clock_s: 0.10
+anon_peak_bytes: 5169152
+output_bytes: 2399521
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 3"
+	User time (seconds): 0.05
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18640
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2849
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib py N=3: ok elapsed_s=0.06 anon_peak=6250496 output_bytes=2399521
+=== fib py N=4 ===
+date_utc: 2026-12-03T07:03:51Z
+load_at_start: 1.67
+load_wait_s: 0
+unit: mrm-fib-py-4-320197-259
+command: python3 fib/fib.py 4 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 15.41
+elapsed_script_clock_s: 15.45
+anon_peak_bytes: 20578304
+output_bytes: 239321457
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 4 --yes"
+	User time (seconds): 15.33
+	System time (seconds): 0.07
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 25896
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5006
+	Voluntary context switches: 1
+	Involuntary context switches: 190
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 467440
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=4 ===
+date_utc: 2026-12-03T07:04:07Z
+load_at_start: 1.52
+load_wait_s: 0
+unit: mrm-fib-py-4-320197-260
+command: python3 fib/fib.py 4 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 15.34
+elapsed_script_clock_s: 15.38
+anon_peak_bytes: 20582400
+output_bytes: 239321457
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 4 --yes"
+	User time (seconds): 15.26
+	System time (seconds): 0.07
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 26696
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5006
+	Voluntary context switches: 1
+	Involuntary context switches: 179
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 467440
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib py N=4 ===
+date_utc: 2026-12-03T07:04:22Z
+load_at_start: 1.50
+load_wait_s: 0
+unit: mrm-fib-py-4-320197-261
+command: python3 fib/fib.py 4 --yes
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 15.44
+elapsed_script_clock_s: 15.48
+anon_peak_bytes: 20594688
+output_bytes: 239321457
+watcher: none
+--- time -v ---
+	Command being timed: "python3 fib/fib.py 4 --yes"
+	User time (seconds): 15.36
+	System time (seconds): 0.07
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.44
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 26700
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5008
+	Voluntary context switches: 1
+	Involuntary context switches: 207
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 467440
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib py N=4: ok elapsed_s=15.41 anon_peak=20594688 output_bytes=239321457
+=== fib py N=5 ===
+date_utc: 2026-12-03T07:14:22Z
+load_at_start: 1.39
+load_wait_s: 0
+unit: mrm-fib-py-5-320197-262
+command: python3 fib/fib.py 5 --yes
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.03
+elapsed_script_clock_s: 600.03
+anon_peak_bytes: 31072256
+output_bytes: 4672741201
+watcher: none
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT fib py N=5: > 10 min
+=== fib rs N=1 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-1-320197-263
+command: fib/fib-rs/target/release/fib 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 313
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2776
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 108
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=1 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-1-320197-264
+command: fib/fib-rs/target/release/fib 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 313
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2416
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 107
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=1 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-1-320197-265
+command: fib/fib-rs/target/release/fib 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 313
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2432
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 105
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib rs N=1: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=313
+=== fib rs N=2 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-2-320197-266
+command: fib/fib-rs/target/release/fib 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 24678
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2512
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 114
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=2 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-2-320197-267
+command: fib/fib-rs/target/release/fib 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 24678
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 116
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=2 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-2-320197-268
+command: fib/fib-rs/target/release/fib 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 24678
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2432
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 114
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib rs N=2: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=24678
+=== fib rs N=3 ===
+date_utc: 2026-12-03T07:14:23Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-3-320197-269
+command: fib/fib-rs/target/release/fib 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.05
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2399521
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 90%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4724
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 707
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=3 ===
+date_utc: 2026-12-03T07:14:24Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-3-320197-270
+command: fib/fib-rs/target/release/fib 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2399521
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 90%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4736
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 705
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=3 ===
+date_utc: 2026-12-03T07:14:24Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-3-320197-271
+command: fib/fib-rs/target/release/fib 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.01
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 2399521
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 90%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4752
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 707
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 4696
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib rs N=3: ok elapsed_s=0.01 anon_peak=unsampled output_bytes=2399521
+=== fib rs N=4 ===
+date_utc: 2026-12-03T07:14:26Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-4-320197-272
+command: fib/fib-rs/target/release/fib 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.63
+elapsed_script_clock_s: 1.67
+anon_peak_bytes: 10100736
+output_bytes: 239321457
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 4"
+	User time (seconds): 1.57
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10880
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2195
+	Voluntary context switches: 1
+	Involuntary context switches: 21
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 467448
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=4 ===
+date_utc: 2026-12-03T07:14:27Z
+load_at_start: 1.23
+load_wait_s: 0
+unit: mrm-fib-rs-4-320197-273
+command: fib/fib-rs/target/release/fib 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.63
+elapsed_script_clock_s: 1.66
+anon_peak_bytes: 10113024
+output_bytes: 239321457
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 4"
+	User time (seconds): 1.57
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10636
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2194
+	Voluntary context switches: 1
+	Involuntary context switches: 19
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 467448
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== fib rs N=4 ===
+date_utc: 2026-12-03T07:14:29Z
+load_at_start: 1.21
+load_wait_s: 0
+unit: mrm-fib-rs-4-320197-274
+command: fib/fib-rs/target/release/fib 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 1.63
+elapsed_script_clock_s: 1.67
+anon_peak_bytes: 10100736
+output_bytes: 239321457
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 4"
+	User time (seconds): 1.57
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10840
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2196
+	Voluntary context switches: 1
+	Involuntary context switches: 24
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 467448
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib rs N=4: ok elapsed_s=1.63 anon_peak=10113024 output_bytes=239321457
+=== fib rs N=5 ===
+date_utc: 2026-12-03T07:22:23Z
+load_at_start: 1.21
+load_wait_s: 0
+unit: mrm-fib-rs-5-320197-275
+command: fib/fib-rs/target/release/fib 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 473.64
+elapsed_script_clock_s: 473.68
+anon_peak_bytes: 10637312
+output_bytes: 23925540686
+watcher: none
+--- time -v ---
+	Command being timed: "fib/fib-rs/target/release/fib 5"
+	User time (seconds): 458.92
+	System time (seconds): 14.50
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:53.64
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2762476
+	Voluntary context switches: 1
+	Involuntary context switches: 7079
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 46729720
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT fib rs N=5: ok elapsed_s=473.64 anon_peak=10637312 output_bytes=23925540686

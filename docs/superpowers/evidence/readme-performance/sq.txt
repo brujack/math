@@ -1,0 +1,239 @@
+# measurement header: sq
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T08:00:38Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+interpreter: python3 (python 3.14.8, gmpy2 2.3.2, mpmath 1.4.1)
+rust_binary: sq/sq-rs/target/release/sq sha256=c6b962b6ae1bb31c3713cd09fc13def98eb729402a402a60d6f58784fcae6f5d version=none
+=== sq py N=1 ===
+date_utc: 2026-12-03T08:01:09Z
+load_at_start: 2.60
+load_wait_s: 30
+unit: mrm-sq-py-1-320197-696
+command: python3 sq/sq.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.11
+elapsed_script_clock_s: 0.15
+anon_peak_bytes: 4034560
+output_bytes: 1842635
+watcher: none
+--- time -v ---
+	Command being timed: "python3 sq/sq.py 1"
+	User time (seconds): 0.09
+	System time (seconds): 0.01
+	Percent of CPU this job got: 94%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.11
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20952
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3550
+	Voluntary context switches: 6
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 560
+	File system outputs: 3608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== sq py N=1 ===
+date_utc: 2026-12-03T08:01:09Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-sq-py-1-320197-697
+command: python3 sq/sq.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.10
+elapsed_script_clock_s: 0.14
+anon_peak_bytes: 5951488
+output_bytes: 1842635
+watcher: none
+--- time -v ---
+	Command being timed: "python3 sq/sq.py 1"
+	User time (seconds): 0.10
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 21296
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3551
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== sq py N=1 ===
+date_utc: 2026-12-03T08:01:09Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-sq-py-1-320197-698
+command: python3 sq/sq.py 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.10
+elapsed_script_clock_s: 0.14
+anon_peak_bytes: 6017024
+output_bytes: 1842635
+watcher: none
+--- time -v ---
+	Command being timed: "python3 sq/sq.py 1"
+	User time (seconds): 0.09
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20936
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3552
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT sq py N=1: ok elapsed_s=0.10 anon_peak=6017024 output_bytes=1842635
+=== sq rs N=1 ===
+date_utc: 2026-12-03T08:01:09Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-sq-rs-1-320197-699
+command: sq/sq-rs/target/release/sq 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1842635
+watcher: none
+--- time -v ---
+	Command being timed: "sq/sq-rs/target/release/sq 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 83%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4344
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 569
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== sq rs N=1 ===
+date_utc: 2026-12-03T08:01:10Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-sq-rs-1-320197-700
+command: sq/sq-rs/target/release/sq 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1842635
+watcher: none
+--- time -v ---
+	Command being timed: "sq/sq-rs/target/release/sq 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 83%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4392
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== sq rs N=1 ===
+date_utc: 2026-12-03T08:01:10Z
+load_at_start: 2.60
+load_wait_s: 0
+unit: mrm-sq-rs-1-320197-701
+command: sq/sq-rs/target/release/sq 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1842635
+watcher: none
+--- time -v ---
+	Command being timed: "sq/sq-rs/target/release/sq 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 83%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4344
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 3608
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT sq rs N=1: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=1842635

@@ -1,0 +1,530 @@
+# measurement header: zeta
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T08:05:20Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+rust_binary: zeta/zeta-rs/target/release/zeta sha256=3817d436b6a79bae56dff2c2c28982db6ee863051958d5e1e11f606675ac5e57 version=none
+=== zeta rs N=2 ===
+date_utc: 2026-12-03T08:05:20Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-2-320197-748
+command: zeta/zeta-rs/target/release/zeta 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.22
+elapsed_script_clock_s: 0.26
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1942
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 2"
+	User time (seconds): 0.96
+	System time (seconds): 0.03
+	Percent of CPU this job got: 443%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9820
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2184
+	Voluntary context switches: 868
+	Involuntary context switches: 823
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=2 ===
+date_utc: 2026-12-03T08:05:20Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-2-320197-749
+command: zeta/zeta-rs/target/release/zeta 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.23
+elapsed_script_clock_s: 0.26
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1942
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 2"
+	User time (seconds): 0.94
+	System time (seconds): 0.06
+	Percent of CPU this job got: 431%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2187
+	Voluntary context switches: 862
+	Involuntary context switches: 902
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=2 ===
+date_utc: 2026-12-03T08:05:21Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-2-320197-750
+command: zeta/zeta-rs/target/release/zeta 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.22
+elapsed_script_clock_s: 0.26
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1942
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 2"
+	User time (seconds): 1.02
+	System time (seconds): 0.04
+	Percent of CPU this job got: 472%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9520
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2159
+	Voluntary context switches: 918
+	Involuntary context switches: 2126
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT zeta rs N=2: ok elapsed_s=0.22 anon_peak=unsampled output_bytes=1942
+=== zeta rs N=3 ===
+date_utc: 2026-12-03T08:05:21Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-3-320197-751
+command: zeta/zeta-rs/target/release/zeta 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.25
+elapsed_script_clock_s: 0.28
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 44032
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 3"
+	User time (seconds): 1.65
+	System time (seconds): 0.06
+	Percent of CPU this job got: 685%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.25
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9480
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2253
+	Voluntary context switches: 1018
+	Involuntary context switches: 1492
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 104
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=3 ===
+date_utc: 2026-12-03T08:05:21Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-3-320197-752
+command: zeta/zeta-rs/target/release/zeta 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.23
+elapsed_script_clock_s: 0.26
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 44032
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 3"
+	User time (seconds): 1.92
+	System time (seconds): 0.03
+	Percent of CPU this job got: 847%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9832
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2250
+	Voluntary context switches: 943
+	Involuntary context switches: 1349
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 104
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=3 ===
+date_utc: 2026-12-03T08:05:22Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-3-320197-753
+command: zeta/zeta-rs/target/release/zeta 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.23
+elapsed_script_clock_s: 0.27
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 44032
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 3"
+	User time (seconds): 1.54
+	System time (seconds): 0.02
+	Percent of CPU this job got: 668%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9880
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2249
+	Voluntary context switches: 960
+	Involuntary context switches: 740
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 104
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT zeta rs N=3: ok elapsed_s=0.23 anon_peak=unsampled output_bytes=44032
+=== zeta rs N=4 ===
+date_utc: 2026-12-03T08:05:23Z
+load_at_start: 1.15
+load_wait_s: 0
+unit: mrm-zeta-rs-4-320197-754
+command: zeta/zeta-rs/target/release/zeta 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.81
+elapsed_script_clock_s: 0.84
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 698842
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 4"
+	User time (seconds): 21.81
+	System time (seconds): 0.05
+	Percent of CPU this job got: 2695%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.81
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 11408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3524
+	Voluntary context switches: 945
+	Involuntary context switches: 1098
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1384
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=4 ===
+date_utc: 2026-12-03T08:05:24Z
+load_at_start: 1.14
+load_wait_s: 0
+unit: mrm-zeta-rs-4-320197-755
+command: zeta/zeta-rs/target/release/zeta 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.76
+elapsed_script_clock_s: 0.80
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 698842
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 4"
+	User time (seconds): 22.91
+	System time (seconds): 0.05
+	Percent of CPU this job got: 2991%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.76
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 11024
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3525
+	Voluntary context switches: 839
+	Involuntary context switches: 580
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1384
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=4 ===
+date_utc: 2026-12-03T08:05:24Z
+load_at_start: 1.14
+load_wait_s: 0
+unit: mrm-zeta-rs-4-320197-756
+command: zeta/zeta-rs/target/release/zeta 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.61
+elapsed_script_clock_s: 0.65
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 698842
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 4"
+	User time (seconds): 17.00
+	System time (seconds): 0.07
+	Percent of CPU this job got: 2759%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.61
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 11000
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3531
+	Voluntary context switches: 985
+	Involuntary context switches: 803
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1384
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT zeta rs N=4: ok elapsed_s=0.76 anon_peak=unsampled output_bytes=698842
+=== zeta rs N=5 ===
+date_utc: 2026-12-03T08:05:31Z
+load_at_start: 1.14
+load_wait_s: 0
+unit: mrm-zeta-rs-5-320197-757
+command: zeta/zeta-rs/target/release/zeta 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 6.58
+elapsed_script_clock_s: 6.61
+anon_peak_bytes: 34037760
+output_bytes: 9691802
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 5"
+	User time (seconds): 294.13
+	System time (seconds): 0.10
+	Percent of CPU this job got: 4468%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.58
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 38000
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 16642
+	Voluntary context switches: 970
+	Involuntary context switches: 4755
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 18952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=5 ===
+date_utc: 2026-12-03T08:06:08Z
+load_at_start: 2.96
+load_wait_s: 30
+unit: mrm-zeta-rs-5-320197-758
+command: zeta/zeta-rs/target/release/zeta 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 6.37
+elapsed_script_clock_s: 6.41
+anon_peak_bytes: 33144832
+output_bytes: 9691802
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 5"
+	User time (seconds): 286.11
+	System time (seconds): 0.13
+	Percent of CPU this job got: 4490%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.37
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 36036
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 16499
+	Voluntary context switches: 937
+	Involuntary context switches: 4140
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 18952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== zeta rs N=5 ===
+date_utc: 2026-12-03T08:07:14Z
+load_at_start: 3.69
+load_wait_s: 60
+unit: mrm-zeta-rs-5-320197-759
+command: zeta/zeta-rs/target/release/zeta 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 6.42
+elapsed_script_clock_s: 6.46
+anon_peak_bytes: 32923648
+output_bytes: 9691802
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 5"
+	User time (seconds): 287.76
+	System time (seconds): 0.10
+	Percent of CPU this job got: 4478%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.42
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 38484
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 16612
+	Voluntary context switches: 1040
+	Involuntary context switches: 4766
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 18952
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT zeta rs N=5: ok elapsed_s=6.42 anon_peak=34037760 output_bytes=9691802
+=== zeta rs N=6 ===
+date_utc: 2026-12-03T08:10:25Z
+load_at_start: 2.80
+load_wait_s: 60
+unit: mrm-zeta-rs-6-320197-760
+command: zeta/zeta-rs/target/release/zeta 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 130.82
+elapsed_script_clock_s: 130.87
+anon_peak_bytes: 405024768
+output_bytes: 124683416
+watcher: none
+--- time -v ---
+	Command being timed: "zeta/zeta-rs/target/release/zeta 6"
+	User time (seconds): 6140.97
+	System time (seconds): 1.03
+	Percent of CPU this job got: 4694%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:10.82
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 403888
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 173366
+	Voluntary context switches: 1594
+	Involuntary context switches: 86608
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 243568
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT zeta rs N=6: ok elapsed_s=130.82 anon_peak=405024768 output_bytes=124683416
+=== zeta rs N=7 ===
+date_utc: 2026-12-03T08:22:56Z
+load_at_start: 3.63
+load_wait_s: 150
+unit: mrm-zeta-rs-7-320197-761
+command: zeta/zeta-rs/target/release/zeta 7
+exit: 124
+scope_result: success
+outcome: timeout
+elapsed_s: 600.04
+elapsed_script_clock_s: 600.04
+anon_peak_bytes: 397942784
+output_bytes: 0
+watcher: none
+--- program stderr (last 5 lines) ---
+progress: 5072688/21136127 Gram points, t = 168955.043
+progress: 5284050/21136127 Gram points, t = 174714.628
+progress: 5495412/21136127 Gram points, t = 180438.576
+progress: 5706774/21136127 Gram points, t = 186170.516
+progress: 5918136/21136127 Gram points, t = 191725.339
+--- time -v ---
+(no time -v report: the run was killed before time wrote one)
+RESULT zeta rs N=7: > 10 min

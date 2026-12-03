@@ -1,0 +1,623 @@
+# measurement header: goldbach
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+mem_total: 259339952 kB
+date_utc: 2026-12-03T07:22:24Z
+git_sha: dda18ceef92e301ef678f68666561a95983bad32
+rust_binary: goldbach/goldbach-rs/target/release/goldbach sha256=76b7a974d1c9f82a9271896ac527e7096924eba73dd26354d14344853ddff07f version=none
+=== goldbach rs N=1 ===
+date_utc: 2026-12-03T07:22:24Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-1-320197-276
+command: goldbach/goldbach-rs/target/release/goldbach 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 32
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2468
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 102
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=1 ===
+date_utc: 2026-12-03T07:22:24Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-1-320197-277
+command: goldbach/goldbach-rs/target/release/goldbach 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 32
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2480
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 103
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=1 ===
+date_utc: 2026-12-03T07:22:24Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-1-320197-278
+command: goldbach/goldbach-rs/target/release/goldbach 1
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 32
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2416
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT goldbach rs N=1: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=32
+=== goldbach rs N=2 ===
+date_utc: 2026-12-03T07:22:24Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-2-320197-279
+command: goldbach/goldbach-rs/target/release/goldbach 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1620
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2432
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 103
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=2 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-2-320197-280
+command: goldbach/goldbach-rs/target/release/goldbach 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1620
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2424
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=2 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-2-320197-281
+command: goldbach/goldbach-rs/target/release/goldbach 2
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 1620
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 2"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT goldbach rs N=2: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=1620
+=== goldbach rs N=3 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-3-320197-282
+command: goldbach/goldbach-rs/target/release/goldbach 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 94120
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 103
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 192
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=3 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-3-320197-283
+command: goldbach/goldbach-rs/target/release/goldbach 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.03
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 94120
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2424
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 192
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=3 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-3-320197-284
+command: goldbach/goldbach-rs/target/release/goldbach 3
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.00
+elapsed_script_clock_s: 0.04
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 94120
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 3"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2424
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 101
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 192
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT goldbach rs N=3: ok elapsed_s=0.00 anon_peak=unsampled output_bytes=94120
+=== goldbach rs N=4 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-4-320197-285
+command: goldbach/goldbach-rs/target/release/goldbach 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 6147913
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 4"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 105
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 12016
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=4 ===
+date_utc: 2026-12-03T07:22:25Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-4-320197-286
+command: goldbach/goldbach-rs/target/release/goldbach 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.09
+anon_peak_bytes: unsampled (run shorter than the 1 s sampling interval)
+output_bytes: 6147913
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 4"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2468
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 105
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 12016
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=4 ===
+date_utc: 2026-12-03T07:22:26Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-4-320197-287
+command: goldbach/goldbach-rs/target/release/goldbach 4
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 0.04
+elapsed_script_clock_s: 0.08
+anon_peak_bytes: 1556480
+output_bytes: 6147913
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 4"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2424
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 12016
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT goldbach rs N=4: ok elapsed_s=0.04 anon_peak=1556480 output_bytes=6147913
+=== goldbach rs N=5 ===
+date_utc: 2026-12-03T07:22:29Z
+load_at_start: 1.07
+load_wait_s: 0
+unit: mrm-goldbach-rs-5-320197-288
+command: goldbach/goldbach-rs/target/release/goldbach 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 3.47
+elapsed_script_clock_s: 3.50
+anon_peak_bytes: 1568768
+output_bytes: 443039349
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 5"
+	User time (seconds): 3.14
+	System time (seconds): 0.32
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.47
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2428
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 105
+	Voluntary context switches: 2
+	Involuntary context switches: 44
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 865320
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=5 ===
+date_utc: 2026-12-03T07:22:33Z
+load_at_start: 1.06
+load_wait_s: 0
+unit: mrm-goldbach-rs-5-320197-289
+command: goldbach/goldbach-rs/target/release/goldbach 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 3.49
+elapsed_script_clock_s: 3.52
+anon_peak_bytes: 1568768
+output_bytes: 443039349
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 5"
+	User time (seconds): 3.16
+	System time (seconds): 0.31
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.49
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2424
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 104
+	Voluntary context switches: 2
+	Involuntary context switches: 42
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 865320
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+=== goldbach rs N=5 ===
+date_utc: 2026-12-03T07:22:37Z
+load_at_start: 1.06
+load_wait_s: 0
+unit: mrm-goldbach-rs-5-320197-290
+command: goldbach/goldbach-rs/target/release/goldbach 5
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 3.49
+elapsed_script_clock_s: 3.53
+anon_peak_bytes: 1572864
+output_bytes: 443039349
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 5"
+	User time (seconds): 3.17
+	System time (seconds): 0.31
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.49
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 105
+	Voluntary context switches: 1
+	Involuntary context switches: 60
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 865320
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT goldbach rs N=5: ok elapsed_s=3.49 anon_peak=1572864 output_bytes=443039349
+=== goldbach rs N=6 ===
+date_utc: 2026-12-03T07:27:09Z
+load_at_start: 1.21
+load_wait_s: 0
+unit: mrm-goldbach-rs-6-320197-291
+command: goldbach/goldbach-rs/target/release/goldbach 6
+exit: 0
+scope_result: success
+outcome: ok
+elapsed_s: 271.81
+elapsed_script_clock_s: 271.85
+anon_peak_bytes: 1630208
+output_bytes: 34252264777
+watcher: none
+--- time -v ---
+	Command being timed: "goldbach/goldbach-rs/target/release/goldbach 6"
+	User time (seconds): 247.57
+	System time (seconds): 23.97
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:31.81
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 116
+	Voluntary context switches: 93
+	Involuntary context switches: 4830
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 66899440
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+RESULT goldbach rs N=6: ok elapsed_s=271.81 anon_peak=1630208 output_bytes=34252264777
+RESULT goldbach rs N=7: skipped: projected N=7
