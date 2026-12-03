@@ -84,10 +84,12 @@ this problem. It:
 - says plainly what is proven and what is conjectured, each status with a citation (Goldbach and
   its verified bound, the twin prime conjecture, Collatz, odd perfect numbers, the Riemann
   Hypothesis);
-- for the floating-point projects (pi, e, zeta), explains why the printed digits are correct:
-  the working precision, the guard digits, the truncation-error bound, and for zeta the directed
-  rounding of its interval arithmetic; the exact-integer projects (fib, factorial) say that the
-  result is computed in exact integer arithmetic and so has no rounding error.
+- explains why the printed numbers are right, under a `### Precision` subsection: pi and e give
+  the working precision, the guard digits and the truncation-error bound; zeta gives its
+  precision schedule (the adaptive cap between `MIN_PRECISION_CAP` 64 and `MAX_PRECISION_CAP` 512
+  bits in `zeta-rs/src/config.rs`) and the directed rounding of its interval enclosures; fib and
+  factorial say the result is computed in exact integer arithmetic; triangle and descartes name
+  their floating-point type (IEEE 754 binary64) and the precision they print.
 
 ### 3. The algorithm section and the math-to-code table
 
@@ -99,7 +101,8 @@ component 2. Each `Python` and `Rust` cell holds exactly one code span `` `<path
 naming the implementing item, or a lone `—` where the step has no code of its own. The path is
 relative to the project directory; the symbol is a function, class, struct, enum, trait, type
 alias, constant or static (`pi.py:_chudnovsky_bs`, `pi-rs/src/lib.rs:bs`,
-`pi-rs/src/lib.rs:CHU_A`), or a method written `Type::method`. Below the table, prose explains each place the code departs
+`pi-rs/src/lib.rs:CHU_A`), or a method written `Type::method`. Every implementation column holds
+at least one code span. Below the table, prose explains each place the code departs
 from the textbook form and why: binary splitting instead of term-by-term summation, bitset
 packing, segment sizes, interval rounding, rayon or process-pool splitting.
 
@@ -133,8 +136,13 @@ image, with `<lang>` `python` or `rust`). No new badge data is published by this
   pools included). The machine is strong but shared, not unlimited (operator, 2026-12-02).
 - **Builds:** Rust from `make <project>` (release); Python run with the main checkout's `.venv`
   active.
-- **Instrument:** GNU `/usr/bin/time -v`, recording `Elapsed (wall clock) time` and
-  `Maximum resident set size`; output size from `stat -c %s` on the output file.
+- **Instrument:** GNU `/usr/bin/time -v` for `Elapsed (wall clock) time`. Memory is the
+  scope's cgroup peak, read from the user journal line `run-<…>.scope: Consumed … memory peak`,
+  not `time -v`'s `Maximum resident set size`, which reports the largest single process and so
+  understates the process-pool programs (pi, e, factorial and descartes in Python). Output size is
+  `stat -c %s` on the output file. A run ends in one of three distinguishable ways: exit 124
+  (`timeout`), exit 137 with the journal line `Failed with result 'oom-kill'` (memory cap;
+  measured 2026-12-02 with a 1 GB cap and a 2 GB allocation), or the program's own exit code.
 - **Sizes:** a program whose size is an exponent (`10^N`) runs every valid N upward; a program
   whose size is a count (pi and e digits, factorial n) runs the decades 10, 100, 1000, …; clique
   runs `--random N` on the decades 10, 100, 1000 and its maximum 4096. A program without a size
@@ -177,21 +185,26 @@ becomes a stub: an H1 and one sentence linking to `../README.md`.
    component 1: none missing, none added, none reordered (`###` headings are unrestricted). Lines
    inside fenced code blocks are not headings.
 3. **Links.** Every relative Markdown link (`](path)` or `](path#anchor)`, including inside table
-   cells; not `http(s)://`, `mailto:` or a bare `#anchor`) in the root `README.md` and every
-   project README resolves to an existing file or directory, resolved against the linking file's
-   directory. A link whose resolved path leaves the repository (the root README's
-   `../../issues?q=…` GitHub links) is not a file link and is skipped. The set of the root
-   `README.md`'s `<project>/README.md` links equals the fifteen projects, and every project README
-   links `../README.md`, so an extractor that finds nothing fails.
-4. **Code references.** Every non-empty `Python` or `Rust` cell of a `### From math to code` table
-   is either `—` or exactly one `` `<path>:<symbol>` `` code span; anything else fails. The path
-   names a file under the project directory, and the file defines the symbol on a line matching,
-   for `.py`, `^\s*(async\s+)?(def|class)\s+<symbol>\b` or `^<symbol>\s*(:[^=]*)?=` (a
-   module constant), and for `.rs`,
-   `^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*(fn|struct|enum|trait|type|const|static)\s+<symbol>\b`.
-   A `Type::method` symbol passes when the file has a line `impl` … `Type` and a later `fn method`
-   matching the Rust pattern. Each project's table holds at least one code span, so an empty
-   table fails.
+   cells; not `http(s)://`, `mailto:` or a bare `#anchor`) in the root `README.md`, every project
+   README and `descartes/descartes-rs/README.md` resolves to an existing file or directory inside
+   the repository, resolved against the linking file's directory. The only links skipped are the
+   root README's GitHub-relative `../../issues…` and `../../pulls…` links; any other link that
+   leaves the repository fails. The set of the root `README.md`'s `<project>/README.md` links
+   equals the fifteen projects, and every project README links `../README.md`, so an extractor
+   that finds nothing fails.
+4. **Code references.** Every `Python` or `Rust` cell of a `### From math to code` table is
+   either `—` or exactly one `` `<path>:<symbol>` `` code span; a blank cell or anything else
+   fails, and each of those columns holds at least one code span. The path names a file under the
+   project directory, and the file defines the symbol:
+   - `.py`: found with `ast` as a module-level or class-level `def`, `async def` or `class`, or a
+     module-level assignment target (`X = …` or `X: T = …`). Text in strings and comments is never
+     a definition.
+   - `.rs`: a line matching
+     `^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*(fn|struct|enum|trait|type|const|static)\s+<symbol>\b`
+     outside any `#[cfg(test)]` module. A `Type::method` symbol passes only when a `fn method`
+     line matching that pattern lies inside the brace-delimited body of an `impl` block whose
+     header names `Type` as its self type (`impl Type`, `impl<…> Type<…>`, or `impl Trait for
+     Type`), found by brace depth.
 
 ### 8. When the test runs
 
@@ -202,12 +215,14 @@ becomes a stub: an H1 and one sentence linking to `../README.md`.
   (the list `RUN_EQUIVALENTS_CHECK` already uses), or a crate source `^[^/]+/[^/]+-rs/src/`, and then runs
   `python3 -m unittest tests.test_project_readmes` alone, before the early exits. A
   docs-only push straight to master still reaches this selection (measured: the spec push of
-  `1829315` printed `gates not run` and then `No changed sub-projects detected`). The trigger is
-  covered by new cases in `tests/scripts/pre_push.bats`, and the six existing cases whose diff
-  names the trigger matches (round-2 risk lens: lines 272, 304, 545, 1085, 1388, 1430) are
-  updated to stub the check and to assert the new behaviour, with names that say it. The trigger
-  is the last commit of the branch, so pushes during the work are not blocked by a test that is
-  red until every README lands.
+  `1829315` printed `gates not run` and then `No changed sub-projects detected`). The trigger also
+  fires on any change under `^docs/` or to `^LICENSE$`, because README links point there (28
+  link targets on `origin/master`) and a rename pushed straight to master would otherwise break a
+  link unseen. The trigger is covered by new cases in `tests/scripts/pre_push.bats`. The existing
+  cases that would otherwise run the real check (no harness stub, diff names matching the
+  trigger: lines 304, 545, 1085, 1388 and 1430 at `ff03fe4`) stub it and assert the new
+  behaviour, and the stubbed cases at lines 881 and 931, whose names call a `README.md` push
+  "unrelated", are renamed.
 - **CI:** `.github/workflows/scripts.yml` `paths:` gains `README.md`, `*/README.md` and
   `*/*-rs/README.md`, so a README PR runs the root suite. Python module changes are not added:
   that would run the whole `scripts` job (about 8 minutes, measured by the round-2 lenses) on
@@ -247,7 +262,10 @@ spec's section list; the change lives in ai-config, not in this PR.
 
 Per-project README tasks (parallel), one serial measurement task (component 5), the test and
 hook/CI changes, and a correctness review. The test is written first and goes red on the current
-tree, then green as the READMEs land. Each project's `## The mathematics` and `## Algorithm` are
+tree, then green as the READMEs land. The branch is not pushed until the test is green: the
+installed hook is a symlink to the main checkout's `scripts/pre-push`, and its existing
+`^tests/` trigger runs `make test`, which discovers the new test, so any earlier push fails. V4's
+red-on-`origin/master` result is recorded from a local run. Each project's `## The mathematics` and `## Algorithm` are
 reviewed by a separate Opus reviewer that reads them beside the code. Everything ships as one
 PR, because the test reads every README and a partial set leaves it red.
 
@@ -260,22 +278,22 @@ PR, because the test reads every README and a partial set leaves it red.
 - **R5.** zeta's `## Performance` labels every row above the 10-minute cut-off as cited from the recorded runs behind `https://brujack.github.io/math/zeta/`, with that run's date.
 - **R6.** Each entry under `## References` carries an OEIS A-number, a DOI, an arXiv id or an ISBN.
 - **R7.** `descartes/descartes-rs/README.md` is reduced to an H1 and one sentence linking `../README.md`, and its former content appears in `descartes/README.md`.
-- **R8.** `tests/test_project_readmes.py` fails when: the literal project tuple differs from the set derived from `.github/workflows/*-py.yml` and `*-rs.yml` stems (excluding `release-*`); a project README is missing; a project README's `##` headings differ from the R2 list or its order; a relative link inside the repository in the root `README.md` or a project README names a path that does not exist; the set of the root `README.md`'s `<project>/README.md` links differs from the fifteen projects; a project README has no link to `../README.md`; a non-empty `Python` or `Rust` cell of a `### From math to code` table is neither `—` nor exactly one `` `<path>:<symbol>` `` code span; a code span names a missing file or a symbol with no definition line matching component 7 check 4's patterns (word-bounded); or a project's table holds no code span.
+- **R8.** `tests/test_project_readmes.py` fails when: the literal project tuple differs from the set derived from `.github/workflows/*-py.yml` and `*-rs.yml` stems (excluding `release-*`); a project README is missing; a project README's `##` headings (outside fenced code blocks) differ from the R2 list or its order; a relative link in the root `README.md`, a project README or `descartes/descartes-rs/README.md` resolves to a path that does not exist, or leaves the repository, other than the root README's `../../issues…` and `../../pulls…` links; the set of the root `README.md`'s `<project>/README.md` links differs from the fifteen projects; a project README has no link to `../README.md`; a `Python` or `Rust` cell of a `### From math to code` table is blank or is neither `—` nor exactly one `` `<path>:<symbol>` `` code span; a `Python` or `Rust` column holds no code span; a code span names a file that does not exist under the project directory; a `.py` symbol is not, by `ast`, a module- or class-level `def`, `async def`, `class` or module-level assignment target; a `.rs` symbol has no line outside `#[cfg(test)]` modules matching `^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*(fn|struct|enum|trait|type|const|static)\s+<symbol>\b`; or a `Type::method` symbol has no such `fn method` line inside the brace-delimited body of an `impl` block whose self type is `Type`.
 - **R9.** The root `CLAUDE.md` Definition of Done line ``- [ ] Root `README.md` CLI and Coverage tables updated if a new CLI was added`` is replaced by ``- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)``, and the file stays at or below 30,000 bytes.
 - **R10.** Every program behaviour that a README documents as observed but that contradicts the program's own usage text or the root README's Python CLI contract has a row in the Backlog of `docs/superpowers/README.md` in the same PR.
 - **R11.** Each project's `## Algorithm` contains a `### From math to code` subsection with a table whose columns are `Step`, `Mathematics`, and `Python` and/or `Rust` for each implementation the project has, with at least one row.
-- **R12.** Each `## The mathematics` for pi, e and zeta has a `### Precision` subsection stating the working precision, the guard digits and the truncation-error bound (for zeta, the directed rounding of its interval arithmetic); fib's and factorial's state that the result is computed in exact integer arithmetic.
-- **R13.** `scripts/pre-push` runs `python3 -m unittest tests.test_project_readmes` when the pushed range changes a path matching `(^|/)README\.md$`, one of the ten sub-project modules (`amicable/amicable.py`, `collatz/collatz.py`, `descartes/descartes.py`, `e/e.py`, `factorial/factorial.py`, `fib/fib.py`, `perfect-numbers/perfect_numbers.py`, `pi/pi.py`, `sq/sq.py`, `triangle/triangle.py`) or `^[^/]+/[^/]+-rs/src/`, including on a docs-only push; `tests/scripts/pre_push.bats` has a case for each of the three path classes and one for a push that matches none, and its existing cases whose diff names match the trigger assert the new behaviour.
+- **R12.** `## The mathematics` for pi, e, zeta, fib, factorial, triangle and descartes has a `### Precision` subsection: pi's and e's state the working precision, the guard digits and the truncation-error bound; zeta's states its precision schedule (cap between 64 and 512 bits) and the directed rounding of its interval enclosures; fib's and factorial's state that the result is computed in exact integer arithmetic; triangle's and descartes' state the floating-point type (IEEE 754 binary64) and the printed precision.
+- **R13.** `scripts/pre-push` runs `python3 -m unittest tests.test_project_readmes` when the pushed range changes a path matching `(^|/)README\.md$`, one of the ten sub-project modules (`amicable/amicable.py`, `collatz/collatz.py`, `descartes/descartes.py`, `e/e.py`, `factorial/factorial.py`, `fib/fib.py`, `perfect-numbers/perfect_numbers.py`, `pi/pi.py`, `sq/sq.py`, `triangle/triangle.py`) or `^[^/]+/[^/]+-rs/src/`, or a path under `^docs/` or `^LICENSE$`, including on a docs-only push; `tests/scripts/pre_push.bats` has a case for each of the four path classes and one for a push that matches none; its existing cases that would otherwise run the real check (no harness stub) stub it and assert the new behaviour, and no case name calls a push that touches `README.md` unrelated.
 - **R14.** `.github/workflows/scripts.yml` `on.pull_request.paths` includes `README.md`, `*/README.md` and `*/*-rs/README.md`, and does not include `*/*.py`.
 - **R15.** `.gitignore` includes `goldbach_1e*.txt`.
 - **R16.** `docs/superpowers/evidence/readme-performance/<project>.txt` exists for each of the 15 projects and holds, for every run behind that project's `## Performance` table, the raw `/usr/bin/time -v` capture, the 1-minute load average at start and the watcher's result as a count with PID and `comm` only (no command lines); `docs/superpowers/evidence/readme-performance/measure.sh` holds the procedure that produced them.
 - **V1.** Every command in every `## Quick start` and `## Usage` example is run on `claude` at the branch head, and its output matches the excerpt shown, with `...` marking each trimmed or run-varying span.
-- **V2.** Every figure in every `## Performance` table traces to a capture in its R16 evidence file, taken under component 5's rules: serial, load below 4.0 at start, no process from another session named `cargo`, `cargo-nextest`, `cargo-mutants`, `bats` or `pytest`, or running `python3 -m unittest|pytest|cosmic_ray`, during the run, in `${HOME}/.cache/math-readme-measure/<project>/` under `systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0 timeout 600`.
+- **V2.** Every figure in every `## Performance` table traces to a capture in its R16 evidence file, taken under these rules: one run at a time; 1-minute load below 4.0 at start; no process from another session named `cargo`, `cargo-nextest`, `cargo-mutants`, `bats` or `pytest`, or running `python3 -m unittest|pytest|cosmic_ray`, during the run; in `${HOME}/.cache/math-readme-measure/<project>/` under `systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0 timeout 600`; memory taken from the scope's journal `memory peak` line; a `> 64 GB` row backed by exit 137 and the journal line `Failed with result 'oom-kill'`.
 - **V3.** Every factual claim under `## The mathematics` and `## Correctness` that names a known value (a count, a constant's digits, an OEIS term), and every statement that a result is proven or conjectured, carries a citation that was opened and checked.
 - **V4.** `tests/test_project_readmes.py` is shown red on `origin/master` before the READMEs change and green at the branch head, and each of its four checks is shown to fail on a seeded defect (a missing README, a reordered heading, a broken link, a renamed symbol, a malformed table cell).
 - **V5.** For each project, an Opus reviewer that did not write the README reads `## The mathematics` and `## Algorithm` beside the code and confirms that each formula is correct and that each math-to-code row names the function that computes that step; its findings are resolved before the PR leaves draft.
 - **N1.** No change to any program's code, flags, output or exit codes.
-- **N2.** No sub-project `CLAUDE.md` file is changed by this work.
+- **N2.** No sub-project `CLAUDE.md` change except the lines that describe README layout, which are updated to the R2 structure: `pi/CLAUDE.md` lines 132 and 134, `e/CLAUDE.md` lines 140 and 142, `prime/prime-rs/CLAUDE.md` lines 184 and 186 (Makefile bullet list and Testing coverage table kept in `README.md`), and `zeta/CLAUDE.md` line 7 (README section "Results page"), line numbers at `ff03fe4`.
 - **N3.** No new benchmark harness under `scripts/`, Makefile target, hook or workflow for measurement; the only measurement script is the committed one-off `docs/superpowers/evidence/readme-performance/measure.sh`, and measurements use `/usr/bin/time -v` on the existing builds.
 - **N4.** No zeta run above the 10-minute cut-off.
 - **N5.** No edit to the ai-config push-gates block in `scripts/pre-push` (between its `push-gates wiring` markers).
@@ -319,3 +337,11 @@ Reviewed at commit: `8ce5f71`.
 - **Risk.** Finding: R13 breaks six existing `pre_push.bats` cases; the hook would block pushes while the test is red by design; check 4's grammar rejects constants, statics, trait items and methods; R16 could commit peer sessions' command lines; N3 forced an unreviewed ad hoc script; the `*/*.py` cost was understated. Assumption: every step maps to a `def`/`class`/`fn`/`struct`/`enum`. Disposition: Addressed (operator, 2026-12-02): bats cases rewritten, trigger lands last, grammar widened (const, static, type, trait, `Type::method`), evidence holds PID and `comm` only, `measure.sh` committed beside the evidence and N3 amended.
 
 Re-review scope: findings have moved into the test grammar, hook cases and matcher (apparatus), so round 3 is one Risk lens scoped to the changed components 2, 3, 5, 7, 8 and R8, R11–R14, R16, V2, V4, N3.
+
+### Round 3 (scoped Risk lens)
+
+Reviewed at commit: `ff03fe4`, scoped to components 2, 3, 5, 7, 8 and R8, R11–R14, R16, V2, V4, N3.
+
+Finding: DESIGN — the installed hook is a symlink to the main checkout's `scripts/pre-push`, so trigger commit order cannot unblock mid-work pushes, and the red-by-design test fails them through the existing `^tests/` route; 28 README link targets in `docs/` and `LICENSE` trigger nothing when renamed straight to master; `time -v` reports the largest single process, understating process pools; N2 contradicts sub-project `CLAUDE.md` README-layout rules; R12 asked zeta for guard digits it does not have. APPARATUS — the bats line list was wrong (272 does not match; 881 and 931 need renames); check 4 false-passed on test helpers, trait declarations, another type's impl and docstring prose, and a blank cell passed; project-README links leaving the repository were skipped silently.
+Assumption: the 64 GB cgroup cap applies and an over-cap run is distinguishable. Confirmed 2026-12-02: `systemd-run --user --scope -p MemoryMax=1G -p MemorySwapMax=0 timeout 60 python3 -c 'b=bytearray(2*2**30)'` exited 137 and the journal recorded `Failed with result 'oom-kill'` and `1G memory peak`.
+Disposition: Addressed (operator, 2026-12-02) — branch not pushed until the test is green; `^docs/` and `^LICENSE$` added to the trigger; memory from the cgroup peak; N2 narrowed to the seven README-layout lines; R12 rewritten per project; bats list corrected; check 4 uses `ast` for Python and impl-block scoping for Rust and rejects blank cells; only the root's `../../issues|pulls` links are skipped. No round 4: findings had moved into apparatus and the design fixes narrowed rather than added mechanism.
