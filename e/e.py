@@ -147,6 +147,12 @@ def _format_mantissa(mantissa, exp, digits):
 _IO_WORKERS = _io_workers(_CPU_COUNT)
 
 SMOKE_SIZE = 10000
+
+# gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context's emax says
+# (gmpy2 2.3.2, MPFR 4.2.2: gm.mpfr(mpz(1) << 1073741823) is inf even after
+# set_context(emax=get_emax_max())). An integer is shifted below this many bits
+# before it becomes an mpfr; past about 3.2e8 digits P and Q are larger than that.
+_MPFR_MAX_OPERAND_BITS = (1 << 30) - 2
 LARGE_RUN_THRESHOLD: int | None = 1_000_001
 
 # Cached (P_int, Q_int) from the most recent gmpy2 computation.
@@ -306,11 +312,15 @@ def _calculate_e_gmpy2(digits):
     # Compute e = Q / P in MPFR with enough binary precision.
     prec = int(digits * 3.3219280948873626) + 100  # bits ~ digits * log2(10) + margin
 
+    # Shift both by the same amount so neither overflows the mpfr exponent cap.
+    # Past the cap e_mpfr keeps about 2^30 bits (3.2e8 digits); it only feeds the
+    # preview, and the file's digits come from _gmpy2_str_from_PQ's integer division.
+    shift = max(0, max(P.bit_length(), Q.bit_length()) - _MPFR_MAX_OPERAND_BITS)
     ctx = gm.get_context()
     saved_prec = ctx.precision
     ctx.precision = prec
     try:
-        e_mpfr = gm.mpfr(Q) / gm.mpfr(P)
+        e_mpfr = gm.mpfr(Q >> shift) / gm.mpfr(P >> shift)
     finally:
         ctx.precision = saved_prec
 
@@ -367,24 +377,16 @@ def show_e_preview(e_value, preview_digits=100):
 
 def _gmpy2_str_from_PQ(P_int, Q_int, digits):
     """
-    Recompute e = Q / P in a subprocess and return the decimal string.
+    Return e = Q / P as a decimal string truncated to *digits* places, in a subprocess.
     Accepts plain Python ints (always picklable).
+
+    Integer division, not MPFR: at large *digits* P and Q exceed the mpfr exponent
+    cap (_MPFR_MAX_OPERAND_BITS), so gm.mpfr(Q) / gm.mpfr(P) would be inf / inf.
     """
-    prec = int(digits * 3.3219280948873626) + 100
-
     gm = _require_gmpy2()
-    ctx = gm.get_context()
-    saved_prec = ctx.precision
-    ctx.precision = prec
-    try:
-        P = gm.mpz(P_int)
-        Q = gm.mpz(Q_int)
-        e_mpfr = gm.mpfr(Q) / gm.mpfr(P)
-        mantissa, exp, _ = e_mpfr.digits(10, digits + 5)
-    finally:
-        ctx.precision = saved_prec
-
-    return _format_mantissa(mantissa, exp, digits)
+    scaled = gm.mpz(Q_int) * gm.mpz(10) ** digits // gm.mpz(P_int)
+    text = scaled.digits(10).rjust(digits + 1, "0")
+    return f"{text[:-digits]}.{text[-digits:]}"
 
 
 def _convert_gmpy2_worker(P_int, Q_int, digits):
