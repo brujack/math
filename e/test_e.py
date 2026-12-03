@@ -687,17 +687,19 @@ class TestBugExponentOverflow(unittest.TestCase):
         self.assertTrue(gmpy2.is_finite(e_mpfr))
         self.assertEqual(e_mpfr, 3)
 
-    def test_cap_is_gmpy2s_largest_finite_operand(self):
-        # The cap is gmpy2's real limit, not a margin below it: an integer of
-        # exactly _MPFR_MAX_OPERAND_BITS bits converts finite, one bit more is inf.
+    def test_cap_is_the_largest_operand_finite_under_rounding(self):
+        # All ones is the worst case: below the operand's own width it rounds up
+        # to the next power of two. At the cap that power is still finite; one
+        # bit wider it is 2^(2^30 - 1), past the exponent limit, so inf.
         import gmpy2
 
         from e import _MPFR_MAX_OPERAND_BITS
 
-        at_cap = gmpy2.mpz(1) << (_MPFR_MAX_OPERAND_BITS - 1)
+        at_cap = (gmpy2.mpz(1) << _MPFR_MAX_OPERAND_BITS) - 1
         self.assertEqual(at_cap.bit_length(), _MPFR_MAX_OPERAND_BITS)
-        self.assertTrue(gmpy2.is_finite(gmpy2.mpfr(at_cap)))
-        self.assertFalse(gmpy2.is_finite(gmpy2.mpfr(at_cap << 1)))
+        self.assertTrue(gmpy2.is_finite(gmpy2.mpfr(at_cap, precision=53)))
+        one_wider = (at_cap << 1) + 1
+        self.assertFalse(gmpy2.is_finite(gmpy2.mpfr(one_wider, precision=53)))
 
     def test_mpfr_shift_is_zero_up_to_the_cap(self):
         from e import _MPFR_MAX_OPERAND_BITS, _mpfr_shift

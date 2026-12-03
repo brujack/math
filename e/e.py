@@ -157,10 +157,12 @@ SMOKE_SIZE = 10000
 
 # gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context's emax says
 # (gmpy2 2.3.2, MPFR 4.2.2: gm.mpfr(mpz(1) << 1073741823) is inf even after
-# set_context(emax=get_emax_max())). This is the largest bit length that still
-# converts finite (1 << 1073741822 does); an integer is shifted to at most this many
-# bits before it becomes an mpfr. Past about 3.2e8 digits P and Q are longer.
-_MPFR_MAX_OPERAND_BITS = (1 << 30) - 1
+# set_context(emax=get_emax_max())). An integer of 2^30 - 1 bits can still round up
+# to 2^(2^30 - 1), which is inf, when the precision is below its width; one bit
+# fewer rounds up at most to 2^(2^30 - 2), which is finite. An integer is shifted
+# to at most this many bits before it becomes an mpfr. Past about 3.2e8 digits P
+# and Q are longer.
+_MPFR_MAX_OPERAND_BITS = (1 << 30) - 2
 LARGE_RUN_THRESHOLD: int | None = 1_000_001
 
 # Cached (P_int, Q_int) from the most recent gmpy2 computation.
