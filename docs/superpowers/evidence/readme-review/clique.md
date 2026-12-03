@@ -33,7 +33,7 @@ Every symbol was opened. All 27 exist outside `#[cfg(test)]`.
 
 ## 3. Quick start (V1)
 
-Scratch dir `/home/bruce/.cache/math-readme-measure/rv-clique/` (removed after). Binary `clique/clique-rs/target/release/clique`, `clique 0.2.0`. It was built after the last source commit (`c4f5b36`).
+Scratch dir `~/.cache/math-readme-measure/rv-clique/` (removed after). Binary `clique/clique-rs/target/release/clique`, `clique 0.2.0`. It was built after the last source commit (`c4f5b36`).
 
 - `--random 100 --density 90 --threads 1`: stdout matches byte for byte. stderr has `Search nodes: 4636`, as stated.
 - `--random 30 --density 10 --problem vertex-cover --threads 1`: matches byte for byte.

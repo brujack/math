@@ -90,7 +90,7 @@ Let n be a positive integer. The _Collatz map_ T sends n to n/2 when n is even a
 ### Conjectured, and what is known
 
 - **Conjecture (Collatz, 1937).** L(n) is finite for every n ≥ 1. It is open. Lagarias's survey [1] gives the history and the partial results.
-- **Verified by computer** for every starting value up to 2^68 [2] (later work extends this further). The program only ever needs 10^12 or less, so for every input it accepts, the walk is known to end at 1 and the program terminates.
+- **Verified by computer** for every starting value up to 2^68 [2] (later work extends this further). The program only ever needs 10^12 or less. For Python at every N it accepts, and for Rust at N <= 10, the walk is therefore known to end at 1 and the program terminates. For Rust at N >= 11 this guarantee does not hold: the `u64` orbit values can wrap off the true Collatz orbit (see Algorithm), so the 2^68 verification no longer says anything about termination.
 - **Proven in a weaker sense.** Tao showed that almost all orbits (in logarithmic density) reach values below any function that grows without bound [3]. That is not the conjecture.
 - **Heuristic, not a proof.** Treat parity as a fair coin. Combining an odd step with the halving that must follow (3n + 1 is always even), the orbit multiplies by 3/2 or 1/2 with equal probability, so its logarithm drifts by (1/2)·ln(3/4) ≈ −0.144 per combined step, downward. This suggests chain lengths of order ln n, and is why records grow slowly (the 20 records below 1000 reach a length of only 178).
 
@@ -126,7 +126,7 @@ Path values above the limit are walked and counted but never stored, because the
 
 - **Time:** one walk per n, with a short average length (empirical, see above); total time is roughly linear in 10^N.
 - **Memory:** 4 bytes per table entry, so about 4 × 10^N bytes. This is the practical limit on N (see Performance).
-- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0] * (limit + 1))`, which first creates a temporary list of 8-byte pointers, so its peak is about 12 bytes per entry (3 times the table itself), and its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow; Rust uses `u64` for orbit values, which is safe for every N up to 12 since orbits of numbers below 10^12 stay far below 2^64 (the 3n + 1 step cannot overflow in that range).
+- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0] * (limit + 1))`, which first creates a temporary list of 8-byte pointers, so its peak is about 12 bytes per entry (3 times the table itself), and its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow. Rust uses `u64` for orbit values, and that is safe only for N <= 10: the orbit of 8528817511 peaks at 18144594937356598024, just under 2^64 - 1, but the orbit of 12327829503 (below 10^11) peaks at 20722398914405051728, above it. `[profile.release]` has no `overflow-checks`, so at N = 11 or 12 the Rust program would wrap silently and could report wrong records. This is a code defect, not fixed here; do not trust Rust output for N >= 11 (N = 11 currently fails earlier, on allocation, see Performance).
 
 ### From math to code
 
@@ -160,7 +160,7 @@ Output file: `collatz_1eN.txt` in the current directory, one line per record, `<
 
 Exit codes: 0 success; 1 N outside 1..12, end of input at the prompt, `KeyboardInterrupt` or a `PermissionError` writing the file; 2 argument error (non-integer `N`, `--smoke` with `N`, no `N` with stdin not a terminal).
 
-Warnings go to stderr: N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` (see the note in Performance: the figure understates the real peak).
+Warnings depend on how N is given. With N as an argument, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` to stderr. At the interactive prompt, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow.` to stdout instead. The figure understates the real peak (see Performance).
 
 ### Rust
 
@@ -175,11 +175,11 @@ collatz [EXPONENT]
 
 The Rust program has no `--show`, `--smoke` or `--yes`. It always prints each record to stdout while it scans and also writes `collatz_1eN.txt` in the current directory (final line: `Found <k> records. Saved to <path>`).
 
-Exit codes: 0 success; 1 N outside 1..12 or end of input at the prompt; 2 argument error from the parser (non-integer, a negative number such as `-1`, extra arguments). N > 9 prints `Warning: N=<n> may require significant time and memory.` to stderr and proceeds. If the table cannot be allocated the process aborts with exit 134 (see Performance).
+Exit codes: 0 success; 1 N outside 1..12 or end of input at the prompt; 2 argument error from the parser (non-integer, a negative number such as `-1`, extra arguments). N > 9 given as an argument prints `Warning: N=<n> may require significant time and memory.` to stderr and proceeds; a value typed at the prompt never produces this warning (the prompt path does not call `warns_large_n`). An I/O error (for example an unwritable directory) panics through `expect("io error")` and exits 101. If the table cannot be allocated the process aborts with exit 134 (see Performance).
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, one run per cell, single-threaded. Load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the peak anonymous memory of the process (`anon_peak_bytes`); `unsampled` means the run finished in under one sample interval. Python 3.14.8.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. Load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the peak anonymous memory of the process (`anon_peak_bytes`); `unsampled` means the run finished in under one sample interval. Python 3.14.8.
 
 | N   | Python time | Python memory         | Rust time         | Rust memory       |
 | --- | ----------- | --------------------- | ----------------- | ----------------- |
@@ -195,7 +195,7 @@ Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-
 | 10  | not run     | not run               | 436.69 s          | 37.3 GiB          |
 | 11  | not run     | not run               | failed (exit 134) | failed (exit 134) |
 
-Time grows about 10 times per step in N in both implementations, and Rust is about 25 times faster than Python from N = 6 up (109.80 s against 4.37 s at N = 8). Python memory above N = 7 is about 12 bytes per entry (the temporary list, see Algorithm), against 4 bytes per entry for Rust.
+Time grows about 10 times per step in N in both implementations, and Rust is faster than Python by 36 times at N = 6, 27.5 times at N = 7 and 25.1 times at N = 8. Rust's 0.03 s at N = 6 is recorded to a resolution of 0.01 s, so that first ratio could lie anywhere from about 31 to 44. Python memory above N = 7 is about 12 bytes per entry (the temporary list, see Algorithm), against 4 bytes per entry for Rust.
 
 **Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; its higher per-entry cost would put N = 10 (about 120 GB) out of reach on most machines.
 

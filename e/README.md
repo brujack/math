@@ -99,7 +99,7 @@ Theorems 1 to 3 are proven above (standard results; for binary splitting see Bre
 ### Precision
 
 - **Terms.** From the requested D the code forms n0 = D / log10(D+1), L = max(log10 n0, 1), deficit = max(0, D − n0 · (L − log10 e)) and N = floor(n0 + deficit / L) + 50 (D = 1 uses N = 20). The aim is log10(N!) > D by Stirling's formula, log10(N!) ≈ N · (log10 N − log10 e); one Newton-style step corrects the naive n0, which undershoots for D above roughly 340, and the +50 is a safety margin. By Theorem 2 the truncation error is then below about 10^−(log10(N!)). Computed with `math.lgamma` for D = 2, 10, 100, 1,000, 10,000, 1,000,000 and 1,000,000,000, log10(N!) − D is 69.4, 79.1, 100.9, 142.2, 222.3, 2,081.5 and 680,908 (spot checks, not a proof for every D).
-- **Working precision.** The division Q / P runs in MPFR at `int(D · log2(10)) + 100` bits, about D + 30 decimal digits (100 guard bits is 30.1 decimal digits). Q and P are each rounded to that precision on conversion and the division rounds once more, so the relative error is a few units of 2^−bits, far below 10^−(D+29).
+- **Working precision.** The division Q / P runs in MPFR at `int(D · log2(10)) + 100` bits, about D + 30 decimal digits (100 guard bits is 30.1 decimal digits). Q and P are each rounded to that precision on conversion and the division rounds once more, so the relative error is a few units of 2^−bits, far below 10^−(D+29). This holds for Rust only below D = 1,292,913,957: there `(digits as f64 * 3.3219...) as u32 + 100` (`e-rs/src/lib.rs`, `compute_e`) saturates the `u32` cast or wraps in release (no overflow checks), leaving 0 to 99 bits. That is a defect found by reading the code, never run, and not fixed here. Python uses an unbounded int and is not affected.
 - **Decimal conversion.** MPFR returns D + 5 significant digits (D + 4 decimals, rounded), and the program keeps the first D decimals, so the last place is truncated. The only way this differs from true truncation of e is a run of nine in the dropped digits D+1 to D+4 carrying into the kept ones; the guard digits make that a roughly 1 in 10^4 event for a given D, not a rounding of e at D places.
 - **mpmath fallback (Python only).** Without gmpy2 the program sets `mpmath.mp.dps = D + 50`, takes mpmath's own constant e, and prints `D + 1` significant digits with `nstr`, which rounds the last decimal place. This path does not use the series above.
 
@@ -109,7 +109,7 @@ Method: Taylor series, binary splitting, one final MPFR division, decimal conver
 
 Cost: with n = D · log2(10) bits and M(n) the cost of multiplying n-bit integers, binary splitting takes O(M(n) · log n) bit operations. P and Q each have about D digits at the end (log10(N!) is about D), so memory is a small multiple of D digits; the measured peak below is about 5 bytes per digit for Rust at 10^9 digits.
 
-Python and Rust differ in how the range [0, N) is distributed. Python splits it into at most `_CPU_COUNT` contiguous chunks (minimum 100 terms each), computes each in a `ProcessPoolExecutor` worker, sends the (P, Q) pairs back as plain ints (pickling), and merges them with a pairwise tree in the main process. Rust recurses with `rayon::join` above 512 terms and serially below, in one address space, so there is no IPC or copying. Both fall back to serial if the Python process pool fails (`PermissionError`/`OSError`).
+Python and Rust differ in how the range [0, N) is distributed. Python splits it into at most `_CPU_COUNT` contiguous chunks (minimum 100 terms each), computes each in a `ProcessPoolExecutor` worker, sends the (P, Q) pairs back as plain ints (pickling), and merges them with a pairwise tree in the main process. Rust recurses with `rayon::join` above 512 terms and serially below, in one address space, so there is no IPC or copying. Only Python has a process pool, and it falls back to serial if the pool fails (`PermissionError`/`OSError`); Rust has no such fallback.
 
 ### From math to code
 
@@ -122,7 +122,7 @@ Paths are relative to this directory.
 | Merge of two ranges                       | Theorem 3, merge rule                    | `e.py:_tree_combine`      | `e-rs/src/lib.rs:bs_merge`    |
 | Recursive split of [a, b)                 | Theorem 3, halving at m                  | `e.py:_taylor_bs`         | `e-rs/src/lib.rs:bs`          |
 | Parallel evaluation of independent ranges | Theorem 3 (ranges merge in any tree)     | `e.py:_bs_chunk_worker`   | `e-rs/src/lib.rs:bs`          |
-| e = Q / P in D + 30 digits of precision   | Theorem 3, full range                    | `e.py:_calculate_e_gmpy2` | `e-rs/src/lib.rs:compute_e`   |
+| e = Q / P in D + 30 digits of precision   | Theorem 3, full range                    | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:compute_e`   |
 | Keep D decimals                           | Precision, decimal conversion            | `e.py:_format_mantissa`   | `e-rs/src/lib.rs:e_to_string` |
 
 Departures from the textbook form:
@@ -156,7 +156,7 @@ Output file: `e_<DIGITS>_digits.txt` in the current directory, always written: a
 | `DIGITS` | Decimal places, at least 1. Omit it to be prompted (the prompt confirms sizes above 1,000,000 with `Continue with N digits? (y/n)`). |
 | `-h`     | Short help; `--help` gives the long help.                                                                                            |
 
-There is no `--yes` or `--show`. Above 1,000,000 digits it warns on stderr that the run may take a long time. Up to 1,000,000 digits it prints a 100-digit preview. Above 10,000 digits it saves without asking; at 10,000 or fewer it asks `Display all N digits? (y/n)`, printing all digits on `y` or `yes` and saving to the file otherwise (including EOF).
+There is no `--yes` or `--show`. Above 1,000,000 digits it warns on stderr that the run may take a long time. Up to 1,000,000 digits it prints a preview of min(100, DIGITS) digits. Above 10,000 digits it saves without asking; at 10,000 or fewer it asks `Display all N digits? (y/n)`, printing all digits on `y` or `yes` and saving to the file otherwise (including EOF).
 
 Exit codes: 0 success; 1 `DIGITS` of 0, or EOF at the number prompt; 2 clap errors (for example a non-numeric `DIGITS`).
 
@@ -164,7 +164,7 @@ Output file: `e_<DIGITS>_digits.txt` in the current directory, with the same lay
 
 ## Performance
 
-Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; load average at the start of each run was between 1.42 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^9) and `e/e-rs/target/release/e <digits>`, each from the repository root; `elapsed` is wall time, memory is the peak anonymous memory (`anon_peak`), and `unsampled` means the run finished before the first sample. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
+Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root; `elapsed` is wall time, memory is the peak anonymous memory (`anon_peak`), and `unsampled` means the run finished before the first sample. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
 
 | Digits         | Python time (s)                 | Python memory | Rust time (s) | Rust memory |
 | -------------- | ------------------------------- | ------------- | ------------- | ----------- |
@@ -181,7 +181,7 @@ Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-
 
 Practical limits: Rust completed 10^9 digits in 61.4 s using 4.80 GiB, and did not finish 10^10 within 10 minutes. Python is below 10^9 digits until the defect below is fixed.
 
-Known defect, observed and reproduced 2026-12-03: `python3 e/e.py 1000000000 --yes` exits 1 after about 131 s with `Error: _format_mantissa: exp must be >= 1, got 0`. The 10^9-digit row above is that failure; a fix is a separate change and this README documents the behaviour as observed.
+Known defect, observed and reproduced 2026-12-03 (the error message is in the labelled reproduction block `=== e py digits=1000000000 reproduction (stdout kept) ===` of the evidence file): `python3 e/e.py 1000000000 --yes` exits 1 after about 131 s with `Error: _format_mantissa: exp must be >= 1, got 0`. The 10^9-digit row above is that failure; a fix is a separate change and this README documents the behaviour as observed.
 
 ## Correctness
 

@@ -84,8 +84,8 @@ Take (a, b) = (220, 284). The proper divisors of 220 are 1, 2, 4, 5, 10, 11, 20,
 
 ### Proven and open
 
-- Proven, with a classical construction: the Thabit ibn Qurra rule. For n ≥ 2, if p = 3·2^(n−1) − 1, q = 3·2^n − 1 and r = 9·2^(2n−1) − 1 are all prime, then 2^n·p·q and 2^n·r are amicable. Sketch: σ(2^n·p·q) = (2^(n+1) − 1)(p+1)(q+1) = (2^(n+1) − 1)·9·2^(2n−1), and 2^n·(pq + r) equals the same value, so σ of the first number equals the sum of the pair; the same check holds for 2^n·r using σ(r) = r + 1. For n = 2: p = 5, q = 11, r = 71 give (4·55, 4·71) = (220, 284). The program does not use this rule; it finds pairs by search.
-- Open: whether there are infinitely many amicable pairs. It is conjectured that there are, but no proof is known. Because the question is open, no closed form for the number of pairs up to L exists to compare against; the program's counts are observed values.
+- Proven, with a classical construction: the Thabit ibn Qurra rule (stated as a theorem in the comments of OEIS A063990, attributed there to Thabit ibn Kurrah, citing Burton's *History of Mathematics*, 6th ed.). For n ≥ 2, if p = 3·2^(n−1) − 1, q = 3·2^n − 1 and r = 9·2^(2n−1) − 1 are all prime, then 2^n·p·q and 2^n·r are amicable. Sketch: σ(2^n·p·q) = (2^(n+1) − 1)(p+1)(q+1) = (2^(n+1) − 1)·9·2^(2n−1), and 2^n·(pq + r) equals the same value, so σ of the first number equals the sum of the pair; the same check holds for 2^n·r using σ(r) = r + 1. For n = 2: p = 5, q = 11, r = 71 give (4·55, 4·71) = (220, 284). The program does not use this rule; it finds pairs by search.
+- Open: whether there are infinitely many amicable pairs. Per arXiv:2601.07444 ("Formalization of Amicable Numbers Theory"), it is currently unknown whether infinitely many amicable pairs exist. Because the question is open, there is no closed form for the number of pairs up to L to compare against; the program's counts are observed values.
 
 The sequences are catalogued in the OEIS (see References).
 
@@ -95,7 +95,7 @@ The sequences are catalogued in the OEIS (see References).
 2. For d = 1 … ⌊L/2⌋, for each multiple m = 2d, 3d, … ≤ L, add d to `s[m]`.
 3. For a = 2 … L, let b = `s[a]`. Report (a, b) when b > a, b ≤ L and `s[b] == a`.
 
-Time is Θ(L log L), shown above. Memory is one table of L + 1 integers. Python stores a list of Python ints: about 39 bytes per entry at N=7 (anon peak 389 MB for 10^7 entries), because each large int is its own heap object. Rust stores a `Vec<u32>` at 4 bytes per entry: about 400 MB at N=8. This is why Python is capped at N=7 (the program's stated reason: N=8 would need roughly 800 MB or more of list overhead) while Rust allows N=8. In the Rust sieve the sums fit in `u32` for L ≤ 10^8: σ(n)/n stays below about 5 for n ≤ 10^8 (my estimate, not asserted by the source), so s(n) < 5·10^8 < 2^32; the same reasoning would fail at N=9, which the clap range also rules out. Python's inner loop is interpreted, Rust's is compiled; the measurements below show about 38 times difference at N=7.
+Time is Θ(L log L), shown above. Memory is one table of L + 1 integers. Python stores a list of Python ints: about 39 bytes per entry at N=7 (anon peak 389 MB for 10^7 entries), because each large int is its own heap object. Rust stores a `Vec<u32>` at 4 bytes per entry: about 400 MB at N=8. This is why Python is capped at N=7 (the program's stated reason: N=8 would need roughly 800 MB or more of list overhead) while Rust allows N=8. In the Rust sieve the sums fit in `u32` for L ≤ 10^8: σ(n) < 5n for every n ≤ 10^8, because OEIS A023199 (the least k with σ(k) ≥ n·k) gives 122522400 > 10^8 as the least k with σ(k) ≥ 5k. So s(n) < 4n ≤ 4·10^8 < 2^32. The same argument does not cover N=9, which the clap range rules out anyway. Python's inner loop is interpreted, Rust's is compiled; the measurements below show about 38 times difference at N=7.
 
 ### From math to code
 
@@ -104,6 +104,9 @@ Time is Θ(L log L), shown above. Memory is one table of L + 1 integers. Python 
 | Aliquot sums s(n) for all n ≤ L (Fact 2) | s[m] += d for each proper divisor d of m | `amicable.py:proper_divisor_sum_sieve` | `amicable-rs/src/lib.rs:proper_divisor_sum_sieve` |
 | Pair test and ordering (Facts 1, 3)      | b = s(a) > a, b ≤ L, s(b) = a            | `amicable.py:find_amicable_pairs`      | `amicable-rs/src/main.rs:run`                     |
 | Limit L = 10^N                           | L = 10^N                                 | `amicable.py:main`                     | `amicable-rs/src/main.rs:main`                    |
+| Equivalent form (an identity, no code) | σ(a) = σ(b) = a + b | — | — |
+| Thabit ibn Qurra rule (a construction, not searched for) | 2^n·p·q and 2^n·r are amicable when p, q, r are prime | — | — |
+| Harmonic-sum cost (analysis, no code) | Σ(⌊L/d⌋ − 1) = Θ(L log L) | — | — |
 | Domain bound on N                        | 1 ≤ N ≤ 7 (Python), 1 ≤ N ≤ 8 (Rust)     | `amicable.py:get_exponent`             | `amicable-rs/src/main.rs:Args`                    |
 
 Departures from the textbook form:
@@ -125,9 +128,9 @@ python3 amicable.py [-h] [--show] [--yes] [--smoke] [N]
 | Argument       | Meaning                                                           |
 | -------------- | ----------------------------------------------------------------- |
 | `N`            | Exponent; limit is 10^N. Valid 1 to 7. Optional at a terminal.    |
-| `--show`       | Also print each `a b` line to standard output.                    |
+| `--show`       | Also print each `a b` line to standard output. Ignored with `--smoke`.                    |
 | `--yes`        | Accepted and ignored: this program has no large-run confirmation. |
-| `--smoke`      | Run at N=5 (the `SMOKE_SIZE`); takes no `N`.                      |
+| `--smoke`      | Run at N=5 (the `SMOKE_SIZE`); takes no `N`. It forces `--show` off, so `--smoke --show` prints no pairs.                      |
 | `-h`, `--help` | Print usage and exit 0.                                           |
 
 With `N` given the program never reads standard input. With no argument at a terminal it prompts `Enter exponent N (limit = 10^N, max 7): `, and a non-integer or out-of-range answer prints a message to standard error and asks again. This matches the Python CLI contract in the [root README](../README.md#python-cli-contract).
@@ -173,8 +176,10 @@ Dependency installers: `install_deps.sh` here (Python) and `amicable-rs/install_
 
 ## References
 
-- OEIS A001065, "Sum of proper divisors (or aliquot parts) of n: sigma(n) - n". https://oeis.org/A001065
-- OEIS A000203, "sigma(n), the sum of the divisors of n". https://oeis.org/A000203
+- OEIS A001065, "Sum of proper divisors (or aliquot parts) of n: sum of divisors of n that are less than n." https://oeis.org/A001065
+- OEIS A000203, "a(n) = sigma(n), the sum of the divisors of n. Also called sigma_1(n)." https://oeis.org/A000203
 - OEIS A063990, "Amicable numbers". https://oeis.org/A063990
-- OEIS A002025, "Smaller member m of amicable pairs (m, n) with m < n". https://oeis.org/A002025
-- OEIS A002046, "Larger member n of amicable pairs (m, n) with m < n". https://oeis.org/A002046
+- OEIS A002025, "Smaller of an amicable pair: (a,b) such that sigma(a) = sigma(b) = a+b, a < b." https://oeis.org/A002025
+- OEIS A002046, "Larger of an amicable pair with smaller member A002025(n)." https://oeis.org/A002046
+- OEIS A023199, "a(n) is the least k with sigma(k) >= n*k." https://oeis.org/A023199
+- arXiv:2601.07444, "Formalization of Amicable Numbers Theory" (states the infinitude of amicable pairs is currently unknown).
