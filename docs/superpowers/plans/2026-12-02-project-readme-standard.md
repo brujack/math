@@ -1,5 +1,7 @@
 # Project README Standard Implementation Plan
 
+> **Status: DONE** (math#293, merged 2026-12-03 as 937b744)
+
 spec: docs/superpowers/specs/2026-12-02-project-readme-standard-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

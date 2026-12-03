@@ -82,7 +82,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-01 | [clique-pr3](plans/2026-12-01-clique-pr3.md) (PR3 of 3) | [spec](specs/2026-11-30-clique-design.md) | Done (math#284) |
 | 2026-12-01 | [clique-stopped-search](plans/2026-12-01-clique-stopped-search.md) | [spec](specs/2026-12-01-clique-stopped-search-design.md) | Done (math#286) |
 | 2026-12-02 | ai-config [readme-mutation-tables](https://github.com/brujack/ai-config/blob/master/docs/superpowers/plans/2026-12-02-readme-mutation-tables.md) | ai-config [`2026-12-01-readme-quality-tables-design.md`](https://github.com/brujack/ai-config/blob/master/docs/superpowers/specs/2026-12-01-readme-quality-tables-design.md) (cross-repo) | Done (math#289, 0b9cd47) |
-| 2026-12-02 | [project-readme-standard](plans/2026-12-02-project-readme-standard.md) | [spec](specs/2026-12-02-project-readme-standard-design.md) | In Progress (PR) |
+| 2026-12-02 | [project-readme-standard](plans/2026-12-02-project-readme-standard.md) | [spec](specs/2026-12-02-project-readme-standard-design.md) | Done |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
 
 ---
