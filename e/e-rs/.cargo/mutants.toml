@@ -9,23 +9,17 @@ exclude_re = [
     # parallel recursion compute the same merge; only scheduling differs.
     "^src/lib\\.rs:42:14: replace <= with > in bs$",
     "^src/lib\\.rs:42:10: replace - with \\+ in bs$",
-    # digits + 5 margin in e_to_string: guard digits that are trimmed away;
-    # a different margin (digits * 5) only renders more digits before truncation.
-    # Mirrors pi-rs's pi_to_string entry. The whole suite passes with the mutant
-    # applied at 1 and 2 threads; a local run once reported it caught, a host-timing
-    # effect, while CI run 41948343321 reported it missed.
-    "^src/lib\\.rs:112:49: replace \\+ with \\* in e_to_string$",
     # e-rs term count (compute_e, n = number of series terms): the
     # estimate has a safety margin: every mutated formula still gives at least as
     # many Taylor terms as `digits` needs, and extra terms cannot change correct
     # digits (spec section Equivalents, measured at 2 to 10^9 digits).
-    "^src/lib\\.rs:139:28: replace > with >= in compute_e$",
-    "^src/lib\\.rs:141:25: replace \\+ with \\* in compute_e$",
-    "^src/lib\\.rs:141:20: replace / with % in compute_e$",
-    "^src/lib\\.rs:143:31: replace \\* with \\+ in compute_e$",
-    "^src/lib\\.rs:143:31: replace \\* with / in compute_e$",
-    "^src/lib\\.rs:143:26: replace - with \\+ in compute_e$",
-    "^src/lib\\.rs:144:23: replace / with \\* in compute_e$",
+    "^src/lib\\.rs:135:28: replace > with >= in compute_e$",
+    "^src/lib\\.rs:137:25: replace \\+ with \\* in compute_e$",
+    "^src/lib\\.rs:137:20: replace / with % in compute_e$",
+    "^src/lib\\.rs:139:31: replace \\* with \\+ in compute_e$",
+    "^src/lib\\.rs:139:31: replace \\* with / in compute_e$",
+    "^src/lib\\.rs:139:26: replace - with \\+ in compute_e$",
+    "^src/lib\\.rs:140:23: replace / with \\* in compute_e$",
     # WRITE_MIN_CHUNK default (4 * 1024 * 1024): reached only by the unsized
     # write_e_file wrapper; tests use write_e_file_sized with a small chunk,
     # and any mutated size still yields positive, non-overlapping, gap-free chunks.
