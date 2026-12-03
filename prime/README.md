@@ -116,6 +116,7 @@ Paths are relative to this directory.
 | Segments are independent, so sieve in parallel    | exactness of segmentation                     | `prime-rs/src/lib.rs:find_primes_sized` |
 | Count: π(L) = small primes + primes in all blocks | sum of segment counts                         | `prime-rs/src/lib.rs:find_primes_sized` |
 | Valid range of N and the limit 10^N               | 1 ≤ N ≤ 18, L = 10^N fits in 64 bits          | `prime-rs/src/main.rs:run`              |
+| Prime number theorem (a theorem, no code) | π(x) / (x / ln x) → 1 as x → ∞ | — |
 
 Where the code departs from the textbook form:
 

@@ -118,6 +118,8 @@ Paths are relative to this directory.
 | Default block size       | The block length above                         | `twin-primes-rs/src/lib.rs:find_twin_primes`       |
 | Count formatting         | Thousands separators in the report             | `twin-primes-rs/src/lib.rs:fmt_int`                |
 | Limit and output file    | L = 10^N, N in 1..=15                          | `twin-primes-rs/src/main.rs:run`                   |
+| Hardy–Littlewood estimate (a conjecture, no code; it supplies only the README comparison table) | π₂(x) ~ 2 C₂ ∫₂ˣ dt / (ln t)², C₂ = ∏ (1 − 1/(p−1)²) over primes p ≥ 3 | — |
+| Brun's theorem (a theorem, no code) | the sum of 1/p + 1/(p+2) over twin pairs converges to B₂ | — |
 
 ### Departures from the textbook form
 
