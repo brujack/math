@@ -76,7 +76,7 @@ F2: From math to code, "Accept only N = 1" — the Rust cell names only `sq-rs/s
 - The D=2 worked example is not a reachable input (D = 10^N); the README says so ("The program rejects N=2, but the same rule with a smaller digit limit shows it").
 - Python interactive retry messages go to stdout while Rust's go to stderr; the README makes no claim about either.
 
-Verdict: FINDINGS
+Round 1 verdict: FINDINGS
 
 ## Round 2
 

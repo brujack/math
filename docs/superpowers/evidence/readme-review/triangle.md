@@ -109,7 +109,7 @@ F3: Usage (Output paragraph) — "A canvas smaller than 6 x 3 cells is refused" 
 
 F4: Usage, Exit codes — code 2 has one trigger the table does not list. If stdin ends during the interactive prompt, the program prints `input ended before the values were read` and exits 2. — `main`: `except EOFError: ... return 2`.
 
-Verdict: FINDINGS
+Round 1 verdict: FINDINGS
 
 ## Round 2
 

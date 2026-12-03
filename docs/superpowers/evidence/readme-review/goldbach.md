@@ -51,7 +51,7 @@ F3: Performance, caption — "1-minute load 1.07 (N ≤ 4) and 1.21 (N ≥ 5)" �
 F4: Usage, N above 6 — the warning is printed only when N comes from the argument; an N of 7 or 8 entered at the interactive prompt runs with no warning — `main.rs:53-67`: the `v > 6` check sits inside the `Some(v)` arm; the `None => prompt_n(...)` arm has none, and `prompt_n` accepts 1..=8.
 F5: Correctness, Properties — "`proptest` cases cover the sieve and pair output over random limits" — there is one proptest, `prop_even_composites_not_prime` (`main.rs:199-206`), which asserts `!is_prime(2n)` for n in 2..=500; no proptest exercises the sieve's odd entries or `goldbach_pairs` output.
 
-Verdict: FINDINGS
+Round 1 verdict: FINDINGS
 
 ## Round 2
 
@@ -74,7 +74,7 @@ F6: Performance, caption — "a run under 1 s records one early sample, not a pe
 
 Checked and not raised: the table cells `— (run < 1 s)` break the column padding (a source-formatting matter; no markdown formatter runs in the repo's lint or CI); "one `proptest` property" starts lowercase after the bold label (style).
 
-Verdict: FINDINGS
+Round 2 verdict: FINDINGS
 
 ## Round 3
 
