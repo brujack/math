@@ -140,7 +140,7 @@ Paths are relative to `clique/`.
 | Degeneracy order | M7 | `clique-rs/src/search.rs:Relabelled::new` |
 | Greedy clique start | lowest candidate, keep its neighbours, repeat | `clique-rs/src/search.rs:greedy_seed` |
 | Greedy colouring | classes of an independent set, M3 and M5 | `clique-rs/src/bound.rs:colour` |
-| Root bound | ω(G) ≤ colours used, M6 | `clique-rs/src/search.rs:Prepared` |
+| Root bound | ω(G) ≤ colours used, M6 | `clique-rs/src/search.rs:colour_root` |
 | Prune test | \|R\| + c_i > best, M5 | `clique-rs/src/search.rs:admits` |
 | Branch enumeration | subproblems i = p down to 1, M4 | `clique-rs/src/search.rs:run_coloured` |
 | Search skipped | seed already equals the bound | `clique-rs/src/search.rs:skips_search` |
@@ -159,7 +159,9 @@ Paths are relative to `clique/`.
 | Independent set driver | reduce, split, solve each piece, sum sizes and bounds, M9 | `clique-rs/src/problem.rs:independent_set` |
 | Cover from independent set | τ = n − α, M2 | `clique-rs/src/problem.rs:cover_of` |
 | Maximal extension | add every vertex that fits | `clique-rs/src/extend.rs:extend` |
-| Output check | set is a clique, independent set or cover of the stated size | `clique-rs/src/check.rs:is_clique` |
+| Output check, clique | the set has the stated size and is pairwise adjacent | `clique-rs/src/check.rs:is_clique` |
+| Output check, independent set | the set has the stated size and no two members adjacent | `clique-rs/src/check.rs:is_independent_set` |
+| Output check, cover | the set has the stated size and touches every edge | `clique-rs/src/check.rs:is_vertex_cover` |
 
 ### Departures from the textbook form
 
@@ -335,7 +337,7 @@ For an independent set or a cover, a component settled by reduction or by foldin
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads, 247 GiB) on 2026-12-03 (UTC), release build `clique 0.2.0`, default `--threads` (48), with the 1-minute load average at the start of each run between 1.33 and 3.07. Command template: `clique --random <N> --time-limit 0` (density 50, seed 1 by default, so a clique search on a half-dense random graph). Each size was run three times; time is the median and memory the maximum of the three, taken as the peak anonymous memory of the run's cgroup, sampled once a second. Stop rule: 600 s.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads, 247 GiB) on 2026-12-03 (UTC), release build `clique 0.2.0`, default `--threads` (48), with the 1-minute load average at the start of each run between 1.33 and 3.07. Command template: `clique --random <N> --time-limit 0` (density 50, seed 1 by default, so a clique search on a half-dense random graph). Sizes that finish in under 60 s were run three times (time is the median, memory the maximum of the three); the 4096-vertex size was run once, as longer runs are. Memory is the peak anonymous memory of the run's cgroup, sampled once a second. Stop rule: 600 s.
 
 | Vertices | Time | Peak memory |
 | -------: | ---: | ----------: |
