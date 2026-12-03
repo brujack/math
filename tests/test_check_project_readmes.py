@@ -588,6 +588,25 @@ class TestRootLinkEdgeCases(RepoCase):
         self.assertEqual(cpr.check_root(self.root), [])
 
 
+class TestRootExactLinkRule(RepoCase):
+    def test_root_readme_link_from_root_leaves_the_repository(self) -> None:
+        self.full_root(cpr.PROJECTS)
+        with (self.root / "README.md").open("a") as fh:
+            fh.write("[x](../../README.md)\n")
+        self.assertEqual(
+            cpr.check_root(self.root),
+            ["README.md: link ../../README.md leaves the repository"],
+        )
+
+    def test_project_link_with_anchor_still_counts_as_the_project_link(self) -> None:
+        self.full_root(cpr.PROJECTS)
+        text = (self.root / "README.md").read_text()
+        self.write(
+            "README.md", text.replace("[e](e/README.md)", "[e](e/README.md#top)")
+        )
+        self.assertEqual(cpr.check_root(self.root), [])
+
+
 class TestMissingColumns(RepoCase):
     def test_missing_python_column_fails(self) -> None:
         self.project(readme=good_readme("x", table_py=False))
@@ -1032,6 +1051,108 @@ class TestRustSourceScanning(RustCase):
         )
         self.assertEqual(self.cite(src, "S::d"), [])
         self.assertEqual(self.cite(src, "S::c"), self.missing("S::c"))
+
+
+class TestRustLexer(RustCase):
+    def test_raw_string_with_embedded_quote(self) -> None:
+        src = 'static S: &str = r#"a"b"#;\n#[cfg(test)]\nfn h() {}\nfn live6() {}\n'
+        self.assertEqual(self.cite(src, "h"), self.missing("h"))
+        self.assertEqual(self.cite(src, "live6"), [])
+
+    def test_raw_string_with_many_hashes_and_odd_quote_count(self) -> None:
+        src = (
+            'const SVG: &str = r##"<svg a="1" b="2>\n  "x\n"##;\n'
+            "#[test]\nfn after_svg() {}\n#[cfg(test)]\nfn h2() {}\n"
+        )
+        self.assertEqual(self.cite(src, "h2"), self.missing("h2"))
+        self.assertEqual(self.cite(src, "after_svg"), [])
+
+    def test_raw_string_has_no_escapes(self) -> None:
+        src = 'static S: &str = r"\\";\n#[cfg(test)]\nfn hr() {}\n'
+        self.assertEqual(self.cite(src, "hr"), self.missing("hr"))
+
+    def test_byte_and_byte_raw_strings(self) -> None:
+        src = (
+            'static A: &[u8] = b"x\\"y";\nstatic B: &[u8] = br#"q"q"#;\n'
+            "#[cfg(test)]\nfn hb() {}\n"
+        )
+        self.assertEqual(self.cite(src, "hb"), self.missing("hb"))
+
+    def test_identifier_ending_in_r_is_not_a_raw_string_prefix(self) -> None:
+        src = 'fn f() { let bar = 1; let s = "x"; }\n#[cfg(test)]\nfn hi() {}\n'
+        self.assertEqual(self.cite(src, "hi"), self.missing("hi"))
+
+    def test_block_comment_with_quote(self) -> None:
+        src = '/* a " b */\n#[cfg(test)]\nfn w() {}\n'
+        self.assertEqual(self.cite(src, "w"), self.missing("w"))
+
+    def test_nested_multi_line_block_comment(self) -> None:
+        src = '/* /* " */\n " */\n#[cfg(test)]\nfn w2() {}\n'
+        self.assertEqual(self.cite(src, "w2"), self.missing("w2"))
+
+    def test_attribute_inside_block_comment_is_not_an_attribute(self) -> None:
+        src = "/*\n#[cfg(test)]\n*/\nfn live5() {}\n"
+        self.assertEqual(self.cite(src, "live5"), [])
+
+    def test_brace_in_block_comment_does_not_end_test_range(self) -> None:
+        src = "#[cfg(test)]\nmod t {\n    /* } */\n    fn a() {}\n}\n"
+        self.assertEqual(self.cite(src, "a"), self.missing("a"))
+
+    def test_char_literal_quote_does_not_open_a_string(self) -> None:
+        src = "fn live() { let c = '\"'; }\n#[cfg(test)]\nfn t1() {}\nfn live2() {}\n"
+        self.assertEqual(self.cite(src, "t1"), self.missing("t1"))
+        self.assertEqual(self.cite(src, "live2"), [])
+
+    def test_escaped_quote_does_not_end_a_string(self) -> None:
+        src = 'fn live() { let s = "\\""; }\n#[cfg(test)]\nfn t2() {}\n'
+        self.assertEqual(self.cite(src, "t2"), self.missing("t2"))
+
+    def test_lifetime_is_not_a_char_literal(self) -> None:
+        src = "fn live<'a>(x: &'a str) -> &'a str { x }\n#[cfg(test)]\nfn t3() {}\n"
+        self.assertEqual(self.cite(src, "t3"), self.missing("t3"))
+        self.assertEqual(self.cite(src, "live"), [])
+
+
+class TestRustInnerAttributes(RustCase):
+    def test_inner_cfg_test_in_module_makes_it_test_only(self) -> None:
+        src = "mod t {\n    #![cfg(test)]\n    fn h() {}\n}\n"
+        self.assertEqual(self.cite(src, "h"), self.missing("h"))
+
+    def test_inner_cfg_test_in_impl_makes_it_test_only(self) -> None:
+        src = "struct T;\nimpl T {\n    #![cfg(test)]\n    fn m(&self) {}\n}\n"
+        self.assertEqual(self.cite(src, "T::m"), self.missing("T::m"))
+
+    def test_inner_cfg_test_after_an_item_in_a_block_is_ignored(self) -> None:
+        src = "mod u {\n    fn first() {}\n    #![cfg(test)]\n    fn second() {}\n}\n"
+        self.assertEqual(self.cite(src, "second"), [])
+
+    def test_inner_attribute_before_the_block_does_not_make_it_test_only(self) -> None:
+        src = "pub fn first() {}\n#![cfg(test)]\nmod t {\n    fn h() {}\n}\n"
+        self.assertEqual(self.cite(src, "h"), [])
+
+    def test_inner_attribute_breaks_the_attribute_run_above_an_item(self) -> None:
+        src = "#[cfg(test)]\n#![allow(x)]\nfn between() {}\n"
+        self.assertEqual(self.cite(src, "between"), [])
+
+    def test_later_file_level_inner_attribute_is_not_file_level(self) -> None:
+        src = "pub fn first() {}\n#![cfg(test)]\nfn second() {}\n"
+        self.assertEqual(self.cite(src, "first"), [])
+        self.assertEqual(self.cite(src, "second"), [])
+
+    def test_leading_inner_attribute_after_comments_is_file_level(self) -> None:
+        src = "// header\n/* more */\n#![allow(x)]\n#![cfg(test)]\npub fn gone() {}\n"
+        self.assertEqual(self.cite(src, "gone"), self.missing("gone"))
+
+    def test_attribute_sharing_its_line_with_earlier_code_is_not_the_items(
+        self,
+    ) -> None:
+        src = "let x = 1; #[cfg(test)]\nfn after() {}\n"
+        self.assertEqual(self.cite(src, "after"), [])
+
+    def test_attribute_on_a_statement_inside_an_item_does_not_taint_it(self) -> None:
+        src = "fn w() { #[cfg(test)] let x = 1; }\nfn next() {}\n"
+        self.assertEqual(self.cite(src, "w"), [])
+        self.assertEqual(self.cite(src, "next"), [])
 
 
 class TestCli(RepoCase):

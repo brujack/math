@@ -15,6 +15,7 @@ import argparse
 import ast
 import re
 import sys
+from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
@@ -80,6 +81,8 @@ DEFINITION_RE = re.compile(
     r"^ {0,3}\[(?!\^)[^\]]+\]:\s*<?([^\s>]+)>?"
     r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
 )
+RAW_STRING_RE = re.compile(r'b?r(#*)"')
+ATTRIBUTE_START_RE = re.compile(r"#!?\[")
 CELL_REF_RE = re.compile(r"([^:\s]+):([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
 LIST_ITEM_RE = re.compile(r" {0,3}(?:[-*+]|\d+[.)])\s")
 CFG_RE = re.compile(r"#!?\[\s*cfg\s*\((.*)\)\s*\]")
@@ -455,23 +458,101 @@ def _py_defines(path: Path, symbol: str) -> bool:
     )
 
 
-def _sanitize(line: str) -> str:
-    line = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
-    line = CHAR_LITERAL_RE.sub("''", line)
-    return line.split("//")[0]
+def _blank(text: str) -> str:
+    """`text` with every character but newlines replaced by a space."""
+    return re.sub(r"[^\n]", " ", text)
+
+
+def _block_comment_end(source: str, start: int) -> int:
+    """Offset after the (nested) `/* ... */` comment starting at `start`."""
+    depth = 0
+    pos = start
+    while pos < len(source):
+        if source.startswith("/*", pos):
+            depth, pos = depth + 1, pos + 2
+        elif source.startswith("*/", pos):
+            depth, pos = depth - 1, pos + 2
+            if depth == 0:
+                return pos
+        else:
+            pos += 1
+    return len(source)
+
+
+def _string_end(source: str, start: int) -> int:
+    """Offset after the escaped string literal whose opening quote is at `start`."""
+    pos = start + 1
+    while pos < len(source):
+        if source[pos] == "\\":
+            pos += 2
+        elif source[pos] == '"':
+            return pos + 1
+        else:
+            pos += 1
+    return len(source)
+
+
+def _prefixed_literal_end(source: str, start: int) -> int:
+    """End of a raw (`r#"..."#`), byte (`b"..."`) or byte-raw literal at `start`."""
+    raw = RAW_STRING_RE.match(source, start)
+    if raw:
+        close = '"' + raw.group(1)
+        found = source.find(close, raw.end())
+        return len(source) if found == -1 else found + len(close)
+    if source.startswith(('b"', "b'"), start):
+        return _literal_end(source, start + 1)
+    return start
+
+
+def _literal_end(source: str, start: int) -> int:
+    """End offset of the comment, string or char literal starting at `start`;
+    `start` itself when none does (a lifetime such as `'a` is not a literal)."""
+    char = source[start]
+    if source.startswith("//", start):
+        newline = source.find("\n", start)
+        return len(source) if newline == -1 else newline
+    if source.startswith("/*", start):
+        return _block_comment_end(source, start)
+    if char == '"':
+        return _string_end(source, start)
+    if char == "'":
+        literal = CHAR_LITERAL_RE.match(source, start)
+        return literal.end() if literal else start
+    after_ident = start > 0 and (
+        source[start - 1].isalnum() or source[start - 1] == "_"
+    )
+    if char in "br" and not after_ident:
+        return _prefixed_literal_end(source, start)
+    return start
+
+
+def _lex_rust(source: str) -> str:
+    """The one place string and comment syntax lives: `source` with every string,
+    raw string, byte string, char literal and comment blanked, same line/column shape."""
+    out: list[str] = []
+    pos = 0
+    while pos < len(source):
+        end = _literal_end(source, pos)
+        if end > pos:
+            out.append(_blank(source[pos:end]))
+            pos = end
+        else:
+            out.append(source[pos])
+            pos += 1
+    return "".join(out)
 
 
 def _block_end(lines: list[str], start: int) -> int:
-    """Index of the line where the brace block opened at or after `start` closes."""
+    """Index of the line where the brace block opened at or after `start` closes;
+    `lines` is the lexed code view, so braces in strings and comments are gone."""
     depth = 0
     opened = False
     for i in range(start, len(lines)):
-        text = _sanitize(lines[i])
-        depth += text.count("{") - text.count("}")
-        opened = opened or "{" in text
+        depth += lines[i].count("{") - lines[i].count("}")
+        opened = opened or "{" in lines[i]
         if opened and depth <= 0:
             return i
-        if not opened and text.rstrip().endswith(";"):
+        if not opened and lines[i].rstrip().endswith(";"):
             return i
     return len(lines) - 1
 
@@ -501,8 +582,9 @@ def _cfg_names_test(attribute: str) -> bool:
 class _Attribute:
     """One `#[...]` or `#![...]` attribute, possibly spanning several lines."""
 
+    start: int
+    end: int
     start_line: int
-    start_col: int
     end_line: int
     end_col: int
     text: str
@@ -512,81 +594,32 @@ class _Attribute:
         return self.text.startswith("#!")
 
 
-class _AttributeScanner:
-    """Single pass over Rust source collecting attributes outside strings and comments."""
-
-    def __init__(self) -> None:
-        self.found: list[_Attribute] = []
-        self.in_string = False
-        self.start: tuple[int, int] | None = None
-        self.depth = 0
-        self.buf: list[str] = []
-
-    def scan_line(self, li: int, line: str) -> None:
-        col = 0
-        while col < len(line):
-            step = self._step(li, line, col)
-            if step == 0:
-                break
-            col += step
-        self.buf.append(" ")
-
-    def _step(self, li: int, line: str, col: int) -> int:
-        """Consume one token at `col`; return its width, or 0 for a line comment."""
-        ch = line[col]
-        was_code = not self.in_string
-        if self.in_string:
-            step = self._string_width(ch)
-        elif ch == '"':
-            self.in_string = True
-            step = 1
-        elif line.startswith("//", col):
-            return 0
-        elif ch == "'":
-            literal = CHAR_LITERAL_RE.match(line, col)
-            step = len(literal.group()) if literal else 1
-        else:
-            step = 1
-            if self.start is None and line.startswith(("#[", "#!["), col):
-                self.start, self.depth, self.buf = (li, col), 0, []
-        if self.start is not None:
-            self._track(li, line[col : col + step], col, was_code and step == 1)
-        return step
-
-    def _string_width(self, ch: str) -> int:
-        if ch == "\\":
-            return 2
-        if ch == '"':
-            self.in_string = False
-        return 1
-
-    def _track(self, li: int, chunk: str, col: int, bracket_is_code: bool) -> None:
-        self.buf.append(chunk)
-        if not bracket_is_code or self.start is None:
-            return
-        self.depth += (chunk == "[") - (chunk == "]")
-        if chunk == "]" and self.depth == 0:
-            text = " ".join("".join(self.buf).split())
-            self.found.append(_Attribute(*self.start, li, col + 1, text))
-            self.start = None
+def _bracket_end(view: str, open_idx: int) -> int:
+    """Offset after the `]` balancing the `[` at `open_idx` in the lexed view."""
+    depth = 0
+    for pos in range(open_idx, len(view)):
+        depth += (view[pos] == "[") - (view[pos] == "]")
+        if depth == 0:
+            return pos + 1
+    return len(view)
 
 
-def _scan_attributes(lines: list[str]) -> list[_Attribute]:
-    scanner = _AttributeScanner()
-    for li, line in enumerate(lines):
-        scanner.scan_line(li, line)
-    return scanner.found
-
-
-def _code_view(lines: list[str], attrs: list[_Attribute]) -> list[str]:
-    """The source lines with every attribute's text blanked out."""
-    code = list(lines)
-    for a in attrs:
-        for li in range(a.start_line, a.end_line + 1):
-            lo = a.start_col if li == a.start_line else 0
-            hi = a.end_col if li == a.end_line else len(code[li])
-            code[li] = code[li][:lo] + " " * (hi - lo) + code[li][hi:]
-    return code
+def _find_attributes(source: str, view: str, starts: list[int]) -> list[_Attribute]:
+    """Attributes located in the lexed view, their text read from the original source."""
+    found: list[_Attribute] = []
+    for match in ATTRIBUTE_START_RE.finditer(view):
+        if found and match.start() < found[-1].end:
+            continue
+        end = _bracket_end(view, match.end() - 1)
+        start_line = bisect_right(starts, match.start()) - 1
+        end_line = bisect_right(starts, end - 1) - 1
+        text = " ".join(source[match.start() : end].split())
+        found.append(
+            _Attribute(
+                match.start(), end, start_line, end_line, end - starts[end_line], text
+            )
+        )
+    return found
 
 
 def _def_pattern(symbol: str, kinds: str) -> re.Pattern[str]:
@@ -619,50 +652,62 @@ class _RustSource:
 
     def __init__(self, lines: list[str]) -> None:
         self.lines = lines
-        self.attrs = _scan_attributes(lines)
-        self.code = _code_view(lines, self.attrs)
+        source = "\n".join(lines)
+        view = _lex_rust(source)
+        self.starts = [0]
+        for line in lines[:-1]:
+            self.starts.append(self.starts[-1] + len(line) + 1)
+        self.attrs = _find_attributes(source, view, self.starts)
+        chars = list(view)
+        for attr in self.attrs:
+            chars[attr.start : attr.end] = _blank(view[attr.start : attr.end])
+        self.code_text = "".join(chars)
+        self.code = self.code_text.split("\n")
         self.by_end: dict[int, list[_Attribute]] = {}
         for attr in self.attrs:
             self.by_end.setdefault(attr.end_line, []).append(attr)
-        self.file_test_only = any(self._is_file_level_test(a) for a in self.attrs)
+        self.file_test_only = any(self._is_leading_inner_test(a) for a in self.attrs)
         self.test_ranges = [
             (i, _block_end(self.code, i))
             for i, line in enumerate(self.code)
-            if (MOD_RE.match(line) or IMPL_RE.match(line)) and self.is_test_only(i)
+            if (MOD_RE.match(line) or IMPL_RE.match(line))
+            and (self.is_test_only(i) or self._carries_inner_test(i))
         ]
 
-    def _is_file_level_test(self, attr: _Attribute) -> bool:
-        """A `#![cfg(test)]` ahead of any item (only blank, comment or inner-attribute lines)."""
-        if not (attr.inner and _cfg_names_test(attr.text)):
-            return False
-        covered = {
-            li
+    def _is_leading_inner_test(self, attr: _Attribute) -> bool:
+        """A `#![cfg(test)]` ahead of the first item (only blanks precede it)."""
+        names_test = attr.inner and _cfg_names_test(attr.text)
+        return names_test and not self.code_text[: attr.start].strip()
+
+    def _carries_inner_test(self, header: int) -> bool:
+        """An inner `#![cfg(test)]` directly after the opening brace of the block."""
+        brace = self.code_text.find("{", self.starts[header])
+        return brace != -1 and any(
+            a.inner
+            and _cfg_names_test(a.text)
+            and a.start > brace
+            and not self.code_text[brace + 1 : a.start].strip()
             for a in self.attrs
-            if a.inner
-            for li in range(a.start_line, a.end_line + 1)
-        }
-        return all(
-            not self.lines[li].strip()
-            or self.lines[li].strip().startswith("//")
-            or li in covered
-            for li in range(attr.start_line)
         )
 
     def attributes_of(self, idx: int) -> list[_Attribute]:
-        """Outer attributes on the item's own line and in the attribute run above it,
-        skipping comment lines."""
-        found = [a for a in self.by_end.get(idx, []) if not a.inner]
+        """Outer attributes ahead of the item on its own line and in the contiguous
+        attribute run above it; comment lines are skipped, blank lines end the run."""
+        first = len(self.code[idx]) - len(self.code[idx].lstrip())
+        found = [
+            a for a in self.by_end.get(idx, []) if not a.inner and a.end_col <= first
+        ]
         cursor = min((a.start_line for a in found), default=idx) - 1
-        while cursor >= 0:
-            if self.lines[cursor].strip().startswith("//"):
-                cursor -= 1
-                continue
-            run = [a for a in self.by_end.get(cursor, []) if not a.inner]
-            first = min((a.start_line for a in run), default=cursor)
-            if not run or any(self.code[li].strip() for li in range(first, cursor + 1)):
+        while cursor >= 0 and self.lines[cursor].strip():
+            ending = self.by_end.get(cursor, [])
+            run = [a for a in ending if not a.inner]
+            top = min((a.start_line for a in run), default=cursor)
+            if ending and not run:
+                break
+            if any(self.code[li].strip() for li in range(top, cursor + 1)):
                 break
             found += run
-            cursor = first - 1
+            cursor = top - 1
         return found
 
     def is_test_only(self, idx: int) -> bool:
