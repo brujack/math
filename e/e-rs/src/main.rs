@@ -480,6 +480,12 @@ mod tests {
         assert_eq!(pq_to_decimal(&pq(Integer::from(1000), Integer::from(1)), 2), "0.00");
     }
 
+    #[test]
+    #[should_panic(expected = "digit count fits in u32")]
+    fn test_pq_to_decimal_rejects_digits_above_u32() {
+        pq_to_decimal(&pq(Integer::from(1), Integer::from(1)), u32::MAX as usize + 1);
+    }
+
     /// A format width is capped at u16::MAX, so padding must not go through `{:0>w$}`.
     #[test]
     fn test_pq_to_decimal_pads_beyond_format_width_limit() {

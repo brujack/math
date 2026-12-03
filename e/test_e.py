@@ -687,6 +687,23 @@ class TestBugExponentOverflow(unittest.TestCase):
         self.assertTrue(gmpy2.is_finite(e_mpfr))
         self.assertEqual(e_mpfr, 3)
 
+    def test_bug_calculate_e_shift_sized_by_the_larger_operand(self):
+        # Q = 8/3 P has two more bits than P, as Q ~ 2.718 P often does: a shift sized
+        # by P alone leaves Q at the cap and mpfr(Q) is inf.
+        import gmpy2
+
+        big = gmpy2.mpz(1) << _OVER_EXP_LIMIT_BITS
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", 1),
+            unittest.mock.patch.object(
+                e_module, "_taylor_bs", return_value=(3 * big, 8 * big)
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            e_mpfr, _, _ = e_module._calculate_e_gmpy2(10)
+        self.assertTrue(gmpy2.is_finite(e_mpfr))
+        self.assertAlmostEqual(float(e_mpfr), 8 / 3, places=12)
+
 
 class TestConvertMpmathWorker(unittest.TestCase):
     """Cover _convert_mpmath_worker direct dispatch."""
