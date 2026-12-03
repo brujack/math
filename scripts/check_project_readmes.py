@@ -15,6 +15,7 @@ import argparse
 import ast
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -70,21 +71,22 @@ SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 REFERENCE_ID_RE = re.compile(
     r"\bA\d{6}\b"  # OEIS
     r"|10\.\d{4,}/"  # DOI
-    r"|\b\d{4}\.\d{4,5}(?:v\d+)?\b"  # arXiv, new style
-    r"|\b[a-z-]+(?:\.[A-Z]{2})?/\d{7}\b"  # arXiv, old style
+    r"|(?i:arxiv:\s*|arxiv\.org/abs/)"  # arXiv needs its context marker
+    r"(?:\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[A-Z]{2})?/\d{7})\b"
     r"|ISBN[\s:-]*\d"
 )
 GITHUB_RELATIVE_RE = re.compile(r"\.\./\.\./(?:issues|pulls)(?:[/?#]|$)")
-DEFINITION_RE = re.compile(r"^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)")
-INLINE_ATTRS = r"(?:#!?\[[^\]]*\]\s*)*"
-ATTRIBUTE_ONLY_RE = re.compile(r"(?:#!?\[[^\]]*\]\s*)+")
-LEADING_ATTRS_RE = re.compile(r"\s*((?:#!?\[[^\]]*\]\s*)*)")
-CFG_RE = re.compile(r"#\[cfg\((.*)\)\]")
-CODE_SPAN_RE = re.compile(r"`([^`]+)`")
+DEFINITION_RE = re.compile(
+    r"^ {0,3}\[(?!\^)[^\]]+\]:\s*<?([^\s>]+)>?"
+    r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$"
+)
 CELL_REF_RE = re.compile(r"([^:\s]+):([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
+LIST_ITEM_RE = re.compile(r" {0,3}(?:[-*+]|\d+[.)])\s")
+CFG_RE = re.compile(r"#!?\[\s*cfg\s*\((.*)\)\s*\]")
+CHAR_LITERAL_RE = re.compile(r"'(?:\\(?:u\{[0-9a-fA-F]+\}|.)|[^'\\])'")
 RUST_KINDS = r"(?:fn|struct|enum|trait|type|const|static)"
-IMPL_RE = re.compile(r"^\s*" + INLINE_ATTRS + r"(?:unsafe\s+)?impl\b(.*)$")
-MOD_RE = re.compile(r"^\s*" + INLINE_ATTRS + r"(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+")
+IMPL_RE = re.compile(r"^\s*(?:unsafe\s+)?impl\b(.*)$")
+MOD_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+")
 SEPARATOR_CELL_RE = re.compile(r":?-+:?")
 DASH = "\u2014"
 
@@ -249,33 +251,62 @@ def _is_separator_row(line: str) -> bool:
     return all(SEPARATOR_CELL_RE.fullmatch(c) for c in _split_row(line))
 
 
+class _EntryCollector:
+    """Collects the CommonMark blocks of a References section.
+
+    A paragraph, a list item (with its indented and lazy continuation lines) and a
+    table body row are one entry each.
+    """
+
+    def __init__(self) -> None:
+        self.entries: list[str] = []
+        self.open_block = False
+        self.header_pending = False
+
+    def end_block(self) -> None:
+        self.open_block = self.header_pending = False
+
+    def table_row(self, line: str, text: str) -> None:
+        if _is_separator_row(text):
+            if self.header_pending:
+                self.entries.pop()
+            self.end_block()
+        else:
+            self.entries.append(line)
+            self.end_block()
+            self.header_pending = True
+
+    def list_item(self, line: str) -> None:
+        self.entries.append(line)
+        self.open_block, self.header_pending = True, False
+
+    def text(self, line: str, text: str) -> None:
+        if self.open_block:
+            self.entries[-1] += " " + text
+        else:
+            self.list_item(line)
+
+
 def _reference_entries(body: list[str]) -> list[str]:
-    """Every list item, table body row and non-empty paragraph line of a section."""
-    entries: list[str] = []
-    flags = _fence_flags(body)
-    continuing = False
-    header_pending = False
-    for line, fenced in zip(body, flags, strict=True):
+    """Entries of a References section; HTML comments are not entries and a lone
+    `Not applicable:` line is the empty-section marker."""
+    collector = _EntryCollector()
+    in_comment = False
+    for line, fenced in zip(body, _fence_flags(body), strict=True):
         text = line.strip()
-        if fenced or not text or text.startswith("#"):
-            continuing = header_pending = False
+        if in_comment or text.startswith("<!--"):
+            in_comment = "-->" not in text
+        elif fenced or not text or text.startswith("#"):
+            collector.end_block()
         elif text.startswith("|"):
-            if _is_separator_row(text):
-                if header_pending:
-                    entries.pop()
-                header_pending = False
-            else:
-                entries.append(line)
-                header_pending = True
-            continuing = False
-        elif re.match(r"(?:[-*+]|\d+[.)])\s", text) and not line.startswith(" " * 4):
-            entries.append(line)
-            continuing, header_pending = True, False
-        elif continuing and line.startswith((" ", "\t")):
-            entries[-1] += " " + text
-        elif not text.startswith("Not applicable:"):
-            entries.append(line)
-            continuing = header_pending = False
+            collector.table_row(line, text)
+        elif LIST_ITEM_RE.match(line):
+            collector.list_item(line)
+        else:
+            collector.text(line, text)
+    entries = collector.entries
+    if len(entries) == 1 and entries[0].strip().startswith("Not applicable:"):
+        return []
     return entries
 
 
@@ -311,14 +342,19 @@ def _split_row(line: str) -> list[str]:
 
 def _table_rows(lines: list[str]) -> list[list[str]] | None:
     """Rows (header first, separator dropped) of the `### From math to code` table."""
+    flags = _fence_flags(lines)
     for i, line in _prose(lines):
         if line.strip() != "### From math to code":
             continue
         rows: list[list[str]] = []
-        for follow in lines[i + 1 :]:
-            if re.match(r"#{1,6}\s", follow):
+        for j in range(i + 1, len(lines)):
+            follow = lines[j]
+            if flags[j]:
+                if rows:
+                    break
+            elif re.match(r"#{1,6}\s", follow):
                 break
-            if follow.lstrip().startswith("|"):
+            elif follow.lstrip().startswith("|"):
                 cells = _split_row(follow)
                 if not all(SEPARATOR_CELL_RE.fullmatch(c) for c in cells):
                     rows.append(cells)
@@ -389,22 +425,39 @@ def _py_names(body: list[ast.stmt], module_level: bool = True) -> set[str]:
     return names
 
 
+def _py_classes(body: list[ast.stmt]) -> list[ast.ClassDef]:
+    """Every class defined at module level or nested inside another class."""
+    found: list[ast.ClassDef] = []
+    for node in body:
+        if isinstance(node, ast.ClassDef):
+            found.append(node)
+            found += _py_classes(node.body)
+    return found
+
+
+def _direct_names(body: list[ast.stmt]) -> set[str]:
+    """Names of the `def`, `async def` and `class` statements directly in `body`."""
+    return {
+        node.name
+        for node in body
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+    }
+
+
 def _py_defines(path: Path, symbol: str) -> bool:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     if "::" not in symbol:
         return symbol in _py_names(tree.body)
     owner, method = symbol.split("::")
     return any(
-        isinstance(node, ast.ClassDef)
-        and node.name == owner
-        and method in _py_names(node.body, module_level=False)
-        for node in tree.body
+        cls.name == owner and method in _direct_names(cls.body)
+        for cls in _py_classes(tree.body)
     )
 
 
 def _sanitize(line: str) -> str:
     line = re.sub(r'"(?:\\.|[^"\\])*"', '""', line)
-    line = re.sub(r"'(?:\\.|[^'\\])'", "''", line)
+    line = CHAR_LITERAL_RE.sub("''", line)
     return line.split("//")[0]
 
 
@@ -444,58 +497,106 @@ def _cfg_names_test(attribute: str) -> bool:
     return re.search(r"\btest\b", expr) is not None
 
 
-def _attributes_of(lines: list[str], idx: int) -> list[str]:
-    """Attributes on the item's own line plus the contiguous attribute-only lines above."""
-    leading = LEADING_ATTRS_RE.match(lines[idx])
-    attrs = re.findall(r"#!?\[[^\]]*\]", leading.group(1) if leading else "")
-    above = idx - 1
-    while above >= 0 and ATTRIBUTE_ONLY_RE.fullmatch(lines[above].strip()):
-        attrs += re.findall(r"#!?\[[^\]]*\]", lines[above])
-        above -= 1
-    return attrs
+@dataclass(frozen=True)
+class _Attribute:
+    """One `#[...]` or `#![...]` attribute, possibly spanning several lines."""
+
+    start_line: int
+    start_col: int
+    end_line: int
+    end_col: int
+    text: str
+
+    @property
+    def inner(self) -> bool:
+        return self.text.startswith("#!")
 
 
-def _is_test_only(lines: list[str], idx: int) -> bool:
-    return any(_cfg_names_test(a) for a in _attributes_of(lines, idx))
+class _AttributeScanner:
+    """Single pass over Rust source collecting attributes outside strings and comments."""
+
+    def __init__(self) -> None:
+        self.found: list[_Attribute] = []
+        self.in_string = False
+        self.start: tuple[int, int] | None = None
+        self.depth = 0
+        self.buf: list[str] = []
+
+    def scan_line(self, li: int, line: str) -> None:
+        col = 0
+        while col < len(line):
+            step = self._step(li, line, col)
+            if step == 0:
+                break
+            col += step
+        self.buf.append(" ")
+
+    def _step(self, li: int, line: str, col: int) -> int:
+        """Consume one token at `col`; return its width, or 0 for a line comment."""
+        ch = line[col]
+        was_code = not self.in_string
+        if self.in_string:
+            step = self._string_width(ch)
+        elif ch == '"':
+            self.in_string = True
+            step = 1
+        elif line.startswith("//", col):
+            return 0
+        elif ch == "'":
+            literal = CHAR_LITERAL_RE.match(line, col)
+            step = len(literal.group()) if literal else 1
+        else:
+            step = 1
+            if self.start is None and line.startswith(("#[", "#!["), col):
+                self.start, self.depth, self.buf = (li, col), 0, []
+        if self.start is not None:
+            self._track(li, line[col : col + step], col, was_code and step == 1)
+        return step
+
+    def _string_width(self, ch: str) -> int:
+        if ch == "\\":
+            return 2
+        if ch == '"':
+            self.in_string = False
+        return 1
+
+    def _track(self, li: int, chunk: str, col: int, bracket_is_code: bool) -> None:
+        self.buf.append(chunk)
+        if not bracket_is_code or self.start is None:
+            return
+        self.depth += (chunk == "[") - (chunk == "]")
+        if chunk == "]" and self.depth == 0:
+            text = " ".join("".join(self.buf).split())
+            self.found.append(_Attribute(*self.start, li, col + 1, text))
+            self.start = None
 
 
-def _test_ranges(lines: list[str]) -> list[tuple[int, int]]:
-    """Line ranges of `mod` and `impl` blocks carrying a test-naming cfg attribute."""
-    return [
-        (i, _block_end(lines, i))
-        for i, line in enumerate(lines)
-        if (MOD_RE.match(line) or IMPL_RE.match(line)) and _is_test_only(lines, i)
-    ]
+def _scan_attributes(lines: list[str]) -> list[_Attribute]:
+    scanner = _AttributeScanner()
+    for li, line in enumerate(lines):
+        scanner.scan_line(li, line)
+    return scanner.found
 
 
-def _in_ranges(idx: int, ranges: list[tuple[int, int]]) -> bool:
-    return any(lo <= idx <= hi for lo, hi in ranges)
+def _code_view(lines: list[str], attrs: list[_Attribute]) -> list[str]:
+    """The source lines with every attribute's text blanked out."""
+    code = list(lines)
+    for a in attrs:
+        for li in range(a.start_line, a.end_line + 1):
+            lo = a.start_col if li == a.start_line else 0
+            hi = a.end_col if li == a.end_line else len(code[li])
+            code[li] = code[li][:lo] + " " * (hi - lo) + code[li][hi:]
+    return code
 
 
 def _def_pattern(symbol: str, kinds: str) -> re.Pattern[str]:
     return re.compile(
-        r"^\s*"
-        + INLINE_ATTRS
-        + r"(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*"
+        r"^\s*(pub(\([^)]*\))?\s+)?(const\s+|async\s+|unsafe\s+)*"
         + kinds
         + r"\s+"
         + re.escape(symbol)
         + r"\b"
     )
-
-
-def _live_def_lines(lines: list[str], pattern: re.Pattern[str]) -> list[int]:
-    """Indices of matching definition lines that are not test-only code."""
-    ranges = _test_ranges(lines)
-    found = []
-    for i, line in enumerate(lines):
-        if (
-            pattern.match(line)
-            and not _in_ranges(i, ranges)
-            and not _is_test_only(lines, i)
-        ):
-            found.append(i)
-    return found
 
 
 def _impl_self_type(rest: str) -> str | None:
@@ -513,24 +614,92 @@ def _impl_self_type(rest: str) -> str | None:
     return match.group(1) if match else None
 
 
-def _rs_has_method(lines: list[str], owner: str, method: str) -> bool:
-    method_lines = _live_def_lines(lines, _def_pattern(method, "fn"))
-    for i, line in enumerate(lines):
-        header = IMPL_RE.match(line)
-        if not header or _impl_self_type(header.group(1)) != owner:
-            continue
-        end = _block_end(lines, i)
-        if any(i < m <= end for m in method_lines):
-            return True
-    return False
+class _RustSource:
+    """A Rust file seen as definition lines plus the attributes that make them test-only."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+        self.attrs = _scan_attributes(lines)
+        self.code = _code_view(lines, self.attrs)
+        self.by_end: dict[int, list[_Attribute]] = {}
+        for attr in self.attrs:
+            self.by_end.setdefault(attr.end_line, []).append(attr)
+        self.file_test_only = any(self._is_file_level_test(a) for a in self.attrs)
+        self.test_ranges = [
+            (i, _block_end(self.code, i))
+            for i, line in enumerate(self.code)
+            if (MOD_RE.match(line) or IMPL_RE.match(line)) and self.is_test_only(i)
+        ]
+
+    def _is_file_level_test(self, attr: _Attribute) -> bool:
+        """A `#![cfg(test)]` ahead of any item (only blank, comment or inner-attribute lines)."""
+        if not (attr.inner and _cfg_names_test(attr.text)):
+            return False
+        covered = {
+            li
+            for a in self.attrs
+            if a.inner
+            for li in range(a.start_line, a.end_line + 1)
+        }
+        return all(
+            not self.lines[li].strip()
+            or self.lines[li].strip().startswith("//")
+            or li in covered
+            for li in range(attr.start_line)
+        )
+
+    def attributes_of(self, idx: int) -> list[_Attribute]:
+        """Outer attributes on the item's own line and in the attribute run above it,
+        skipping comment lines."""
+        found = [a for a in self.by_end.get(idx, []) if not a.inner]
+        cursor = min((a.start_line for a in found), default=idx) - 1
+        while cursor >= 0:
+            if self.lines[cursor].strip().startswith("//"):
+                cursor -= 1
+                continue
+            run = [a for a in self.by_end.get(cursor, []) if not a.inner]
+            first = min((a.start_line for a in run), default=cursor)
+            if not run or any(self.code[li].strip() for li in range(first, cursor + 1)):
+                break
+            found += run
+            cursor = first - 1
+        return found
+
+    def is_test_only(self, idx: int) -> bool:
+        return self.file_test_only or any(
+            _cfg_names_test(a.text) for a in self.attributes_of(idx)
+        )
+
+    def live_def_lines(self, pattern: re.Pattern[str]) -> list[int]:
+        """Indices of matching definition lines that are not test-only code."""
+        return [
+            i
+            for i, line in enumerate(self.code)
+            if pattern.match(line)
+            and not any(lo <= i <= hi for lo, hi in self.test_ranges)
+            and not self.is_test_only(i)
+        ]
+
+    def has_method(self, owner: str, method: str) -> bool:
+        method_lines = self.live_def_lines(_def_pattern(method, "fn"))
+        for i, line in enumerate(self.code):
+            header = IMPL_RE.match(line)
+            if not header or _impl_self_type(header.group(1)) != owner:
+                continue
+            end = _block_end(self.code, i)
+            if any(i < m <= end for m in method_lines):
+                return True
+        return False
+
+    def defines(self, symbol: str) -> bool:
+        if "::" in symbol:
+            owner, method = symbol.split("::")
+            return self.has_method(owner, method)
+        return bool(self.live_def_lines(_def_pattern(symbol, RUST_KINDS)))
 
 
 def _rs_defines(path: Path, symbol: str) -> bool:
-    lines = _lines(path)
-    if "::" in symbol:
-        owner, method = symbol.split("::")
-        return _rs_has_method(lines, owner, method)
-    return bool(_live_def_lines(lines, _def_pattern(symbol, RUST_KINDS)))
+    return _RustSource(_lines(path)).defines(symbol)
 
 
 def _ref_failure(project: str, project_dir: Path, path: str, symbol: str) -> str | None:

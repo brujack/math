@@ -58,9 +58,16 @@ a, [b, c] = 1, (2, 3)
 
 class Holder:
     LIMIT = 5
+    Z: int = 1
 
     def helper(self):
         return 1
+
+
+class Outer:
+    class Inner:
+        def m(self):
+            return 2
 '''
 
 RS_SRC = """pub const CHU_A: u64 = 1;
@@ -176,6 +183,13 @@ class RepoCase(unittest.TestCase):
         self.write("README.md", "[x](x/README.md)\n")
         text = good_readme(name, python, rust) if readme is None else readme
         self.write(f"{name}/README.md", text)
+
+    def full_root(self, projects: tuple[str, ...]) -> None:
+        links = "\n".join(f"[{p}]({p}/README.md)" for p in projects)
+        self.write("README.md", links + "\n[i](../../issues?q=x)\n")
+        for p in projects:
+            self.write(f".github/workflows/{p}-rs.yml", "x\n")
+            self.write(f"{p}/README.md", "x\n")
 
     def failures(self, name: str = "x") -> list[str]:
         return cpr.check_project(self.root, name)
@@ -482,13 +496,6 @@ class TestRustSymbols(RepoCase):
 
 
 class TestRoot(RepoCase):
-    def full_root(self, projects: tuple[str, ...]) -> None:
-        links = "\n".join(f"[{p}]({p}/README.md)" for p in projects)
-        self.write("README.md", links + "\n[i](../../issues?q=x)\n")
-        for p in projects:
-            self.write(f".github/workflows/{p}-rs.yml", "x\n")
-            self.write(f"{p}/README.md", "x\n")
-
     def test_project_set_matches(self) -> None:
         self.full_root(cpr.PROJECTS)
         self.assertEqual(cpr.check_root(self.root), [])
@@ -549,7 +556,7 @@ class TestRoot(RepoCase):
         self.assertEqual(len(set(cpr.PROJECTS)), 15)
 
 
-class TestRootLinkEdgeCases(TestRoot):
+class TestRootLinkEdgeCases(RepoCase):
     def test_lookalike_issues_prefix_is_not_skipped(self) -> None:
         self.full_root(cpr.PROJECTS)
         link = "../../issuesX/../../../../etc/passwd"
@@ -626,6 +633,14 @@ class TestLinkEdgeCases(RepoCase):
         self.project(readme=good_readme("x", extra=extra))
         self.assertEqual(self.failures(), [])
 
+    def test_footnote_is_not_a_link_definition(self) -> None:
+        self.project(readme=good_readme("x", extra="\n\n[^1]: nope.md"))
+        self.assertEqual(self.failures(), [])
+
+    def test_definition_with_trailing_prose_is_not_a_link(self) -> None:
+        self.project(readme=good_readme("x", extra="\n\n[r]: nope.md and more"))
+        self.assertEqual(self.failures(), [])
+
     def test_query_is_stripped(self) -> None:
         self.write("x/other.md", "hi\n")
         self.project(readme=good_readme("x", extra="\n[a](other.md?x=1)"))
@@ -640,6 +655,9 @@ class TestLinkEdgeCases(RepoCase):
         self.write("x/a b.md", "hi\n")
         self.project(readme=good_readme("x", extra="\n[a](a%20b.md)"))
         self.assertEqual(self.failures(), [])
+
+
+NO_ID = "x/README.md: reference without an OEIS, DOI, arXiv or ISBN identifier: "
 
 
 class TestReferencesAllEntries(RepoCase):
@@ -676,17 +694,67 @@ class TestReferencesAllEntries(RepoCase):
         self.assertEqual(self.refs("- A000045\n\n```\nno id here\n```"), [])
 
     def test_new_style_arxiv_ids(self) -> None:
-        body = "- 2101.00001\n- arXiv:2101.0001v3\n- 2101.00001v12"
+        body = (
+            "- arXiv:2101.00001\n- ARXIV: 2101.0001v3\n"
+            "- https://arxiv.org/abs/2101.00001v12"
+        )
         self.assertEqual(self.refs(body), [])
 
     def test_old_style_arxiv_ids(self) -> None:
-        body = "- hep-th/9901001\n- math.GT/0309136\n- arXiv:math/0501001"
+        body = (
+            "- arXiv:hep-th/9901001\n- arxiv:math.GT/0309136\n"
+            "- https://arxiv.org/abs/math/0501001"
+        )
         self.assertEqual(self.refs(body), [])
 
     def test_malformed_arxiv_ids_fail(self) -> None:
-        for bad in ("2101.001", "hep-th/990100", "21011.00001x"):
+        bad_ids = (
+            "arXiv:2101.001",
+            "arXiv:hep-th/990100",
+            "arXiv:21011.00001x",
+            "2101.00001",
+            "hep-th/9901001",
+            "stable/2003354",
+            "pp. 2019.12345",
+            "https://example.com/item/1234567",
+            "Price 1234.5678 dollars",
+        )
+        for bad in bad_ids:
             with self.subTest(bad=bad):
-                self.assertEqual(len(self.refs(f"- {bad}")), 1)
+                self.assertEqual(
+                    self.refs(f"- {bad}"),
+                    [NO_ID + f"- {bad}"],
+                )
+
+    def test_wrapped_paragraph_is_one_entry(self) -> None:
+        body = "Knuth, The Art of Computer\nProgramming. ISBN 978-0201896848."
+        self.assertEqual(self.refs(body), [])
+
+    def test_lazy_list_continuation_is_one_entry(self) -> None:
+        self.assertEqual(self.refs("- Knuth, TAOCP.\nISBN 978-0201896848"), [])
+
+    def test_nested_item_belongs_to_its_parent_entry(self) -> None:
+        self.assertEqual(self.refs("- Book\n    - ISBN 978-0201896848"), [])
+
+    def test_intro_paragraph_without_identifier_fails(self) -> None:
+        self.assertEqual(
+            self.refs("Sources used:\n\n- A000045"),
+            [NO_ID + "Sources used:"],
+        )
+
+    def test_html_comments_are_not_entries(self) -> None:
+        self.assertEqual(self.refs("<!-- todo -->\n- A000045"), [])
+        self.assertEqual(self.refs("<!--\nnote\n-->\n- A000045"), [])
+
+    def test_not_applicable_beside_entries_fails(self) -> None:
+        self.assertEqual(
+            self.refs("Not applicable: none\n\n- A000045"),
+            [NO_ID + "Not applicable: none"],
+        )
+
+    def test_citation_definition_is_not_a_link(self) -> None:
+        body = "[1]: Knuth, TAOCP, ISBN 978-0201896848"
+        self.assertEqual(self.refs(body), [])
 
 
 class TestPrecisionEdgeCases(RepoCase):
@@ -771,6 +839,15 @@ class TestPythonDefinitionKinds(RepoCase):
     def test_class_level_def_counts_bare_and_qualified(self) -> None:
         self.assertEqual(self.check("helper"), [])
         self.assertEqual(self.check("Holder::helper"), [])
+
+    def test_annotated_class_level_assignment_is_not_a_definition(self) -> None:
+        self.assertEqual(self.check("Z"), self.missing("Z"))
+        self.assertEqual(self.check("Holder::Z"), self.missing("Holder::Z"))
+
+    def test_nested_class_method_belongs_to_the_inner_class(self) -> None:
+        self.assertEqual(self.check("Inner::m"), [])
+        self.assertEqual(self.check("Outer::Inner"), [])
+        self.assertEqual(self.check("Outer::m"), self.missing("Outer::m"))
 
 
 class RustCase(RepoCase):
@@ -865,6 +942,98 @@ class TestRustImplBodies(RustCase):
         self.assertEqual(self.cite(src, "S::c"), self.missing("S::c"))
 
 
+class TestTableScanning(RepoCase):
+    def test_fenced_heading_before_table_does_not_end_the_search(self) -> None:
+        text = good_readme("x").replace(
+            "### From math to code\n\n",
+            "### From math to code\n\n```\n# run it\n```\n\n",
+        )
+        self.project(readme=text)
+        self.assertEqual(self.failures(), [])
+
+    def test_split_row_keeps_escaped_pipes(self) -> None:
+        self.assertEqual(cpr._split_row("| \\|x\\| | y |"), ["\\|x\\|", "y"])
+
+    def test_split_row_trailing_escaped_pipe_is_content(self) -> None:
+        self.assertEqual(cpr._split_row("| a | b \\|"), ["a", "b \\|"])
+
+
+class TestRootExactLinks(RepoCase):
+    def test_lookalike_filename_is_not_a_project_link(self) -> None:
+        self.full_root(cpr.PROJECTS)
+        self.write("zz/README.mdx", "x\n")
+        self.write("zz/README.md.bak", "x\n")
+        with (self.root / "README.md").open("a") as fh:
+            fh.write("[a](zz/README.mdx)\n[b](zz/README.md.bak)\n")
+        self.assertEqual(cpr.check_root(self.root), [])
+
+
+class TestNoImplementationColumn(RepoCase):
+    def test_table_with_no_implementation_column_and_no_workflow(self) -> None:
+        self.write("README.md", "[x](x/README.md)\n")
+        self.write("x/README.md", good_readme("x", python=False, rust=False))
+        self.assertEqual(
+            self.failures(),
+            ["x/README.md: From math to code table has no Python or Rust column"],
+        )
+
+
+class TestRustSourceScanning(RustCase):
+    def test_doc_and_plain_comments_between_attribute_and_item(self) -> None:
+        for gap in ("/// doc", "//! inner", "// plain"):
+            src = f"#[cfg(test)]\n{gap}\nfn documented() {{}}\n"
+            with self.subTest(gap=gap):
+                self.assertEqual(
+                    self.cite(src, "documented"), self.missing("documented")
+                )
+
+    def test_commented_out_cfg_test_is_not_an_attribute(self) -> None:
+        self.assertEqual(self.cite("// #[cfg(test)]\nfn live4() {}\n", "live4"), [])
+
+    def test_multi_line_attribute_between_cfg_test_and_item(self) -> None:
+        src = "#[cfg(test)]\n#[allow(\n    dead_code\n)]\nfn multi2() {}\n"
+        self.assertEqual(self.cite(src, "multi2"), self.missing("multi2"))
+
+    def test_multi_line_cfg_naming_test(self) -> None:
+        src = '#[cfg(all(\n    test,\n    feature = "x"\n))]\nfn ml() {}\n'
+        self.assertEqual(self.cite(src, "ml"), self.missing("ml"))
+
+    def test_file_level_cfg_test_makes_every_item_test_only(self) -> None:
+        src = "#![cfg(test)]\n\npub fn everything() {}\n"
+        self.assertEqual(self.cite(src, "everything"), self.missing("everything"))
+
+    def test_file_level_attributes_not_naming_test_are_live(self) -> None:
+        src = "#![allow(dead_code)]\n#![cfg(not(test))]\npub fn ok() {}\n"
+        self.assertEqual(self.cite(src, "ok"), [])
+
+    def test_closing_bracket_inside_attribute_string(self) -> None:
+        src = '#[cfg(test)]\n#[doc = "a]b"]\nfn brk() {}\n'
+        self.assertEqual(self.cite(src, "brk"), self.missing("brk"))
+
+    def test_inline_attribute_with_bracket_in_string_is_still_an_item(self) -> None:
+        self.assertEqual(self.cite('#[doc = "a]b"] fn live3() {}\n', "live3"), [])
+
+    def test_cfg_with_longer_word_starting_with_test_is_live(self) -> None:
+        self.assertEqual(self.cite("#[cfg(test_utils)]\nfn utils() {}\n", "utils"), [])
+
+    def test_where_clause_with_for_does_not_change_the_self_type(self) -> None:
+        src = (
+            "impl<F> Wrapper<F> where F: for <'a> Fn(&'a u8) {\n"
+            "    fn wrap(&self) {}\n}\n"
+        )
+        self.assertEqual(self.cite(src, "Wrapper::wrap"), [])
+
+    def test_char_literal_braces_do_not_move_the_block_end(self) -> None:
+        src = (
+            "struct S;\nimpl S {\n"
+            "    fn d(&self) { let a = '{'; let b = '\\u{41}'; }\n"
+            "}\n"
+            "impl Other {\n    fn c(&self) {}\n}\n"
+        )
+        self.assertEqual(self.cite(src, "S::d"), [])
+        self.assertEqual(self.cite(src, "S::c"), self.missing("S::c"))
+
+
 class TestCli(RepoCase):
     def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         script = REPO_ROOT / "scripts" / "check_project_readmes.py"
@@ -897,9 +1066,13 @@ class TestCli(RepoCase):
 
     def test_no_argument_checks_the_root_too(self) -> None:
         proc = self.run_cli("--root", str(self.root))
+        expected = [
+            f"project set differs from workflows: extra [], missing {sorted(cpr.PROJECTS)}",
+            "README.md missing",
+            *(f"{p}/README.md missing" for p in cpr.PROJECTS),
+        ]
         self.assertEqual(proc.returncode, 1)
-        self.assertIn("project set differs", proc.stdout)
-        self.assertIn("README.md missing", proc.stdout)
+        self.assertEqual(proc.stdout.splitlines(), expected)
 
 
 if __name__ == "__main__":
