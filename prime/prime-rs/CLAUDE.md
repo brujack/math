@@ -181,9 +181,9 @@ Uncovered lines (~7/186):
 **Update this file whenever you change the code.** Future Claude sessions rely on it — stale docs are worse than none. Specifically:
 
 - New or renamed function / constant → update Code Layout
-- Makefile target added or removed → update the Makefile bullet list here and in `README.md`
+- Makefile target added or removed → update the Makefile bullet list here and the `README.md` "Build and test" table
 - Dependency added → update `prime/prime-rs/install_deps.sh` and note it here
-- Test class added or coverage % changes → update the Testing coverage table here and in `README.md`
+- Test class added or coverage % changes → update the Testing coverage table here (`README.md` "Correctness" holds no figures; coverage lives in the root README)
 - Behaviour or algorithm change → update Important Implementation Details
 
 Also update the top-level `CLAUDE.md` if the change affects the repository overview or quick-reference targets.
