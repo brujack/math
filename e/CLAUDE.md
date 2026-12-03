@@ -184,7 +184,7 @@ python3 -m pytest test_e.py -v   # if pytest is installed
 
 gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
-#### Test coverage (136 tests; the CI coverage job has the current line figure)
+#### Test coverage (137 tests; the CI coverage job has the current line figure)
 
 | Class                                | Tests | Notes                                                                   |
 | ------------------------------------ | ----- | ----------------------------------------------------------------------- |
@@ -203,7 +203,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestETostrEdgeCases`                | 1     | Negative-mpfr sign-strip branch in `_e_to_str`                          |
 | `TestShowEPreviewNoDecimal`          | 1     | Else branch when preview string lacks `.`                               |
 | `TestGmpy2WorkerFunctions`           | 2     | Direct dispatch of `_gmpy2_str_from_PQ` and `_convert_gmpy2_worker`     |
-| `TestBugExponentOverflow`            | 5     | P, Q above 2^30 bits (the 1e9-digit crash), truncation, ratio below 1, one decimal |
+| `TestBugExponentOverflow`            | 6     | P, Q above 2^30 bits (the 1e9-digit crash), shift sized by the larger operand, truncation, ratio below 1, one decimal |
 | `TestConvertMpmathWorker`            | 1     | Direct dispatch of `_convert_mpmath_worker`                             |
 | `TestPwriteAllStall`                 | 1     | Stall path in `_pwrite_all` (returns 0)                                 |
 | `TestSaveEEstimateAndProgress`       | 2     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |

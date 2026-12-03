@@ -94,7 +94,7 @@ cargo install cargo-tarpaulin   # one-time install
 cargo tarpaulin --out Stdout
 ```
 
-### Test coverage (87 tests: 81 unit + 6 integration; the CI coverage job has the current line figure)
+### Test coverage (88 tests: 82 unit + 6 integration; the CI coverage job has the current line figure)
 
 | Area                                    | Tests | Notes                                                                                                 |
 | --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------- |
@@ -102,7 +102,7 @@ cargo tarpaulin --out Stdout
 | `bs_leaf`                               | 4     | base case, index-1, index-2, counter delta                                                            |
 | `bs_merge`                              | 1     | result matches manual merge of two leaves                                                             |
 | `bs` split consistency                  | 3     | n=4, n=8, and n=600 (exercises rayon::join branch above 512 threshold)                                |
-| `pq_to_decimal`                         | 7     | full series vs `E_REF`, exact length, one decimal, truncation, ratio below one, width past u16::MAX, P and Q above 2^30 bits |
+| `pq_to_decimal`                         | 8     | full series vs `E_REF`, exact length, one decimal, truncation, ratio below one, width past u16::MAX, P and Q above 2^30 bits, panic above u32::MAX |
 | `compute_e`                             | 4     | digits=1 (else branch), end-to-end accuracy at 10 / 50, long enough to fire compute progress thread   |
 | `format_series_progress`                | 4     | zero/partial/complete/zero-total                                                                      |
 | `format_write_progress`                 | 6     | normal speed, zero-elapsed, zero-total, complete, exact strings at 0.001 s and 0.002 s                |
