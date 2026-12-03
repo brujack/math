@@ -687,6 +687,32 @@ class TestBugExponentOverflow(unittest.TestCase):
         self.assertTrue(gmpy2.is_finite(e_mpfr))
         self.assertEqual(e_mpfr, 3)
 
+    def test_cap_is_gmpy2s_largest_finite_operand(self):
+        # The cap is gmpy2's real limit, not a margin below it: an integer of
+        # exactly _MPFR_MAX_OPERAND_BITS bits converts finite, one bit more is inf.
+        import gmpy2
+
+        from e import _MPFR_MAX_OPERAND_BITS
+
+        at_cap = gmpy2.mpz(1) << (_MPFR_MAX_OPERAND_BITS - 1)
+        self.assertEqual(at_cap.bit_length(), _MPFR_MAX_OPERAND_BITS)
+        self.assertTrue(gmpy2.is_finite(gmpy2.mpfr(at_cap)))
+        self.assertFalse(gmpy2.is_finite(gmpy2.mpfr(at_cap << 1)))
+
+    def test_mpfr_shift_is_zero_up_to_the_cap(self):
+        from e import _MPFR_MAX_OPERAND_BITS, _mpfr_shift
+
+        at_cap = 1 << (_MPFR_MAX_OPERAND_BITS - 1)
+        self.assertEqual(_mpfr_shift(3, 8), 0)
+        self.assertEqual(_mpfr_shift(at_cap, at_cap), 0)
+
+    def test_mpfr_shift_drops_the_excess_bits_of_the_larger_operand(self):
+        from e import _MPFR_MAX_OPERAND_BITS, _mpfr_shift
+
+        over = 1 << _MPFR_MAX_OPERAND_BITS
+        self.assertEqual(_mpfr_shift(3, over), 1)
+        self.assertEqual(_mpfr_shift(over << 4, 3), 5)
+
     def test_bug_calculate_e_shift_sized_by_the_larger_operand(self):
         # Q = 8/3 P has two more bits than P, as Q ~ 2.718 P often does: a shift sized
         # by P alone leaves Q at the cap and mpfr(Q) is inf.

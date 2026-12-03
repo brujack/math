@@ -133,6 +133,13 @@ def render_bar(completed, total, width, full, empty):
     return full * filled + empty * (width - filled)
 
 
+def _mpfr_shift(P, Q):
+    """Bits to drop from both P and Q so neither exceeds _MPFR_MAX_OPERAND_BITS."""
+    # Its own function so the cap's boundary is testable with plain ints, without
+    # building gigabit mpfr values.
+    return max(0, max(P.bit_length(), Q.bit_length()) - _MPFR_MAX_OPERAND_BITS)
+
+
 def _format_mantissa(mantissa, exp, digits):
     """Format an mpfr.digits() mantissa as 'I.DDDD' with *digits* decimals."""
     # Mirrored in pi/pi.py (tests/test_pi_e_mirror.py); mutation scope is one file.
@@ -150,9 +157,10 @@ SMOKE_SIZE = 10000
 
 # gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context's emax says
 # (gmpy2 2.3.2, MPFR 4.2.2: gm.mpfr(mpz(1) << 1073741823) is inf even after
-# set_context(emax=get_emax_max())). An integer is shifted below this many bits
-# before it becomes an mpfr; past about 3.2e8 digits P and Q are larger than that.
-_MPFR_MAX_OPERAND_BITS = (1 << 30) - 2
+# set_context(emax=get_emax_max())). This is the largest bit length that still
+# converts finite (1 << 1073741822 does); an integer is shifted to at most this many
+# bits before it becomes an mpfr. Past about 3.2e8 digits P and Q are longer.
+_MPFR_MAX_OPERAND_BITS = (1 << 30) - 1
 LARGE_RUN_THRESHOLD: int | None = 1_000_001
 
 # Cached (P_int, Q_int) from the most recent gmpy2 computation.
@@ -315,7 +323,7 @@ def _calculate_e_gmpy2(digits):
     # Shift both by the same amount so neither overflows the mpfr exponent cap.
     # Past the cap e_mpfr keeps about 2^30 bits (3.2e8 digits); it only feeds the
     # preview, and the file's digits come from _gmpy2_str_from_PQ's integer division.
-    shift = max(0, max(P.bit_length(), Q.bit_length()) - _MPFR_MAX_OPERAND_BITS)
+    shift = _mpfr_shift(P, Q)
     ctx = gm.get_context()
     saved_prec = ctx.precision
     ctx.precision = prec

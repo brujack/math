@@ -89,6 +89,8 @@ Taylor series / gmpy2 functions (used when gmpy2 is installed):
 
 String conversion:
 
+- `_mpfr_shift(P, Q)`: bits to drop from both P and Q so neither exceeds `_MPFR_MAX_OPERAND_BITS`; its own function so the boundary is testable with plain ints.
+
 - `_e_to_str(e_value, digits)`: unified dispatch -- uses gmpy2 MPFR `digits()` for `gmpy2.mpfr`, otherwise `mpmath.nstr`.
 - `_gmpy2_str_from_PQ(P_int, Q_int, digits)`: returns floor(Q * 10^digits / P) as `I.DDDD`, by integer division (used in subprocess). Not MPFR: gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context's emax, so `gm.mpfr(Q)` is inf once P and Q pass 2^30 bits (about 3.2e8 digits).
 
@@ -116,7 +118,7 @@ Module-level constants / state:
 - `_gmpy2`: the gmpy2 module, or `None` when the import failed. Code checks `_gmpy2 is not None` (pyright does not carry a caller's check into a callee); gmpy2-only functions call `_require_gmpy2()`, which raises `RuntimeError` when it is `None`. Tests simulate absence by patching `_gmpy2` to `None`.
 - `_HAS_GMPY2`: `True` if gmpy2 imported successfully at startup; used only by tests for `skipUnless`, never by `e.py` logic.
 - `_gmpy2_PQ_cache`: `(P_int, Q_int)` from the most recent gmpy2 calculation; used to pass picklable data to the subprocess worker.
-- `_MPFR_MAX_OPERAND_BITS`: `(1 << 30) - 2`; `_calculate_e_gmpy2` shifts P and Q right by the same amount to stay below it before building the preview mpfr, so past ~3.2e8 digits the returned `e_mpfr` carries about 2^30 bits (the file's digits come from `_gmpy2_str_from_PQ`).
+- `_MPFR_MAX_OPERAND_BITS`: `(1 << 30) - 1`, the largest bit length gmpy2 still converts finite (pinned by `test_cap_is_gmpy2s_largest_finite_operand`); `_calculate_e_gmpy2` shifts P and Q right by `_mpfr_shift(P, Q)` before building the preview mpfr, so past ~3.2e8 digits the returned `e_mpfr` carries about 2^30 bits (the file's digits come from `_gmpy2_str_from_PQ`).
 - `_CPU_COUNT`: result of `os.cpu_count()`.
 - `_IO_WORKERS`: number of I/O worker threads (scales with cores, capped at 8).
 - `_PWRITE_CHUNK`: chunk size per I/O worker (4 MiB).
@@ -184,7 +186,7 @@ python3 -m pytest test_e.py -v   # if pytest is installed
 
 gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
-#### Test coverage (137 tests; the CI coverage job has the current line figure)
+#### Test coverage (140 tests; the CI coverage job has the current line figure)
 
 | Class                                | Tests | Notes                                                                   |
 | ------------------------------------ | ----- | ----------------------------------------------------------------------- |
@@ -203,7 +205,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestETostrEdgeCases`                | 1     | Negative-mpfr sign-strip branch in `_e_to_str`                          |
 | `TestShowEPreviewNoDecimal`          | 1     | Else branch when preview string lacks `.`                               |
 | `TestGmpy2WorkerFunctions`           | 2     | Direct dispatch of `_gmpy2_str_from_PQ` and `_convert_gmpy2_worker`     |
-| `TestBugExponentOverflow`            | 6     | P, Q above 2^30 bits (the 1e9-digit crash), shift sized by the larger operand, truncation, ratio below 1, one decimal |
+| `TestBugExponentOverflow`            | 9     | P, Q above 2^30 bits (the 1e9-digit crash), the cap pinned to gmpy2's finite limit, `_mpfr_shift` at and over the cap, shift sized by the larger operand, truncation, ratio below 1, one decimal |
 | `TestConvertMpmathWorker`            | 1     | Direct dispatch of `_convert_mpmath_worker`                             |
 | `TestPwriteAllStall`                 | 1     | Stall path in `_pwrite_all` (returns 0)                                 |
 | `TestSaveEEstimateAndProgress`       | 2     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
