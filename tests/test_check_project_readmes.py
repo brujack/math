@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import dataclass
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -109,14 +110,27 @@ mod tests {
 """
 
 
-def good_readme(
-    project: str,
-    python: bool = True,
-    rust: bool = True,
-    extra: str = "",
-    table_py: bool | None = None,
-    table_rs: bool | None = None,
-) -> str:
+@dataclass(frozen=True)
+class ReadmeParts:
+    """Which implementations a fixture README shows; a table column defaults to its badge."""
+
+    python: bool = True
+    rust: bool = True
+    table_py: bool | None = None
+    table_rs: bool | None = None
+
+    @property
+    def python_column(self) -> bool:
+        return self.python if self.table_py is None else self.table_py
+
+    @property
+    def rust_column(self) -> bool:
+        return self.rust if self.table_rs is None else self.table_rs
+
+
+def good_readme(project: str, extra: str = "", parts: ReadmeParts | None = None) -> str:
+    parts = parts or ReadmeParts()
+    python, rust = parts.python, parts.rust
     badges = []
     if python:
         badges.append(f"![ci]({CI.format(p=project, k='py')})")
@@ -127,11 +141,11 @@ def good_readme(
     header = ["Step | Mathematics"]
     row = ["1 | x"]
     sep = ["---|---"]
-    if python if table_py is None else table_py:
+    if parts.python_column:
         header.append("Python")
         row.append("`x.py:bs`")
         sep.append("---")
-    if rust if table_rs is None else table_rs:
+    if parts.rust_column:
         header.append("Rust")
         row.append("`x-rs/src/lib.rs:bs`")
         sep.append("---")
@@ -181,7 +195,11 @@ class RepoCase(unittest.TestCase):
         self.write(f"{name}/x.py", PY_SRC)
         self.write(f"{name}/x-rs/src/lib.rs", RS_SRC)
         self.write("README.md", "[x](x/README.md)\n")
-        text = good_readme(name, python, rust) if readme is None else readme
+        text = (
+            good_readme(name, parts=ReadmeParts(python, rust))
+            if readme is None
+            else readme
+        )
         self.write(f"{name}/README.md", text)
 
     def full_root(self, projects: tuple[str, ...]) -> None:
@@ -609,21 +627,23 @@ class TestRootExactLinkRule(RepoCase):
 
 class TestMissingColumns(RepoCase):
     def test_missing_python_column_fails(self) -> None:
-        self.project(readme=good_readme("x", table_py=False))
+        self.project(readme=good_readme("x", parts=ReadmeParts(table_py=False)))
         self.assertEqual(
             self.failures(),
             ["x/README.md: From math to code table lacks a Python column"],
         )
 
     def test_missing_rust_column_fails(self) -> None:
-        self.project(readme=good_readme("x", table_rs=False))
+        self.project(readme=good_readme("x", parts=ReadmeParts(table_rs=False)))
         self.assertEqual(
             self.failures(),
             ["x/README.md: From math to code table lacks a Rust column"],
         )
 
     def test_table_with_no_implementation_column_fails_once(self) -> None:
-        self.project(readme=good_readme("x", table_py=False, table_rs=False))
+        self.project(
+            readme=good_readme("x", parts=ReadmeParts(table_py=False, table_rs=False))
+        )
         self.assertEqual(
             self.failures(),
             [
@@ -990,7 +1010,9 @@ class TestRootExactLinks(RepoCase):
 class TestNoImplementationColumn(RepoCase):
     def test_table_with_no_implementation_column_and_no_workflow(self) -> None:
         self.write("README.md", "[x](x/README.md)\n")
-        self.write("x/README.md", good_readme("x", python=False, rust=False))
+        self.write(
+            "x/README.md", good_readme("x", parts=ReadmeParts(python=False, rust=False))
+        )
         self.assertEqual(
             self.failures(),
             ["x/README.md: From math to code table has no Python or Rust column"],
