@@ -97,6 +97,7 @@ CURRENT_UNIT=""
 CURRENT_PROJECT=""
 MONITOR_PID=""
 RUN_PID=""
+SLEEP_PID=""
 ANY_FAILED=0
 
 # Per-run results (globals, set by run_one).
@@ -282,14 +283,12 @@ sed_escape() {
 }
 
 # Redaction applied to every evidence write (the repository is public): the
-# interpreter path, the repository root, the home directory, then the user name.
+# interpreter path, the repository root, then the home directory (every path
+# under it becomes ~). No user-name substring pass: it corrupts unrelated text.
 redact() {
-  local user
-  user="$(id -un)"
   sed -e "s#$(sed_escape "${PYTHON}")#python3#g" \
     -e "s#$(sed_escape "${REPO_ROOT}")/##g" \
-    -e "s#$(sed_escape "${HOME}")#~#g" \
-    -e "s#$(sed_escape "${user}")#<user>#g"
+    -e "s#$(sed_escape "${HOME}")#~#g"
 }
 
 display_command() {
@@ -299,7 +298,11 @@ display_command() {
 # Sleeps so that a trapped signal is handled at once (a plain sleep defers it).
 isleep() {
   sleep "$1" &
-  wait $!
+  SLEEP_PID=$!
+  wait "${SLEEP_PID}"
+  local rc=$?
+  SLEEP_PID=""
+  return "${rc}"
 }
 
 # Waits for the 1-minute load to fall below the gate; one stderr line at most
@@ -754,6 +757,7 @@ on_exit() {
   # Helpers are killed on purpose; their status is not an error.
   [[ -n "${MONITOR_PID}" ]] && kill "${MONITOR_PID}" 2>/dev/null
   [[ -n "${RUN_PID}" ]] && kill "${RUN_PID}" 2>/dev/null
+  [[ -n "${SLEEP_PID}" ]] && kill "${SLEEP_PID}" 2>/dev/null
   if [[ -n "${CURRENT_UNIT}" ]]; then
     systemctl --user stop "${CURRENT_UNIT}.scope" 2>/dev/null
   fi
