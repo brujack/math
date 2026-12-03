@@ -162,6 +162,7 @@ Paths are relative to `clique/`.
 | Output check, clique | the set has the stated size and is pairwise adjacent | `clique-rs/src/check.rs:is_clique` |
 | Output check, independent set | the set has the stated size and no two members adjacent | `clique-rs/src/check.rs:is_independent_set` |
 | Output check, cover | the set has the stated size and touches every edge | `clique-rs/src/check.rs:is_vertex_cover` |
+| NP-hardness (a theorem, no code) | finding ω, α or τ exactly is NP-hard; ω cannot be approximated within n^(1−ε) unless NP ⊆ ZPP | — |
 
 ### Departures from the textbook form
 

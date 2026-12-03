@@ -139,7 +139,11 @@ Paths are relative to this directory. Symbols that appear in two rows implement 
 | Stopping test                                   | write F(n) while F(n) < 10^D               | `fib.py:generate_fibonacci` | `fib-rs/src/lib.rs:generate_fibonacci`    |
 | Decimal expansion, one number per line          | exact decimal digits of F(n)               | `fib.py:main`               | `fib-rs/src/lib.rs:generate_fibonacci`    |
 | Large-run guard                                 | output of about 2.4·D² bytes for X ≥ 4     | `fib.py:refuse_large_run`   | `fib-rs/src/main.rs:confirm_large_n_with` |
-| Binet's formula, digit-count and count formulas | F(n) = (φ^n − ψ^n)/√5, n\* = ⌊(D + σ)/λ⌋   | —                           | —                                         |
+| Lift the string-conversion limit | integers of more than 4,300 digits need sys.set_int_max_str_digits(0) | `fib.py:main` | — |
+| Binet's formula (an identity, no code) | F(n) = (φ^n − ψ^n)/√5 | — | — |
+| Rounding (a consequence, no code) | F(n) is the integer nearest to φ^n/√5 | — | — |
+| Size of F(n) (analysis, no code) | log10 F(n) = nλ − σ + log10(1 − (ψ/φ)^n) | — | — |
+| Count of numbers written (analysis, no code) | n\* = ⌊(D + σ)/λ⌋ | — | — |
 
 Departures from the textbook form:
 

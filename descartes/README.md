@@ -183,6 +183,7 @@ Why Python and Rust differ: Rust uses `i64` and a `u64` bitmap, with no interpre
 | Step                                     | Mathematics                                                    | Python                          | Rust                                        |
 | ---------------------------------------- | -------------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
 | Both circles tangent to a tangent triple | `k4 = k1 + k2 + k3 +/- 2 sqrt(s)`                              | `descartes.py:descartes_fourth` | `descartes-rs/src/lib.rs:descartes_fourth`  |
+| Radicand tolerance | s < −1e−12 (abs(k1 k2) + abs(k2 k3) + abs(k3 k1)) is no solution; a smaller negative s is clamped to 0 | `descartes.py:descartes_fourth` | `descartes-rs/src/lib.rs:descartes_fourth` |
 | Root check                               | `(sum k)^2 = 2 sum k^2`, one negative curvature                | `descartes.py:validate_root`    | `descartes-rs/src/lib.rs:validate_root`     |
 | Reduce the root                          | reflect while it lowers the largest curvature                  | `descartes.py:validate_root`    | `descartes-rs/src/lib.rs:validate_root`     |
 | Reflection with growth guard             | `k' = 2 (sum of the other three) - k`, kept when `k < k' <= n` | `descartes.py:_children`        | `descartes-rs/src/lib.rs:children`          |
@@ -192,10 +193,14 @@ Why Python and Rust differ: Rust uses `i64` and a `u64` bitmap, with no interpre
 | Record a curvature                       | bitmap bit `k`                                                 | `descartes.py:_mark`            | `descartes-rs/src/lib.rs:mark`              |
 | Distinct curvatures                      | marked bits, ascending                                         | `descartes.py:distinct`         | `descartes-rs/src/lib.rs:distinct`          |
 | Place the root circles                   | outer circle at the origin, second on the x axis               | `descartes.py:_place_root`      | `descartes-rs/src/lib.rs:place_root`        |
+| Exact third root circle | third centre in exact arithmetic (Fraction in Python, i128 in Rust), so a collinear root keeps y = 0 | `descartes.py:_place_root` | `descartes-rs/src/lib.rs:place_root` |
 | Complex theorem                          | `k z = sum k z +/- 2 sqrt(w)`, four sign combinations          | `descartes.py:_tangent_circles` | `descartes-rs/src/lib.rs:tangent_circles`   |
 | Tangency test                            | `abs(distance - abs(r_i + r_j)) <= 1e-9 (abs(r_i) + abs(r_j))` | `descartes.py:check_tangent`    | `descartes-rs/src/lib.rs:check_tangent`     |
 | Centre of a reflected circle             | `k' z' = 2 (sum of k z over the other three) - k z`            | `descartes.py:_child`           | `descartes-rs/src/lib.rs:child`             |
 | Circles with centres up to `n`           | the same walk carrying `z`                                     | `descartes.py:visible`          | `descartes-rs/src/lib.rs:visible`           |
+| Integrality (a theorem, no code) | integer k1, k2, k3, k4 give an integer k', so every curvature of an integral packing is an integer | — | — |
+| Tree structure (a theorem, no code) | every quadruple except the root has exactly one curvature-lowering reflection | — | — |
+| Growth law (a theorem, no code) | N(T) ~ c T^a, a ≈ 1.30568 (computed numerically) | — | — |
 
 Departures from the textbook form:
 

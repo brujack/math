@@ -207,6 +207,10 @@ These are differences read from the source; the Performance table measures the s
 | Decimal digits, d + 5 significant, rounded | MPFR string conversion                             | `pi.py:_gmpy2_str_from_QT`          | `pi-rs/src/lib.rs:pi_to_string`     |
 | Cut at d decimals (truncation)             | first d decimals of the rounded string             | `pi.py:_format_mantissa`            | `pi-rs/src/lib.rs:pi_to_string`     |
 | Fallback value without gmpy2               | not Chudnovsky: mpmath's `pi` at d + 50 digits     | `pi.py:calculate_pi_high_precision` | —                                   |
+| Chudnovsky series (a theorem, no code) | 1/π = 12 Σ (−1)^k (6k)! (A + Bk) / ((3k)! (k!)^3 C^(3k + 3/2)) | — | — |
+| Truncation bound (analysis, no code) | abs(S − S_N) ≤ abs(a_N) < (A + B·N) / R^N, R = C^3 / 1728 | — | — |
+| Digits per term (analysis, no code) | log10 R = 14.18165 | — | — |
+| Binary-splitting cost (a cited theorem, no code) | O((log N)^2 · M(N)) | — | — |
 
 Departures from the textbook form:
 

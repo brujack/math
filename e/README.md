@@ -124,6 +124,9 @@ Paths are relative to this directory.
 | Parallel evaluation of independent ranges | Theorem 3 (ranges merge in any tree)     | `e.py:_bs_chunk_worker`   | `e-rs/src/lib.rs:bs`          |
 | e = Q / P in D + 30 digits of precision   | Theorem 3, full range                    | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:compute_e`   |
 | Keep D decimals                           | Precision, decimal conversion            | `e.py:_format_mantissa`   | `e-rs/src/lib.rs:e_to_string` |
+| Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits, rounded at D places | `e.py:calculate_e` | — |
+| Taylor series (Theorem 1, a theorem, no code) | e = Σ_{k≥0} 1/k! | — | — |
+| Truncation error (Theorem 2, a theorem, no code) | 0 < e − S_N < (N+1) / (N · N!) | — | — |
 
 Departures from the textbook form:
 

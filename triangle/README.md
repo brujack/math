@@ -159,18 +159,25 @@ A post-check treats it as a solver bug (an uncaught `RuntimeError`) if any value
 | Area from sides (theorem 5)                        | Heron, Kahan's form                        | `triangle.py:_kahan_area`                  |
 | SSS assembly                                       | angles and area from three sides           | `triangle.py:_from_sides`                  |
 | SAS third side (theorem 6)                         | z^2 = (x - y)^2 + 4xy sin^2(C/2)           | `triangle.py:_from_two_sides_and_included` |
+| Law of cosines (theorem 3) | a^2 = b^2 + c^2 - 2 b c cos A | `triangle.py:_from_two_sides_and_included` |
 | SAS other angles (theorem 6)                       | atan2(p sin C, (q - p) + 2p sin^2(C/2))    | `triangle.py:_opposite_angle`              |
 | ASA/AAS (theorem 7)                                | C = pi - A - B, sides by the law of sines  | `triangle.py:_from_angles_and_side`        |
+| Law of sines (theorem 2) | a / sin A = b / sin B = c / sin C | `triangle.py:_from_angles_and_side` |
+| ASA/AAS third sine | sin C from the smaller of A + B and pi - (A + B) | `triangle.py:_solve_determined` |
 | SSA third sides (theorem 8)                        | z = b cos A +/- sqrt((a - h)(a + h))       | `triangle.py:_ssa_third_sides`             |
+| SSA second root (Vieta) | z2 = (b - a)(b + a) / z1 | `triangle.py:_ssa_third_sides` |
+| SSA right-angle case | a within 4 epsilon of h is the single right-angle solution | `triangle.py:_ssa_third_sides` |
 | SSA case table and angles                          | which roots are triangles; angles by atan2 | `triangle.py:_solve_ssa`                   |
 | Angles sum to pi                                   | A + B + C = pi                             | `triangle.py:_close_angles`                |
 | Area (theorem 1), SAS | K = (1/2) x y sin(C) | `triangle.py:_solve_determined` |
 | Area (theorem 1), ASA/AAS | K = (1/2) a b sin(C) | `triangle.py:_from_angles_and_side` |
 | Area (theorem 1), SSA | K = (1/2) y z sin(A) | `triangle.py:_solve_ssa` |
 | Assemble result | stores sides, angles, area, perimeter | `triangle.py:_build` |
+| Degrees to radians | each angle converted once (math.radians) unless --radians | `triangle.py:_validate` |
 | Input range                                        | angle pairs sum to less than pi            | `triangle.py:_check_angle_pairs`           |
 | Post-check                                         | abs(A + B + C - pi) <= 1e-12 pi            | `triangle.py:_check`                       |
 | Exact power-of-two scale                           | multiply sides by 2^-e                     | `triangle.py:_scale_sides`                 |
+| Range of the scaled result | a subnormal scaled side or area exits 2 | `triangle.py:_check_scaled_range` |
 | Undo the scale                                     | multiply sides by 2^e, area by 2^(2e)      | `triangle.py:_unscale`                     |
 | Coordinates A=(0,0), B=(c,0), C=(b cos A, b sin A) | frame used by both drawings                | `triangle.py:_project`                     |
 | Straight line between two dots                     | integer line (Bresenham)                   | `triangle.py:_bresenham`                   |

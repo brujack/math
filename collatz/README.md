@@ -133,10 +133,16 @@ Path values above the limit are walked and counted but never stored, because the
 | Step                                  | Mathematics               | Python                        | Rust                                     |
 | ------------------------------------- | ------------------------- | ----------------------------- | ---------------------------------------- |
 | Collatz map                           | T(n) = n/2 or 3n + 1      | `collatz.py:collatz_next`     | `collatz-rs/src/lib.rs:collatz_next`     |
+| Chain-length recurrence | L(n) = 1 + L(T(n)) for n > 1 | `collatz.py:collatz_length` | `collatz-rs/src/lib.rs:chain_length` |
+| Base case, stored as L + 1 | L(1) = 0, seeded as cache[1] = 1 | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
 | Walk to a known value, then back-fill | L(a_j) = L(m) + (p − j)   | `collatz.py:collatz_length`   | `collatz-rs/src/lib.rs:chain_length`     |
 | Scan, table, record test              | L(n) > M(n−1)             | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
 | Reject N outside 1..12                | limit 10^N fits the table | `collatz.py:get_exponent`     | `collatz-rs/src/main.rs:run`             |
 | Large-N warning                       | table is 4 × 10^N bytes   | `collatz.py:get_exponent`     | `collatz-rs/src/lib.rs:warns_large_n`    |
+| Collatz conjecture (a conjecture, no code) | L(n) is finite for every n ≥ 1 | — | — |
+| Computer verification (cited, no code) | L(n) is finite for every n ≤ 2^68 | — | — |
+| Tao's theorem (a theorem, no code) | almost all orbits (logarithmic density) fall below any f(n) → ∞ | — | — |
+| Parity heuristic (a heuristic, no code) | log drift (1/2)·ln(3/4) ≈ −0.144 per combined step | — | — |
 
 Departures from the textbook form. The textbook defines L by repeated application of T; the program replaces repeated work by one table lookup and a back-fill. The stored value is L + 1, not L, so that 0 can mean "empty". Orbit values above the limit are walked but not cached. The Python warning for N > 7 and the Rust warning for N > 9 are advisory only; neither program refuses a run.
 

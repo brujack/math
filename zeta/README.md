@@ -149,6 +149,7 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 | Step                         | Mathematics                                            | Rust                                              |
 | ---------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
 | Outward-rounded arithmetic   | enclosure `[lo, hi]`, lo rounded down, hi rounded up   | `zeta-rs/src/interval.rs:Interval`                |
+| Certified sign | an enclosure certifies a sign only when finite and excluding 0 | `zeta-rs/src/interval.rs:Interval::sign` |
 | Theta function               | θ(t) by Stirling series for ln Γ, with remainder bound | `zeta-rs/src/theta.rs:ThetaContext::theta`        |
 | Gram point bracket           | b < g_n < c with certified signs of θ − nπ             | `zeta-rs/src/theta.rs:gram_bracket`               |
 | Z, t ≥ 200                   | Riemann–Siegel main sum and C₀ term                    | `zeta-rs/src/zfun.rs:ZEvaluator::riemann_siegel`  |
@@ -158,7 +159,9 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 | Precision schedule           | 64, 128, 256, 512 bits, climb while width halves       | `zeta-rs/src/zfun.rs:certified_sign_ladder`       |
 | Cap on the schedule          | 64 ≤ cap ≤ 512, widen-only                             | `zeta-rs/src/config.rs:VerifyConfig`              |
 | Sign at a Gram point         | certified sign of Z over a Gram bracket                | `zeta-rs/src/boundary.rs:certify_boundary`        |
+| Gram's law (a conjecture, checked per point) | (−1)^n Z(g_n) > 0 marks a good Gram point | `zeta-rs/src/boundary.rs:is_good` |
 | Sign changes in a Gram block | alternations of certified sign up to Rosser's count    | `zeta-rs/src/isolate.rs:isolate_block`            |
+| Rosser's rule (a conjecture, checked per block) | a Gram block of length k holds k sign changes | `zeta-rs/src/turing.rs:check_rosser` |
 | Turing block count           | K from Trudgian eq. 2.1                                | `zeta-rs/src/turing.rs:trudgian_rhs`              |
 | Turing bound N(g_M) ≤ M + 1  | blocks after g_M, each with Rosser's count             | `zeta-rs/src/turing.rs:establish`                 |
 | Choice of M                  | g_M ≥ max(T, 168π)                                     | `zeta-rs/src/turing.rs:choose_m`                  |
@@ -168,6 +171,11 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 | Normalised spacing           | δ_n = (t_(n+1) − t_n) ln(t_n/2π) / 2π                  | `zeta-rs/src/spacing.rs:normalised_spacings`      |
 | Wigner surmise               | p(s) = (32/π²) s² e^(−4s²/π)                           | `zeta-rs/src/spacing.rs:wigner_pdf`               |
 | KS distance                  | sup of \|empirical CDF − surmise CDF\|                 | `zeta-rs/src/spacing.rs:ks_distance`              |
+| Riemann Hypothesis (a conjecture, no code) | every nontrivial zero has β = 1/2 | — |
+| Symmetry of the zeros (a theorem, no code) | zeros are symmetric about the real axis and the line β = 1/2, so γ > 0 suffices | — |
+| Riemann–von Mangoldt formula (a theorem, no code) | N(T) = θ(T)/π + 1 + S(T) | — |
+| Trudgian's bound (a theorem, no code) | abs(∫S(t)dt) ≤ a + b ln t, a = 2.067, b = 0.059 | — |
+| GUE spacing law (a conjecture, no code) | zero spacings follow the Gaussian Unitary Ensemble | — |
 
 Departures from the textbook form:
 

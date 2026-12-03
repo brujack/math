@@ -120,6 +120,10 @@ Paths are relative to this directory.
 | Limit and output file    | L = 10^N, N in 1..=15                          | `twin-primes-rs/src/main.rs:run`                   |
 | Hardy–Littlewood estimate (a conjecture, no code; it supplies only the README comparison table) | π₂(x) ~ 2 C₂ ∫₂ˣ dt / (ln t)², C₂ = ∏ (1 − 1/(p−1)²) over primes p ≥ 3 | — |
 | Brun's theorem (a theorem, no code) | the sum of 1/p + 1/(p+2) over twin pairs converges to B₂ | — |
+| Brun's upper bound (a theorem, no code) | π₂(x) = O(x / (ln x)²) | — |
+| Shape of twin primes (identity 4, a theorem, no code) | every pair above (3, 5) is (6k − 1, 6k + 1) | — |
+| Bounded gaps (a theorem, no code) | p and p + H are both prime for infinitely many p, for some H ≤ 246 | — |
+| Twin prime conjecture (a conjecture, no code) | π₂(x) → ∞ as x → ∞ | — |
 
 ### Departures from the textbook form
 

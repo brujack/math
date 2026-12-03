@@ -104,6 +104,7 @@ Why they differ: Python integers have arbitrary precision, so `10**max_digits` a
 | Format the count with commas     | none, presentation only             | `sq.py:main`             | `sq-rs/src/main.rs:fmt_int`         |
 | Accept only N = 1 (argument)     | practical limit                     | `sq.py:get_exponent`     | `sq-rs/src/main.rs:run`             |
 | Accept only N = 1 (prompt)       | practical limit                     | `sq.py:get_exponent`     | `sq-rs/src/main.rs:prompt_exponent_with` |
+| Largest root (analysis, no code) | k² < 10^D iff k < 10^(D/2); K = 10^(D/2) − 1 for even D | — | — |
 
 Departures from the textbook form:
 

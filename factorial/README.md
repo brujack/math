@@ -167,6 +167,11 @@ Cost, with N the input and `M(b)` the cost of multiplying two b-bit integers:
 | Recursion                  | F(n) = swing(n) · F(⌊n/2⌋)², formula (3)                            | `factorial.py:_factorial_rec`        | `factorial-rs/src/lib.rs:factorial_rec`       |
 | Base cases and entry point | F(0) = F(1) = 1; rejects n < 0                                      | `factorial.py:calculate_factorial`   | `factorial-rs/src/lib.rs:calculate_factorial` |
 | Decimal digits             | the base-10 expansion of N!, written to `factorial_<N>.txt`         | `factorial.py:_write_factorial_file` | `factorial-rs/src/main.rs:run`                |
+| Lift the string-conversion limit | integers of more than 4,300 digits need sys.set_int_max_str_digits(0) | `factorial.py:main` | — |
+| Identity (1) (from the definition, no code of its own) | n! = swing(n) · (⌊n/2⌋!)² | — | — |
+| Legendre's formula (a lemma of the proof, no code) | v_p(m!) = Σ_{j≥1} ⌊m/p^j⌋ | — | — |
+| Nested floors (a lemma of the proof, no code) | ⌊⌊x/a⌋/b⌋ = ⌊x/(ab)⌋ | — | — |
+| Digit count (a size check, no code) | ⌊log₁₀ n!⌋ + 1 digits; ln n! = n ln n − n + ½ ln(2πn) + o(1) | — | — |
 
 Departures from the textbook form, all of them implementation choices that leave the mathematics unchanged:
 

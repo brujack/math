@@ -97,6 +97,8 @@ Sieve example for L = 30: the odd numbers 3, 5, ..., 29 are tracked; p = 3 marks
 | Pair scan | odd p from 3 to n/2 with p and n − p prime (fact 2) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
 | Limit | L = 10^N, N in 1..8 | `goldbach-rs/src/main.rs:run` |
 | Choosing N | N read from standard input when not given | `goldbach-rs/src/main.rs:prompt_n` |
+| Goldbach's conjecture (a conjecture, no code) | g(n) ≥ 1 for every even n ≥ 4, checked to 4 × 10^18 | — |
+| Ternary Goldbach (a theorem, no code) | every odd integer greater than 5 is a sum of three primes | — |
 | Hardy–Littlewood estimate (a conjecture, no code) | g(n) ~ C₂ · Π (p − 1)/(p − 2) · n / (ln n)² | — |
 
 **Departures from the textbook form.**

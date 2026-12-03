@@ -108,6 +108,7 @@ Time is Θ(L log L), shown above. Memory is one table of L + 1 integers. Python 
 | Thabit ibn Qurra rule (a construction, not searched for) | 2^n·p·q and 2^n·r are amicable when p, q, r are prime | — | — |
 | Harmonic-sum cost (analysis, no code) | Σ(⌊L/d⌋ − 1) = Θ(L log L) | — | — |
 | Domain bound on N                        | 1 ≤ N ≤ 7 (Python), 1 ≤ N ≤ 8 (Rust)     | `amicable.py:get_exponent`             | `amicable-rs/src/main.rs:Args`                    |
+| Infinitely many amicable pairs (open, no code) | whether the number of pairs is unbounded is unknown | — | — |
 
 Departures from the textbook form:
 

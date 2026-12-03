@@ -149,6 +149,9 @@ For a limit 10^N the program computes the bit length b of 10^N, then loops over 
 | Limit 10^N and report loop       | L = 10^N; the same loop, printing each p, used by the command line                         | `perfect_numbers.py:main`                     | `perfect-numbers-rs/src/main.rs:run`                     |
 | Range of N, argument             | 1 <= N <= 54, command-line value                                                           | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:run`                     |
 | Range of N, prompt               | 1 <= N <= 54, value typed at the prompt                                                    | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:prompt_n_with`           |
+| Euclid–Euler theorem (Theorem 1, a theorem, no code) | even n is perfect iff n = 2^(p-1) * (2^p - 1) with 2^p - 1 prime | — | — |
+| Odd perfect numbers (open, no code) | none known; one must exceed 10^1500 and have at least ten distinct prime factors | — | — |
+| Infinitely many even perfect numbers (open, no code) | equivalent to infinitely many Mersenne primes | — | — |
 
 **Departures from the textbook form.**
 
