@@ -4,7 +4,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rug::{Float, Integer};
+use rug::Integer;
 
 // ---------------------------------------------------------------------------
 // Taylor series constants
@@ -108,26 +108,22 @@ pub fn format_write_progress(written: u64, e_total: u64, elapsed: f64) -> String
     )
 }
 
-pub fn e_to_string(e: Float, digits: usize) -> String {
-    let raw = e.to_string_radix(10, Some(digits + 5));
-
-    // Strip exponent suffix (e.g. "...e0").
-    let raw: &str = match raw.find(['e', 'E']) {
-        Some(pos) => &raw[..pos],
-        None => &raw,
-    };
-
-    // Trim or pad to exactly `digits` decimal places after the '.'.
-    if let Some(dot) = raw.find('.') {
-        let want = dot + 1 + digits;
-        if raw.len() >= want {
-            raw[..want].to_string()
-        } else {
-            format!("{}{}", raw, "0".repeat(want - raw.len()))
-        }
-    } else {
-        format!("{}.{}", raw, "0".repeat(digits))
+/// e = Q / P as a decimal string truncated to `digits` places.
+///
+/// Integer division, not MPFR: MPFR's default exponent range is 2^30 - 1, so a
+/// `Float` of the ~3.3e9-bit P and Q of a 1e9-digit run is inf and Q / P is NaN.
+pub fn pq_to_decimal(pq: &Pq, digits: usize) -> String {
+    let exp = u32::try_from(digits).expect("digit count fits in u32");
+    let mut scaled = Integer::from(Integer::u_pow_u(10, exp));
+    scaled *= &pq.q;
+    scaled /= &pq.p;
+    let mut text = scaled.to_string_radix(10);
+    // Explicit padding: a format width (`{:0>w$}`) is capped at u16::MAX.
+    if text.len() <= digits {
+        text.insert_str(0, &"0".repeat(digits + 1 - text.len()));
     }
+    let cut = text.len() - digits;
+    format!("{}.{}", &text[..cut], &text[cut..])
 }
 
 // ---------------------------------------------------------------------------
@@ -174,16 +170,9 @@ pub fn compute_e(digits: usize) -> String {
     eprintln!("\r  Computing series:  100%  ({} terms)   ", fmt_int(n as usize));
     eprintln!("  Series done in {:.2}s", t0.elapsed().as_secs_f64());
 
-    let prec_bits = (digits as f64 * 3.321_928_094_887_362_6) as u32 + 100;
-    eprintln!("  Computing final value ({} bits)...", prec_bits);
-
-    let t1 = Instant::now();
-    let e = Float::with_val(prec_bits, &pq.q) / Float::with_val(prec_bits, &pq.p);
-    eprintln!("  Value done in {:.2}s", t1.elapsed().as_secs_f64());
-
     eprintln!("  Converting to decimal string...");
     let t2 = Instant::now();
-    let s = e_to_string(e, digits);
+    let s = pq_to_decimal(&pq, digits);
     eprintln!("  Conversion done in {:.2}s", t2.elapsed().as_secs_f64());
 
     s

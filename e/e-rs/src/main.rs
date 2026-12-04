@@ -5,7 +5,7 @@ Uses the Taylor series with:
   - rayon::join()     — recursive parallel binary splitting across all cores
     (shared-memory threads; zero IPC / serialisation cost)
   - rug::Integer      — GMP big-integer arithmetic for the series accumulation
-  - rug::Float        — MPFR arbitrary-precision float for the final value
+  - pq_to_decimal     — floor(Q * 10^D / P) by GMP integer division (no MPFR)
   - pwrite(2)         — parallel file I/O (os::unix::fs::FileExt::write_at)
 
 Build (requires GMP + MPFR; run install_deps.sh first):
@@ -17,7 +17,7 @@ Algorithm:
   Each leaf produces Pq{p, q} and the merge rule is:
     p = l.p * r.p
     q = l.q * r.p + r.q
-  Final value: e = Q / P (as Float).
+  Final digits: floor(Q * 10^D / P), see pq_to_decimal.
 */
 
 use std::fs::File;
@@ -345,11 +345,11 @@ mod tests {
 
     use super::*;
     use e::{
-        BS_LEAF_COUNT, bs, bs_leaf, bs_merge, compute_e, e_to_string, format_series_progress,
-        format_write_progress,
+        BS_LEAF_COUNT, Pq, bs, bs_leaf, bs_merge, compute_e, format_series_progress,
+        format_write_progress, pq_to_decimal,
     };
     use proptest::prelude::*;
-    use rug::{Float, Integer};
+    use rug::Integer;
     use tempfile::tempdir;
 
     /// First 50 decimal places of e — used as a reference for accuracy tests.
@@ -444,42 +444,65 @@ mod tests {
         assert_eq!(full.q, merged.q);
     }
 
-    // --- e_to_string ---
+    // --- pq_to_decimal ---
+
+    fn pq(p: Integer, q: Integer) -> Pq {
+        Pq { p, q }
+    }
 
     #[test]
-    fn test_e_to_string_starts_with_2_dot() {
-        let e = Float::with_val(200, 1u32).exp();
-        let s = e_to_string(e, 10);
+    fn test_pq_to_decimal_full_series_matches_e() {
+        let s = pq_to_decimal(&bs(0, 60), 50);
+        assert_eq!(s, E_REF);
+    }
+
+    #[test]
+    fn test_pq_to_decimal_exact_decimal_count() {
+        let s = pq_to_decimal(&bs(0, 30), 20);
+        assert_eq!(s.len(), 22);
         assert!(s.starts_with("2."));
     }
 
     #[test]
-    fn test_e_to_string_exact_decimal_count() {
-        let e = Float::with_val(200, 1u32).exp();
-        let s = e_to_string(e, 20);
-        assert_eq!(s.len(), 22);
+    fn test_pq_to_decimal_single_decimal_place() {
+        assert_eq!(pq_to_decimal(&pq(Integer::from(1), Integer::from(3)), 1), "3.0");
     }
 
     #[test]
-    fn test_e_to_string_no_exponent_notation() {
-        let e = Float::with_val(200, 1u32).exp();
-        let s = e_to_string(e, 15);
-        assert!(!s.contains('e') && !s.contains('E'));
+    fn test_pq_to_decimal_truncates_not_rounds() {
+        // 20 / 3 = 6.666...; the last kept digit is truncated.
+        assert_eq!(pq_to_decimal(&pq(Integer::from(3), Integer::from(20)), 5), "6.66666");
     }
 
     #[test]
-    fn test_e_to_string_known_digits() {
-        let e = Float::with_val(200, 1u32).exp();
-        let s = e_to_string(e, 15);
-        assert_eq!(&s[..17], &E_REF[..17]);
+    fn test_pq_to_decimal_ratio_below_one_keeps_leading_zero() {
+        assert_eq!(pq_to_decimal(&pq(Integer::from(3), Integer::from(1)), 3), "0.333");
+        assert_eq!(pq_to_decimal(&pq(Integer::from(1000), Integer::from(1)), 2), "0.00");
     }
 
     #[test]
-    fn test_e_to_string_single_decimal_place() {
-        let e = Float::with_val(200, 1u32).exp();
-        let s = e_to_string(e, 1);
-        assert_eq!(s.len(), 3);
-        assert_eq!(s, "2.7");
+    #[should_panic(expected = "digit count fits in u32")]
+    fn test_pq_to_decimal_rejects_digits_above_u32() {
+        pq_to_decimal(&pq(Integer::from(1), Integer::from(1)), u32::MAX as usize + 1);
+    }
+
+    /// A format width is capped at u16::MAX, so padding must not go through `{:0>w$}`.
+    #[test]
+    fn test_pq_to_decimal_pads_beyond_format_width_limit() {
+        let digits = 70_000;
+        let s = pq_to_decimal(&pq(Integer::from(3), Integer::from(1)), digits);
+        assert_eq!(s.len(), digits + 2);
+        assert!(s.starts_with("0.333"));
+        assert!(s.ends_with("333"));
+    }
+
+    /// Bug: at 1e9 digits P and Q have ~3.3e9 bits, past MPFR's default exponent
+    /// range (2^30 - 1), so a Float of either was inf and the file held "NaN.000...".
+    #[test]
+    fn test_bug_pq_to_decimal_beyond_mpfr_exponent_limit() {
+        let big = Integer::from(Integer::u_pow_u(2, 1 << 30));
+        let s = pq_to_decimal(&pq(big.clone(), big * 3u32), 10);
+        assert_eq!(s, "3.0000000000");
     }
 
     // --- compute_e (end-to-end accuracy) ---
@@ -647,23 +670,6 @@ mod tests {
         let merged = bs_merge(bs(0, 300), bs(300, 600));
         assert_eq!(full.p, merged.p);
         assert_eq!(full.q, merged.q);
-    }
-
-    // --- e_to_string padding / no-dot branches ---
-
-    #[test]
-    fn test_e_to_string_strips_exponent_suffix() {
-        let f = Float::with_val(64, 0.01);
-        let s = e_to_string(f, 5);
-        assert!(!s.contains('e') && !s.contains('E'));
-        assert!(s.starts_with("1."));
-    }
-
-    #[test]
-    fn test_e_to_string_pads_when_no_dot() {
-        let f = Float::with_val(64, 0u32);
-        let s = e_to_string(f, 4);
-        assert_eq!(s, "0.0000");
     }
 
     // --- read_line_from ---

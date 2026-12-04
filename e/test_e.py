@@ -638,6 +638,101 @@ class TestGmpy2WorkerFunctions(unittest.TestCase):
         self.assertTrue(s.startswith("2.71828182845904"))
 
 
+# gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context says, so
+# gm.mpfr(n) is inf for any n of 2^30 bits or more. At 1e9 digits P and Q have
+# about 3.3e9 bits, and mpfr(Q) / mpfr(P) was inf / inf = nan.
+_OVER_EXP_LIMIT_BITS = 1 << 30
+
+
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+class TestBugExponentOverflow(unittest.TestCase):
+    """Bug: `e.py 1000000000 --yes` failed with `_format_mantissa: exp must be >= 1, got 0`."""
+
+    def test_bug_str_from_pq_beyond_mpfr_exponent_limit(self):
+        from e import _gmpy2_str_from_PQ
+
+        big = 1 << _OVER_EXP_LIMIT_BITS
+        self.assertEqual(_gmpy2_str_from_PQ(big, 3 * big, 10), "3.0000000000")
+
+    def test_bug_str_from_pq_truncates_not_rounds(self):
+        from e import _gmpy2_str_from_PQ
+
+        big = 1 << _OVER_EXP_LIMIT_BITS
+        # 20/3 = 6.666...: the last kept digit is truncated, as the file always was.
+        self.assertEqual(_gmpy2_str_from_PQ(3 * big, 20 * big, 5), "6.66666")
+
+    def test_str_from_pq_ratio_below_one_keeps_leading_zero(self):
+        from e import _gmpy2_str_from_PQ
+
+        self.assertEqual(_gmpy2_str_from_PQ(3, 1, 3), "0.333")
+        self.assertEqual(_gmpy2_str_from_PQ(1000, 1, 2), "0.00")
+
+    def test_str_from_pq_one_digit(self):
+        from e import _gmpy2_str_from_PQ
+
+        self.assertEqual(_gmpy2_str_from_PQ(1, 3, 1), "3.0")
+
+    def test_bug_calculate_e_ratio_beyond_mpfr_exponent_limit(self):
+        import gmpy2
+
+        big = gmpy2.mpz(1) << _OVER_EXP_LIMIT_BITS
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", 1),
+            unittest.mock.patch.object(
+                e_module, "_taylor_bs", return_value=(big, 3 * big)
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            e_mpfr, _, _ = e_module._calculate_e_gmpy2(10)
+        self.assertTrue(gmpy2.is_finite(e_mpfr))
+        self.assertEqual(e_mpfr, 3)
+
+    def test_cap_is_the_largest_operand_finite_under_rounding(self):
+        # All ones is the worst case: below the operand's own width it rounds up
+        # to the next power of two. At the cap that power is still finite; one
+        # bit wider it is 2^(2^30 - 1), past the exponent limit, so inf.
+        import gmpy2
+
+        from e import _MPFR_MAX_OPERAND_BITS
+
+        at_cap = (gmpy2.mpz(1) << _MPFR_MAX_OPERAND_BITS) - 1
+        self.assertEqual(at_cap.bit_length(), _MPFR_MAX_OPERAND_BITS)
+        self.assertTrue(gmpy2.is_finite(gmpy2.mpfr(at_cap, precision=53)))
+        one_wider = (at_cap << 1) + 1
+        self.assertFalse(gmpy2.is_finite(gmpy2.mpfr(one_wider, precision=53)))
+
+    def test_mpfr_shift_is_zero_up_to_the_cap(self):
+        from e import _MPFR_MAX_OPERAND_BITS, _mpfr_shift
+
+        at_cap = 1 << (_MPFR_MAX_OPERAND_BITS - 1)
+        self.assertEqual(_mpfr_shift(3, 8), 0)
+        self.assertEqual(_mpfr_shift(at_cap, at_cap), 0)
+
+    def test_mpfr_shift_drops_the_excess_bits_of_the_larger_operand(self):
+        from e import _MPFR_MAX_OPERAND_BITS, _mpfr_shift
+
+        over = 1 << _MPFR_MAX_OPERAND_BITS
+        self.assertEqual(_mpfr_shift(3, over), 1)
+        self.assertEqual(_mpfr_shift(over << 4, 3), 5)
+
+    def test_bug_calculate_e_shift_sized_by_the_larger_operand(self):
+        # Q = 8/3 P has two more bits than P, as Q ~ 2.718 P often does: a shift sized
+        # by P alone leaves Q at the cap and mpfr(Q) is inf.
+        import gmpy2
+
+        big = gmpy2.mpz(1) << _OVER_EXP_LIMIT_BITS
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", 1),
+            unittest.mock.patch.object(
+                e_module, "_taylor_bs", return_value=(3 * big, 8 * big)
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            e_mpfr, _, _ = e_module._calculate_e_gmpy2(10)
+        self.assertTrue(gmpy2.is_finite(e_mpfr))
+        self.assertAlmostEqual(float(e_mpfr), 8 / 3, places=12)
+
+
 class TestConvertMpmathWorker(unittest.TestCase):
     """Cover _convert_mpmath_worker direct dispatch."""
 
