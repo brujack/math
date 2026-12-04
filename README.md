@@ -182,7 +182,7 @@ See [`twin-primes/README.md`](twin-primes/README.md) for full details.
 
 ### zeta
 
-Certified verification of the Riemann Hypothesis up to height 10^N: every nontrivial zero of ζ with 0 < Im ρ ≤ 10^N lies on the critical line and is simple. Every quantity the proof uses is an MPFR interval with directed rounding, so the claim is a theorem for that range. It is evidence for RH, never a proof of it.
+Certified verification of the Riemann Hypothesis up to height 10^N: every nontrivial zero of ζ with 0 < Im ρ ≤ 10^N lies on the critical line and is simple. Every quantity the proof uses is an MPFR interval with directed rounding, so the claim is a theorem for that range. It is a finite-range check, independent of the 2026 Lean 4 proof of RH (see [zeta](zeta/README.md#what-is-proven-and-what-is-conjectured)).
 
 - Rust implementation (`zeta/zeta-rs/`) — `zeta N` (N = 2–7) runs a self-check of its Hardy Z evaluator, then verifies every zero up to 10^N and writes `zeta_1eN.txt`
 - Prints `RH verified: all <count> nontrivial zeros ...` (exit 0), or `RH NOT verified up to <T>: <reason>` (exit 3); progress goes to stderr

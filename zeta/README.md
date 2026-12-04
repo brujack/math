@@ -9,7 +9,7 @@ Certified verification of the Riemann Hypothesis up to height 10^N for N = 2 to 
 
 `zeta N` proves a finite-range theorem: every nontrivial zero ρ of the Riemann zeta function with 0 < Im ρ ≤ T = 10^N lies on the critical line Re s = 1/2 and is simple. It also reports how many such zeros there are (29 for N = 2, 649 for N = 3, 1,747,146 for N = 6, 21,136,125 for N = 7). Every number the proof depends on is an interval enclosure computed with directed rounding (MPFR), so the claim holds even though the computation runs in floating point.
 
-This is evidence for the Riemann Hypothesis, never a proof of it: the output says "RH verified up to T", never "RH holds". The result is not new. Platt and Trudgian verified the hypothesis rigorously up to height 3·10^12 (see References); this program re-derives a small range with a verifier whose every step is visible in the source.
+This program checks a finite range and never proves the Riemann Hypothesis: the output says "RH verified up to T", never "RH holds". RH itself was proved in Lean 4 by Levent Alpöge, released on 2026-11-20; the Lean FRO and the Mathlib Initiative reported the proof verified on 2026-11-21 ([joint statement](https://leanprover-community.github.io/blog/posts/riemann-hypothesis/)). The finite-range check here is independent of that proof and uses none of it. The result is not new. Platt and Trudgian verified the hypothesis rigorously up to height 3·10^12 (see References); this program re-derives a small range with a verifier whose every step is visible in the source.
 
 When every zero up to T is isolated, the program writes `zeta_1eN.txt` (header `# n a b`, then one line per zero with a certified interval (a, b), a rounded down and b rounded up to 30 significant digits). The results of runs up to N = 7, with spacing histograms and Gram-block statistics, are on the [results page](https://brujack.github.io/math/zeta/).
 
@@ -67,7 +67,7 @@ The `...` after `Largest w_n` trims the two closing note lines (the Wigner surmi
 
 ### Symbols and the question
 
-ζ(s) is the Riemann zeta function, the analytic continuation of the sum of k^(-s) over k ≥ 1. A _nontrivial zero_ is a zero ρ = β + iγ with 0 < β < 1. The **Riemann Hypothesis** (RH) is the conjecture that every one has β = 1/2. It is open. The zeros are symmetric about the real axis and about the line β = 1/2, so it is enough to look at γ > 0.
+ζ(s) is the Riemann zeta function, the analytic continuation of the sum of k^(-s) over k ≥ 1. A _nontrivial zero_ is a zero ρ = β + iγ with 0 < β < 1. The **Riemann Hypothesis** (RH) states that every one has β = 1/2. It was a conjecture from 1859 until a Lean 4 proof was released on 2026-11-20 (see [What is proven and what is conjectured](#what-is-proven-and-what-is-conjectured)). The zeros are symmetric about the real axis and about the line β = 1/2, so it is enough to look at γ > 0.
 
 `N(T)` is the number of nontrivial zeros with 0 < γ ≤ T, counted with multiplicity. The program proves, for T = 10^N, that all N(T) of them have β = 1/2 and multiplicity 1.
 
@@ -113,7 +113,8 @@ Take the first zeros. The Gram points are g_(−1) = 9.66691, g_0 = 17.84560, g_
 
 - **Proven, used as a premise** (cited): the Riemann–von Mangoldt formula (Edwards, ch. 6); the explicit bound on S(T) behind Turing's method (Trudgian 2011); the Riemann–Siegel formula with its remainder bound 0.127·t^(−3/4) for t ≥ 200 (Gabcke's bound, as coded in `gabcke_bound`); the Euler–Maclaurin remainder bound for ζ (Johansson 2015, Theorem 1); the Stirling series for ln Γ with its error bound (DLMF 5.11).
 - **Proven by this program for each N from 2 to 7**: all zeros with 0 < γ ≤ 10^N are on the line, simple, and counted. The proof is a computation with certified enclosures, so it is as trustworthy as the code, the MPFR library and the cited inequalities.
-- **Conjectured, never assumed**: RH for γ > T; Gram's law and Rosser's rule (used only to guess where to look, then checked); that the zero spacings follow the Gaussian Unitary Ensemble law (the `--refine` histogram compares to the Wigner surmise as an illustration, not as part of the proof).
+- **Proven elsewhere, never used**: RH for every γ, by Alpöge's Lean 4 proof (released 2026-11-20, reported verified by the Lean FRO and the Mathlib Initiative on 2026-11-21, [joint statement](https://leanprover-community.github.io/blog/posts/riemann-hypothesis/)). The program's finite-range proof does not depend on it and does not check it.
+- **Conjectured, never assumed**: Gram's law and Rosser's rule (used only to guess where to look, then checked); that the zero spacings follow the Gaussian Unitary Ensemble law (the `--refine` histogram compares to the Wigner surmise as an illustration, not as part of the proof).
 
 ### Precision
 
@@ -171,7 +172,7 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 | Normalised spacing           | δ_n = (t_(n+1) − t_n) ln(t_n/2π) / 2π                  | `zeta-rs/src/spacing.rs:normalised_spacings`      |
 | Wigner surmise               | p(s) = (32/π²) s² e^(−4s²/π)                           | `zeta-rs/src/spacing.rs:wigner_pdf`               |
 | KS distance                  | sup of \|empirical CDF − surmise CDF\|                 | `zeta-rs/src/spacing.rs:ks_distance`              |
-| Riemann Hypothesis (a conjecture, no code) | every nontrivial zero has β = 1/2 | — |
+| Riemann Hypothesis (a theorem, proved in Lean 4 in 2026; no code) | every nontrivial zero has β = 1/2 | — |
 | Symmetry of the zeros (a theorem, no code) | zeros are symmetric about the real axis and the line β = 1/2, so γ > 0 suffices | — |
 | Riemann–von Mangoldt formula (a theorem, no code) | N(T) = θ(T)/π + 1 + S(T) | — |
 | Trudgian's bound (a theorem; the code holds its constants, used by `trudgian_rhs`) | abs(∫S(t)dt) ≤ a + b ln t, a = 2.067, b = 0.059 | `zeta-rs/src/turing.rs:TRUDGIAN_A_MILLIS` |
