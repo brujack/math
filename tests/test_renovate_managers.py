@@ -12,6 +12,8 @@ import pathlib
 import re
 import unittest
 
+from tests.test_tool_pins import action_tools, install_action_steps
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 RENOVATE_JSON = REPO_ROOT / "renovate.json"
 TEMPLATE_DIR = REPO_ROOT / "scripts" / "crate_templates"
@@ -149,26 +151,32 @@ class ToolInputBumpsDisabledTest(unittest.TestCase):
         self.assertEqual(rule.get("matchDepTypes"), ["uses-with"])
         self.assertIs(rule.get("enabled"), False)
 
-    def test_rule_is_unconditional(self) -> None:
-        rule = _tool_input_rules()[0]
-        narrowing = set(rule) - {
-            "description",
-            "matchManagers",
-            "matchDepTypes",
-            "enabled",
-        }
-        self.assertEqual(narrowing, set())
+    def test_rule_names_exactly_the_workflow_tools(self) -> None:
+        # uses-with also carries actions/setup-python's python-version (dep
+        # "python"), which rules 3-4 hold for a human rather than disable, so the
+        # rule must name the taiki tools and nothing else. Derived from the
+        # workflows, so a newly added tool fails here until it is listed.
+        names = _rule_tool_names()
+        self.assertTrue(_workflow_tool_names())
+        self.assertEqual(names, _workflow_tool_names())
 
-    def test_workflows_still_carry_tool_inputs(self) -> None:
-        # Positive control: if no workflow had a tool: input the rule would be dead.
-        hits = [
-            f.name
-            for f in _tracked([".github/workflows/*.yml"])
-            if re.search(
-                r"^\s+tool: \S+@\d", f.read_text(encoding="utf-8"), re.MULTILINE
-            )
-        ]
-        self.assertTrue(hits)
+    def test_python_is_not_disabled(self) -> None:
+        self.assertNotIn("python", _rule_tool_names())
+        self.assertIsNone(_tool_input_rules()[0].get("matchPackageNames"))
+
+
+def _rule_tool_names() -> set[str]:
+    return set(_tool_input_rules()[0].get("matchDepNames", []))
+
+
+def _workflow_tool_names() -> set[str]:
+    # Only taiki-e/install-action steps: benchmarks.yml's github-action-benchmark
+    # also has a `tool:` input, which is not a dependency.
+    return {
+        entry.split("@")[0]
+        for _, step in install_action_steps()
+        for entry in action_tools(step)
+    }
 
 
 if __name__ == "__main__":

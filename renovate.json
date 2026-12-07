@@ -109,12 +109,20 @@
       "automerge": false
     },
     {
-      "description": "taiki-e/install-action tool: versions are bumped by hand. The same versions are pinned where Renovate cannot edit them (the render templates are not valid YAML, every install_deps.sh cargo install --version, test literals), so a Renovate bump of the workflow copies alone fails test_crate_uniformity and test_tool_pins (math#295). tests/test_renovate_managers.py pins it.",
+      "description": "taiki-e/install-action tool: versions are bumped by hand. The same versions are pinned where Renovate cannot edit them (the render templates are not valid YAML, every install_deps.sh cargo install --version, test literals), so a Renovate bump of the workflow copies alone fails test_crate_uniformity and test_tool_pins (math#295). Named per tool because uses-with also carries setup-python's python-version, which rules 3-4 hold rather than disable. tests/test_renovate_managers.py derives the list from the workflows.",
       "matchManagers": [
         "github-actions"
       ],
       "matchDepTypes": [
         "uses-with"
+      ],
+      "matchDepNames": [
+        "cargo-auditable",
+        "cargo-deny",
+        "cargo-machete",
+        "cargo-mutants",
+        "cargo-nextest",
+        "cargo-tarpaulin"
       ],
       "enabled": false
     }
