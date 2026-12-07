@@ -68,6 +68,23 @@ def install_action_steps(workflows=None):
                     yield path.name, step
 
 
+# mutation-gate-items.yml runs on pull_request_target, so renovate.json routes its
+# action bumps to their own held PR. Its install-action SHA therefore moves on a
+# separate schedule; one repo-wide SHA would make both Renovate PRs fail forever.
+PRIVILEGED_SCOPE = "mutation-gate-items.yml"
+SHARED_SCOPE = "shared"
+
+
+def sha_scopes(steps):
+    """Map pin scope -> set of install-action SHAs (None for a non-SHA pin)."""
+    scopes = {}
+    for name, step in steps:
+        scope = PRIVILEGED_SCOPE if name == PRIVILEGED_SCOPE else SHARED_SCOPE
+        match = _ACTION_SHA.match(step["uses"])
+        scopes.setdefault(scope, set()).add(match["sha"] if match else None)
+    return scopes
+
+
 def has_fallback_none(step):
     """True when an install-action step sets `fallback: none` (no cargo-install fallback)."""
     return (step.get("with") or {}).get("fallback") == "none"
@@ -257,15 +274,44 @@ class TestInstallActionPins(unittest.TestCase):
         self.assertFalse(has_fallback_none(wrong))
         self.assertTrue(has_fallback_none(good))
 
-    def test_every_step_is_pinned_by_one_full_commit_sha(self):
-        shas = set()
+    def test_every_step_is_pinned_by_a_full_commit_sha(self):
         for name, step in install_action_steps():
             with self.subTest(file=name):
-                match = _ACTION_SHA.match(step["uses"])
-                if match is None:
-                    self.fail(f"not pinned by a full commit SHA: {step['uses']}")
-                shas.add(match["sha"])
-        self.assertEqual(len(shas), 1, shas)
+                self.assertIsNotNone(
+                    _ACTION_SHA.match(step["uses"]),
+                    f"not pinned by a full commit SHA: {step['uses']}",
+                )
+
+    def test_each_pin_scope_uses_one_sha(self):
+        scopes = sha_scopes(install_action_steps())
+        self.assertEqual(set(scopes), {SHARED_SCOPE, PRIVILEGED_SCOPE}, scopes)
+        for scope, shas in scopes.items():
+            with self.subTest(scope=scope):
+                self.assertEqual(len(shas), 1, shas)
+
+    def test_fixture_privileged_file_may_lag_the_shared_sha(self):
+        old, new = "a" * 40, "b" * 40
+        steps = [
+            ("pi-rs.yml", {"uses": INSTALL_ACTION + new}),
+            ("scripts.yml", {"uses": INSTALL_ACTION + new}),
+            (PRIVILEGED_SCOPE, {"uses": INSTALL_ACTION + old}),
+        ]
+        self.assertEqual(
+            sha_scopes(steps), {SHARED_SCOPE: {new}, PRIVILEGED_SCOPE: {old}}
+        )
+
+    def test_fixture_two_shas_in_the_shared_scope_are_kept_apart(self):
+        old, new = "a" * 40, "b" * 40
+        steps = [
+            ("pi-rs.yml", {"uses": INSTALL_ACTION + new}),
+            ("scripts.yml", {"uses": INSTALL_ACTION + old}),
+        ]
+        self.assertEqual(sha_scopes(steps), {SHARED_SCOPE: {old, new}})
+
+    def test_fixture_empty_and_unpinned_steps(self):
+        self.assertEqual(sha_scopes([]), {})
+        steps = [("pi-rs.yml", {"uses": INSTALL_ACTION + "v2"})]
+        self.assertEqual(sha_scopes(steps), {SHARED_SCOPE: {None}})
 
     def test_fixture_tag_pin_is_rejected(self):
         for bad in ("v2", "v2.1.0", "abc1234", "A" * 40, "a" * 39):
