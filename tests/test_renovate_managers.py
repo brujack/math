@@ -121,5 +121,55 @@ class ItemsGateBumpsGroupedApartTest(unittest.TestCase):
         self.assertTrue(_matches(path))
 
 
+def _tool_input_rules() -> list[dict]:
+    config = json.loads(RENOVATE_JSON.read_text(encoding="utf-8"))
+    return [
+        r
+        for r in config.get("packageRules", [])
+        if "uses-with" in r.get("matchDepTypes", [])
+    ]
+
+
+class ToolInputBumpsDisabledTest(unittest.TestCase):
+    """Renovate must not bump taiki-e/install-action ``tool:`` versions.
+
+    The same versions are pinned where Renovate cannot edit them: the render
+    templates (``@CRATE@`` makes them invalid YAML, so ``with:`` inputs are never
+    parsed there), every ``cargo install --version`` in install_deps.sh, and test
+    literals. A Renovate bump of the workflow copies alone fails
+    test_crate_uniformity and test_tool_pins on every release (math#295), so the
+    tools are bumped by hand across all sites together.
+    """
+
+    def test_exactly_one_rule_disables_uses_with(self) -> None:
+        rules = _tool_input_rules()
+        self.assertEqual(len(rules), 1, rules)
+        rule = rules[0]
+        self.assertEqual(rule.get("matchManagers"), ["github-actions"])
+        self.assertEqual(rule.get("matchDepTypes"), ["uses-with"])
+        self.assertIs(rule.get("enabled"), False)
+
+    def test_rule_is_unconditional(self) -> None:
+        rule = _tool_input_rules()[0]
+        narrowing = set(rule) - {
+            "description",
+            "matchManagers",
+            "matchDepTypes",
+            "enabled",
+        }
+        self.assertEqual(narrowing, set())
+
+    def test_workflows_still_carry_tool_inputs(self) -> None:
+        # Positive control: if no workflow had a tool: input the rule would be dead.
+        hits = [
+            f.name
+            for f in _tracked([".github/workflows/*.yml"])
+            if re.search(
+                r"^\s+tool: \S+@\d", f.read_text(encoding="utf-8"), re.MULTILINE
+            )
+        ]
+        self.assertTrue(hits)
+
+
 if __name__ == "__main__":
     unittest.main()
