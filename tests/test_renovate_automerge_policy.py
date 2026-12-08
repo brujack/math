@@ -208,6 +208,14 @@ class TestRenovateConfigPolicy(unittest.TestCase):
         self.assertEqual(rules[0].get("matchUpdateTypes"), ["minor", "patch"])
         self.assertEqual(rules[1].get("matchUpdateTypes"), ["major"])
 
+    def test_lock_file_maintenance_is_disabled(self):
+        # A lock-file-maintenance PR has no release timestamp, so under
+        # minimumReleaseAge with the default timestamp-required behaviour its
+        # renovate/stability-days check stays pending forever (math#290).
+        # Disabled rather than exempted, so transitive versions keep the age.
+        self.assertIs(self.config["lockFileMaintenance"]["enabled"], False)
+        self.assertIn("minimumReleaseAge", self.config)
+
 
 def _automerge_ok_rule_indexes(config):
     return [
