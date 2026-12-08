@@ -6,9 +6,10 @@
     "schedule is 'at any time'. This was a local override when it landed; ai-config#201 made it the canonical value in renovate-presets/default.json, so it is now fleet-consistent rather than a deviation and is not to be reverted.",
     "dtolnay/rust-toolchain was hand-pinned to 4360b525 (branch `stable`, 37 occurrences across 26 workflow files) rather than left for Renovate, because at the time Renovate had produced no PR in this repo ever. A branch ref moves with no upstream release at all, so it was not worth leaving pinned to a mechanism that was not running. The trailing `# stable` comment is Renovate's own format, so it adopts and keeps updating the digest rather than fighting the hand-pin.",
     "packageRules must BEGIN with the canonical rules from ai-config's renovate-presets/default.json -- renovate_preset_sync.py:87 tests prefix equality element-by-element and reports DRIFT (exit 1) when it does not hold, while anything appended after the canonical prefix is a deviation (exit 0) and is the designed extension point. Rules 0-2 match disjoint updateTypes, so 'later overrides earlier' never fires between them. Rules 3-4 are Python-interpreter holds (automerge false), disjoint from rules 0 and 2 by construction (those negate the same depNames and packageName) and overlapping only rule 1 on majors; they are defence in depth, since the negations on rules 0 and 2 are what keep the automerge-ok label off Python.",
-    "Four of the schema's ten updateTypes -- lockFileMaintenance, rollback, bump, replacement -- match no rule below and are therefore held. That is deliberate, not an omission: packageRules are additive overrides merged onto base config, and base automerge is false, so an unmatched type is held with no addLabels and the auto-merge label guard leaves it for triage. Naming them here would buy documentation and no mechanism, so the declaration lives in tests/test_renovate_automerge_policy.py where it is asserted instead.",
+    "Four of the schema's ten updateTypes -- lockFileMaintenance, rollback, bump, replacement -- match no rule below and are therefore held. That is deliberate, not an omission: packageRules are additive overrides merged onto base config, and base automerge is false, so an unmatched type is held without the automerge-ok label and the auto-merge label guard leaves it for triage. Naming them here would buy documentation and no mechanism, so the declaration lives in tests/test_renovate_automerge_policy.py where it is asserted instead.",
     "github-actions managerFilePatterns restates Renovate's two defaults and ADDS scripts/crate_templates/, because the Rust and Python workflows are rendered from those templates and test_crate_uniformity.py fails when a rendered workflow differs from its template; scanning only .github/workflows/ made every action bump (math#178) edit the rendered files and not the templates, so it could never merge. tests/test_renovate_managers.py pins the scope.",
-        "lockFileMaintenance is disabled (2026-12-07). Renovate cannot satisfy minimumReleaseAge for a lock-file-maintenance PR: it carries no release timestamp, so under the default minimumReleaseAgeBehaviour=timestamp-required its renovate/stability-days check stays pending forever (Renovate docs, key-concepts/minimum-release-age; renovatebot/renovate#45236). math#290, opened 2026-12-03, was still pending after 4 days. Exempting it from the 14-day age would let transitive versions land with no cooldown, so transitive dependencies move only with a direct-dependency bump, which does wait out the age, or a hand bump for an advisory (math#299)."
+        "lockFileMaintenance is disabled (2026-12-07). Renovate cannot satisfy minimumReleaseAge for a lock-file-maintenance PR: it carries no release timestamp, so under the default minimumReleaseAgeBehaviour=timestamp-required its renovate/stability-days check stays pending forever (Renovate docs, key-concepts/minimum-release-age; renovatebot/renovate#45236). math#290, opened 2026-12-03, was still pending after 4 days. Exempting it from the 14-day age would let transitive versions land with no cooldown, so transitive dependencies move only with a direct-dependency bump, which does wait out the age, or a hand bump for an advisory (math#299).",
+    "Vulnerability PRs are held for review (2026-12-07, ai-config spec 2026-12-07-renovate-vulnerability-hold-design). The two automerging rules set automerge-ok through rule-level labels, not addLabels: vulnerabilityAlerts.labels replaces rule-set labels but addLabels would be appended and survive, so with addLabels a vulnerability PR inherited automerge-ok and auto-merged unreviewed (dotfiles#462, #522). vulnerabilityAlerts.labels is exactly the top-level labels and automerge is false, so auto-merge.yml's label guard holds the PR. osvVulnerabilityAlerts adds OSV advisories beside GitHub's. tests/test_renovate_automerge_policy.py (vulnerability_hold_gaps) pins all of it."
   ],
   "extends": [
     "config:recommended"
@@ -48,7 +49,8 @@
       "groupName": "all non-major dependencies",
       "automerge": true,
       "automergeType": "pr",
-      "addLabels": [
+      "labels": [
+        "renovate",
         "automerge-ok"
       ]
     },
@@ -80,7 +82,8 @@
       ],
       "automerge": true,
       "automergeType": "pr",
-      "addLabels": [
+      "labels": [
+        "renovate",
         "automerge-ok"
       ]
     },
@@ -101,7 +104,7 @@
       "automerge": false
     },
     {
-      "description": "mutation-gate-items.yml runs on pull_request_target, so its action bumps get their own PR. auto-merge.yml's hold step keeps any bot PR touching it open for a human, who re-binds ai-config's workflow_security exception in the same review. The canonical rules above still add automerge-ok (addLabels merges across rules), so this rule cannot hold the PR by itself; it only keeps the hold from stalling the weekly group. tests/test_renovate_managers.py pins it.",
+      "description": "mutation-gate-items.yml runs on pull_request_target, so its action bumps get their own PR. auto-merge.yml's hold step keeps any bot PR touching it open for a human, who re-binds ai-config's workflow_security exception in the same review. The canonical rules above still set automerge-ok through rule-level labels, which only a later matching rule's own labels would replace, and this rule sets none, so it cannot hold the PR by itself; it only keeps the hold from stalling the weekly group. tests/test_renovate_managers.py pins it.",
       "matchFileNames": [
         ".github/workflows/mutation-gate-items.yml"
       ],
@@ -136,5 +139,12 @@
   "labels": [
     "renovate"
   ],
-  "minimumReleaseAge": "14 days"
+  "minimumReleaseAge": "14 days",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "automerge": false,
+    "labels": [
+      "renovate"
+    ]
+  }
 }

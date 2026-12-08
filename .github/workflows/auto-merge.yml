@@ -246,8 +246,9 @@ jobs:
         # A labelled bot PR that changes mutation-gate-items.yml is held too. That
         # workflow runs on pull_request_target, so an action bump there is new code
         # with base-repo privileges, and ai-config's workflow_security exception is
-        # bound to the file's blob: the human review re-binds it. Renovate cannot
-        # withhold the label itself (addLabels merges across packageRules). The
+        # bound to the file's blob: the human review re-binds it. Renovate does not
+        # withhold the label itself: the canonical rules set automerge-ok in
+        # rule-level labels and the file's own rule sets none, so it survives. The
         # file list comes from the paginated REST API; `gh pr view --json files`
         # stops at 100 files, which would fail open on a large grouped PR. A rename
         # lists the old path as previous_filename, so renaming the file away is held too.
