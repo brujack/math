@@ -65,7 +65,7 @@ def automerged_types(config):
 
 
 def rules_missing_label(config, label=_AUTOMERGE_LABEL):
-    """Return auto-merging rules that do not add ``label``.
+    """Return auto-merging rules whose rule-level ``labels`` lack ``label``.
 
     The auto-merge workflow gates on an affirmative label, so an automerging rule
     without it produces a PR Renovate believes is auto-mergeable and the workflow
@@ -74,7 +74,7 @@ def rules_missing_label(config, label=_AUTOMERGE_LABEL):
     return [
         rule
         for rule in config.get("packageRules", [])
-        if rule.get("automerge") is True and label not in rule.get("addLabels", [])
+        if rule.get("automerge") is True and label not in rule.get("labels", [])
     ]
 
 
@@ -221,7 +221,7 @@ def _automerge_ok_rule_indexes(config):
     return [
         i
         for i, rule in enumerate(config["packageRules"])
-        if _AUTOMERGE_LABEL in rule.get("addLabels", [])
+        if _AUTOMERGE_LABEL in rule.get("labels", [])
     ]
 
 
@@ -443,7 +443,7 @@ class TestHelperBoundaries(unittest.TestCase):
                 {
                     "matchUpdateTypes": ["patch"],
                     "automerge": True,
-                    "addLabels": [_AUTOMERGE_LABEL],
+                    "labels": [_AUTOMERGE_LABEL],
                 }
             ]
         }
@@ -461,6 +461,166 @@ class TestHelperBoundaries(unittest.TestCase):
             bad.write_text("{not json")
             with self.assertRaises(json.JSONDecodeError):
                 load_config(bad)
+
+
+def vulnerability_hold_gaps(config):
+    """Return one message per gap that lets a vulnerability PR carry automerge-ok.
+
+    Renovate raises a vulnerability PR through ``vulnerabilityAlerts``. Its
+    ``labels`` replace the labels a packageRule set, while any ``addLabels`` is
+    appended and survives. So the guard label must come from rule-level
+    ``labels``, never ``addLabels``, and ``vulnerabilityAlerts.labels`` must be
+    exactly the top-level labels, so auto-merge.yml's label guard holds the PR
+    for review. Equality rather than "lacks automerge-ok" keeps the copies from
+    drifting (ai-config spec 2026-12-07-renovate-vulnerability-hold-design, R8).
+    """
+    gaps = []
+    top_level = config.get("labels", [])
+    guarded = [*top_level, _AUTOMERGE_LABEL]
+    for i, rule in enumerate(config.get("packageRules", [])):
+        if _AUTOMERGE_LABEL in rule.get("addLabels", []):
+            gaps.append(f"packageRules[{i}] addLabels carries {_AUTOMERGE_LABEL}")
+        if rule.get("automerge") is True and rule.get("labels") != guarded:
+            gaps.append(
+                f"packageRules[{i}] automerge rule labels is not "
+                f"top-level labels + {_AUTOMERGE_LABEL}"
+            )
+    if config.get("osvVulnerabilityAlerts") is not True:
+        gaps.append("osvVulnerabilityAlerts is not true")
+    alerts = config.get("vulnerabilityAlerts")
+    if not isinstance(alerts, dict):
+        gaps.append("vulnerabilityAlerts is missing or not an object")
+        return gaps
+    if "labels" not in alerts:
+        gaps.append("vulnerabilityAlerts labels is missing")
+    elif alerts["labels"] != top_level:
+        gaps.append("vulnerabilityAlerts labels differs from top-level labels")
+    if "addLabels" in alerts:
+        gaps.append("vulnerabilityAlerts addLabels is present")
+    if alerts.get("automerge") is not False:
+        gaps.append("vulnerabilityAlerts automerge is not false")
+    return gaps
+
+
+class TestVulnerabilityPrsAreHeld(unittest.TestCase):
+    def setUp(self):
+        self.config = load_config()
+
+    def _gaps_after(self, mutate):
+        mutated = copy.deepcopy(self.config)
+        mutate(mutated)
+        return vulnerability_hold_gaps(mutated)
+
+    def _assert_gap(self, fragment, mutate):
+        gaps = self._gaps_after(mutate)
+        self.assertTrue(any(fragment in g for g in gaps), gaps)
+
+    def test_real_config_has_no_gaps(self):
+        self.assertEqual(vulnerability_hold_gaps(self.config), [])
+
+    def test_top_level_labels_and_age_are_unchanged(self):
+        # Spec N2 and N4: the hold must not move the top-level labels or the
+        # 14-day cooldown for non-vulnerability updates.
+        self.assertEqual(self.config["labels"], ["renovate"])
+        self.assertEqual(self.config["minimumReleaseAge"], "14 days")
+
+    def test_add_labels_guard_rule_is_flagged(self):
+        self._assert_gap(
+            "addLabels carries",
+            lambda c: c["packageRules"].append(
+                {"matchPackageNames": ["x"], "addLabels": [_AUTOMERGE_LABEL]}
+            ),
+        )
+
+    def test_add_labels_guard_on_an_automerge_rule_is_flagged(self):
+        def mutate(c):
+            c["packageRules"][0]["addLabels"] = [_AUTOMERGE_LABEL]
+
+        self._assert_gap("packageRules[0] addLabels carries", mutate)
+
+    def test_automerge_rule_dropping_top_level_labels_is_flagged(self):
+        for index in _automerge_ok_rule_indexes(self.config):
+            with self.subTest(rule=index):
+                self._assert_gap(
+                    f"packageRules[{index}] automerge rule labels",
+                    lambda c, i=index: c["packageRules"][i].update(
+                        labels=[_AUTOMERGE_LABEL]
+                    ),
+                )
+
+    def test_automerge_rule_without_labels_is_flagged(self):
+        self._assert_gap(
+            "packageRules[0] automerge rule labels",
+            lambda c: c["packageRules"][0].pop("labels"),
+        )
+
+    def test_osv_alerts_off_is_flagged(self):
+        for value in (False, None, "true"):
+            with self.subTest(value=value):
+                self._assert_gap(
+                    "osvVulnerabilityAlerts",
+                    lambda c, v=value: c.update(osvVulnerabilityAlerts=v),
+                )
+
+    def test_missing_alerts_block_is_flagged(self):
+        self._assert_gap(
+            "vulnerabilityAlerts is missing",
+            lambda c: c.pop("vulnerabilityAlerts"),
+        )
+
+    def test_missing_alert_labels_is_flagged(self):
+        self._assert_gap(
+            "vulnerabilityAlerts labels is missing",
+            lambda c: c["vulnerabilityAlerts"].pop("labels"),
+        )
+
+    def test_alert_labels_with_guard_label_is_flagged(self):
+        self._assert_gap(
+            "vulnerabilityAlerts labels differs",
+            lambda c: c["vulnerabilityAlerts"].update(
+                labels=["renovate", _AUTOMERGE_LABEL]
+            ),
+        )
+
+    def test_alert_labels_differing_from_top_level_is_flagged(self):
+        self._assert_gap(
+            "vulnerabilityAlerts labels differs",
+            lambda c: c["vulnerabilityAlerts"].update(labels=["renovate", "security"]),
+        )
+
+    def test_alert_add_labels_is_flagged(self):
+        self._assert_gap(
+            "vulnerabilityAlerts addLabels",
+            lambda c: c["vulnerabilityAlerts"].update(addLabels=["security"]),
+        )
+
+    def test_alert_automerge_not_false_is_flagged(self):
+        for value in (True, None, "false"):
+            with self.subTest(value=value):
+                self._assert_gap(
+                    "vulnerabilityAlerts automerge",
+                    lambda c, v=value: c["vulnerabilityAlerts"].update(automerge=v),
+                )
+
+    def test_alert_automerge_missing_is_flagged(self):
+        self._assert_gap(
+            "vulnerabilityAlerts automerge",
+            lambda c: c["vulnerabilityAlerts"].pop("automerge"),
+        )
+
+    def test_empty_config_reports_every_missing_piece(self):
+        gaps = vulnerability_hold_gaps({})
+        self.assertIn("osvVulnerabilityAlerts is not true", gaps)
+        self.assertIn("vulnerabilityAlerts is missing or not an object", gaps)
+
+    def test_non_automerging_rule_without_labels_is_not_flagged(self):
+        config = {
+            "labels": ["renovate"],
+            "osvVulnerabilityAlerts": True,
+            "vulnerabilityAlerts": {"automerge": False, "labels": ["renovate"]},
+            "packageRules": [{"matchUpdateTypes": ["major"], "automerge": False}],
+        }
+        self.assertEqual(vulnerability_hold_gaps(config), [])
 
 
 if __name__ == "__main__":

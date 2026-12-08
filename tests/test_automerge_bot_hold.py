@@ -196,7 +196,7 @@ CASES = [
         "merge=false\n",
     ),
     # Real Renovate PRs carry `renovate` and `automerge-ok` (renovate.json
-    # labels + addLabels). Single-label fixtures let a string-equality or a
+    # rule-level labels). Single-label fixtures let a string-equality or a
     # position-dependent match pass while it holds every real Renovate PR.
     (
         "11-several-labels-automerge-ok-last",
