@@ -3,35 +3,21 @@
 
 ## Bug Fixes
 
-- local tool pins and install-deps guard (#281)
-
 - judge hidden code with cargo-mutants, not proxies (#285)
 
 - write 1e9 digits past the MPFR exponent range (#294)
 
+- pin install-action SHA per scope, not repo-wide (#297)
+
+- stop bumping install-action tool versions (#298)
+
+- bump serde_json to 1.0.157 for RUSTSEC-2026-0649/0650 (#299)
+
+- hold vulnerability PRs for review (#301)
+
 
 
 ## Documentation
-
-- local tool pins
-
-- mark local-tool-pins done, head README setup
-
-- exact clique solver
-
-- revise clique after lens round 1
-
-- revise clique after lens round 2
-
-- apply clique scoped risk findings
-
-- 2026-11-30-clique-design external review round 1
-
-- 2026-11-30-clique-design external review round 2
-
-- approve clique spec
-
-- record clique review dispositions
 
 - clique PR1
 
