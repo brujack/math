@@ -40,7 +40,7 @@ import yaml
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 GITHUB = REPO_ROOT / ".github"
 AUTO_MERGE = GITHUB / "workflows" / "auto-merge.yml"
-GITLEAKS_SHA256 = "5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba"
+GITLEAKS_SHA256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 
 # `echo "<hash>  <path>" | sha256sum -c -`, nothing before or after.
 CHECKSUM_LINE = re.compile(
@@ -502,7 +502,7 @@ class TestGitleaksPinned(unittest.TestCase):
         self.run_text = str(matches[0].get("run") or "")
 
     def test_version_is_pinned(self):
-        self.assertEqual(self.env.get("GITLEAKS_VER"), "8.21.2")
+        self.assertEqual(self.env.get("GITLEAKS_VER"), "8.30.1")
 
     def test_sha256_is_pinned(self):
         self.assertEqual(self.env.get("GITLEAKS_SHA256"), GITLEAKS_SHA256)
