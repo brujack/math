@@ -4,9 +4,11 @@ A gitleaks config without `[extend] useDefault = true` replaces the default
 rules instead of adding to them, so a config holding only an allowlist makes
 `gitleaks detect --config .gitleaks.toml` run with no rules at all.
 
-The allowlist must stay the singular `[allowlist]` table: CI pins gitleaks
-8.21.2 (auto-merge.yml, secret-scan), and the plural `[[allowlists]]` form is
-not read by that release.
+The allowlist stays the singular `[allowlist]` table. CI pins gitleaks 8.30.1
+(auto-merge.yml, secret-scan), which reads both the singular and the plural
+`[[allowlists]]` form (measured against a fixture with a control); the
+singular form was required while CI pinned 8.21.2, which ignores the plural
+form, and the config keeps one form.
 
 Regression test for: gitleaks config did not extend default rules.
 """
@@ -91,11 +93,11 @@ class TestRepoGitleaksConfig(unittest.TestCase):
         self.assertIn(".gitleaks.toml", self.config["allowlist"]["paths"])
 
     def test_repo_config_has_no_plural_allowlists(self):
-        self.assertEqual(pinned_gitleaks_version(), "8.21.2")
+        self.assertEqual(pinned_gitleaks_version(), "8.30.1")
         self.assertNotIn(
             "allowlists",
             self.config,
-            "gitleaks 8.21.2 does not read [[allowlists]]; use [allowlist]",
+            "keep the one singular [allowlist] form; do not add [[allowlists]]",
         )
 
     def test_ci_scan_uses_this_config(self):

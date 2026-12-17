@@ -1,7 +1,8 @@
 # Without [extend] useDefault = true, a gitleaks config replaces the built-in
 # ruleset instead of adding to it, and the scan runs with no rules.
-# Keep the singular [allowlist]: CI pins gitleaks 8.21.2, which does not read
-# the plural [[allowlists]] form. tests/test_gitleaks_config.py pins both.
+# Keep the one singular [allowlist] form. CI pins gitleaks 8.30.1, which reads
+# it; the singular form was required under the earlier 8.21.2 pin, which
+# ignored [[allowlists]]. tests/test_gitleaks_config.py pins both.
 [extend]
 useDefault = true
 
