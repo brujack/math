@@ -17,13 +17,13 @@
 
 
 
+## CI
+
+- re-pin gitleaks to 8.30.1 (#307)
+
+
+
 ## Documentation
-
-- clique PR1
-
-- mark PR1 done, tighten README
-
-- clique PR2
 
 - mark PR2 done, record fold join test gap
 
@@ -82,8 +82,6 @@
 
 
 ## Features
-
-- exact maximum clique solver (#282)
 
 - independent set and vertex cover (#283)
 
