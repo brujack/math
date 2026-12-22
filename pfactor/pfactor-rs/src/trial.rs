@@ -281,6 +281,32 @@ mod tests {
                     prop_assert!(primes().iter().all(|&p| !cofactor.is_divisible_u(p)));
                 }
             }
+
+            #[test]
+            fn last_prime_times_prime_below_its_square(q in 99_992u64..9_998_200_081u64) {
+                let qp = Integer::from(q).next_prime();
+                prop_assume!(qp < 99_991u64 * 99_991);
+                let n = Integer::from(99_991u64) * &qp;
+                let (factors, cofactor) = trial_divide(&n);
+                let expected = vec![
+                    Factor {
+                        prime: Integer::from(99_991),
+                        exponent: 1,
+                        found_by: FoundBy::Trial,
+                        param: Param::None,
+                        proof: Proof::Divides,
+                    },
+                    Factor {
+                        prime: qp,
+                        exponent: 1,
+                        found_by: FoundBy::Trial,
+                        param: Param::None,
+                        proof: Proof::TrialBound,
+                    },
+                ];
+                prop_assert_eq!(factors, expected);
+                prop_assert_eq!(cofactor, 1);
+            }
         }
     }
 }
