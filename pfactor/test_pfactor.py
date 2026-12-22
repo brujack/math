@@ -416,6 +416,17 @@ class RhoTest(unittest.TestCase):
         self.assertEqual(rho_for_c(mpz(3_337), 1, 33), 71)
         self.assertIsNone(rho_for_c(mpz(3_337), 1, 32))
 
+    def test_backtrack_budget_is_a_count_above_256(self):
+        # The meter compares counts, not objects: CPython caches small ints only, so an
+        # identity test passes below 256 evaluations and breaks above. Each case finds its
+        # divisor in the backtrack, whose steps are metered one at a time.
+        self.assertIsNone(pfactor._BrentRun(mpz(27_115_343), 3, 485).run())
+        self.assertEqual(pfactor._BrentRun(mpz(27_115_343), 3, 486).run(), 5297)
+        self.assertIsNone(pfactor._BrentRun(mpz(39_664_327), 2, 485).run())
+        self.assertEqual(pfactor._BrentRun(mpz(39_664_327), 2, 486).run(), 6793)
+        self.assertIsNone(pfactor._BrentRun(mpz(53_401_297), 1, 485).run())
+        self.assertEqual(pfactor._BrentRun(mpz(53_401_297), 1, 486).run(), 7727)
+
     def test_g_equal_m_after_backtracking_gives_up_on_that_c(self):
         self.assertIsNone(rho_for_c(mpz(25), 1, RHO_BUDGET))
 
