@@ -62,11 +62,11 @@ def small_primes() -> tuple[int, ...]:
     """Every prime up to B0, built once."""
     composite = bytearray(B0 + 1)
     out: list[int] = []
-    for i in range(2, B0 + 1):
+    for i in range(2, len(composite)):
         if composite[i]:
             continue
         out.append(i)
-        composite[2 * i :: i] = b"\x01" * len(range(2 * i, B0 + 1, i))
+        composite[2 * i :: i] = b"\x01" * len(composite[2 * i :: i])
     return tuple(out)
 
 
@@ -82,17 +82,16 @@ def trial_divide(n: mpz | int) -> tuple[list[Factor], mpz]:
     if m <= 0:
         return factors, m
     for p in small_primes():
-        if m == 1:
-            break
         exponent = 0
-        while m % p == 0:
+        while gmpy2.is_divisible(m, p):
             m //= p
             exponent += 1
-        if exponent > 0:
+        if exponent:
             factors.append(Factor(mpz(p), exponent, "trial", PARAM_NONE, "divides"))
-        if m > 1 and m < p * p:
-            factors.append(Factor(m, 1, "trial", PARAM_NONE, "trial_bound"))
-            m = mpz(1)
+        if m < p * p:
+            if m > 1:
+                factors.append(Factor(m, 1, "trial", PARAM_NONE, "trial_bound"))
+                m = mpz(1)
             break
     return factors, m
 
@@ -111,6 +110,10 @@ def classify(m: mpz | int) -> ProofKind | None:
     return None
 
 
+class _OutOfBudget(Exception):
+    """The per-c budget of evaluations of f is spent."""
+
+
 class _BrentRun:
     """One Pollard-Brent run for a fixed c under a budget of evaluations of f (R8)."""
 
@@ -125,59 +128,54 @@ class _BrentRun:
         self.q = mpz(1)
         self.g = mpz(1)
 
-    def _spend(self) -> bool:
-        """Charge one evaluation; False (nothing charged) once the budget is spent."""
-        if self.used >= self.budget:
-            return False
-        self.used += 1
-        return True
-
     def _step(self, v: mpz) -> mpz:
+        """One evaluation of f, charged against the budget before it is made."""
+        if self.used >= self.budget:
+            raise _OutOfBudget
+        self.used += 1
         return (v * v + self.c) % self.m
 
-    def _advance(self, r: int) -> bool:
+    def _advance(self, r: int) -> None:
         for _ in range(r):
-            if not self._spend():
-                return False
             self.y = self._step(self.y)
-        return True
 
-    def _batches(self, r: int) -> bool:
+    def _batches(self, r: int) -> None:
         for k in range(0, r, RHO_BATCH):
             self.ys = self.y
             for _ in range(min(RHO_BATCH, r - k)):
-                if not self._spend():
-                    return False
                 self.y = self._step(self.y)
                 self.q = self.q * abs(self.x - self.y) % self.m
             self.g = gmpy2.gcd(self.q, self.m)
             if self.g != 1:
                 break
-        return True
 
-    def _backtrack(self) -> mpz | None:
+    def _backtrack(self) -> mpz:
         """Re-walk the failed batch one step at a time from ys until the gcd exceeds 1."""
         ys = self.ys
         while True:
-            if not self._spend():
-                return None
             ys = self._step(ys)
             g = gmpy2.gcd(abs(self.x - ys), self.m)
             if g > 1:
                 return g
 
-    def run(self) -> mpz | None:
+    def _search(self) -> mpz:
         r = 1
         while self.g == 1:
             self.x = self.y
-            if not (self._advance(r) and self._batches(r)):
-                return None
+            self._advance(r)
+            self._batches(r)
             r *= 2
-        g: mpz | None = self.g
-        if g == self.m:
-            g = self._backtrack()
-        # The loop exits with g != 1 and the backtrack only returns g > 1.
-        return g if g is not None and g < self.m else None
+        if self.g == self.m:
+            return self._backtrack()
+        return self.g
+
+    def run(self) -> mpz | None:
+        try:
+            g = self._search()
+        except _OutOfBudget:
+            return None
+        # g is a divisor of m, so g < m excludes only the failed g = m.
+        return g if g < self.m else None
 
 
 def rho_for_c(m: mpz | int, c: int, budget: int) -> mpz | None:

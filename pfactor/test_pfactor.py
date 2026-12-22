@@ -1,11 +1,24 @@
+import inspect
+import runpy
+import subprocess
+import sys
+import tempfile
+import typing
 import unittest
 
+import annotationlib
 import gmpy2
 from gmpy2 import mpz
-from hypothesis import given, settings
+from hypothesis import Phase, given, settings
 from hypothesis import strategies as st
 
-import pfactor
+try:
+    import pfactor
+except SystemExit as exc:
+    # A broken `__main__` guard runs main() on import; without this the process would
+    # exit 0 before any test ran, which reads as a pass.
+    raise ImportError(f"pfactor exited at import with status {exc.code}") from exc
+
 from pfactor import (
     B0,
     RHO_BUDGET,
@@ -28,6 +41,9 @@ def _next_prime_above(n: int) -> int:
     while not gmpy2.is_strong_bpsw_prp(k):
         k += 1
     return k
+
+
+FAST_FAIL = [Phase.explicit, Phase.generate]
 
 
 def _summary(n: int) -> tuple[list[tuple[int, int, str, str]], int]:
@@ -173,18 +189,56 @@ class TrialDivideTest(unittest.TestCase):
         )
 
     def test_next_prime_after_b0_is_100003(self):
-        self.assertEqual(_next_prime_above(B0), 100_003)
-        self.assertEqual(PRIME_SQUARE_LIMIT, 100_003**2)
+        self.assertEqual(gmpy2.next_prime(pfactor.B0), 100_003)
+        self.assertEqual(pfactor.PRIME_SQUARE_LIMIT, 100_003**2)
+
+    def test_b0_is_100000(self):
+        self.assertEqual(pfactor.B0, 100_000)
+
+    def test_b0_and_neighbours(self):
+        # B0 = 2^5 * 5^5; B0 + 1 = 11 * 9091 (9091 is isolated by the trial bound).
+        self.assertEqual(
+            _summary(100_000),
+            ([(2, 5, "trial", "divides"), (5, 5, "trial", "divides")], 1),
+        )
+        self.assertEqual(
+            _summary(100_001),
+            ([(11, 1, "trial", "divides"), (9091, 1, "trial", "trial_bound")], 1),
+        )
+
+    def test_largest_prime_in_range_is_trial_bound(self):
+        self.assertEqual(_summary(99_991), ([(99_991, 1, "trial", "trial_bound")], 1))
+
+    def test_prime_square_is_one_factor_with_exponent(self):
+        self.assertEqual(_summary(25), ([(5, 2, "trial", "divides")], 1))
+        self.assertEqual(_summary(99_991**2), ([(99_991, 2, "trial", "divides")], 1))
+
+    def test_small_factors_before_a_large_prime_cofactor(self):
+        self.assertEqual(
+            _summary(6 * 9_998_200_087),
+            ([(2, 1, "trial", "divides"), (3, 1, "trial", "divides")], 9_998_200_087),
+        )
+
+    def test_mersenne61_is_returned_as_cofactor(self):
+        self.assertEqual(_summary(2**61 - 1), ([], 2**61 - 1))
+
+    def test_prime_above_b0_is_trial_bound_when_p_squared_passes_it(self):
+        self.assertEqual(_summary(100_003), ([(100_003, 1, "trial", "trial_bound")], 1))
 
 
 class TrialDivideProperty(unittest.TestCase):
-    @settings(max_examples=60, deadline=None, database=None)
-    @given(st.integers(min_value=1, max_value=10**13))
-    def test_reconstruction_and_shape(self, n):
+    @settings(max_examples=60, deadline=None, database=None, phases=FAST_FAIL)
+    @given(
+        st.integers(min_value=1, max_value=10**6),
+        st.integers(min_value=1, max_value=2**40),
+    )
+    def test_factorization_invariants(self, a, b):
+        n = a * b
         factors, cofactor = trial_divide(mpz(n))
         product = mpz(1)
         for f in factors:
             product *= f.prime**f.exponent
+            self.assertTrue(gmpy2.is_strong_bpsw_prp(f.prime))
         self.assertEqual(product * cofactor, n)
         primes = [int(f.prime) for f in factors]
         self.assertEqual(primes, sorted(set(primes)))
@@ -198,14 +252,16 @@ class TrialDivideProperty(unittest.TestCase):
             for p in pfactor.small_primes():
                 self.assertNotEqual(cofactor % p, 0)
 
-    @settings(max_examples=25, deadline=None, database=None)
+    @settings(max_examples=25, deadline=None, database=None, phases=FAST_FAIL)
     @given(st.integers(min_value=100_000, max_value=99_991**2 - 1_000))
     def test_boundary_prime_times_next_prime(self, q):
         r = _next_prime_above(q)
         self.assertLess(r, 99_991**2)
+        rows, cofactor = _summary(99_991 * r)
+        # Compare cheaply first: a wrong result can be a 9592-row list.
+        self.assertEqual((len(rows), cofactor), (2, 1))
         self.assertEqual(
-            _summary(99_991 * r),
-            ([(99_991, 1, "trial", "divides"), (r, 1, "trial", "trial_bound")], 1),
+            rows, [(99_991, 1, "trial", "divides"), (r, 1, "trial", "trial_bound")]
         )
 
 
@@ -303,6 +359,22 @@ class RhoTest(unittest.TestCase):
     def test_g_equal_m_after_backtracking_gives_up_on_that_c(self):
         self.assertIsNone(rho_for_c(mpz(25), 1, RHO_BUDGET))
 
+    def test_negative_budget_finds_nothing(self):
+        self.assertIsNone(rho_for_c(mpz(10_403), 1, -1))
+
+    def test_splits_10_digit_times_10_digit(self):
+        p, q = mpz(9_999_999_967), mpz(9_999_999_943)
+        self.assertTrue(gmpy2.is_strong_bpsw_prp(p) and gmpy2.is_strong_bpsw_prp(q))
+        found = rho(p * q)
+        assert found is not None
+        self.assertIn(found[0], (p, q))
+
+    def test_large_semiprime_exhausts_the_default_budget_for_c_1_2_3(self):
+        # Two 16-digit primes: c = 1 needs about 3 * 10^7 evaluations, far past RHO_BUDGET.
+        p, q = mpz(1_000_000_000_000_037), mpz(1_000_000_000_000_091)
+        self.assertTrue(gmpy2.is_strong_bpsw_prp(p) and gmpy2.is_strong_bpsw_prp(q))
+        self.assertIsNone(rho(p * q))
+
     def test_input_unchanged(self):
         m = mpz(10_403)
         rho(m)
@@ -326,7 +398,7 @@ class RhoTest(unittest.TestCase):
 
 
 class RhoProperty(unittest.TestCase):
-    @settings(max_examples=60, deadline=None, database=None)
+    @settings(max_examples=60, deadline=None, database=None, phases=FAST_FAIL)
     @given(
         st.integers(min_value=101, max_value=20_011),
         st.integers(min_value=101, max_value=20_011),
@@ -339,6 +411,76 @@ class RhoProperty(unittest.TestCase):
         self.assertTrue(1 < g < m)
         self.assertEqual(m % g, 0)
         self.assertIn(c, (1, 2, 3))
+
+
+class EntryPointTest(unittest.TestCase):
+    def test_main_returns_zero(self):
+        self.assertEqual(pfactor.main(), 0)
+
+    def test_guard_exits_with_main_status(self):
+        with self.assertRaises(SystemExit) as cm:
+            runpy.run_path(pfactor.__file__, run_name="__main__")
+        self.assertEqual(cm.exception.code, 0)
+
+    def test_module_runs_via_subprocess(self):
+        proc = subprocess.run(
+            [sys.executable, pfactor.__file__],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            cwd=tempfile.gettempdir(),
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+
+class AnnotationTest(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    PROOF = typing.Literal["divides", "trial_bound", "bpsw"]
+
+    def expected(self):
+        int_like = mpz | int
+        return {
+            pfactor.trial_divide: {
+                "n": int_like,
+                "return": tuple[list[Factor], mpz],
+            },
+            pfactor.classify: {"m": int_like, "return": self.PROOF | None},
+            pfactor.rho_for_c: {
+                "m": int_like,
+                "c": int,
+                "budget": int,
+                "return": mpz | None,
+            },
+            pfactor.rho_with_budget: {
+                "m": int_like,
+                "budget": int,
+                "return": tuple[mpz, int] | None,
+            },
+            pfactor.rho: {"m": int_like, "return": tuple[mpz, int] | None},
+            pfactor._BrentRun.run: {"return": mpz | None},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__qualname__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = set(self.expected())
+        members = list(inspect.getmembers(pfactor, inspect.isfunction))
+        members += list(inspect.getmembers(pfactor._BrentRun, inspect.isfunction))
+        for name, function in members:
+            if function.__module__ != "pfactor":
+                continue
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
 
 
 if __name__ == "__main__":
