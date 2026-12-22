@@ -6,5 +6,6 @@ exclude_re = [
     # < → <=: at this point m has no prime factor <= p (every smaller prime and p
     # itself were divided out), so m == p*p cannot occur; the two comparisons
     # differ only on that impossible value, output identical
+    # Approved by the operator 2026-12-22 (plan Global Constraint: no exclusion without the operator).
     "src/trial\\.rs:60:23: replace < with <= in trial_divide",
 ]
