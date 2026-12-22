@@ -1,7 +1,8 @@
 # pfactor: integer factorization CLI — design
 
 - **Date:** 2026-12-21
-- **Status:** Spec in review
+- **Status:** Approved
+- **Approved:** 2026-12-21
 - **Sub-project:** `pfactor/` (Python + Rust pair)
 
 ## Problem
@@ -624,15 +625,15 @@ Report: [round1.md](2026-12-21-factor-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | CLI contract and R3: ASCII `^[0-9]+$` checked before conversion, zero rejected, clap `allow_negative_numbers`, lines echo the canonical decimal value; corpus gains `012` and `1_2` entries | unjudged | |
-| F1.2 | Fixed | Testing (Interrupt) and R23: tests run `pfactor 360 <C>`, assert stdout exactly `360 = 2^3 × 3^2 × 5` plus newline, and fail after a shared 30 s deadline | unjudged | |
-| F1.3 | Fixed | R21: an unfactored cofactor prints `gcd/lcm omitted: factorization incomplete`, exit 3 | unjudged | |
-| F1.4 | Fixed | Testing (Cross-language): "covers every path" clause removed | unjudged | |
-| F1.5 | Fixed | R9: a V3 curve-count raise amends R9 in the same change | unjudged | |
-| F1.6 | Fixed | Testing (Test cost): ECM tests call the ECM entry point directly; V5 fit counts the rho floor | unjudged | |
-| F1.7 | Fixed | Testing (Corpus) and R13: `CORPUS` is a raw string; the sync test compares its imported value with the file contents | unjudged | |
-| F1.8 | Rebutted | Out of the operator-chosen PR1 scope (trial, BPSW, rho, ECM); a perfect-power cofactor is reported honestly as unfactored, exit 3, not mis-factored; recorded as a Backlog row (pfactor perfect-power check) for the operator to schedule | unjudged | |
-| F1.9 | Fixed | R18: an unfactored cofactor prints `(tree omitted: factorization incomplete)` | unjudged | |
-| F1.10 | Fixed | V3: each level measured alone (its own curves, no earlier levels, no rho), the plan sizes the run first | unjudged | |
+| F1.1 | Fixed | CLI contract and R3: ASCII `^[0-9]+$` checked before conversion, zero rejected, clap `allow_negative_numbers`, lines echo the canonical decimal value; corpus gains `012` and `1_2` entries | unjudged | accepted (operator, 2026-12-21) |
+| F1.2 | Fixed | Testing (Interrupt) and R23: tests run `pfactor 360 <C>`, assert stdout exactly `360 = 2^3 × 3^2 × 5` plus newline, and fail after a shared 30 s deadline | unjudged | accepted (operator, 2026-12-21) |
+| F1.3 | Fixed | R21: an unfactored cofactor prints `gcd/lcm omitted: factorization incomplete`, exit 3 | unjudged | accepted (operator, 2026-12-21) |
+| F1.4 | Fixed | Testing (Cross-language): "covers every path" clause removed | unjudged | accepted (operator, 2026-12-21) |
+| F1.5 | Fixed | R9: a V3 curve-count raise amends R9 in the same change | unjudged | accepted (operator, 2026-12-21) |
+| F1.6 | Fixed | Testing (Test cost): ECM tests call the ECM entry point directly; V5 fit counts the rho floor | unjudged | accepted (operator, 2026-12-21) |
+| F1.7 | Fixed | Testing (Corpus) and R13: `CORPUS` is a raw string; the sync test compares its imported value with the file contents | unjudged | accepted (operator, 2026-12-21) |
+| F1.8 | Rebutted | Out of the operator-chosen PR1 scope (trial, BPSW, rho, ECM); a perfect-power cofactor is reported honestly as unfactored, exit 3, not mis-factored; recorded as a Backlog row (pfactor perfect-power check) for the operator to schedule | unjudged | accepted (operator, 2026-12-21) |
+| F1.9 | Fixed | R18: an unfactored cofactor prints `(tree omitted: factorization incomplete)` | unjudged | accepted (operator, 2026-12-21) |
+| F1.10 | Fixed | V3: each level measured alone (its own curves, no earlier levels, no rho), the plan sizes the run first | unjudged | accepted (operator, 2026-12-21) |
 
 Stopped: reviewer recommended stopping in round 1
