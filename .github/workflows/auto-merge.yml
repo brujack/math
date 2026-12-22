@@ -136,7 +136,7 @@ jobs:
       # The cargo-deny fixture tests in the bats suite fail closed when CI is
       # set and cargo-deny is missing; tests/test_deny_policy.py pins this.
       - name: Install cargo-deny
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-deny@0.20.2
           fallback: none
