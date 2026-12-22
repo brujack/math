@@ -109,6 +109,9 @@ Step 2's rules prove primality; they never choose the tag. A prime split off by 
 full multiplicity, of every part still pending for the argument, and the exponent recorded is
 the total removed. A pending part reduced to 1 by this division is dropped (for n = 100003²,
 rho returns the split (100003, 100003), and isolating the first divides the second to 1).
+A part ECM gives up on is parked rather than dropped from this rule: once the argument's
+pending parts are done, every isolated prime is divided out of each parked part too, and a
+remainder is classified once more by step 2 (R24 as amended).
 There is no merge step, so a defect that skips this division shows up as a
 second `Factor` for p or a wrong exponent. Parts are processed depth-first, the smaller part
 of each split first.
@@ -376,6 +379,10 @@ All four read the PR1 result; none changes the engine.
 - **N5.** No output, exit code or `found_by` value depends on the worker count K.
 - **N6.** No edits to `scripts/crate_templates/`; the sub-project's files are rendered from the templates as they stand.
 - **N7.** PR1 output prints no method, tree, trace or facts.
+
+## Amendments
+
+- R24 -> Each `Factor` records `param` (`none` for `trial` and `prime_test`, `c=<c>` for `rho`, `sigma=<σ>,B1=<B1>` for `ecm`) and `proof` (`divides`, `trial_bound` or `bpsw`); an isolated prime is divided out, with full multiplicity, of every pending part of its argument, so each prime yields exactly one `Factor`, and a pending part reduced to 1 is dropped; a part that ECM leaves unfactored is parked, and once every pending part of the argument is done, each isolated prime is divided out of every parked part with full multiplicity (adding to its exponent), a parked part reduced to 1 is dropped, and each other parked remainder is classified by step 2 (proven prime: one `Factor` with the parked part's `found_by`, `param` and step-2 `proof`; otherwise printed unfactored, with no rerun of rho or ECM); each suite asserts one `Factor` with exponent 2 for p on an n = p²q case, one `Factor` with exponent 2 (none for 1) on n = 100003², and, on n = 10000000042453² · 10000000872877 · (10²⁰ + 39) at `--max-level 15`, one `Factor` with exponent 2 for 10000000042453 and no unfactored cofactor. — Phase 2 (Task 7) found that a part given up at the max level is not pending, so a prime isolated later stayed inside it and the line showed that prime at too low an exponent beside a cofactor still containing it; operator chose park-then-divide on 2026-12-22.
 
 ## Multi-Lens Review
 
