@@ -1,6 +1,6 @@
 //! Pollard–Brent rho with f(x) = x² + c for c = 1, 2, 3 in turn (R8).
 
-use rug::Integer;
+use rug::{Assign, Integer};
 
 /// Evaluations of f allowed per value of c.
 pub const RHO_BUDGET: u64 = 1 << 20;
@@ -16,14 +16,14 @@ const BATCH: u64 = 100;
 /// Tries c = 1, 2, 3 in turn with at most `budget` evaluations of f per c; returns the
 /// divisor `g` (1 < g < m) and the c that found it.
 ///
-/// `m` must be a composite greater than 1 for a split to exist; a prime, 1 or less yields
+/// Requires `m > 1` (debug-asserted); the caller passes composite parts, and a prime yields
 /// `None` (every c ends in g = m or an exhausted budget).
 pub fn rho_with_budget(m: &Integer, budget: u64) -> Option<(Integer, u32)> {
     debug_assert!(*m > 1);
     (1..=3u32).find_map(|c| rho_for_c(m, c, budget).map(|g| (g, c)))
 }
 
-/// The evaluations of f left for one value of c.
+/// Evaluations of f used so far for one value of c, against that c's budget.
 struct Meter {
     used: u64,
     budget: u64,
@@ -55,6 +55,7 @@ fn rho_for_c(m: &Integer, c: u32, budget: u64) -> Option<Integer> {
     let mut ys = y.clone();
     let mut q = Integer::from(1);
     let mut g = Integer::from(1);
+    let mut t = Integer::new();
     let mut r: u64 = 1;
     while g == 1 {
         x.clone_from(&y);
@@ -71,7 +72,9 @@ fn rho_for_c(m: &Integer, c: u32, budget: u64) -> Option<Integer> {
                     return None;
                 }
                 step(&mut y, c, m);
-                q *= Integer::from(&x - &y).abs();
+                t.assign(&x - &y);
+                t.abs_mut();
+                q *= &t;
                 q %= m;
             }
             g = Integer::from(q.gcd_ref(m));
@@ -102,7 +105,7 @@ fn backtrack(
             return None;
         }
         step(&mut ys, c, m);
-        let g = Integer::from(Integer::from(x - &ys).abs_ref()).gcd(m);
+        let g = Integer::from(x - &ys).abs().gcd(m);
         if g > 1 {
             return Some(g);
         }
@@ -169,8 +172,8 @@ mod tests {
     }
 
     // Definition used below: a case "needs N evaluations" when `rho_for_c` succeeds with
-    // budget N and fails with budget N - 1 (the check runs before each evaluation, so a
-    // budget of N allows exactly N evaluations of f).
+    // budget N and fails with budget N - 1: a budget of N allows exactly N evaluations of f.
+    // Where the budget check sits relative to an evaluation is not observable from outside.
     #[test]
     fn budget_boundary_is_exactly_the_evaluations_needed() {
         let m = f64p1();
@@ -225,21 +228,45 @@ mod tests {
     }
 
     #[test]
-    fn long_runs_cross_batch_boundaries() {
-        // The ten-digit semiprime needs rounds past r = 100, so BATCH slicing is exercised.
-        let m = int("9999999967") * int("9999999943");
-        assert!(rho(&m).is_some());
-    }
-
-    #[test]
     fn large_semiprime_exhausts_the_default_budget_for_c_1_2_3() {
-        // Two 15-digit primes need about 10^7 evaluations, far past RHO_BUDGET (2^20), so
-        // each of c = 1, 2, 3 runs its full default budget and rho gives up.
+        // Two 16-digit primes: c = 1 needs 29,369,722 evaluations (about 3 * 10^7), far past
+        // RHO_BUDGET (2^20), so each of c = 1, 2, 3 runs its full default budget and rho gives up.
         let p = int("1000000000000037");
         let q = int("1000000000000091");
         assert_ne!(p.is_probably_prime(24), rug::integer::IsPrime::No);
         assert_ne!(q.is_probably_prime(24), rug::integer::IsPrime::No);
         assert_eq!(rho(&(p * q)), None);
+    }
+
+    // The default budget is pinned from both sides by evaluation counts measured at c = 1.
+    // A completed round of r = 2^k costs 2r evaluations, so the rounds through r = 2^18 end
+    // at 2^20 - 2 evaluations and the next round spends 2^19 evaluations before its first
+    // gcd. Hence a split needs either at most 2^20 - 2 evaluations (plus up to 100 for a
+    // backtrack) or at least 2^20 + 2^19 + 1.
+    #[test]
+    fn default_budget_keeps_a_split_needing_1030930_evaluations() {
+        // N1 = 1_030_930 with 2^19 < N1 <= 2^20: any budget below N1 loses this split.
+        let p = Integer::from(776_000_004_569u64);
+        let q = int("1000000000000037");
+        assert_ne!(p.is_probably_prime(24), rug::integer::IsPrime::No);
+        assert_ne!(q.is_probably_prime(24), rug::integer::IsPrime::No);
+        let m = p.clone() * &q;
+        assert_eq!(rho_for_c(&m, 1, 1_030_930), Some(p.clone()));
+        assert_eq!(rho_for_c(&m, 1, 1_030_929), None);
+        assert_eq!(rho(&m), Some((p, 1)));
+    }
+
+    #[test]
+    fn default_budget_drops_a_split_needing_1572962_evaluations() {
+        // N2 = 1_572_962 > 2^20 (the first reachable count past 2^20, see above): at the
+        // default budget c = 1 gives up, so any larger budget would be caught here.
+        let p = int("1988500003639");
+        let q = int("1000000000000037");
+        assert_ne!(p.is_probably_prime(24), rug::integer::IsPrime::No);
+        assert_ne!(q.is_probably_prime(24), rug::integer::IsPrime::No);
+        let m = p.clone() * &q;
+        assert_eq!(rho_for_c(&m, 1, RHO_BUDGET), None);
+        assert_eq!(rho_for_c(&m, 1, 1_572_962), Some(p));
     }
 
     proptest::proptest! {
@@ -248,11 +275,12 @@ mod tests {
             let p = Integer::from(a).next_prime();
             let q = Integer::from(b).next_prime();
             let m = p * q;
-            if let Some((g, c)) = rho_with_budget(&m, 1 << 14) {
-                proptest::prop_assert!(g > 1 && g < m);
-                proptest::prop_assert!(m.is_divisible(&g));
-                proptest::prop_assert!((1..=3).contains(&c));
-            }
+            // Exhaustively checked: every product of two primes in [101, 20011], squares
+            // included, splits within a budget of 2^14.
+            let (g, c) = rho_with_budget(&m, 1 << 14).expect("splits within budget");
+            proptest::prop_assert!(g > 1 && g < m);
+            proptest::prop_assert!(m.is_divisible(&g));
+            proptest::prop_assert!((1..=3).contains(&c));
         }
     }
 }
