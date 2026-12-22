@@ -241,8 +241,10 @@ mod tests {
     // The default budget is pinned from both sides by evaluation counts measured at c = 1.
     // A completed round of r = 2^k costs 2r evaluations, so the rounds through r = 2^18 end
     // at 2^20 - 2 evaluations and the next round spends 2^19 evaluations before its first
-    // gcd. Hence a split needs either at most 2^20 - 2 evaluations (plus up to 100 for a
-    // backtrack) or at least 2^20 + 2^19 + 1.
+    // gcd. Hence a split without a backtrack needs either at most 2^20 - 2 evaluations or at
+    // least 2^20 + 2^19 + 98 (a backtrack out of the last, 44-step batch of round 2^18 can
+    // reach up to 2^20 + 42). The two tests below therefore cannot tell 2^20 apart from any
+    // budget in [1_030_930, 1_572_961].
     #[test]
     fn default_budget_keeps_a_split_needing_1030930_evaluations() {
         // N1 = 1_030_930 with 2^19 < N1 <= 2^20: any budget below N1 loses this split.
@@ -258,7 +260,7 @@ mod tests {
 
     #[test]
     fn default_budget_drops_a_split_needing_1572962_evaluations() {
-        // N2 = 1_572_962 > 2^20 (the first reachable count past 2^20, see above): at the
+        // N2 = 1_572_962 > 2^20 (the next batch-end count past 2^20, see above): at the
         // default budget c = 1 gives up, so any larger budget would be caught here.
         let p = int("1988500003639");
         let q = int("1000000000000037");
