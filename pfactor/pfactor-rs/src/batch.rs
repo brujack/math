@@ -3,7 +3,7 @@
 use crate::ecm::{SCHEDULE, curve};
 use rayon::prelude::*;
 use rug::Integer;
-use std::io::Write;
+use std::io::{self, Write};
 
 /// Runs `f` on every sigma of one batch in parallel and returns the success of the lowest
 /// sigma.
@@ -18,6 +18,7 @@ pub fn run_batch<F: Fn(u64) -> Option<Integer> + Sync>(
 ) -> Option<(u64, Integer)> {
     sigmas
         .par_iter()
+        // One task per sigma, whatever rayon's splitter would choose.
         .with_max_len(1)
         .map(|&sigma| f(sigma).map(|g| (sigma, g)))
         .find_map_first(|found| found)
@@ -27,14 +28,14 @@ pub fn run_batch<F: Fn(u64) -> Option<Integer> + Sync>(
 ///
 /// Returns the divisor, its sigma and the B1 of its level. `max_level` must be one of the
 /// schedule's levels (15, 20, 25, 30 or 35); the CLI rejects anything else before this is
-/// called. A failed write to `progress` panics, as `eprintln!` does: the caller passes
-/// stderr, and an engine that cannot report progress should not carry on silently.
+/// called. A failed write to `progress` returns `Err` before any curve of that level runs;
+/// the caller turns it into an exit code instead of carrying on without its progress output.
 pub fn ecm(
     m: &Integer,
     max_level: u32,
     pool: &rayon::ThreadPool,
     progress: &mut dyn Write,
-) -> Option<(Integer, u64, u64)> {
+) -> io::Result<Option<(Integer, u64, u64)>> {
     debug_assert!(
         SCHEDULE.iter().any(|&(level, _, _)| level == max_level),
         "max_level {max_level} is not an ECM level"
@@ -54,24 +55,23 @@ fn ecm_with<C>(
     curve_fn: C,
     pool: &rayon::ThreadPool,
     progress: &mut dyn Write,
-) -> Option<(Integer, u64, u64)>
+) -> io::Result<Option<(Integer, u64, u64)>>
 where
     C: Fn(&Integer, u64, u64) -> Option<Integer> + Sync,
 {
     let width = pool.current_num_threads();
     let mut next_sigma: u64 = 6;
     for &(level, b1, curves) in schedule.iter().filter(|&&(level, _, _)| level <= max_level) {
-        writeln!(progress, "pfactor: ECM level {level} digits (B1 = {b1}, {curves} curves)")
-            .expect("write ECM progress");
+        writeln!(progress, "pfactor: ECM level {level} digits (B1 = {b1}, {curves} curves)")?;
         let sigmas: Vec<u64> = (next_sigma..next_sigma + u64::from(curves)).collect();
         next_sigma += u64::from(curves);
         for batch in sigmas.chunks(width) {
             if let Some((sigma, g)) = pool.install(|| run_batch(batch, |s| curve_fn(m, s, b1))) {
-                return Some((g, sigma, b1));
+                return Ok(Some((g, sigma, b1)));
             }
         }
     }
-    None
+    Ok(None)
 }
 
 #[cfg(test)]
@@ -148,16 +148,10 @@ mod tests {
         // the same batch also succeeds: K = 7 sees both, K = 1 sees only 14.
         for n in [1, 2, 7] {
             let mut sink = Vec::new();
-            let got = ecm_with(&int(1), &FAKE, 20, wins_at(&[14, 15, 20]), &pool(n), &mut sink);
+            let got =
+                ecm_with(&int(1), &FAKE, 20, wins_at(&[14, 15, 20]), &pool(n), &mut sink).unwrap();
             assert_eq!(got, Some((int(14), 14, 100)), "pool of {n}");
         }
-    }
-
-    #[test]
-    fn ecm_sigma_continues_across_levels() {
-        let mut sink = Vec::new();
-        let got = ecm_with(&int(1), &FAKE, 20, wins_at(&[16]), &pool(3), &mut sink);
-        assert_eq!(got, Some((int(16), 16, 200)));
     }
 
     #[test]
@@ -166,14 +160,14 @@ mod tests {
         // would let level 1 find the sigma 9 success under level 1's B1.
         let schedule = [(15, 100, 3), (20, 200, 5)];
         let mut sink = Vec::new();
-        let got = ecm_with(&int(1), &schedule, 20, wins_at(&[9]), &pool(2), &mut sink);
+        let got = ecm_with(&int(1), &schedule, 20, wins_at(&[9]), &pool(2), &mut sink).unwrap();
         assert_eq!(got, Some((int(9), 9, 200)));
     }
 
     #[test]
     fn ecm_none_when_no_level_succeeds() {
         let mut sink = Vec::new();
-        assert_eq!(ecm_with(&int(1), &FAKE, 20, wins_at(&[]), &pool(2), &mut sink), None);
+        assert_eq!(ecm_with(&int(1), &FAKE, 20, wins_at(&[]), &pool(2), &mut sink).unwrap(), None);
     }
 
     #[test]
@@ -184,7 +178,7 @@ mod tests {
             None
         };
         let mut sink = Vec::new();
-        assert_eq!(ecm_with(&int(1), &FAKE, 15, record, &pool(2), &mut sink), None);
+        assert_eq!(ecm_with(&int(1), &FAKE, 15, record, &pool(2), &mut sink).unwrap(), None);
         let mut sigmas = seen.into_inner().unwrap();
         sigmas.sort_unstable();
         assert_eq!(sigmas, (6..=15).collect::<Vec<u64>>());
@@ -200,7 +194,8 @@ mod tests {
             |m, sigma, b1| (sigma == 16).then(|| m.clone() + b1),
             &pool(2),
             &mut Vec::new(),
-        );
+        )
+        .unwrap();
         assert_eq!(got, Some((int(1_000_203), 16, 200)));
     }
 
@@ -209,7 +204,7 @@ mod tests {
         let mut out = Vec::new();
         // Success at sigma 16 lies in level 2: both levels start, no third would.
         let schedule = [(15, 100, 10), (20, 200, 12), (25, 300, 5)];
-        ecm_with(&int(1), &schedule, 25, wins_at(&[16]), &pool(2), &mut out);
+        ecm_with(&int(1), &schedule, 25, wins_at(&[16]), &pool(2), &mut out).unwrap();
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "pfactor: ECM level 15 digits (B1 = 100, 10 curves)\n\
@@ -221,7 +216,7 @@ mod tests {
     fn ecm_progress_covers_every_level_up_to_max_level_when_nothing_succeeds() {
         let mut out = Vec::new();
         let schedule = [(15, 100, 2), (20, 200, 2), (25, 300, 2)];
-        ecm_with(&int(1), &schedule, 20, wins_at(&[]), &pool(2), &mut out);
+        ecm_with(&int(1), &schedule, 20, wins_at(&[]), &pool(2), &mut out).unwrap();
         assert_eq!(
             String::from_utf8(out).unwrap(),
             "pfactor: ECM level 15 digits (B1 = 100, 2 curves)\n\
@@ -230,18 +225,96 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "write ECM progress")]
-    fn ecm_panics_when_progress_cannot_be_written() {
+    fn ecm_returns_the_progress_write_error_before_running_any_curve() {
         struct Broken;
         impl Write for Broken {
-            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-                Err(std::io::Error::other("closed"))
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("closed"))
             }
-            fn flush(&mut self) -> std::io::Result<()> {
+            fn flush(&mut self) -> io::Result<()> {
                 Ok(())
             }
         }
-        ecm_with(&int(1), &FAKE, 15, wins_at(&[]), &pool(1), &mut Broken);
+        let ran = Mutex::new(Vec::new());
+        let record = |_: &Integer, sigma: u64, _: u64| {
+            ran.lock().unwrap().push(sigma);
+            None
+        };
+        let err = ecm_with(&int(1), &FAKE, 15, record, &pool(1), &mut Broken).unwrap_err();
+        assert_eq!(err.to_string(), "closed");
+        assert!(ran.into_inner().unwrap().is_empty(), "no curve may run after the failed write");
+    }
+
+    #[test]
+    fn ecm_sigma_continues_across_levels_when_nothing_succeeds() {
+        let seen = Mutex::new(Vec::new());
+        let record = |_: &Integer, sigma: u64, b1: u64| {
+            seen.lock().unwrap().push((b1, sigma));
+            None
+        };
+        ecm_with(&int(1), &FAKE, 20, record, &pool(3), &mut Vec::new()).unwrap();
+        let mut calls = seen.into_inner().unwrap();
+        calls.sort_unstable();
+        let expected: Vec<(u64, u64)> =
+            (6..=15).map(|s| (100, s)).chain((16..=27).map(|s| (200, s))).collect();
+        assert_eq!(calls, expected);
+    }
+
+    /// Waits until `*flag >= target` for up to 10 s; returns false on timeout.
+    fn wait_for(flag: &(Mutex<usize>, Condvar), target: usize) -> bool {
+        let (lock, cv) = flag;
+        let mut n = lock.lock().unwrap();
+        *n += 1;
+        cv.notify_all();
+        let (_g, res) = cv.wait_timeout_while(n, Duration::from_secs(10), |c| *c < target).unwrap();
+        !res.timed_out()
+    }
+
+    #[test]
+    fn ecm_runs_a_batch_at_once_on_the_given_pool() {
+        // Sigma 6 and 7 form one batch only if the batch width is the pool's 2 workers, and
+        // both run on that pool only if `ecm_with` installs it (the global pool differs).
+        let meet = (Mutex::new(0usize), Condvar::new());
+        let calls = Mutex::new(Vec::new());
+        let curve_fn = |_: &Integer, sigma: u64, _: u64| {
+            calls.lock().unwrap().push((sigma, rayon::current_num_threads()));
+            assert!(wait_for(&meet, 2), "sigma {sigma} never met the other curve");
+            if sigma == 6 {
+                std::thread::sleep(Duration::from_millis(200));
+                Some(int(6))
+            } else {
+                Some(int(7))
+            }
+        };
+        let got =
+            ecm_with(&int(1), &[(15, 100, 6)], 15, curve_fn, &pool(2), &mut Vec::new()).unwrap();
+        assert_eq!(got, Some((int(6), 6, 100)));
+        let mut calls = calls.into_inner().unwrap();
+        calls.sort_unstable();
+        assert_eq!(calls, vec![(6, 2), (7, 2)]);
+    }
+
+    #[test]
+    fn run_batch_returns_lowest_sigma_even_when_a_higher_one_finishes_first() {
+        // Sigma 9 succeeds only after sigma 11 has: a first-completed rule would return 11.
+        let meet = (Mutex::new(0usize), Condvar::new());
+        let got = pool(2).install(|| {
+            run_batch(&[9, 11], |sigma| {
+                if sigma == 11 {
+                    assert!(wait_for(&meet, 1), "unreachable");
+                    return Some(int(11));
+                }
+                // Wait until sigma 11 has signalled, then a little longer so it is done.
+                let (lock, cv) = &meet;
+                let n = lock.lock().unwrap();
+                let (_g, res) =
+                    cv.wait_timeout_while(n, Duration::from_secs(10), |c| *c < 1).unwrap();
+                assert!(!res.timed_out(), "sigma 11 never ran");
+                std::thread::sleep(Duration::from_millis(200));
+                Some(int(9))
+            })
+        });
+        assert_eq!(got, Some((9, int(9))));
     }
 
     #[test]
@@ -249,7 +322,7 @@ mod tests {
         // 1000003 * 100000000003 (both prime); level 15 finds the factor.
         let m = Integer::from(1_000_003u64) * Integer::from(100_000_000_003u64);
         let mut out = Vec::new();
-        let (g, sigma, b1) = ecm(&m, 15, &pool(2), &mut out).expect("level 15 splits it");
+        let (g, sigma, b1) = ecm(&m, 15, &pool(2), &mut out).unwrap().expect("level 15 splits it");
         assert_eq!(b1, 2000);
         assert_eq!((g, sigma), (int(1_000_003), 6));
         assert_eq!(
