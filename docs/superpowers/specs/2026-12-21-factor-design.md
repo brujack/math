@@ -247,3 +247,58 @@ All four read the PR1 result; none changes the engine.
 - **N5.** The batch size K = 16 never depends on the core count.
 - **N6.** No edits to `scripts/crate_templates/`; the sub-project's files are rendered from the templates as they stand.
 - **N7.** PR1 output prints no method, tree, trace or facts.
+
+## Multi-Lens Review
+
+Reviewed at commit: `b9178da` (Step 7 self-review commit, before Step 8 dispatch)
+
+### Goal-Fit
+
+Finding: (1) The name `factor` is shadowed: `type -a factor` on `claude` lists coreutils
+(linuxbrew gnubin, then `/usr/bin/factor`, PATH entry 12) before `~/.local/bin` (entry 21),
+so `factor 360` prints coreutils' `360: 2 2 2 3 3 5`; coreutils also already gives a plain
+factorization, so this repo's distinct value is PR2. (2) N5/R10 over-constrain: lowest σ in
+the first successful batch equals the globally lowest successful σ for any K, provided
+batches are cut at level boundaries, so K = core count is equally deterministic; K = 16
+idles about two thirds of `claude`'s 48 threads. (3) ECM does not define g = m. (4) V2 and
+V3 record numbers with no threshold and change no decision.
+Assumption: the Python engine finishes the default `--max-level 35` in a tolerable time.
+Orchestrator measurement 2026-12-21 on `claude` (prototype gmpy2 Montgomery-ladder stage 1,
+σ = 6, 60-digit modulus; stage 2 not included): 3.79 s per curve at B1 = 10⁶, 0.19 s at
+B1 = 5·10⁴.
+Disposition:
+
+### Ergonomics
+
+Finding: (1) Same name collision as Goal-Fit (1); GNU `factor` with no arguments reads stdin
+where this spec exits 2. (2) Python default `--max-level 35` runs silently for minutes to
+hours (estimated ~10 min with 16 workers, ~80 min on CI's 2 vCPUs, ~2.7 h serial); no
+progress output and no Ctrl-C behaviour (a `ProcessPoolExecutor` interrupt dumps worker
+tracebacks); suggests a stderr progress line per level gated on isatty, exit 130. (3) R13
+passes on an empty corpus; V3 passes at 0% success; V2 only records. (4) `×` cannot be pasted
+back as input; an `--ascii` flag is a backlog candidate.
+Assumption: same as Goal-Fit (per-curve Python time); see the measurement above.
+Disposition:
+
+### Risk
+
+Finding: (1) HIGH: step 2 runs BPSW only for m > B₀², and divisors from step 5 re-enter
+step 2, so a prime d ≤ 10¹⁰ (274177 from 2⁶⁴ + 1, either prime of the 10-digit rho case, or a
+top-level prime in (99991², 10¹⁰], e.g. `next_prime(99991²) = 9998200087`) goes to rho and
+ECM, fails, and prints as unfactored with exit 3. Fix: m with no factor ≤ B₀ and
+m < 100003² is prime (`trial`); otherwise BPSW on every m. (2) MEDIUM: `gmpy2.is_bpsw_prp`
+is strong base-2 + Selfridge (non-strong) Lucas, while GMP 6.3 uses `mpz_stronglucas`; use
+`gmpy2.is_strong_bpsw_prp` (exists in 2.3.2, verified). (3) MEDIUM: ECM with g = m is
+undefined and can loop. (4) LOW: Brent backtrack is underspecified, so PR2 `--trace` (c, σ)
+can differ between languages, and the corpus does not cover trace output. (5) LOW: R13
+passes on an empty corpus; V2/V3 have no threshold. (6) LOW: the R16 barrier needs a timeout
+or a serialised mutant hangs to the 45 s cap.
+Assumption: the ECM test case (20-digit × 40-digit, σ pinned) runs fast enough for per-mutant
+cosmic-ray and tarpaulin runs; a mutant weakening ECM runs to level 35 and times out. Settle
+by the pinned σ's curve index × measured per-curve time, and one `make mutants` shard on the
+ECM module.
+Disposition:
+
+### Adversarial Spec Review (comparison/judge designs only)
+
+N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
