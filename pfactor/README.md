@@ -9,9 +9,13 @@ Factors positive integers into primes and prints each one as `N = p1^e1 × p2^e2
 
 ## What it computes
 
+The command line is a scaffold and is not yet implemented: the program prints nothing and exits 0 until the engine lands.
+
 For every positive integer argument the program prints one line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`. A number it cannot finish within its work budget prints `c<digits> (composite, unfactored)` and the exit status is 3.
 
 ## Quick start
+
+These commands show the intended use; the scaffold does not yet print the output below.
 
 Python (run from this directory):
 

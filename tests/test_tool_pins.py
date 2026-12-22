@@ -160,8 +160,8 @@ _REQUIREMENT = re.compile(r"^(?P<name>[A-Za-z0-9_.-]+)==(?P<version>\d+\.\d+\.\d
 
 
 def pip_installs():
-    """Yield (file, argument) for every `pip install` argument in the 10 Python
-    installers and the 10 `*-py.yml` workflows (both rendered from one template).
+    """Yield (file, argument) for every `pip install` argument in the 11 Python
+    installers and the 11 `*-py.yml` workflows (both rendered from one template).
     """
     for path in [*PYTHON_INSTALLERS, *PYTHON_WORKFLOWS]:
         for match in _PIP_INSTALL.finditer(path.read_text()):

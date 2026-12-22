@@ -492,7 +492,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
         # action's inputs or from scripts/sbom-sign.sh's output filenames would be circular --
         # the test would agree with whatever those produce.
         # INVALIDATING CONDITION: a fifth artifact (an attestation, a second signature format)
-        # added to the fourteen workflows leaves this test green while asserting an incomplete set.
+        # added to the fifteen workflows leaves this test green while asserting an incomplete set.
         for path in self.workflows:
             with self.subTest(workflow=path.name):
                 steps = release_steps(load_workflow(path))
@@ -519,7 +519,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
                 )
 
     def test_sbom_sign_inputs_match_this_workflows_binary(self):
-        # A drift-detector for the copy-paste class fourteen near-identical files
+        # A drift-detector for the copy-paste class fifteen near-identical files
         # invite: binary_path/binary_name are the only per-file-varying values the
         # sbom-sign step introduces. Cross-checked against TWO independent sources
         # -- the filename (binary_name_from_filename) and the pre-existing SHA256
