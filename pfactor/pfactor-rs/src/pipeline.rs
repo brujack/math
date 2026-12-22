@@ -456,11 +456,11 @@ mod tests {
 
     #[test]
     fn a_composite_part_restarts_ecm_from_level_15() {
-        // ECM splits a * b * t at level 20, sigma 37, which finds a (16 digits). The child
+        // ECM splits a * b * t at level 20, sigma 37, which finds a (17 digits). The child
         // b * t restarts at level 15 (second level-15 line), runs level 20 again and wins at
-        // sigma 54. A child that carried the parent's level would print three lines. The
-        // child's winning sigma cannot be below its parent's: a prime that a lower sigma
-        // splits would have won the parent's own batch.
+        // sigma 54. A child that carried the parent's level would print three lines, so the
+        // progress stream is what pins the restart; the child's sigma only has to match the
+        // value this real run produced.
         let (a, b) = (int("10000000001200621"), int("30000000003614219"));
         let t = int("1000000000000000000000000000057");
         let n = Integer::from(&a * &b) * &t;

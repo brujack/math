@@ -19,18 +19,21 @@ const LEVELS: [u32; 5] = [15, 20, 25, 30, 35];
 /// The default `--max-level` of this binary (the Python program defaults to 25).
 const DEFAULT_LEVEL: u32 = 35;
 
+/// The accepted levels as text, `15, 20, 25, 30, 35`, for help and error messages.
+fn level_list() -> String {
+    LEVELS.map(|level| level.to_string()).join(", ")
+}
+
 /// The command line as clap describes it; used only to render help and usage text, because
 /// clap cannot place an option among hyphen-leading positionals (see `parse_args`).
 fn command() -> clap::Command {
+    let help = format!(
+        "Highest ECM level to try, in digits: one of {} (default {DEFAULT_LEVEL})",
+        level_list()
+    );
     clap::Command::new("pfactor")
         .about("Prints `N = p1^e1 × …` for each positive integer argument")
-        .arg(
-            clap::Arg::new("max_level")
-                .long("max-level")
-                .value_name("D")
-                .default_value("35")
-                .help("Highest ECM level to try, in digits: 15, 20, 25, 30 or 35"),
-        )
+        .arg(clap::Arg::new("max_level").long("max-level").value_name("D").help(help))
         .arg(clap::Arg::new("numbers").value_name("N").required(true).num_args(1..).help(
             "Positive integers to factor (ASCII digits only); --max-level may appear anywhere",
         ))
@@ -50,9 +53,14 @@ enum Parsed {
 /// Reads the command line (`args` includes the program name) by this rule, which `pfactor.py`
 /// copies:
 ///
+/// - Arguments are read left to right, and the first `-h`/`--help` or invalid level read
+///   decides: an invalid `--max-level` before `--help` is an error (exit 2), `--help` before
+///   it is help (exit 0).
 /// - `--max-level D` (two arguments) or `--max-level=D` may appear anywhere, before, between
-///   or after the numbers; if it appears more than once the last one wins; a `--max-level`
-///   with no value, or with a value outside 15/20/25/30/35, exits 2 with empty stdout.
+///   or after the numbers; if it appears more than once the last one wins. A level is valid
+///   only as one of the exact strings `15`, `20`, `25`, `30`, `35` (so `+15`, `015`, ` 15`
+///   and `١٥` are not); a `--max-level` with no value, or with any other value, exits 2
+///   with empty stdout.
 /// - `-h` / `--help` anywhere prints help to stdout and exits 0, without factoring anything.
 /// - `--` ends option parsing: every later argument is a number candidate.
 /// - Every other argument is a number candidate and goes through the grammar check
@@ -60,8 +68,8 @@ enum Parsed {
 /// - All number candidates are validated before any is factored; no number candidates means
 ///   usage text on stderr and exit 2.
 ///
-/// Arguments are read in order, so an invalid `--max-level` before `--help` is an error and
-/// `--help` before it is help.
+/// The help and usage text, the error messages on stderr and the rendering of a non-UTF-8
+/// argument are per language and outside the stdout contract.
 fn parse_args<I, T>(args: I) -> Parsed
 where
     I: IntoIterator<Item = T>,
@@ -97,10 +105,11 @@ where
     Parsed::Factor { max_level, numbers }
 }
 
+/// Matches `text` against the exact level strings: no sign, padding or other digits.
 fn parse_level(text: &str) -> Result<u32, String> {
-    match text.parse::<u32>() {
-        Ok(level) if LEVELS.contains(&level) => Ok(level),
-        _ => Err(format!("'{text}' is not one of 15, 20, 25, 30, 35")),
+    match LEVELS.into_iter().find(|level| level.to_string() == text) {
+        Some(level) => Ok(level),
+        None => Err(format!("'{text}' is not one of {}", level_list())),
     }
 }
 
@@ -150,7 +159,7 @@ where
             return report(err, 2, &command().render_usage().to_string());
         }
         Parsed::Help => {
-            return match emit(out, &format!("{}\n", command().render_help())) {
+            return match emit(out, &command().render_help().to_string()) {
                 Ok(()) => 0,
                 Err(_) => 1,
             };
@@ -301,11 +310,15 @@ mod tests {
     }
 
     #[test]
-    fn parse_level_accepts_exactly_the_schedule_levels() {
+    fn parse_level_accepts_only_the_five_exact_strings() {
         for level in [15, 20, 25, 30, 35] {
             assert_eq!(parse_level(&level.to_string()), Ok(level));
         }
-        for bad in ["0", "14", "16", "21", "36", "-15", "15.0", "", "x"] {
+        let bad_values = [
+            "0", "14", "16", "21", "36", "-15", "15.0", "", "x", "+15", "015", "0015", " 15",
+            "15 ", "1_5", "١٥",
+        ];
+        for bad in bad_values {
             assert_eq!(parse_level(bad), Err(format!("'{bad}' is not one of 15, 20, 25, 30, 35")));
         }
     }

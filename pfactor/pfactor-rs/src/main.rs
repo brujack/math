@@ -1,4 +1,4 @@
-//! `pfactor` command line: clap parsing and output live in the library's `run`.
+//! `pfactor` command line: argument parsing and output live in the library's `run`.
 
 use std::io;
 use std::process;

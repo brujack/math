@@ -61,7 +61,7 @@ fn r3_rejected_arguments_exit_2_with_the_message_and_empty_stdout() {
     let others = ["0", "00", "-5", "+12", " 12", "12 ", "1_2", "0x1f", "١٢", "", "1.5", "1e3"];
     for bad in others.into_iter().chain(dash_leading) {
         if bad == "--" {
-            continue; // clap's own end-of-options marker, tested separately
+            continue; // the end-of-options marker, tested separately
         }
         let out = pfactor(&[bad]);
         assert_eq!(out.status.code(), Some(2), "argument {bad:?}");
@@ -118,6 +118,13 @@ fn a_max_level_without_a_value_or_with_a_bad_one_exits_2_with_empty_stdout() {
         &["360", "--max-level", "16"],
         &["360", "--max-level=16"],
         &["360", "--max-level="],
+        &["360", "--max-level", "+15"],
+        &["360", "--max-level=015"],
+        &["360", "--max-level", "0015"],
+        &["360", "--max-level", " 15"],
+        &["360", "--max-level", "15 "],
+        &["360", "--max-level=1_5"],
+        &["360", "--max-level", "١٥"],
         &["--max-level", "x", "360"],
         &["--max-level", "16", "--max-level", "15", "360"],
     ] {
@@ -136,6 +143,8 @@ fn help_anywhere_prints_help_without_factoring() {
         let out = pfactor(args);
         assert_eq!(out.status.code(), Some(0), "{args:?}");
         assert!(stdout(&out).contains("--max-level"), "{args:?}");
+        assert!(!stdout(&out).ends_with("\n\n"), "{args:?}: help ends with a blank line");
+        assert!(stdout(&out).ends_with('\n'), "{args:?}");
         assert!(!stdout(&out).contains("360 ="), "{args:?}");
         assert_eq!(stderr(&out), "", "{args:?}");
     }
