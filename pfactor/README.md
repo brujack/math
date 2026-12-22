@@ -58,7 +58,21 @@ Exit status: 0 when every argument is fully factored, 2 on a usage error, 3 when
 
 ## Performance
 
-Measured on host `claude`, no figures yet. The elliptic-curve schedule and its measured success rates are recorded in this file once they are measured; the trial-division and rho stages finish in milliseconds for inputs below 10^20.
+Measured on host `claude`, no figures yet. The elliptic-curve schedule and its measured success rates are in the ECM schedule below; the trial-division and rho stages finish in milliseconds for inputs below 10^20.
+
+### ECM schedule
+
+Each level D aims at a prime factor of about D digits. The success column comes from `examples/v3.rs` (`cargo run --release --example v3 -- <D>`): 100 fixed products m = p × q, with p a seeded D-digit prime and q a seeded 50-digit prime, each run through that level's curves alone (σ = 6, 7, …); a sample succeeds when some curve returns a divisor g of m with 1 < g < m. The spec requires at least 50 of 100 at every level.
+
+| Level | B1      | Curves | Successes/100 | Date       | Machine                                  |
+| ----- | ------- | ------ | ------------- | ---------- | ---------------------------------------- |
+| 15    | 2000    | 25     | 64            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
+| 20    | 11000   | 90     | 63            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
+| 25    | 50000   | 300    | 64            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
+| 30    | 250000  | 700    | 61            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
+| 35    | 1000000 | 1800   | 70            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
+
+Wall time for the 100 samples under `nice -n 10`: 0 s, 10 s, 128 s, 1707 s and 17000 s.
 
 ## Correctness
 
