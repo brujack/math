@@ -1,6 +1,12 @@
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::process::{Command, Output};
 
 fn pfactor(args: &[&str]) -> Output {
+    pfactor_os(&args.iter().map(OsStr::new).collect::<Vec<_>>())
+}
+
+fn pfactor_os(args: &[&OsStr]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_pfactor"))
         .args(args)
         .output()
@@ -50,7 +56,12 @@ fn r3_leading_zeros_print_the_canonical_value() {
 
 #[test]
 fn r3_rejected_arguments_exit_2_with_the_message_and_empty_stdout() {
-    for bad in ["0", "00", "-5", "+12", " 12", "12 ", "1_2", "0x1f", "١٢", "", "1.5", "1e3"] {
+    let dash_leading = ["-x", "-0x1f", "-1_2", "-12a", "--5", "-", "--", "-5.5", "--help2"];
+    let others = ["0", "00", "-5", "+12", " 12", "12 ", "1_2", "0x1f", "١٢", "", "1.5", "1e3"];
+    for bad in others.into_iter().chain(dash_leading) {
+        if bad == "--" {
+            continue; // clap's own end-of-options marker, tested separately
+        }
         let out = pfactor(&[bad]);
         assert_eq!(out.status.code(), Some(2), "argument {bad:?}");
         assert_eq!(stdout(&out), "", "argument {bad:?}");
@@ -60,6 +71,27 @@ fn r3_rejected_arguments_exit_2_with_the_message_and_empty_stdout() {
             "argument {bad:?}"
         );
     }
+}
+
+#[test]
+fn r3_a_non_utf8_argument_gets_the_message_with_a_lossy_rendering() {
+    let bad = OsStr::from_bytes(b"12\xff");
+    let out = pfactor_os(&[OsStr::new("360"), bad]);
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '12\u{fffd}'\n");
+}
+
+#[test]
+fn r3_max_level_must_come_before_the_numbers() {
+    // Numbers take hyphen-leading text raw so that `-x` reaches the R3 check, which means an
+    // option after the first number is just another bad number.
+    let out = pfactor(&["--max-level", "20", "360", "97"]);
+    assert_eq!(stdout(&out), "360 = 2^3 × 3^2 × 5\n97 = 97 (prime)\n");
+    let out = pfactor(&["360", "--max-level", "20"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '--max-level'\n");
 }
 
 #[test]
@@ -171,14 +203,16 @@ fn entries() -> Vec<Entry> {
         .collect()
 }
 
-fn check(entry: &Entry) {
+fn check(entry: &Entry) -> Output {
     let out = pfactor(&entry.args);
     assert_eq!(stdout(&out), entry.stdout, "stdout for {:?}", entry.args);
     assert_eq!(out.status.code(), Some(entry.code), "exit code for {:?}", entry.args);
+    out
 }
 
-fn reaches_ecm(entry: &Entry) -> bool {
-    entry.args.windows(2).any(|w| w == ["--max-level", "15"])
+/// R13: an entry that may reach ECM names `--max-level` (the two languages' defaults differ).
+fn names_max_level(entry: &Entry) -> bool {
+    entry.args.contains(&"--max-level")
 }
 
 #[test]
@@ -194,7 +228,7 @@ fn r13_the_corpus_has_enough_entries_and_the_required_ones() {
     assert!(all.iter().any(|e| e.code == 3), "an exit-3 entry");
     assert!(all.iter().any(|e| e.args == ["012"]), "the 012 entry");
     assert!(all.iter().any(|e| e.args == ["1_2"] && e.code == 2), "the 1_2 entry");
-    assert!(all.iter().any(reaches_ecm), "an ECM entry");
+    assert!(all.iter().any(names_max_level), "an ECM entry");
     for e in all.iter().filter(|e| e.args.contains(&"--max-level")) {
         assert!(e.args[0] == "--max-level", "--max-level leads {:?}", e.args);
     }
@@ -202,14 +236,19 @@ fn r13_the_corpus_has_enough_entries_and_the_required_ones() {
 
 #[test]
 fn r13_corpus_entries_that_stop_before_ecm() {
-    for entry in entries().iter().filter(|e| !reaches_ecm(e)) {
-        check(entry);
+    for entry in entries().iter().filter(|e| !names_max_level(e)) {
+        let out = check(entry);
+        assert!(
+            !stderr(&out).contains("pfactor: ECM level"),
+            "{:?} reached ECM without --max-level",
+            entry.args
+        );
     }
 }
 
 #[test]
 fn r13_corpus_entries_that_reach_ecm() {
-    for entry in entries().iter().filter(|e| reaches_ecm(e)) {
+    for entry in entries().iter().filter(|e| names_max_level(e)) {
         check(entry);
     }
 }

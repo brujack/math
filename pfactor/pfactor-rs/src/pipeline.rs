@@ -45,9 +45,8 @@ pub fn factorize(
             parked.push(part);
         }
     }
-    let mut unfactored = settle(&mut factors, parked);
+    let unfactored = settle(&mut factors, parked);
     factors.sort_by(|a, b| a.prime.cmp(&b.prime));
-    unfactored.sort();
     Ok(Factorization { n: n.clone(), factors, unfactored })
 }
 
@@ -55,7 +54,7 @@ pub fn factorize(
 /// parts (adding to its exponent), drops parts reduced to 1, and classifies the remainders by
 /// step 2 without rerunning rho or ECM. A remainder proven prime becomes a `Factor` with the
 /// parked part's `found_by` and `param`, and is itself divided out of the other parked parts.
-/// What is left is the unfactored cofactors.
+/// What is left is returned as the unfactored cofactors, ascending.
 fn settle(factors: &mut Vec<Factor>, mut parked: Vec<Part>) -> Vec<Integer> {
     for factor in factors.iter_mut() {
         for part in &mut parked {
@@ -72,7 +71,9 @@ fn settle(factors: &mut Vec<Factor>, mut parked: Vec<Part>) -> Vec<Integer> {
         let part = parked.remove(index);
         isolate(factors, &mut parked, part, proof);
     }
-    parked.into_iter().map(|part| part.value).collect()
+    let mut unfactored: Vec<Integer> = parked.into_iter().map(|part| part.value).collect();
+    unfactored.sort();
+    unfactored
 }
 
 /// Finds a divisor of the composite `m` by rho, then ECM, with the method that found it.
@@ -131,11 +132,15 @@ mod tests {
     /// (prime, exponent, found_by, param, proof) per factor.
     type Row = (Integer, u32, FoundBy, Param, Proof);
 
-    fn rows(f: &Factorization) -> Vec<Row> {
-        f.factors
+    fn factor_rows(factors: &[Factor]) -> Vec<Row> {
+        factors
             .iter()
             .map(|x| (x.prime.clone(), x.exponent, x.found_by, x.param, x.proof))
             .collect()
+    }
+
+    fn rows(f: &Factorization) -> Vec<Row> {
+        factor_rows(&f.factors)
     }
 
     fn row(p: &str, e: u32, found_by: FoundBy, param: Param, proof: Proof) -> Row {
@@ -332,6 +337,21 @@ mod tests {
     }
 
     #[test]
+    fn settle_returns_unfactored_remainders_ascending() {
+        let (small, large) = (
+            int("100000000000000000039") * int("100000000000000000151"),
+            int("100000000000000000193") * int("100000000000000000289"),
+        );
+        let mut factors = Vec::new();
+        let parts = vec![
+            parked(large.clone(), FoundBy::Ecm, Param::None),
+            parked(small.clone(), FoundBy::Ecm, Param::None),
+        ];
+        assert_eq!(settle(&mut factors, parts), vec![small, large]);
+        assert!(factors.is_empty());
+    }
+
+    #[test]
     fn settle_with_nothing_parked_changes_nothing() {
         let mut factors = vec![known(100_003, 1)];
         assert!(settle(&mut factors, Vec::new()).is_empty());
@@ -348,12 +368,8 @@ mod tests {
         ];
         let unfactored = settle(&mut factors, parts);
         assert!(unfactored.is_empty());
-        let got: Vec<(Integer, u32, FoundBy, Param, Proof)> = factors
-            .iter()
-            .map(|f| (f.prime.clone(), f.exponent, f.found_by, f.param, f.proof))
-            .collect();
         assert_eq!(
-            got,
+            factor_rows(&factors),
             vec![
                 (int("100003"), 4, FoundBy::Rho, Param::Rho { c: 1 }, Proof::TrialBound),
                 (int("100019"), 1, FoundBy::Rho, rho2, Proof::TrialBound),
@@ -436,6 +452,57 @@ mod tests {
         // the parking pass as the prime p2 without ever running ECM: two lines, not three.
         let line = "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n";
         assert_eq!(progress, line.repeat(3));
+    }
+
+    #[test]
+    fn a_composite_part_restarts_ecm_from_level_15() {
+        // ECM splits a * b * t at level 20, sigma 37, which finds a (16 digits). The child
+        // b * t restarts at level 15 (second level-15 line), runs level 20 again and wins at
+        // sigma 54. A child that carried the parent's level would print three lines. The
+        // child's winning sigma cannot be below its parent's: a prime that a lower sigma
+        // splits would have won the parent's own batch.
+        let (a, b) = (int("10000000001200621"), int("30000000003614219"));
+        let t = int("1000000000000000000000000000057");
+        let n = Integer::from(&a * &b) * &t;
+        let (f, progress) = run(&n, 20);
+        assert!(f.unfactored.is_empty());
+        let (p37, p54) =
+            (Param::Ecm { sigma: 37, b1: 11_000 }, Param::Ecm { sigma: 54, b1: 11_000 });
+        assert_eq!(
+            rows(&f),
+            vec![
+                (a, 1, FoundBy::Ecm, p37, Proof::Bpsw),
+                (b, 1, FoundBy::Ecm, p54, Proof::Bpsw),
+                (t, 1, FoundBy::Ecm, p54, Proof::Bpsw),
+            ]
+        );
+        let (l15, l20) = (
+            "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n",
+            "pfactor: ECM level 20 digits (B1 = 11000, 90 curves)\n",
+        );
+        assert_eq!(progress, format!("{l15}{l20}{l15}{l20}"));
+    }
+
+    #[test]
+    fn a_20_digit_prime_times_a_40_digit_prime_splits_at_the_pinned_sigma() {
+        // The first curve of level 20 (sigma 31, B1 = 11000) splits it; level 15's 25 curves fail.
+        let (p, q) = (int("10000000000001000027"), int("1000000000000000000000000000000000000003"));
+        let n = Integer::from(&p * &q);
+        let (f, progress) = run(&n, 20);
+        let ecm_param = Param::Ecm { sigma: 31, b1: 11_000 };
+        assert_eq!(
+            rows(&f),
+            vec![
+                (p, 1, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+                (q, 1, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+            ]
+        );
+        assert!(f.unfactored.is_empty());
+        let (l15, l20) = (
+            "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n",
+            "pfactor: ECM level 20 digits (B1 = 11000, 90 curves)\n",
+        );
+        assert_eq!(progress, format!("{l15}{l20}"));
     }
 
     mod properties {

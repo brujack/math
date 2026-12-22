@@ -11,7 +11,7 @@ pub mod trial;
 
 use clap::Parser;
 use rug::Integer;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
 
 /// The ECM levels `--max-level` accepts.
@@ -24,9 +24,10 @@ struct Cli {
     /// Highest ECM level to try, in digits: 15, 20, 25, 30 or 35.
     #[arg(long, value_name = "D", default_value_t = 35, value_parser = parse_level)]
     max_level: u32,
-    /// Positive integers to factor (ASCII digits only).
-    #[arg(value_name = "N", required = true)]
-    numbers: Vec<String>,
+    /// Positive integers to factor (ASCII digits only). Options go before the numbers: a
+    /// hyphen-leading argument after the first number is read as a (bad) number.
+    #[arg(value_name = "N", required = true, allow_hyphen_values = true)]
+    numbers: Vec<OsString>,
 }
 
 fn parse_level(text: &str) -> Result<u32, String> {
@@ -38,11 +39,13 @@ fn parse_level(text: &str) -> Result<u32, String> {
 
 /// Parses an argument that is ASCII digits only and not zero; the digit check comes first
 /// because the integer parser would also accept a leading `+`.
-fn parse_argument(arg: &str) -> Option<Integer> {
-    if !arg.bytes().all(|b| b.is_ascii_digit()) {
+fn parse_argument(arg: &OsStr) -> Option<Integer> {
+    let bytes = arg.as_encoded_bytes();
+    if !bytes.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    match Integer::from_str_radix(arg, 10) {
+    // Digits only, so the bytes are valid UTF-8.
+    match Integer::from_str_radix(&String::from_utf8_lossy(bytes), 10) {
         Ok(n) if n > 0 => Some(n),
         _ => None,
     }
@@ -90,7 +93,8 @@ where
         match parse_argument(arg) {
             Some(n) => numbers.push(n),
             None => {
-                let message = format!("Error: N must be a positive integer, got '{arg}'");
+                let shown = arg.to_string_lossy();
+                let message = format!("Error: N must be a positive integer, got '{shown}'");
                 return report(err, 2, &message);
             }
         }
@@ -128,9 +132,6 @@ mod tests {
     impl Flaky {
         fn failing() -> Self {
             Flaky { ok_writes: 0, written: Vec::new() }
-        }
-        fn failing_first_write_only() -> FirstFails {
-            FirstFails { failed: false, written: Vec::new() }
         }
     }
 
@@ -176,14 +177,14 @@ mod tests {
 
     #[test]
     fn parse_argument_accepts_only_ascii_digits_above_zero() {
-        assert_eq!(parse_argument("1"), Some(Integer::from(1)));
-        assert_eq!(parse_argument("012"), Some(Integer::from(12)));
+        assert_eq!(parse_argument(OsStr::new("1")), Some(Integer::from(1)));
+        assert_eq!(parse_argument(OsStr::new("012")), Some(Integer::from(12)));
         assert_eq!(
-            parse_argument("340282366920938463463374607431768211456"),
+            parse_argument(OsStr::new("340282366920938463463374607431768211456")),
             Some(Integer::from(1) << 128u32)
         );
         for bad in ["0", "000", "", "+12", "-5", " 12", "12 ", "1_2", "0x1f", "١٢", "1.0"] {
-            assert_eq!(parse_argument(bad), None, "{bad:?}");
+            assert_eq!(parse_argument(OsStr::new(bad)), None, "{bad:?}");
         }
     }
 
@@ -257,7 +258,7 @@ mod tests {
     fn a_failed_progress_write_is_exit_1_and_prints_no_line() {
         let semiprime = "10000000000000000019000000000000000005889";
         let mut out = Vec::new();
-        let mut err = Flaky::failing_first_write_only();
+        let mut err = FirstFails { failed: false, written: Vec::new() };
         assert_eq!(run(["pfactor", "--max-level", "15", semiprime], &mut out, &mut err), 1);
         assert_eq!(out, b"");
         assert_eq!(String::from_utf8(err.written).unwrap(), "Error: closed\n");

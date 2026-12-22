@@ -22,17 +22,25 @@ fn signal_group(signal: &str, pgid: u32) {
 }
 
 /// Kills the group on drop so a failed assertion never leaks a running factorization.
-struct Group(Child);
+struct Group {
+    child: Child,
+    /// Set once `try_wait` has reaped the child: its pid may then belong to someone else, so
+    /// the group is no longer signalled.
+    reaped: bool,
+}
 
 impl Drop for Group {
     fn drop(&mut self) {
+        if self.reaped {
+            return;
+        }
         // Cleanup only: the group may already be gone, so neither result carries information.
-        let pgid = self.0.id();
+        let pgid = self.child.id();
         let _ = Command::new("kill")
             .args(["-KILL", "--", &format!("-{pgid}")])
             .stderr(Stdio::null())
             .status();
-        let _ = self.0.wait();
+        let _ = self.child.wait();
     }
 }
 
@@ -48,7 +56,7 @@ fn sigint_exits_130_with_only_completed_lines() {
     let pgid = child.id();
     let stderr = child.stderr.take().expect("stderr is piped");
     let mut stdout = child.stdout.take().expect("stdout is piped");
-    let mut group = Group(child);
+    let mut group = Group { child, reaped: false };
     let start = Instant::now();
 
     let (lines, receiver) = mpsc::channel();
@@ -84,7 +92,8 @@ fn sigint_exits_130_with_only_completed_lines() {
     signal_group("-INT", pgid);
 
     let status = loop {
-        if let Some(status) = group.0.try_wait().expect("try_wait works") {
+        if let Some(status) = group.child.try_wait().expect("try_wait works") {
+            group.reaped = true;
             break status;
         }
         assert!(start.elapsed() < DEADLINE, "pfactor still running 30 s after SIGINT");
