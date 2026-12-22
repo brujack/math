@@ -17,6 +17,7 @@ import unittest
 from collections.abc import Callable, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
 from unittest import mock
 
 import annotationlib
@@ -623,6 +624,24 @@ RUST_CURVES = [
 ]
 
 
+def _window_per_giant_active(b1: int) -> list[list[int]]:
+    """The plan sieved one window of 2 * reach + 1 numbers per giant step."""
+    b2 = 100 * b1
+    js = _baby_values()
+    reach = js[-1]
+    base = pfactor._primes_upto(math.isqrt(b2))
+    active = []
+    for k in range(max(b1 // D, 1), -(-b2 // D) + 1):
+        lo = k * D - reach
+        flags = pfactor._window_flags(lo, 2 * reach + 1, base)
+
+        def hit(n: int, lo: int = lo, flags: bytearray = flags) -> bool:
+            return b1 < n <= b2 and flags[n - lo] == 1
+
+        active.append([i for i, j in enumerate(js) if hit(k * D + j) or hit(k * D - j)])
+    return active
+
+
 class CurveArithmeticTest(unittest.TestCase):
     def test_suyama_start_matches_hand_values_mod_101(self):
         # u = 31, v = 24: (u^3 : v^3) = (97 : 88) mod 101, (A + 2) / 4 = 93 mod 101.
@@ -727,11 +746,9 @@ class SieveHelperTest(unittest.TestCase):
     def test_window_flags_match_trial_division(self):
         base = pfactor._primes_upto(2000)
         windows = [
-            (0, 50),
-            (1, 1),
             (2, 1),
+            (2, 50),
             (4, 1),
-            (0, 1),
             (90, 30),
             (1155, 2311),
             (999_000, 2311),
@@ -762,8 +779,10 @@ class SieveHelperTest(unittest.TestCase):
 
     def test_baby_js_matches_the_baby_steps(self):
         point, curve, _, _ = _setup()
-        self.assertEqual(pfactor._baby_js(), [j for j, _ in curve.baby_steps(point)])
-        self.assertEqual(pfactor._baby_js(), _baby_values())
+        self.assertEqual(
+            list(pfactor._baby_js()), [j for j, _ in curve.baby_steps(point)]
+        )
+        self.assertEqual(list(pfactor._baby_js()), _baby_values())
 
     def test_plan_lists_the_baby_steps_whose_partner_is_prime(self):
         for b1 in [105, 231, 462, 600, 2500, 4750]:
@@ -775,6 +794,25 @@ class SieveHelperTest(unittest.TestCase):
         # k = 22 of b1 = 600: both outermost cells (49667 and 51973) are prime.
         plan = pfactor._build_plan(600)
         self.assertEqual(plan.active[21][-1], len(pfactor._baby_js()) - 1)
+
+    def test_blocked_plan_equals_the_window_per_giant_step_plan(self):
+        # More giant steps than one block (128) at b1 >= 11000, so block edges are crossed.
+        for b1 in [105, 231, 462, 600, 2000, 2500, 4750, 11000, 50000]:
+            with self.subTest(b1=b1):
+                self.assertEqual(
+                    pfactor._build_plan(b1).active, _window_per_giant_active(b1)
+                )
+
+    def test_plan_block_edges_are_exact(self):
+        # b1 = 105 has giant steps 1..5, so blocks of 4 end exactly on kmax and blocks of 2
+        # and 1 put kmax alone in a block.
+        for block in (1, 2, 3, 4):
+            with mock.patch.object(pfactor, "_PLAN_BLOCK", block):
+                for b1 in [105, 600, 4750]:
+                    with self.subTest(block=block, b1=b1):
+                        self.assertEqual(
+                            pfactor._build_plan(b1).active, _window_per_giant_active(b1)
+                        )
 
     def test_plan_is_built_once_per_b1(self):
         first = pfactor._stage2_plan(105)
@@ -891,7 +929,9 @@ class RunBatchTest(unittest.TestCase):
     def executors(self):
         yield None
         for workers in (1, 2, 7):
-            yield ThreadPoolExecutor(workers)
+            executor = ThreadPoolExecutor(workers)
+            self.addCleanup(executor.shutdown)
+            yield executor
 
     def test_returns_the_lowest_sigma_success(self):
         sigmas = list(range(6, 15))
@@ -902,8 +942,6 @@ class RunBatchTest(unittest.TestCase):
         for executor in self.executors():
             with self.subTest(executor=executor):
                 self.assertEqual(pfactor.run_batch(sigmas, fn, executor), (9, 900))
-                if executor is not None:
-                    executor.shutdown()
 
     def test_none_when_no_sigma_succeeds(self):
         for executor in self.executors():
@@ -911,15 +949,11 @@ class RunBatchTest(unittest.TestCase):
                 self.assertIsNone(
                     pfactor.run_batch([6, 7, 8], lambda s: None, executor)
                 )
-                if executor is not None:
-                    executor.shutdown()
 
     def test_empty_batch_is_none(self):
         for executor in self.executors():
             with self.subTest(executor=executor):
                 self.assertIsNone(pfactor.run_batch([], lambda s: mpz(1), executor))
-                if executor is not None:
-                    executor.shutdown()
 
     def test_lowest_sigma_wins_even_when_a_higher_one_finishes_first(self):
         # Sigma 9 succeeds only after sigma 11 has: a first-completed rule returns 11.
@@ -1120,27 +1154,34 @@ class EcmTest(unittest.TestCase):
         expected = [(100, s) for s in range(6, 16)] + [(200, s) for s in range(16, 28)]
         self.assertEqual(sorted(calls), expected)
 
-    def test_serial_without_a_pool_gives_the_same_result(self):
+    def test_a_one_worker_pool_gives_the_same_result(self):
         out = io.StringIO()
-        got = pfactor._ecm_with(mpz(1), FAKE, 20, _wins_at(14, 15), None, out)
+        pool = _thread_pool(1)
+        got = pfactor._ecm_with(mpz(1), FAKE, 20, _wins_at(14, 15), pool, out)
+        pool.close()
         self.assertEqual(got, (14, 14, 100))
         self.assertTrue(out.getvalue().endswith("(B1 = 100, 10 curves)\n"))
 
-    def test_serial_batches_are_single_curves(self):
+    def test_one_worker_batches_are_single_curves(self):
         seen: list[int] = []
 
         def record(m: mpz, sigma: int, b1: int) -> mpz | None:
             seen.append(sigma)
             return mpz(sigma) if sigma == 9 else None
 
-        got = pfactor._ecm_with(mpz(1), FAKE, 20, record, None, io.StringIO())
+        pool = _thread_pool(1)
+        got = pfactor._ecm_with(mpz(1), FAKE, 20, record, pool, io.StringIO())
+        pool.close()
         self.assertEqual(got, (9, 9, 100))
         self.assertEqual(seen, [6, 7, 8, 9])
 
-    def test_real_curve_serial_splits_at_level_15(self):
+    def test_real_curve_on_a_one_worker_pool_splits_at_level_15(self):
         out = io.StringIO()
         m = 1_000_003 * 100_000_000_003
-        self.assertEqual(pfactor.ecm(m, 15, None, out), (1_000_003, 6, 2000))
+        pool = _thread_pool(1)
+        got = pfactor.ecm(m, 15, pool, out)
+        pool.close()
+        self.assertEqual(got, (1_000_003, 6, 2000))
         self.assertEqual(
             out.getvalue(), "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n"
         )
@@ -1216,6 +1257,52 @@ class ProcessPoolTest(unittest.TestCase):
         self.assertEqual(err.getvalue(), FALLBACK_LINE)
 
 
+def _hit_with_a_slow_sibling(pid_dir: str, m: mpz, sigma: int, b1: int) -> mpz | None:
+    """Sigma 6 hits once sigma 7 is running; sigma 7 would run for a minute."""
+    with open(os.path.join(pid_dir, str(sigma)), "w") as handle:
+        handle.write(str(os.getpid()))
+    if sigma == 7:
+        time.sleep(60)
+        return None
+    deadline = time.monotonic() + 10
+    while not os.path.exists(os.path.join(pid_dir, "7")):
+        if time.monotonic() > deadline:
+            raise AssertionError("sigma 7 never started")
+        time.sleep(0.01)
+    return mpz(6)
+
+
+def _pid_is_gone(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
+class TerminateTest(unittest.TestCase):
+    def test_close_after_a_hit_does_not_wait_for_the_running_sibling(self):
+        pool = pfactor.WorkerPool(2)
+        self.addCleanup(pool.terminate)
+        with tempfile.TemporaryDirectory() as pid_dir:
+            curve_fn = functools.partial(_hit_with_a_slow_sibling, pid_dir)
+            got = pfactor._ecm_with(
+                mpz(1), [(15, 100, 2)], 15, curve_fn, pool, io.StringIO()
+            )
+            self.assertEqual(got, (6, 6, 100))
+            pids = [int((Path(pid_dir) / name).read_text()) for name in ("6", "7")]
+            started = time.monotonic()
+            pool.close()
+            self.assertLess(time.monotonic() - started, 2)
+            deadline = time.monotonic() + 10
+            while not all(_pid_is_gone(pid) for pid in pids):
+                self.assertLess(
+                    time.monotonic(), deadline, f"workers {pids} still alive"
+                )
+                time.sleep(0.05)
+        self.assertEqual(len(set(pids)), 2)
+
+
 class InitializerTest(unittest.TestCase):
     def test_ignore_sigint_sets_sig_ign(self):
         before = signal.getsignal(signal.SIGINT)
@@ -1276,7 +1363,9 @@ class FallbackTest(unittest.TestCase):
             raise OSError("no")
 
         got, _ = self.run_fake(pfactor.WorkerPool(7, factory))
-        pooled, err = self.run_fake(_thread_pool(7))
+        threads = _thread_pool(7)
+        self.addCleanup(threads.close)
+        pooled, err = self.run_fake(threads)
         self.assertEqual(got, pooled)
         self.assertEqual(err, "")
 
@@ -1375,7 +1464,25 @@ class FallbackTest(unittest.TestCase):
         pool.executor()
         pool.close()
         pool.close()
-        self.assertEqual(shutdowns, [True])
+        self.assertEqual(shutdowns, [False])
+
+    def test_terminate_cancels_queued_work_and_is_idempotent(self):
+        calls: list[dict[str, bool]] = []
+
+        class Tracked(ThreadPoolExecutor):
+            def shutdown(
+                self, wait: bool = True, *, cancel_futures: bool = False
+            ) -> None:
+                calls.append({"wait": wait, "cancel_futures": cancel_futures})
+                super().shutdown(wait=wait, cancel_futures=cancel_futures)
+
+        pool = pfactor.WorkerPool(2, Tracked)
+        pool.terminate()
+        self.assertEqual(calls, [])
+        pool.executor()
+        pool.terminate()
+        pool.terminate()
+        self.assertEqual(calls, [{"wait": False, "cancel_futures": True}])
 
 
 class AnnotationTest(unittest.TestCase):
@@ -1426,7 +1533,7 @@ class AnnotationTest(unittest.TestCase):
             pfactor._batch_with_fallback: {
                 "sigmas": Sequence[int],
                 "fn": Callable[[int], mpz | None],
-                "pool": pfactor.WorkerPool | None,
+                "pool": pfactor.WorkerPool,
                 "return": tuple[int, mpz] | None,
             },
             pfactor._ecm_with: {
@@ -1434,14 +1541,14 @@ class AnnotationTest(unittest.TestCase):
                 "schedule": Sequence[tuple[int, int, int]],
                 "max_level": int,
                 "curve_fn": Callable[[mpz, int, int], mpz | None],
-                "pool": pfactor.WorkerPool | None,
+                "pool": pfactor.WorkerPool,
                 "progress": typing.TextIO,
                 "return": tuple[mpz, int, int] | None,
             },
             pfactor.ecm: {
                 "m": int_like,
                 "max_level": int,
-                "pool": pfactor.WorkerPool | None,
+                "pool": pfactor.WorkerPool,
                 "progress": typing.TextIO,
                 "return": tuple[mpz, int, int] | None,
             },

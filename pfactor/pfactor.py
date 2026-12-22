@@ -218,6 +218,8 @@ SCHEDULE: tuple[tuple[int, int, int], ...] = (
 )
 # Stage 2 block size D (R26).
 STAGE2_D = 2310
+# Giant steps sieved per call when a stage-2 plan is built.
+_PLAN_BLOCK = 128
 # Printed once on stderr when the process pool cannot be created or fails (R11).
 FALLBACK_MESSAGE = (
     "pfactor: multiprocessing unavailable, running ECM serially "
@@ -250,19 +252,20 @@ def _in_range(n: int, b1: int, b2: int) -> bool:
     return b1 < n <= b2
 
 
-def _baby_js() -> list[int]:
+@cache
+def _baby_js() -> tuple[int, ...]:
     """The baby-step values j: odd, at most D / 2, coprime to D, ascending."""
-    return [j for j in range(1, STAGE2_D // 2 + 1, 2) if math.gcd(j, STAGE2_D) == 1]
+    return tuple(
+        j for j in range(1, STAGE2_D // 2 + 1, 2) if math.gcd(j, STAGE2_D) == 1
+    )
 
 
 def _window_flags(lo: int, length: int, base: list[int]) -> bytearray:
-    """Flags for lo, lo + 1, ..., lo + length - 1: 1 when prime.
+    """Flags for lo, lo + 1, ..., lo + length - 1: 1 when prime. Requires lo >= 2.
 
     `base` holds every prime up to the square root of the window's top.
     """
     flags = bytearray([1]) * length
-    for n in range(lo, min(2, lo + length)):
-        flags[n - lo] = 0
     for p in base:
         # A first multiple past the window gives an empty slice, which the empty bytes fit.
         first = max(-(-lo // p), p) * p
@@ -292,23 +295,28 @@ def _build_plan(b1: int) -> _Stage2Plan:
     k0 = max(b1 // STAGE2_D, 1)
     kmax = -(-b2 // STAGE2_D)
     active: list[list[int]] = []
-    for k in range(k0, kmax + 1):
-        # Every kD + j and kD - j for a baby step j lies in this window.
-        lo = k * STAGE2_D - reach
-        flags = _window_flags(lo, 2 * reach + 1, base)
-        active.append(
-            [
-                i
-                for i, j in enumerate(js)
-                if _is_stage2_prime(k * STAGE2_D + j, lo, flags, b1, b2)
-                or _is_stage2_prime(k * STAGE2_D - j, lo, flags, b1, b2)
-            ]
-        )
+    for first in range(k0, kmax + 1, _PLAN_BLOCK):
+        last = min(first + _PLAN_BLOCK - 1, kmax)
+        # One sieve serves every giant step of the block: each kD + j and kD - j for a baby
+        # step j lies between first * D - reach and last * D + reach.
+        lo = first * STAGE2_D - reach
+        flags = _window_flags(lo, (last - first) * STAGE2_D + 2 * reach + 1, base)
+        for k in range(first, last + 1):
+            centre = k * STAGE2_D - lo
+            active.append(
+                [
+                    i
+                    for i, j in enumerate(js)
+                    if _is_stage2_prime(k * STAGE2_D + j, flags, centre + j, b1, b2)
+                    or _is_stage2_prime(k * STAGE2_D - j, flags, centre - j, b1, b2)
+                ]
+            )
     return _Stage2Plan(k0, kmax, active)
 
 
-def _is_stage2_prime(n: int, lo: int, flags: bytearray, b1: int, b2: int) -> bool:
-    return _in_range(n, b1, b2) and flags[n - lo] != 0
+def _is_stage2_prime(n: int, flags: bytearray, index: int, b1: int, b2: int) -> bool:
+    """True when n lies in (B1, B2] and flags[index], the flag of n, says prime."""
+    return _in_range(n, b1, b2) and flags[index] != 0
 
 
 @cache
@@ -390,10 +398,11 @@ class _Curve:
         2Q by differential addition."""
         q2 = self.dbl(q)
         steps: list[tuple[int, _Point]] = []
+        wanted = frozenset(_baby_js())
         # 1Q, with (j - 2)Q = -Q having the same x-coordinate as Q.
         before = current = q
-        for j in range(1, STAGE2_D // 2 + 1, 2):
-            if math.gcd(j, STAGE2_D) == 1:
+        for j in range(1, max(wanted) + 1, 2):
+            if j in wanted:
                 steps.append((j, current))
             before, current = current, self.add(current, q2, before)
         return steps
@@ -420,7 +429,7 @@ class _Curve:
                 px, pz = baby[index]
                 acc = acc * (r[0] * pz - px * r[1]) % self.m
             g = gmpy2.gcd(acc, self.m)
-            if g > 1:
+            if g != 1:
                 return _nontrivial(g, self.m)
         return None
 
@@ -525,25 +534,37 @@ class WorkerPool:
             return
         self._serial = True
         print(FALLBACK_MESSAGE, file=sys.stderr)
+        self.terminate()
+
+    def terminate(self) -> None:
+        """Shut the executor down without waiting and stop its workers; idempotent.
+
+        A ProcessPoolExecutor keeps its workers running after `shutdown(wait=False)`, and a
+        curve takes minutes, so its public `terminate_workers()` (Python 3.14; the version test also
+        keeps pyright, configured for 3.11, from rejecting it) ends them; it
+        calls `shutdown(wait=False, cancel_futures=True)` itself. Any other executor is shut
+        down without waiting and its queued work cancelled. The executor is not usable after.
+        """
         executor, self._executor = self._executor, None
-        if executor is not None:
+        if executor is None:
+            return
+        if sys.version_info >= (3, 14) and isinstance(executor, ProcessPoolExecutor):
+            executor.terminate_workers()
+        else:
             executor.shutdown(wait=False, cancel_futures=True)
 
     def close(self) -> None:
-        """Shut the executor down, waiting for its workers."""
-        executor, self._executor = self._executor, None
-        if executor is not None:
-            executor.shutdown()
+        """Release the pool at the end of a run. Curves still running after a hit are of no
+        use, so this terminates rather than waits for them."""
+        self.terminate()
 
 
 def _batch_with_fallback(
     sigmas: Sequence[int],
     fn: Callable[[int], mpz | None],
-    pool: WorkerPool | None,
+    pool: WorkerPool,
 ) -> tuple[int, mpz] | None:
     """run_batch on the pool; a pool failure reruns the same batch serially (R11)."""
-    if pool is None:
-        return run_batch(sigmas, fn, None)
     try:
         return run_batch(sigmas, fn, pool.executor())
     except PoolFailure:
@@ -563,18 +584,18 @@ def _ecm_with(
     schedule: Sequence[tuple[int, int, int]],
     max_level: int,
     curve_fn: Callable[[mpz, int, int], mpz | None],
-    pool: WorkerPool | None,
+    pool: WorkerPool,
     progress: TextIO,
 ) -> tuple[mpz, int, int] | None:
     """`ecm` over an explicit schedule and curve function, so tests can fake both.
 
     Sigma starts at 6 and continues across levels. Each level is cut into batches of
-    K = `pool.workers` consecutive sigmas (1 without a pool), the last batch of a level being
+    K = `pool.workers` consecutive sigmas, the last batch of a level being
     shorter, so no batch crosses a level boundary. A failed `progress` write raises before
     any curve of that level runs.
     """
     modulus = mpz(m)
-    width = 1 if pool is None else pool.workers
+    width = pool.workers
     next_sigma = 6
     for level, b1, curves in schedule:
         if level > max_level:
@@ -594,7 +615,7 @@ def _ecm_with(
 
 
 def ecm(
-    m: mpz | int, max_level: int, pool: WorkerPool | None, progress: TextIO
+    m: mpz | int, max_level: int, pool: WorkerPool, progress: TextIO
 ) -> tuple[mpz, int, int] | None:
     """Runs the ECM levels of SCHEDULE up to `max_level` on m.
 
