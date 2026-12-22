@@ -5,7 +5,7 @@
 // uses that crate.
 use clap as _;
 use ctrlc as _;
-use rayon as _;
+pub mod batch;
 pub mod ecm;
 pub mod prime;
 pub mod record;
