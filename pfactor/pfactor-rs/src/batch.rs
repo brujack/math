@@ -260,12 +260,17 @@ mod tests {
         assert_eq!(calls, expected);
     }
 
-    /// Waits until `*flag >= target` for up to 10 s; returns false on timeout.
+    /// Adds one to the counter and wakes every waiter.
+    fn signal(flag: &(Mutex<usize>, Condvar)) {
+        let (lock, cv) = flag;
+        *lock.lock().unwrap() += 1;
+        cv.notify_all();
+    }
+
+    /// Waits up to 10 s for the counter to reach `target`; returns false on timeout.
     fn wait_for(flag: &(Mutex<usize>, Condvar), target: usize) -> bool {
         let (lock, cv) = flag;
-        let mut n = lock.lock().unwrap();
-        *n += 1;
-        cv.notify_all();
+        let n = lock.lock().unwrap();
         let (_g, res) = cv.wait_timeout_while(n, Duration::from_secs(10), |c| *c < target).unwrap();
         !res.timed_out()
     }
@@ -273,11 +278,15 @@ mod tests {
     #[test]
     fn ecm_runs_a_batch_at_once_on_the_given_pool() {
         // Sigma 6 and 7 form one batch only if the batch width is the pool's 2 workers, and
-        // both run on that pool only if `ecm_with` installs it (the global pool differs).
+        // both run on that pool only if `ecm_with` installs it; the pool's thread names tell
+        // it from the global pool whatever size that has.
         let meet = (Mutex::new(0usize), Condvar::new());
         let calls = Mutex::new(Vec::new());
         let curve_fn = |_: &Integer, sigma: u64, _: u64| {
             calls.lock().unwrap().push((sigma, rayon::current_num_threads()));
+            let thread = std::thread::current();
+            assert!(thread.name().is_some_and(|n| n.starts_with("ecm-test")), "not the given pool");
+            signal(&meet);
             assert!(wait_for(&meet, 2), "sigma {sigma} never met the other curve");
             if sigma == 6 {
                 std::thread::sleep(Duration::from_millis(200));
@@ -286,8 +295,13 @@ mod tests {
                 Some(int(7))
             }
         };
+        let named = ThreadPoolBuilder::new()
+            .num_threads(2)
+            .thread_name(|i| format!("ecm-test-{i}"))
+            .build()
+            .unwrap();
         let got =
-            ecm_with(&int(1), &[(15, 100, 6)], 15, curve_fn, &pool(2), &mut Vec::new()).unwrap();
+            ecm_with(&int(1), &[(15, 100, 6)], 15, curve_fn, &named, &mut Vec::new()).unwrap();
         assert_eq!(got, Some((int(6), 6, 100)));
         let mut calls = calls.into_inner().unwrap();
         calls.sort_unstable();
@@ -301,15 +315,11 @@ mod tests {
         let got = pool(2).install(|| {
             run_batch(&[9, 11], |sigma| {
                 if sigma == 11 {
-                    assert!(wait_for(&meet, 1), "unreachable");
+                    signal(&meet);
                     return Some(int(11));
                 }
                 // Wait until sigma 11 has signalled, then a little longer so it is done.
-                let (lock, cv) = &meet;
-                let n = lock.lock().unwrap();
-                let (_g, res) =
-                    cv.wait_timeout_while(n, Duration::from_secs(10), |c| *c < 1).unwrap();
-                assert!(!res.timed_out(), "sigma 11 never ran");
+                assert!(wait_for(&meet, 1), "sigma 11 never ran");
                 std::thread::sleep(Duration::from_millis(200));
                 Some(int(9))
             })
