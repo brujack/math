@@ -4,17 +4,21 @@ use crate::record::Proof;
 use rug::Integer;
 use rug::integer::IsPrime;
 
-/// The smallest prime above `B0` is 100003, so a cofactor free of factors up to `B0`
-/// and below 100003^2 has no composite form.
+/// The smallest prime above `B0` is 100003 (pinned by a test), so a cofactor free of
+/// factors up to `B0` and below 100003^2 has no composite form.
 const PRIME_SQUARE_LIMIT: u64 = 100_003 * 100_003;
+
+/// Reps for `is_probably_prime`; GMP >= 6.2 runs BPSW in place of the first 24 Miller-Rabin rounds.
+const PRIME_TEST_REPS: u32 = 24;
 
 /// Classifies `m` (m > 1, no prime factor <= `B0`): `TrialBound` below 100003^2,
 /// `Bpsw` when a probable-prime test passes, else `None` (composite).
 pub fn classify(m: &Integer) -> Option<Proof> {
+    debug_assert!(*m > 1);
     if *m < PRIME_SQUARE_LIMIT {
         return Some(Proof::TrialBound);
     }
-    if m.is_probably_prime(24) != IsPrime::No {
+    if m.is_probably_prime(PRIME_TEST_REPS) != IsPrime::No {
         return Some(Proof::Bpsw);
     }
     None
@@ -23,6 +27,14 @@ pub fn classify(m: &Integer) -> Option<Proof> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trial::B0;
+
+    #[test]
+    fn limit_is_the_square_of_the_next_prime_after_b0() {
+        let next = Integer::from(B0).next_prime();
+        assert_eq!(next, 100_003);
+        assert_eq!(Integer::from(PRIME_SQUARE_LIMIT), next.clone() * &next);
+    }
 
     #[test]
     fn prime_below_limit_is_trial_bound() {

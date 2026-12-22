@@ -14,12 +14,13 @@ fn primes() -> &'static [u32] {
         let limit = B0 as usize;
         let mut composite = vec![false; limit + 1];
         let mut out = Vec::new();
-        for i in 2..=limit {
-            if composite[i] {
+        for i in 2..=B0 {
+            let step = i as usize;
+            if composite[step] {
                 continue;
             }
-            out.push(i as u32);
-            for multiple in (2 * i..=limit).step_by(i) {
+            out.push(i);
+            for multiple in (2 * step..=limit).step_by(step) {
                 composite[multiple] = true;
             }
         }
@@ -27,10 +28,11 @@ fn primes() -> &'static [u32] {
     })
 }
 
-/// Divides out every prime up to `B0` from `n` (n >= 1).
+/// Divides out every prime up to `B0` from `n`; `n <= 0` is returned unchanged as the cofactor.
 ///
-/// Returns the factors found and the cofactor. A cofactor shown prime by the p^2 test
-/// (`p^2` exceeds it) becomes a `TrialBound` factor and the returned cofactor is 1.
+/// After dividing out each prime `p`, a remaining `m > 1` with `m < p^2` is prime (R6): it
+/// becomes a `TrialBound` factor and the returned cofactor is 1. Otherwise the returned
+/// cofactor is either 1 or has no prime factor `<= B0` and is greater than 99991^2.
 pub fn trial_divide(n: &Integer) -> (Vec<Factor>, Integer) {
     let mut factors = Vec::new();
     let mut m = n.clone();
@@ -41,21 +43,9 @@ pub fn trial_divide(n: &Integer) -> (Vec<Factor>, Integer) {
         if m == 1 {
             break;
         }
-        let p = u64::from(p);
-        if m < p * p {
-            factors.push(Factor {
-                prime: std::mem::take(&mut m),
-                exponent: 1,
-                found_by: FoundBy::Trial,
-                param: Param::None,
-                proof: Proof::TrialBound,
-            });
-            m = Integer::from(1);
-            break;
-        }
         let mut exponent = 0;
-        while m.is_divisible_u(p as u32) {
-            m.div_exact_u_mut(p as u32);
+        while m.is_divisible_u(p) {
+            m.div_exact_u_mut(p);
             exponent += 1;
         }
         if exponent > 0 {
@@ -66,6 +56,16 @@ pub fn trial_divide(n: &Integer) -> (Vec<Factor>, Integer) {
                 param: Param::None,
                 proof: Proof::Divides,
             });
+        }
+        if m > 1 && m < u64::from(p) * u64::from(p) {
+            factors.push(Factor {
+                prime: std::mem::replace(&mut m, Integer::from(1)),
+                exponent: 1,
+                found_by: FoundBy::Trial,
+                param: Param::None,
+                proof: Proof::TrialBound,
+            });
+            break;
         }
     }
     (factors, m)
@@ -108,6 +108,7 @@ mod tests {
     #[test]
     fn records_trial_provenance() {
         let (factors, _) = trial_divide(&Integer::from(12));
+        assert!(!factors.is_empty());
         for f in &factors {
             assert_eq!(f.found_by, FoundBy::Trial);
             assert_eq!(f.param, Param::None);
@@ -136,8 +137,31 @@ mod tests {
     }
 
     #[test]
-    fn two_and_three_are_trial_bound_primes() {
-        assert_eq!(summary(&Integer::from(2)).0, vec![(2, 1, Proof::TrialBound)]);
+    fn last_prime_then_p_squared_test_catches_cofactor_above_it() {
+        let (rows, cofactor) = summary(&Integer::from(99_991u64 * 100_003));
+        assert_eq!(rows, vec![(99_991, 1, Proof::Divides), (100_003, 1, Proof::TrialBound)]);
+        assert_eq!(cofactor, 1);
+    }
+
+    #[test]
+    fn last_prime_times_mersenne31_is_trial_bound() {
+        let n = Integer::from(99_991u64) * 2_147_483_647u64;
+        let (factors, cofactor) = trial_divide(&n);
+        assert_eq!(cofactor, 1);
+        assert_eq!(factors.len(), 2);
+        assert_eq!(
+            (factors[0].prime.clone(), factors[0].proof),
+            (Integer::from(99_991), Proof::Divides)
+        );
+        assert_eq!(
+            (factors[1].prime.clone(), factors[1].proof),
+            (Integer::from(2_147_483_647u64), Proof::TrialBound)
+        );
+    }
+
+    #[test]
+    fn two_is_divided_out_and_three_is_trial_bound() {
+        assert_eq!(summary(&Integer::from(2)).0, vec![(2, 1, Proof::Divides)]);
         assert_eq!(summary(&Integer::from(3)).0, vec![(3, 1, Proof::TrialBound)]);
     }
 
@@ -192,16 +216,24 @@ mod tests {
     }
 
     #[test]
-    fn small_factor_times_large_prime_leaves_cofactor() {
-        let big = Integer::from(1u32 << 31) - 1u32; // 2^31 - 1: prime, p^2 test fires
+    fn small_factors_before_a_large_prime_cofactor() {
         let n = Integer::from(6) * Integer::from(9_998_200_087u64);
         let (rows, cofactor) = summary(&n);
         assert_eq!(rows, vec![(2, 1, Proof::Divides), (3, 1, Proof::Divides)]);
         assert_eq!(cofactor, 9_998_200_087u64);
-        // 2^61 - 1 exceeds 99991^2, so it comes back unchanged.
-        let (rows, cofactor) = summary(&big);
+    }
+
+    #[test]
+    fn mersenne31_is_trial_bound() {
+        // 2^31 - 1 is below 99991^2, so the p^2 test fires.
+        let (rows, cofactor) = summary(&Integer::from(2_147_483_647u64));
         assert_eq!(rows, vec![(2_147_483_647, 1, Proof::TrialBound)]);
         assert_eq!(cofactor, 1);
+    }
+
+    #[test]
+    fn mersenne61_is_returned_as_cofactor() {
+        // 2^61 - 1 exceeds 99991^2, so the p^2 test never fires.
         let m61 = (Integer::from(1) << 61u32) - 1u32;
         let (rows, cofactor) = summary(&m61);
         assert!(rows.is_empty());
@@ -219,10 +251,36 @@ mod tests {
         assert_eq!(product, n);
     }
 
-    #[test]
-    fn does_not_mutate_input() {
-        let n = Integer::from(360);
-        let _ = trial_divide(&n);
-        assert_eq!(n, 360);
+    mod prop {
+        use super::*;
+        use proptest::prelude::*;
+        use rug::integer::IsPrime;
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(64))]
+            #[test]
+            fn factorization_invariants(a in 1u64..=300_000, b in 1u64..=(1u64 << 40)) {
+                let n = Integer::from(a) * b;
+                let (factors, cofactor) = trial_divide(&n);
+                let mut product = cofactor.clone();
+                let mut last = Integer::from(0);
+                for f in &factors {
+                    product *= f.prime.clone().pow(f.exponent);
+                    prop_assert!(f.prime > last);
+                    last = f.prime.clone();
+                    prop_assert!(f.prime.is_probably_prime(24) != IsPrime::No);
+                    match f.proof {
+                        Proof::Divides => prop_assert!(f.prime <= B0),
+                        Proof::TrialBound => prop_assert_eq!(f.exponent, 1),
+                        Proof::Bpsw => prop_assert!(false, "trial never emits Bpsw"),
+                    }
+                }
+                prop_assert_eq!(product, n);
+                if cofactor != 1 {
+                    prop_assert!(cofactor > 99_991u64 * 99_991);
+                    prop_assert!(primes().iter().all(|&p| !cofactor.is_divisible_u(p)));
+                }
+            }
+        }
     }
 }
