@@ -526,16 +526,25 @@ mod tests {
         assert_eq!(curve(&int(57_131_171_393), 6, 4750), Some(int(57_131)));
     }
 
+    /// gcd(Z, m) after stage 1: 1 means a later split came from stage 2.
+    fn stage1_gcd(m: u64, sigma: u64, b1: u64) -> Integer {
+        let m = int(m);
+        let (q, ctx) = start(&m, sigma).unwrap();
+        Integer::from(ctx.stage1(&q, b1).z.gcd_ref(&m))
+    }
+
     #[test]
     fn stage_2_reads_the_outermost_baby_step_on_both_sides_of_a_giant_step() {
-        // Pinned from an independent Python implementation of R26. Mod 41761 (sigma = 10) the
-        // point's order is 3463 * 12 with 3463 = 1 * 2310 + 1153, the outermost baby step on
-        // the + side; mod 69109 (sigma = 10) it is 3467 * 12 with 3467 = 2 * 2310 - 1153, the
-        // outermost on the - side. Each partner (1157, 5773, 5777) is composite, so only the
-        // window's edge cell carries the factor; 1000003 is not split. A window narrower than
-        // +-1153 loses it.
+        // Pinned from an independent Python implementation of R26; both are stage 2 hits
+        // (stage 1 leaves gcd 1) with the cofactor not splitting earlier.
+        // + side: mod 41761 (sigma = 10) the point's order is 3463 * 12 with
+        // 3463 = 1 * 2310 + 1153, hit at k = 1 through j = 1153; partner 1157 = 13 * 89.
+        assert_eq!(stage1_gcd(41_761_125_283, 10, 105), 1);
         assert_eq!(curve(&int(41_761_125_283), 10, 105), Some(int(41_761)));
-        assert_eq!(curve(&int(69_109_207_327), 10, 105), Some(int(69_109)));
+        // - side: mod 41399 (sigma = 22) the point's order is exactly 3467 = 2 * 2310 - 1153,
+        // hit at k = 2 through j = 1153; partner 5773 = 23 * 251. m = 41399 * 999983.
+        assert_eq!(stage1_gcd(41_398_296_217, 22, 105), 1);
+        assert_eq!(curve(&int(41_398_296_217), 22, 105), Some(int(41_399)));
     }
 
     fn naive_active(b1: u64) -> Vec<Vec<usize>> {
