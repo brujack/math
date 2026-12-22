@@ -252,7 +252,6 @@ def _in_range(n: int, b1: int, b2: int) -> bool:
     return b1 < n <= b2
 
 
-@cache
 def _baby_js() -> tuple[int, ...]:
     """The baby-step values j: odd, at most D / 2, coprime to D, ascending."""
     return tuple(

@@ -642,7 +642,62 @@ def _window_per_giant_active(b1: int) -> list[list[int]]:
     return active
 
 
-class CurveArithmeticTest(unittest.TestCase):
+class _CheapListDiffs(unittest.TestCase):
+    """assertEqual on two lists names the first difference. unittest's own list diff builds a
+    difflib diff of the whole lists first, which takes minutes on a plan of thousands of lists
+    and makes a failing mutant time out instead of fail."""
+
+    def setUp(self):
+        self.addTypeEqualityFunc(list, self.assertListEqualCheaply)
+
+    def assertListEqualCheaply(
+        self, first: list[object], second: list[object], msg: str | None = None
+    ) -> None:
+        if first == second:
+            return
+        if len(first) != len(second):
+            self.fail(
+                self._formatMessage(
+                    msg, f"lengths differ: {len(first)} != {len(second)}"
+                )
+            )
+        index = next(
+            i for i, (a, b) in enumerate(zip(first, second, strict=True)) if a != b
+        )
+        self.fail(
+            self._formatMessage(
+                msg,
+                f"lists differ at index {index}: {first[index]!r} != {second[index]!r}",
+            )
+        )
+
+
+class CheapListDiffsTest(_CheapListDiffs):
+    def test_equal_lists_pass(self):
+        self.assertEqual([[1], [2]], [[1], [2]])
+
+    def test_a_length_mismatch_fails_naming_both_lengths(self):
+        with self.assertRaisesRegex(AssertionError, r"lengths differ: 2 != 3"):
+            self.assertEqual([1, 2], [1, 2, 3])
+
+    def test_a_value_mismatch_fails_naming_the_first_index(self):
+        with self.assertRaisesRegex(
+            AssertionError, r"lists differ at index 1: \[2\] != \[9\]"
+        ):
+            self.assertEqual([[1], [2], [3]], [[1], [9], [8]])
+
+    def test_the_custom_message_is_kept(self):
+        with self.assertRaisesRegex(AssertionError, r"plan b1=7"):
+            self.assertEqual([1], [2], "plan b1=7")
+
+    def test_a_huge_mismatch_fails_quickly(self):
+        started = time.monotonic()
+        with self.assertRaises(AssertionError):
+            self.assertEqual([[0] * 240] * 3000, [[0] * 240] * 2999 + [[1] * 240])
+        self.assertLess(time.monotonic() - started, 1)
+
+
+class CurveArithmeticTest(_CheapListDiffs):
     def test_suyama_start_matches_hand_values_mod_101(self):
         # u = 31, v = 24: (u^3 : v^3) = (97 : 88) mod 101, (A + 2) / 4 = 93 mod 101.
         point, a24 = pfactor._start(mpz(101), 6)
@@ -731,7 +786,7 @@ class CurveArithmeticTest(unittest.TestCase):
         self.assertEqual(ks(6, 5), [])
 
 
-class SieveHelperTest(unittest.TestCase):
+class SieveHelperTest(_CheapListDiffs):
     def test_primes_upto_is_inclusive_and_exact(self):
         self.assertEqual(pfactor._primes_upto(0), [])
         self.assertEqual(pfactor._primes_upto(1), [])
@@ -1258,11 +1313,11 @@ class ProcessPoolTest(unittest.TestCase):
 
 
 def _hit_with_a_slow_sibling(pid_dir: str, m: mpz, sigma: int, b1: int) -> mpz | None:
-    """Sigma 6 hits once sigma 7 is running; sigma 7 would run for a minute."""
+    """Sigma 6 hits once sigma 7 is running; sigma 7 would run for eight seconds."""
     with open(os.path.join(pid_dir, str(sigma)), "w") as handle:
         handle.write(str(os.getpid()))
     if sigma == 7:
-        time.sleep(60)
+        time.sleep(8)
         return None
     deadline = time.monotonic() + 10
     while not os.path.exists(os.path.join(pid_dir, "7")):
@@ -1280,6 +1335,12 @@ def _pid_is_gone(pid: int) -> bool:
     return False
 
 
+def _kill_if_alive(pid: int) -> None:
+    """Keeps a failing test from leaving a sleeping worker for interpreter exit to join."""
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGKILL)
+
+
 class TerminateTest(unittest.TestCase):
     def test_close_after_a_hit_does_not_wait_for_the_running_sibling(self):
         pool = pfactor.WorkerPool(2)
@@ -1291,10 +1352,13 @@ class TerminateTest(unittest.TestCase):
             )
             self.assertEqual(got, (6, 6, 100))
             pids = [int((Path(pid_dir) / name).read_text()) for name in ("6", "7")]
+            for pid in pids:
+                self.addCleanup(_kill_if_alive, pid)
             started = time.monotonic()
             pool.close()
             self.assertLess(time.monotonic() - started, 2)
-            deadline = time.monotonic() + 10
+            # Shorter than the sibling's sleep: a pool that does not terminate fails here.
+            deadline = time.monotonic() + 4
             while not all(_pid_is_gone(pid) for pid in pids):
                 self.assertLess(
                     time.monotonic(), deadline, f"workers {pids} still alive"
