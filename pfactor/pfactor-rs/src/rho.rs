@@ -231,6 +231,17 @@ mod tests {
         assert!(rho(&m).is_some());
     }
 
+    #[test]
+    fn large_semiprime_exhausts_the_default_budget_for_c_1_2_3() {
+        // Two 15-digit primes need about 10^7 evaluations, far past RHO_BUDGET (2^20), so
+        // each of c = 1, 2, 3 runs its full default budget and rho gives up.
+        let p = int("1000000000000037");
+        let q = int("1000000000000091");
+        assert_ne!(p.is_probably_prime(24), rug::integer::IsPrime::No);
+        assert_ne!(q.is_probably_prime(24), rug::integer::IsPrime::No);
+        assert_eq!(rho(&(p * q)), None);
+    }
+
     proptest::proptest! {
         #[test]
         fn any_split_is_a_proper_divisor(a in 100u32..20_000, b in 100u32..20_000) {
