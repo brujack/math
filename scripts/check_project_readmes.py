@@ -32,6 +32,7 @@ PROJECTS: tuple[str, ...] = (
     "fib",
     "goldbach",
     "perfect-numbers",
+    "pfactor",
     "pi",
     "prime",
     "sq",

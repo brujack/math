@@ -312,12 +312,12 @@ class TestHelperBoundaries(unittest.TestCase):
 
 
 class TestReleaseWorkflowDiscovery(unittest.TestCase):
-    def test_fourteen_release_workflows_exist(self):
+    def test_fifteen_release_workflows_exist(self):
         workflows = discover_release_workflows()
         self.assertEqual(
             len(workflows),
-            14,
-            f"expected 14 release-*-rs.yml workflows, found {len(workflows)}: {workflows}",
+            15,
+            f"expected 15 release-*-rs.yml workflows, found {len(workflows)}: {workflows}",
         )
 
 
@@ -628,7 +628,15 @@ class TestReleaseWorkflowContract(unittest.TestCase):
         # Executes each workflow's notices step verbatim under `bash -e` (GitHub's
         # default shell) with LICENSES_DIR unset and RUNNER_TEMP lacking notices/,
         # so the default licences path and the step's own mkdir are both exercised.
-        gmp_crates = {"e", "factorial", "fib", "perfect-numbers", "pi", "zeta"}
+        gmp_crates = {
+            "e",
+            "factorial",
+            "fib",
+            "perfect-numbers",
+            "pfactor",
+            "pi",
+            "zeta",
+        }
         lgpl, no_lgpl = set(), set()
         env_base = {
             k: v

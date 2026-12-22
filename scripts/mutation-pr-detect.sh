@@ -26,7 +26,7 @@
 # deleted line (a file deletion included) in `<dir>/test_<module>.py`,
 # `<dir>/cosmic-ray.toml` or `<dir>/mutants-equivalent.toml`.
 
-readonly PYTHON_DIRS="amicable collatz descartes e factorial fib perfect-numbers pi sq triangle"
+readonly PYTHON_DIRS="amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle"
 
 readonly RS_CANARY_PATHS=".github/workflows/mutation-pr.yml scripts/mutation-pr-detect.sh scripts/mutation-pr-diff.sh scripts/mutation-pr-run.sh scripts/mutation-classify.sh scripts/crate_templates/Makefile amicable/amicable-rs/src/lib.rs scripts/mutation-rs-plan.sh scripts/mutation-exit-code.sh scripts/mutation-shard-count.sh"
 

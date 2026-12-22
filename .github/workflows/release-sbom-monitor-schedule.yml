@@ -78,6 +78,14 @@ jobs:
     permissions:
       contents: read
       issues: write
+  pfactor:
+    uses: ./.github/workflows/release-sbom-monitor.yml
+    with:
+      binary_name: pfactor
+      release_tag_pattern: "pfactor-v"
+    permissions:
+      contents: read
+      issues: write
   pi:
     uses: ./.github/workflows/release-sbom-monitor.yml
     with:

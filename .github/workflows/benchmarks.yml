@@ -50,6 +50,7 @@ jobs:
             goldbach/goldbach-rs:goldbach \
             descartes/descartes-rs:descartes \
             sq/sq-rs:sq \
+            pfactor/pfactor-rs:pfactor \
             zeta/zeta-rs:zeta; do
             dir="${pair%:*}"
             bench="${pair##*:}"

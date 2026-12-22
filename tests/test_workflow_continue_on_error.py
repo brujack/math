@@ -49,6 +49,7 @@ for _project in (
     "factorial",
     "fib",
     "perfect-numbers",
+    "pfactor",
     "pi",
     "sq",
     "triangle",
@@ -171,7 +172,7 @@ class TestPipAuditRunsThroughTheAdvisoryWrapper(unittest.TestCase):
                 audit_steps.append((label, job_id, step.get("name"), run.strip()))
         self.assertEqual(
             len(audit_steps),
-            11,
+            12,
             f"{audit_steps}"
             "; when adding a Python sub-project, update this count with its workflow",
         )
@@ -232,7 +233,7 @@ class TestPipAuditAuditsAProjectInterpreter(unittest.TestCase):
                     )
         self.assertEqual(
             checked,
-            11,
+            12,
             "when adding a Python sub-project, update this count with its workflow",
         )
 
