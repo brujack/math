@@ -31,7 +31,7 @@ The quadratic sieve is out of scope (backlog).
 - `pfactor/pfactor.py` (gmpy2) and `pfactor/test_pfactor.py`, with the standard Python
   sub-project files rendered from `scripts/crate_templates/python/` (`Makefile`,
   `install_deps.sh`, `pfactor-py.yml`, `pyrightconfig.json`, `cosmic-ray.toml`).
-- `pfactor/pfactor-rs/` (`rug` with `integer`, `rayon`, `ctrlc`; the command line is read by hand per R3, so no `clap`), with the standard crate files
+- `pfactor/pfactor-rs/` (`rug` with `integer`, `rayon`, `clap`, `ctrlc`; `clap` renders help and usage text, while the command line is read by the R3 rule), with the standard crate files
   rendered from `scripts/crate_templates/` (`Makefile`, `rustfmt.toml`,
   `.config/nextest.toml`, `install_deps.sh`, `pfactor-rs.yml`, `release-pfactor-rs.yml`).
 - `pfactor/README.md` with the math-to-code table the README standard requires, and
