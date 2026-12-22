@@ -1,0 +1,352 @@
+//! The factoring pipeline: trial division, classification, rho, ECM, split and divide-out.
+
+use crate::batch::ecm;
+use crate::prime::classify;
+use crate::record::{Factor, Factorization, FoundBy, Param, Proof};
+use crate::rho::rho;
+use crate::trial::trial_divide;
+use rug::Integer;
+use std::io::{self, Write};
+
+/// A composite or prime part waiting for the pipeline, tagged with the method that made it.
+#[derive(Debug)]
+struct Part {
+    value: Integer,
+    found_by: FoundBy,
+    param: Param,
+}
+
+/// Factors `n` (n >= 1) into primes, recording how each was found and proved.
+///
+/// ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`. Returns `Err`
+/// only when a progress write fails.
+pub fn factorize(
+    n: &Integer,
+    max_level: u32,
+    pool: &rayon::ThreadPool,
+    progress: &mut dyn Write,
+) -> io::Result<Factorization> {
+    debug_assert!(*n >= 1);
+    let (mut factors, cofactor) = trial_divide(n);
+    let mut unfactored = Vec::new();
+    let mut pending = Vec::new();
+    if cofactor > 1 {
+        pending.push(Part { value: cofactor, found_by: FoundBy::PrimeTest, param: Param::None });
+    }
+    while let Some(part) = pending.pop() {
+        if let Some(proof) = classify(&part.value) {
+            isolate(&mut factors, &mut pending, part, proof);
+        } else if let Some((d, found_by, param)) = split(&part.value, max_level, pool, progress)? {
+            let other = Integer::from(&part.value / &d);
+            let (smaller, larger) = if d <= other { (d, other) } else { (other, d) };
+            pending.push(Part { value: larger, found_by, param });
+            pending.push(Part { value: smaller, found_by, param });
+        } else {
+            unfactored.push(part.value);
+        }
+    }
+    factors.sort_by(|a, b| a.prime.cmp(&b.prime));
+    unfactored.sort();
+    Ok(Factorization { n: n.clone(), factors, unfactored })
+}
+
+/// Finds a divisor of the composite `m` by rho, then ECM, with the method that found it.
+fn split(
+    m: &Integer,
+    max_level: u32,
+    pool: &rayon::ThreadPool,
+    progress: &mut dyn Write,
+) -> io::Result<Option<(Integer, FoundBy, Param)>> {
+    if let Some((d, c)) = rho(m) {
+        return Ok(Some((d, FoundBy::Rho, Param::Rho { c })));
+    }
+    Ok(ecm(m, max_level, pool, progress)?
+        .map(|(d, sigma, b1)| (d, FoundBy::Ecm, Param::Ecm { sigma, b1 })))
+}
+
+/// Records the prime `part` and divides it, with full multiplicity, out of every pending part;
+/// a pending part reduced to 1 is dropped, so each prime yields exactly one `Factor`.
+fn isolate(factors: &mut Vec<Factor>, pending: &mut Vec<Part>, part: Part, proof: Proof) {
+    let mut exponent = 1;
+    for other in pending.iter_mut() {
+        while other.value.is_divisible(&part.value) {
+            other.value.div_exact_mut(&part.value);
+            exponent += 1;
+        }
+    }
+    pending.retain(|other| other.value != 1);
+    factors.push(Factor {
+        prime: part.value,
+        exponent,
+        found_by: part.found_by,
+        param: part.param,
+        proof,
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rayon::ThreadPoolBuilder;
+
+    fn pool(k: usize) -> rayon::ThreadPool {
+        ThreadPoolBuilder::new().num_threads(k).build().unwrap()
+    }
+
+    fn int(s: &str) -> Integer {
+        s.parse().unwrap()
+    }
+
+    fn run(n: &Integer, level: u32) -> (Factorization, String) {
+        let mut progress = Vec::new();
+        let f = factorize(n, level, &pool(2), &mut progress).unwrap();
+        (f, String::from_utf8(progress).unwrap())
+    }
+
+    /// (prime, exponent, found_by, param, proof) per factor.
+    type Row = (Integer, u32, FoundBy, Param, Proof);
+
+    fn rows(f: &Factorization) -> Vec<Row> {
+        f.factors
+            .iter()
+            .map(|x| (x.prime.clone(), x.exponent, x.found_by, x.param, x.proof))
+            .collect()
+    }
+
+    fn row(p: &str, e: u32, found_by: FoundBy, param: Param, proof: Proof) -> Row {
+        (int(p), e, found_by, param, proof)
+    }
+
+    #[test]
+    fn one_has_no_factors() {
+        let (f, progress) = run(&Integer::from(1), 15);
+        assert_eq!(f.n, 1);
+        assert!(f.factors.is_empty() && f.unfactored.is_empty());
+        assert_eq!(progress, "");
+    }
+
+    #[test]
+    fn trial_primes_are_recorded_as_divides_and_the_last_as_trial_bound() {
+        let (f, progress) = run(&Integer::from(360), 15);
+        assert_eq!(
+            rows(&f),
+            vec![
+                row("2", 3, FoundBy::Trial, Param::None, Proof::Divides),
+                row("3", 2, FoundBy::Trial, Param::None, Proof::Divides),
+                row("5", 1, FoundBy::Trial, Param::None, Proof::TrialBound),
+            ]
+        );
+        assert!(f.unfactored.is_empty());
+        assert_eq!(progress, "");
+    }
+
+    #[test]
+    fn a_prime_below_the_bound_is_trial_bound() {
+        let (f, _) = run(&Integer::from(97), 15);
+        assert_eq!(rows(&f), vec![row("97", 1, FoundBy::Trial, Param::None, Proof::TrialBound)]);
+    }
+
+    #[test]
+    fn the_unsplit_cofactor_is_prime_test_with_bpsw() {
+        let n = (Integer::from(1) << 127u32) - 1u32;
+        let (f, progress) = run(&n, 15);
+        assert_eq!(f.factors.len(), 1);
+        assert_eq!(f.factors[0].prime, n);
+        assert_eq!(f.factors[0].found_by, FoundBy::PrimeTest);
+        assert_eq!(f.factors[0].param, Param::None);
+        assert_eq!(f.factors[0].proof, Proof::Bpsw);
+        assert_eq!(progress, "");
+    }
+
+    #[test]
+    fn the_unsplit_cofactor_just_above_the_trial_bound_is_prime_test_trial_bound() {
+        let (f, _) = run(&Integer::from(9_998_200_087u64), 15);
+        assert_eq!(
+            rows(&f),
+            vec![row("9998200087", 1, FoundBy::PrimeTest, Param::None, Proof::TrialBound)]
+        );
+    }
+
+    #[test]
+    fn rho_split_parts_carry_rho_whichever_rule_proves_them() {
+        let (f, progress) = run(&int("18446744073709551617"), 15);
+        let rho_param = f.factors[0].param;
+        assert!(matches!(rho_param, Param::Rho { c: 1..=3 }));
+        assert_eq!(
+            rows(&f),
+            vec![
+                row("274177", 1, FoundBy::Rho, rho_param, Proof::TrialBound),
+                row("67280421310721", 1, FoundBy::Rho, rho_param, Proof::Bpsw),
+            ]
+        );
+        assert_eq!(progress, "");
+    }
+
+    #[test]
+    fn p_squared_q_is_one_factor_for_p_with_exponent_two() {
+        let n = int("100003") * int("100003") * int("100019");
+        let (f, _) = run(&n, 15);
+        assert_eq!(f.factors.len(), 2);
+        assert_eq!((f.factors[0].prime.clone(), f.factors[0].exponent), (int("100003"), 2));
+        assert_eq!((f.factors[1].prime.clone(), f.factors[1].exponent), (int("100019"), 1));
+        assert!(f.unfactored.is_empty());
+    }
+
+    #[test]
+    fn q_p_squared_with_the_square_prime_larger_is_still_one_factor() {
+        let n = int("100003") * int("100019") * int("100019");
+        let (f, _) = run(&n, 15);
+        assert_eq!(f.factors.len(), 2);
+        assert_eq!((f.factors[0].prime.clone(), f.factors[0].exponent), (int("100003"), 1));
+        assert_eq!((f.factors[1].prime.clone(), f.factors[1].exponent), (int("100019"), 2));
+    }
+
+    #[test]
+    fn a_prime_squared_is_one_factor_with_exponent_two_and_none_for_one() {
+        let (f, _) = run(&int("10000600009"), 15);
+        assert_eq!(f.factors.len(), 1);
+        assert_eq!(f.factors[0].prime, 100_003);
+        assert_eq!(f.factors[0].exponent, 2);
+        assert!(f.unfactored.is_empty());
+    }
+
+    #[test]
+    fn a_prime_cubed_collects_every_exponent() {
+        let n = int("100003") * int("100003") * int("100003");
+        let (f, _) = run(&n, 15);
+        assert_eq!(f.factors.len(), 1);
+        assert_eq!(f.factors[0].exponent, 3);
+    }
+
+    #[test]
+    fn a_failed_progress_write_is_returned_before_any_curve() {
+        struct Fail;
+        impl Write for Fail {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("closed"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let p = int("100000000000000000039") * int("100000000000000000151");
+        let e = factorize(&p, 15, &pool(2), &mut Fail).unwrap_err();
+        assert_eq!(e.to_string(), "closed");
+    }
+
+    #[test]
+    fn primes_come_out_ascending_though_rho_finds_the_middle_one_first() {
+        // rho splits this at 100019, which is processed before 100003 and 100153.
+        let n = int("100003") * int("100019") * int("100153");
+        let (f, _) = run(&n, 15);
+        let primes: Vec<Integer> = f.factors.iter().map(|x| x.prime.clone()).collect();
+        assert_eq!(primes, vec![int("100003"), int("100019"), int("100153")]);
+        assert!(f.factors.iter().all(|x| x.found_by == FoundBy::Rho));
+    }
+
+    #[test]
+    fn ecm_split_parts_carry_ecm_with_sigma_and_b1() {
+        // The 14-digit prime is beyond rho's budget; level 15 splits it at sigma 6.
+        let n = int("10000000992523") * int("1000000000000000000000000004609");
+        let (f, progress) = run(&n, 15);
+        let ecm_param = Param::Ecm { sigma: 6, b1: 2000 };
+        assert_eq!(
+            rows(&f),
+            vec![
+                row("10000000992523", 1, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+                row("1000000000000000000000000004609", 1, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+            ]
+        );
+        assert!(f.unfactored.is_empty());
+        assert_eq!(progress, "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n");
+    }
+
+    #[test]
+    fn max_level_bounds_ecm_and_leaves_the_cofactor_unfactored() {
+        let n = int("100000000000000000039") * int("100000000000000000151");
+        let (f, progress) = run(&n, 15);
+        assert!(f.factors.is_empty());
+        assert_eq!(f.unfactored, vec![n]);
+        assert_eq!(progress, "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n");
+    }
+
+    #[test]
+    fn a_prime_beside_an_unfactored_cofactor_is_still_recorded() {
+        let n = int("100003") * int("100000000000000000039") * int("100000000000000000151");
+        let (f, _) = run(&n, 15);
+        assert_eq!(f.factors.len(), 1);
+        assert_eq!(f.factors[0].prime, 100_003);
+        assert_eq!(f.unfactored, vec![int("100000000000000000039") * int("100000000000000000151")]);
+    }
+
+    #[test]
+    fn two_unfactored_cofactors_are_ascending_after_the_primes() {
+        // ECM splits 2 * p1 * p2 * (P * Q) at sigma 6 into p1 * p2 and P * Q; neither splits
+        // again within level 15, and p1 * p2 (27 digits) is the smaller.
+        let small = int("10000000042453") * int("10000000872877");
+        let large = int("100000000000000000039") * int("100000000000000000151");
+        let n = Integer::from(&small * &large) * 2u32;
+        let (f, _) = run(&n, 15);
+        assert_eq!(rows(&f).len(), 1);
+        assert_eq!(f.factors[0].prime, 2);
+        assert_eq!(f.unfactored, vec![small, large]);
+    }
+
+    #[test]
+    fn the_smaller_part_of_a_split_is_processed_first() {
+        // ECM splits p1^2 * p2 * t at sigma 6 into A = p1 * p2 (both succeed at once, 27 digits)
+        // and B = p1 * t. A, run first, finds no split within level 15 and is left unfactored;
+        // B then isolates p1, which is divided out of pending parts only, so A keeps its p1.
+        // Processing B first would divide p1 out of A and factor p2 as well.
+        let (p1, p2) = (int("10000000042453"), int("10000000872877"));
+        let t = int("100000000000000000039");
+        let n = Integer::from(&p1 * &p1) * &p2 * &t;
+        let (f, _) = run(&n, 15);
+        let primes: Vec<(Integer, u32)> =
+            f.factors.iter().map(|x| (x.prime.clone(), x.exponent)).collect();
+        assert_eq!(primes, vec![(p1.clone(), 1), (t, 1)]);
+        assert_eq!(f.unfactored, vec![p1 * p2]);
+    }
+
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+        use rug::ops::Pow;
+
+        const PRIMES: [u32; 12] = [
+            2,
+            3,
+            5,
+            97,
+            99_991,
+            100_003,
+            100_019,
+            100_153,
+            999_983,
+            1_000_003,
+            10_000_019,
+            2_147_483_647,
+        ];
+
+        proptest! {
+            #![proptest_config(ProptestConfig { cases: 24, failure_persistence: None, ..ProptestConfig::default() })]
+
+            /// A product of known primes factors back to exactly those primes and exponents.
+            #[test]
+            fn products_of_known_primes_factor_back(picks in prop::collection::vec(prop::sample::select(PRIMES.to_vec()), 1..=5)) {
+                let n = picks.iter().fold(Integer::from(1), |acc, &p| acc * p);
+                let (f, _) = run(&n, 15);
+                prop_assert!(f.unfactored.is_empty());
+                let rebuilt = f.factors.iter().fold(Integer::from(1), |acc, x| acc * x.prime.clone().pow(x.exponent));
+                prop_assert_eq!(rebuilt, n);
+                prop_assert!(f.factors.windows(2).all(|w| w[0].prime < w[1].prime));
+                for x in &f.factors {
+                    let count = picks.iter().filter(|&&p| x.prime == p).count();
+                    prop_assert_eq!(x.exponent as usize, count);
+                }
+                let distinct = PRIMES.iter().filter(|p| picks.contains(p)).count();
+                prop_assert_eq!(f.factors.len(), distinct);
+            }
+        }
+    }
+}
