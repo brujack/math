@@ -2,10 +2,15 @@
 
 use rug::Integer;
 use rug::ops::RemRounding;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 /// ECM schedule: (level in digits, B1, curves).
 pub const SCHEDULE: [(u32, u64, u32); 5] =
     [(15, 2000, 25), (20, 11000, 90), (25, 50000, 300), (30, 250000, 700), (35, 1000000, 1800)];
+
+/// Stage 2 block size D.
+const D: u64 = 2310;
 
 /// Runs one ECM curve and returns a divisor g with 1 < g < m, else `None`.
 pub fn curve(m: &Integer, sigma: u64, b1: u64) -> Option<Integer> {
@@ -18,7 +23,7 @@ pub fn curve(m: &Integer, sigma: u64, b1: u64) -> Option<Integer> {
     if g != 1 {
         return nontrivial(g, m);
     }
-    ctx.stage2(&q, b1)
+    ctx.stage2(&q, &plan_for(b1))
 }
 
 #[derive(Debug, Clone)]
@@ -33,20 +38,27 @@ struct Ctx {
     a24: Integer,
 }
 
-/// Suyama's start point and (A + 2) / 4 for `sigma`, or the gcd when an inverse does not exist.
-fn start(m: &Integer, sigma: u64) -> Result<(Pt, Ctx), Integer> {
-    let u = (Integer::from(sigma).square() - 5u32).rem_euc(m);
-    let v = (Integer::from(sigma) * 4u32).rem_euc(m);
-    let u3 = (u.clone().square() * &u).rem_euc(m);
-    let v3 = (v.clone().square() * &v).rem_euc(m);
-    let den = (Integer::from(&u3 * &v) * 16u32).rem_euc(m);
-    let Ok(inv) = den.clone().invert(m) else {
-        return Err(den.gcd(m));
-    };
-    let diff = Integer::from(&v - &u);
-    let lin = Integer::from(&u * 3u32) + &v;
-    let a24 = (diff.clone().square() * &diff * lin * inv).rem_euc(m);
-    Ok((Pt { x: u3, z: v3 }, Ctx { m: m.clone(), a24 }))
+/// Which baby steps each giant step multiplies in. The sets depend on B1 alone (B2 = 100 B1),
+/// not on the curve, so one plan serves every curve of a level.
+#[derive(Debug)]
+struct Stage2Plan {
+    k0: u64,
+    kmax: u64,
+    /// For k = k0, k0 + 1, ...: the indices into the baby steps of every j with kD + j or
+    /// kD - j a prime in (B1, B2], ascending.
+    active: Vec<Vec<usize>>,
+}
+
+/// The giant steps R_k = k D Q for k = k0 ..= kmax, ascending. R_{k+1} comes from R_k and DQ
+/// by differential addition with difference R_{k-1}.
+#[derive(Debug)]
+struct Giants {
+    ctx: Ctx,
+    k: u64,
+    kmax: u64,
+    dq: Pt,
+    cur: Pt,
+    next: Pt,
 }
 
 impl Ctx {
@@ -91,6 +103,136 @@ impl Ctx {
         }
         r0
     }
+
+    /// Multiplies the point by p^floor(log_p B1) for every prime p <= B1.
+    fn stage1(&self, q: &Pt, b1: u64) -> Pt {
+        let mut point = q.clone();
+        for p in small_primes(b1) {
+            let mut power = p;
+            while power * p <= b1 {
+                power *= p;
+            }
+            point = self.ladder(&point, power);
+        }
+        point
+    }
+
+    /// The points jQ for every j in [1, 1155] with gcd(j, 2310) = 1, ascending in j, built
+    /// from Q and 2Q by differential addition.
+    fn baby_steps(&self, q: &Pt) -> Vec<(u64, Pt)> {
+        let q2 = self.dbl(q);
+        let mut steps = Vec::new();
+        // 1Q, with (j - 2)Q = -Q having the same x-coordinate as Q.
+        let (mut before, mut current) = (q.clone(), q.clone());
+        for j in (1..=D / 2).step_by(2) {
+            if gcd_u64(j, D) == 1 {
+                steps.push((j, current.clone()));
+            }
+            let after = self.add(&current, &q2, &before);
+            before = std::mem::replace(&mut current, after);
+        }
+        steps
+    }
+
+    fn giants(&self, dq: &Pt, k0: u64, kmax: u64) -> Giants {
+        Giants {
+            ctx: self.clone(),
+            k: k0,
+            kmax,
+            dq: dq.clone(),
+            cur: self.ladder(dq, k0),
+            next: self.ladder(dq, k0 + 1),
+        }
+    }
+
+    /// Stage 2 of R26: one gcd per giant step; `Some(g)` only when 1 < g < m.
+    fn stage2(&self, q: &Pt, plan: &Stage2Plan) -> Option<Integer> {
+        let baby = self.baby_steps(q);
+        let dq = self.ladder(q, D);
+        let mut acc = Integer::from(1);
+        for ((_, r), active) in self.giants(&dq, plan.k0, plan.kmax).zip(&plan.active) {
+            for &index in active {
+                let point = &baby[index].1;
+                let cross = Integer::from(&r.x * &point.z) - Integer::from(&point.x * &r.z);
+                acc = self.red(acc * cross);
+            }
+            let g = Integer::from(acc.gcd_ref(&self.m));
+            if g > 1 {
+                return nontrivial(g, &self.m);
+            }
+        }
+        None
+    }
+}
+
+/// Suyama's start point and (A + 2) / 4 for `sigma`, or the gcd when an inverse does not exist.
+fn start(m: &Integer, sigma: u64) -> Result<(Pt, Ctx), Integer> {
+    let u = (Integer::from(sigma).square() - 5u32).rem_euc(m);
+    let v = (Integer::from(sigma) * 4u32).rem_euc(m);
+    let u3 = (u.clone().square() * &u).rem_euc(m);
+    let v3 = (v.clone().square() * &v).rem_euc(m);
+    let den = (Integer::from(&u3 * &v) * 16u32).rem_euc(m);
+    let Ok(inv) = den.clone().invert(m) else {
+        return Err(den.gcd(m));
+    };
+    let diff = Integer::from(&v - &u);
+    let lin = Integer::from(&u * 3u32) + &v;
+    let a24 = (diff.clone().square() * &diff * lin * inv).rem_euc(m);
+    Ok((Pt { x: u3, z: v3 }, Ctx { m: m.clone(), a24 }))
+}
+
+impl Iterator for Giants {
+    type Item = (u64, Pt);
+
+    fn next(&mut self) -> Option<(u64, Pt)> {
+        if self.k > self.kmax {
+            return None;
+        }
+        let after = self.ctx.add(&self.next, &self.dq, &self.cur);
+        let current = std::mem::replace(&mut self.cur, std::mem::replace(&mut self.next, after));
+        self.k += 1;
+        Some((self.k - 1, current))
+    }
+}
+
+impl Stage2Plan {
+    fn new(b1: u64) -> Self {
+        let b2 = 100 * b1;
+        let js = baby_js();
+        let reach = *js.last().expect("j = 1 is always a baby step");
+        let base = small_primes(b2.isqrt());
+        let k0 = (b1 / D).max(1);
+        let kmax = b2.div_ceil(D);
+        let active = (k0..=kmax)
+            .map(|k| {
+                // Every kD + j and kD - j for a baby step j lies in this window.
+                let lo = k * D - reach;
+                let flags = window_flags(lo, 2 * reach as usize + 1, &base);
+                let is_prime = |n: u64| in_range(n, b1, b2) && flags[(n - lo) as usize];
+                (0..js.len())
+                    .filter(|&i| is_prime(k * D + js[i]) || is_prime(k * D - js[i]))
+                    .collect()
+            })
+            .collect();
+        Stage2Plan { k0, kmax, active }
+    }
+}
+
+/// The plan for `b1`, built once per process and shared by every curve of that B1.
+fn plan_for(b1: u64) -> Arc<Stage2Plan> {
+    static PLANS: OnceLock<Mutex<HashMap<u64, Arc<Stage2Plan>>>> = OnceLock::new();
+    let mut plans =
+        PLANS.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(plans.entry(b1).or_insert_with(|| Arc::new(Stage2Plan::new(b1))))
+}
+
+/// The baby-step values j: odd, at most D / 2, coprime to D, ascending.
+fn baby_js() -> Vec<u64> {
+    (1..=D / 2).step_by(2).filter(|&j| gcd_u64(j, D) == 1).collect()
+}
+
+fn gcd_u64(a: u64, b: u64) -> u64 {
+    if b == 0 { a } else { gcd_u64(b, a % b) }
 }
 
 /// The primes up to and including `limit`.
@@ -132,113 +274,6 @@ fn in_range(n: u64, b1: u64, b2: u64) -> bool {
 /// `Some(g)` only when 1 < g < m.
 fn nontrivial(g: Integer, m: &Integer) -> Option<Integer> {
     (g > 1 && g < *m).then_some(g)
-}
-
-impl Ctx {
-    /// Multiplies the point by p^floor(log_p B1) for every prime p <= B1.
-    fn stage1(&self, q: &Pt, b1: u64) -> Pt {
-        let mut point = q.clone();
-        for p in small_primes(b1) {
-            let mut power = p;
-            while power * p <= b1 {
-                power *= p;
-            }
-            point = self.ladder(&point, power);
-        }
-        point
-    }
-}
-
-/// Stage 2 block size D.
-const D: u64 = 2310;
-
-/// The giant steps R_k = k D Q for k = k0 ..= kmax, ascending. R_{k+1} comes from R_k and DQ
-/// by differential addition with difference R_{k-1}.
-#[derive(Debug)]
-struct Giants {
-    ctx: Ctx,
-    k: u64,
-    kmax: u64,
-    dq: Pt,
-    cur: Pt,
-    next: Pt,
-}
-
-impl Iterator for Giants {
-    type Item = (u64, Pt);
-
-    fn next(&mut self) -> Option<(u64, Pt)> {
-        if self.k > self.kmax {
-            return None;
-        }
-        let after = self.ctx.add(&self.next, &self.dq, &self.cur);
-        let current = std::mem::replace(&mut self.cur, std::mem::replace(&mut self.next, after));
-        self.k += 1;
-        Some((self.k - 1, current))
-    }
-}
-
-fn gcd_u64(a: u64, b: u64) -> u64 {
-    if b == 0 { a } else { gcd_u64(b, a % b) }
-}
-
-impl Ctx {
-    /// The points jQ for every j in [1, 1155] with gcd(j, 2310) = 1, ascending in j, built
-    /// from Q and 2Q by differential addition.
-    fn baby_steps(&self, q: &Pt) -> Vec<(u64, Pt)> {
-        let q2 = self.dbl(q);
-        let mut steps = Vec::new();
-        // 1Q, with (j - 2)Q = -Q having the same x-coordinate as Q.
-        let (mut before, mut current) = (q.clone(), q.clone());
-        for j in (1..=D / 2).step_by(2) {
-            if gcd_u64(j, D) == 1 {
-                steps.push((j, current.clone()));
-            }
-            let after = self.add(&current, &q2, &before);
-            before = std::mem::replace(&mut current, after);
-        }
-        steps
-    }
-
-    /// Stage 2 of R26 with B2 = 100 B1: one gcd per giant step; `Some(g)` only when 1 < g < m.
-    fn stage2(&self, q: &Pt, b1: u64) -> Option<Integer> {
-        let b2 = 100 * b1;
-        let baby = self.baby_steps(q);
-        let reach = baby.last().expect("j = 1 is always a baby step").0;
-        let dq = self.ladder(q, D);
-        let k0 = (b1 / D).max(1);
-        let kmax = b2.div_ceil(D);
-        let base = small_primes(b2.isqrt());
-        let mut acc = Integer::from(1);
-        for (k, r) in self.giants(&dq, k0, kmax) {
-            // Every kD + j and kD - j for a baby step j lies in this window.
-            let lo = k * D - reach;
-            let flags = window_flags(lo, 2 * reach as usize + 1, &base);
-            let is_prime = |n: u64| in_range(n, b1, b2) && flags[(n - lo) as usize];
-            for (j, point) in &baby {
-                if is_prime(k * D + j) || is_prime(k * D - j) {
-                    let cross = Integer::from(&r.x * &point.z) - Integer::from(&point.x * &r.z);
-                    acc = self.red(acc * cross);
-                }
-            }
-            let g = Integer::from(acc.gcd_ref(&self.m));
-            if g > 1 {
-                return nontrivial(g, &self.m);
-            }
-        }
-        None
-    }
-
-    fn giants(&self, dq: &Pt, k0: u64, kmax: u64) -> Giants {
-        Giants {
-            ctx: self.clone(),
-            k: k0,
-            kmax,
-            dq: dq.clone(),
-            cur: self.ladder(dq, k0),
-            next: self.ladder(dq, k0 + 1),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -464,11 +499,16 @@ mod tests {
 
     #[test]
     fn curve_splits_in_stage_2() {
+        // Pinned from an independent Python implementation of R26: the factor 1000003 sits in
+        // the last giant step (k = 5 = kmax); a variant with kmax - 1 giant steps returns None.
         assert_eq!(curve(&int(6_047_018_141), 11, 105), Some(int(1_000_003)));
     }
 
     #[test]
     fn curve_fails_when_stage_2_hits_every_prime_factor() {
+        // Pinned from the same Python implementation: 1033 and 1000003 both divide the
+        // accumulator at the same giant step, so g = m; a variant that multiplies a baby step
+        // in only when both partners are prime splits off 1033 instead.
         assert_eq!(curve(&int(1_033_003_099), 12, 105), None);
     }
 
@@ -487,10 +527,55 @@ mod tests {
     }
 
     #[test]
-    fn stage_2_reads_the_whole_window_around_every_giant_step() {
-        // 22 * 2310 -/+ 1153 = 49667 and 51973 are both prime and inside (600, 60000], the
-        // outermost baby steps of that window; sigma = 42 keeps the scan running to k = 26.
-        assert_eq!(curve(&int(1_000_003), 42, 600), None);
+    fn stage_2_reads_the_outermost_baby_step_on_both_sides_of_a_giant_step() {
+        // Pinned from an independent Python implementation of R26. Mod 41761 (sigma = 10) the
+        // point's order is 3463 * 12 with 3463 = 1 * 2310 + 1153, the outermost baby step on
+        // the + side; mod 69109 (sigma = 10) it is 3467 * 12 with 3467 = 2 * 2310 - 1153, the
+        // outermost on the - side. Each partner (1157, 5773, 5777) is composite, so only the
+        // window's edge cell carries the factor; 1000003 is not split. A window narrower than
+        // +-1153 loses it.
+        assert_eq!(curve(&int(41_761_125_283), 10, 105), Some(int(41_761)));
+        assert_eq!(curve(&int(69_109_207_327), 10, 105), Some(int(69_109)));
+    }
+
+    fn naive_active(b1: u64) -> Vec<Vec<usize>> {
+        let b2 = 100 * b1;
+        let js = baby_js();
+        let k0 = (b1 / D).max(1);
+        (k0..=b2.div_ceil(D))
+            .map(|k| {
+                let hit = |n: u64| n > b1 && n <= b2 && naive_prime(n);
+                (0..js.len()).filter(|&i| hit(k * D + js[i]) || hit(k * D - js[i])).collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn plan_lists_the_baby_steps_whose_partner_is_prime() {
+        for b1 in [105, 600, 2500, 4750] {
+            let plan = Stage2Plan::new(b1);
+            assert_eq!(plan.k0, (b1 / D).max(1));
+            assert_eq!(plan.kmax, (100 * b1).div_ceil(D));
+            assert_eq!(plan.active, naive_active(b1), "b1 = {b1}");
+        }
+        // k = 22 of b1 = 600: both outermost cells (49667 and 51973) are prime.
+        let plan = Stage2Plan::new(600);
+        let last = baby_js().len() - 1;
+        assert_eq!(plan.active[21].last(), Some(&last));
+    }
+
+    #[test]
+    fn plan_is_built_once_per_b1() {
+        let first = plan_for(105);
+        assert!(Arc::ptr_eq(&first, &plan_for(105)));
+        assert!(!Arc::ptr_eq(&first, &plan_for(106)));
+    }
+
+    #[test]
+    fn baby_js_matches_the_baby_steps() {
+        let (q, ctx, _, _) = setup();
+        let js: Vec<u64> = ctx.baby_steps(&q).iter().map(|(j, _)| *j).collect();
+        assert_eq!(baby_js(), js);
     }
 
     #[test]

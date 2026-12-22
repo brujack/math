@@ -37,13 +37,15 @@ fn sample(level: u32, index: u64) -> Integer {
     seeded_prime(level, index) * seeded_prime(BIG_DIGITS, 1_000_000 + index)
 }
 
-/// How many samples some curve of the level splits.
+/// How many samples some curve of the level splits off a proper divisor of the product.
 fn successes(level: u32, b1: u64, curves: u32) -> usize {
     (0..SAMPLES)
         .into_par_iter()
         .filter(|&index| {
             let m = sample(level, index);
-            (0..u64::from(curves)).any(|offset| curve(&m, 6 + offset, b1).is_some())
+            (0..u64::from(curves)).any(|offset| {
+                curve(&m, 6 + offset, b1).is_some_and(|g| g > 1 && g < m && m.is_divisible(&g))
+            })
         })
         .count()
 }
