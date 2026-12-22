@@ -9,7 +9,6 @@ pub mod record;
 pub mod rho;
 pub mod trial;
 
-use clap::Parser;
 use rug::Integer;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
@@ -17,17 +16,85 @@ use std::io::{self, Write};
 /// The ECM levels `--max-level` accepts.
 const LEVELS: [u32; 5] = [15, 20, 25, 30, 35];
 
-/// Prints `N = p1^e1 × …` for each positive integer argument.
-#[derive(Parser, Debug)]
-#[command(name = "pfactor", allow_negative_numbers = true)]
-struct Cli {
-    /// Highest ECM level to try, in digits: 15, 20, 25, 30 or 35.
-    #[arg(long, value_name = "D", default_value_t = 35, value_parser = parse_level)]
-    max_level: u32,
-    /// Positive integers to factor (ASCII digits only). Options go before the numbers: a
-    /// hyphen-leading argument after the first number is read as a (bad) number.
-    #[arg(value_name = "N", required = true, allow_hyphen_values = true)]
-    numbers: Vec<OsString>,
+/// The default `--max-level` of this binary (the Python program defaults to 25).
+const DEFAULT_LEVEL: u32 = 35;
+
+/// The command line as clap describes it; used only to render help and usage text, because
+/// clap cannot place an option among hyphen-leading positionals (see `parse_args`).
+fn command() -> clap::Command {
+    clap::Command::new("pfactor")
+        .about("Prints `N = p1^e1 × …` for each positive integer argument")
+        .arg(
+            clap::Arg::new("max_level")
+                .long("max-level")
+                .value_name("D")
+                .default_value("35")
+                .help("Highest ECM level to try, in digits: 15, 20, 25, 30 or 35"),
+        )
+        .arg(clap::Arg::new("numbers").value_name("N").required(true).num_args(1..).help(
+            "Positive integers to factor (ASCII digits only); --max-level may appear anywhere",
+        ))
+}
+
+/// What the command line asks for.
+#[derive(Debug, PartialEq, Eq)]
+enum Parsed {
+    /// Factor `numbers` (not yet validated) with ECM up to `max_level`.
+    Factor { max_level: u32, numbers: Vec<OsString> },
+    /// `-h` or `--help` was met first.
+    Help,
+    /// A usage error: the message for stderr, exit 2.
+    Usage(String),
+}
+
+/// Reads the command line (`args` includes the program name) by this rule, which `pfactor.py`
+/// copies:
+///
+/// - `--max-level D` (two arguments) or `--max-level=D` may appear anywhere, before, between
+///   or after the numbers; if it appears more than once the last one wins; a `--max-level`
+///   with no value, or with a value outside 15/20/25/30/35, exits 2 with empty stdout.
+/// - `-h` / `--help` anywhere prints help to stdout and exits 0, without factoring anything.
+/// - `--` ends option parsing: every later argument is a number candidate.
+/// - Every other argument is a number candidate and goes through the grammar check
+///   (`parse_argument`), dash-leading and non-UTF-8 ones included.
+/// - All number candidates are validated before any is factored; no number candidates means
+///   usage text on stderr and exit 2.
+///
+/// Arguments are read in order, so an invalid `--max-level` before `--help` is an error and
+/// `--help` before it is help.
+fn parse_args<I, T>(args: I) -> Parsed
+where
+    I: IntoIterator<Item = T>,
+    T: Into<OsString>,
+{
+    let mut args = args.into_iter().map(Into::into).skip(1);
+    let mut max_level = DEFAULT_LEVEL;
+    let mut numbers = Vec::new();
+    while let Some(arg) = args.next() {
+        let level = match arg.to_str().map(str::to_owned).as_deref() {
+            Some("--") => {
+                numbers.extend(args);
+                break;
+            }
+            Some("-h" | "--help") => return Parsed::Help,
+            Some("--max-level") => match args.next() {
+                Some(value) => value.to_string_lossy().into_owned(),
+                None => return Parsed::Usage("Error: --max-level needs a value".to_owned()),
+            },
+            Some(text) if text.starts_with("--max-level=") => {
+                text["--max-level=".len()..].to_owned()
+            }
+            _ => {
+                numbers.push(arg);
+                continue;
+            }
+        };
+        match parse_level(&level) {
+            Ok(parsed) => max_level = parsed,
+            Err(e) => return Parsed::Usage(format!("Error: --max-level {e}")),
+        }
+    }
+    Parsed::Factor { max_level, numbers }
 }
 
 fn parse_level(text: &str) -> Result<u32, String> {
@@ -75,21 +142,23 @@ fn report(err: &mut dyn Write, code: i32, message: &str) -> i32 {
 pub fn run<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write) -> i32
 where
     I: IntoIterator<Item = T>,
-    T: Into<OsString> + Clone,
+    T: Into<OsString>,
 {
-    let cli = match Cli::try_parse_from(args) {
-        Ok(cli) => cli,
-        Err(e) => {
-            let text = e.render().to_string();
-            let written = if e.use_stderr() { emit(err, &text) } else { emit(out, &text) };
-            return match written {
-                Ok(()) => e.exit_code(),
+    let (max_level, candidates) = match parse_args(args) {
+        Parsed::Factor { max_level, numbers } if !numbers.is_empty() => (max_level, numbers),
+        Parsed::Factor { .. } => {
+            return report(err, 2, &command().render_usage().to_string());
+        }
+        Parsed::Help => {
+            return match emit(out, &format!("{}\n", command().render_help())) {
+                Ok(()) => 0,
                 Err(_) => 1,
             };
         }
+        Parsed::Usage(message) => return report(err, 2, &message),
     };
     let mut numbers = Vec::new();
-    for arg in &cli.numbers {
+    for arg in &candidates {
         match parse_argument(arg) {
             Some(n) => numbers.push(n),
             None => {
@@ -105,7 +174,7 @@ where
     };
     let mut code = 0;
     for n in &numbers {
-        let f = match pipeline::factorize(n, cli.max_level, &pool, &mut *err) {
+        let f = match pipeline::factorize(n, max_level, &pool, &mut *err) {
             Ok(f) => f,
             Err(e) => return report(err, 1, &format!("Error: {e}")),
         };
@@ -173,6 +242,49 @@ mod tests {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = run(args.iter().copied(), &mut out, &mut err);
         (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+    }
+
+    fn nums(texts: &[&str]) -> Vec<OsString> {
+        texts.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn parse_args_places_max_level_anywhere_and_the_last_wins() {
+        let want =
+            |level, texts: &[&str]| Parsed::Factor { max_level: level, numbers: nums(texts) };
+        assert_eq!(parse_args(["p", "1", "2"]), want(35, &["1", "2"]));
+        assert_eq!(parse_args(["p", "1", "--max-level", "20", "2"]), want(20, &["1", "2"]));
+        assert_eq!(parse_args(["p", "--max-level=25", "1"]), want(25, &["1"]));
+        assert_eq!(parse_args(["p", "--max-level=15", "1", "--max-level", "30"]), want(30, &["1"]));
+        assert_eq!(parse_args(["p"]), want(35, &[]));
+    }
+
+    #[test]
+    fn parse_args_double_dash_and_help() {
+        let want = |texts: &[&str]| Parsed::Factor { max_level: 35, numbers: nums(texts) };
+        assert_eq!(parse_args(["p", "--", "-h", "--max-level"]), want(&["-h", "--max-level"]));
+        assert_eq!(parse_args(["p", "-h"]), Parsed::Help);
+        assert_eq!(parse_args(["p", "1", "--help", "--max-level", "1"]), Parsed::Help);
+        assert_eq!(
+            parse_args(["p", "--max-level", "1", "--help"]),
+            Parsed::Usage("Error: --max-level '1' is not one of 15, 20, 25, 30, 35".to_owned())
+        );
+        // The program name is skipped, even when it looks like an option.
+        assert_eq!(parse_args(["--help", "7"]), want(&["7"]));
+    }
+
+    #[test]
+    fn parse_args_reports_a_missing_or_bad_level() {
+        let usage = |m: &str| Parsed::Usage(m.to_owned());
+        assert_eq!(parse_args(["p", "--max-level"]), usage("Error: --max-level needs a value"));
+        assert_eq!(
+            parse_args(["p", "--max-level="]),
+            usage("Error: --max-level '' is not one of 15, 20, 25, 30, 35")
+        );
+        assert_eq!(
+            parse_args(["p", "--max-level", "-5"]),
+            usage("Error: --max-level '-5' is not one of 15, 20, 25, 30, 35")
+        );
     }
 
     #[test]

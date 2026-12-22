@@ -56,7 +56,8 @@ fn r3_leading_zeros_print_the_canonical_value() {
 
 #[test]
 fn r3_rejected_arguments_exit_2_with_the_message_and_empty_stdout() {
-    let dash_leading = ["-x", "-0x1f", "-1_2", "-12a", "--5", "-", "--", "-5.5", "--help2"];
+    let dash_leading =
+        ["-x", "-0x1f", "-1_2", "-12a", "--5", "-", "--", "-5.5", "--help2", "--max"];
     let others = ["0", "00", "-5", "+12", " 12", "12 ", "1_2", "0x1f", "١٢", "", "1.5", "1e3"];
     for bad in others.into_iter().chain(dash_leading) {
         if bad == "--" {
@@ -82,16 +83,92 @@ fn r3_a_non_utf8_argument_gets_the_message_with_a_lossy_rendering() {
     assert_eq!(stderr(&out), "Error: N must be a positive integer, got '12\u{fffd}'\n");
 }
 
+const FACTORED_360: &str = "360 = 2^3 × 3^2 × 5\n";
+
 #[test]
-fn r3_max_level_must_come_before_the_numbers() {
-    // Numbers take hyphen-leading text raw so that `-x` reaches the R3 check, which means an
-    // option after the first number is just another bad number.
-    let out = pfactor(&["--max-level", "20", "360", "97"]);
-    assert_eq!(stdout(&out), "360 = 2^3 × 3^2 × 5\n97 = 97 (prime)\n");
-    let out = pfactor(&["360", "--max-level", "20"]);
+fn max_level_may_appear_before_between_or_after_the_numbers() {
+    for args in [
+        &["--max-level", "20", "360"][..],
+        &["360", "--max-level", "20"],
+        &["360", "--max-level=20"],
+        &["--max-level=20", "360"],
+    ] {
+        let out = pfactor(args);
+        assert_eq!(stdout(&out), FACTORED_360, "{args:?}");
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+    }
+    let out = pfactor(&["360", "--max-level=20", "97"]);
+    assert_eq!(stdout(&out), format!("{FACTORED_360}97 = 97 (prime)\n"));
+    assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn the_last_max_level_wins() {
+    // 21-digit primes: ECM runs every level up to the cap and prints one progress line each.
+    let semiprime = "10000000000000000019000000000000000005889";
+    let levels = |args: &[&str]| stderr(&pfactor(args)).matches("pfactor: ECM level").count();
+    assert_eq!(levels(&["--max-level", "15", "--max-level", "20", semiprime]), 2);
+    assert_eq!(levels(&["--max-level", "20", semiprime, "--max-level=15"]), 1);
+}
+
+#[test]
+fn a_max_level_without_a_value_or_with_a_bad_one_exits_2_with_empty_stdout() {
+    for args in [
+        &["360", "--max-level"][..],
+        &["360", "--max-level", "16"],
+        &["360", "--max-level=16"],
+        &["360", "--max-level="],
+        &["--max-level", "x", "360"],
+        &["--max-level", "16", "--max-level", "15", "360"],
+    ] {
+        let out = pfactor(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert_eq!(stdout(&out), "", "{args:?}");
+        assert!(stderr(&out).starts_with("Error: --max-level"), "{args:?}: {}", stderr(&out));
+    }
+}
+
+#[test]
+fn help_anywhere_prints_help_without_factoring() {
+    for args in
+        [&["360", "--help"][..], &["-h"], &["360", "-h", "0"], &["--help", "--max-level", "16"]]
+    {
+        let out = pfactor(args);
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        assert!(stdout(&out).contains("--max-level"), "{args:?}");
+        assert!(!stdout(&out).contains("360 ="), "{args:?}");
+        assert_eq!(stderr(&out), "", "{args:?}");
+    }
+    // Arguments are read in order: a bad level before --help is the error.
+    let out = pfactor(&["--max-level", "16", "--help"]);
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(stdout(&out), "");
+}
+
+#[test]
+fn double_dash_makes_every_later_argument_a_number_candidate() {
+    let out = pfactor(&["--", "-5"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '-5'\n");
+    let out = pfactor(&["--", "360"]);
+    assert_eq!(stdout(&out), FACTORED_360);
+    assert_eq!(out.status.code(), Some(0));
+    let out = pfactor(&["--", "--max-level", "360"]);
     assert_eq!(stderr(&out), "Error: N must be a positive integer, got '--max-level'\n");
+    let out = pfactor(&["--max-level", "20", "--", "360", "--help"]);
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '--help'\n");
+    assert_eq!(stdout(&out), "");
+}
+
+#[test]
+fn only_options_and_no_numbers_is_a_usage_error() {
+    for args in [&["--max-level", "20"][..], &["--"], &["--max-level=15", "--"]] {
+        let out = pfactor(args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert_eq!(stdout(&out), "", "{args:?}");
+        assert!(stderr(&out).contains("Usage: pfactor"), "{args:?}: {}", stderr(&out));
+    }
 }
 
 #[test]
