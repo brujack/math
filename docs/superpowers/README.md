@@ -262,6 +262,8 @@ Add a new row to the group that matches its priority.
 | Prime counting π(x) CLI | Count primes up to x without listing them: Legendre φ(x,a), then Meissel–Lehmer (P2 term), then LMO. Ground truth: the `prime` sieve for small x, OEIS A006880 (π(10^n), up to 10^27). The Mertens function M(x) uses the same combinatorial machinery and fits as a follow-up. Different from "Prime counts from zeta zeros" above, which approximates π(x) analytically. Candidate chosen 2026-12-21, deferred behind factoring. |
 | Lucas–Lehmer Mersenne CLI | Test 2^p−1 for primality with s ← s²−2 mod M_p; pairs with `perfect-numbers` through Euclid–Euler 2^(p−1)(2^p−1) and exercises GMP's FFT multiply on huge squarings. Oracle: the 52 known Mersenne exponents. The proof (arithmetic in ℤ[√3] mod M_p) is the teaching core, so the README should derive it. Candidate chosen 2026-12-21, deferred behind factoring. |
 | Partition function p(n) CLI | Three algorithms with an oracle between each: the Euler pentagonal recurrence (exact, O(n^1.5)), the Hardy–Ramanujan asymptotic, then the exact Rademacher series (needs MPFR precision control). Ramanujan congruences (p(5k+4) ≡ 0 mod 5, mod 7, mod 11) give free property tests; OEIS A000041. Candidate chosen 2026-12-21, deferred behind factoring. |
+| pfactor `--ascii` output | Print `*` instead of `×` so output pastes back as input and greps as ASCII. Ergonomics lens, spec `specs/2026-12-21-factor-design.md`. |
+| pfactor quadratic sieve | Add a self-initialising quadratic sieve (GF(2) linear algebra) for balanced semiprimes of ~60–90 digits, beyond ECM's reach. Out of scope for spec `specs/2026-12-21-factor-design.md` (N1). |
 
 ---
 
