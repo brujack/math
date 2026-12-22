@@ -85,9 +85,6 @@ prime, and a list of unfactored cofactors (never `Factor`s), ascending:
 - `proof` is how the prime was established: `divides` (divided out by a trial prime in
   step 1), `trial_bound` (step 1's p² test or step 2's `m < 100003²` rule) or `bpsw`.
 
-The result also carries `curves_run`, the number of ECM curves started for the argument
-across all of its parts.
-
 PR1 records these and prints none of them; PR2's trace prints them. Recording `param` in
 PR1 is what lets PR1's tests see which σ won a batch (R10).
 
@@ -105,7 +102,9 @@ Step 2's rules prove primality; they never choose the tag. A prime split off by 
 
 **Each prime is isolated once.** When a prime p is isolated, it is divided out, with its
 full multiplicity, of every part still pending for the argument, and the exponent recorded is
-the total removed. There is no merge step, so a defect that skips this division shows up as a
+the total removed. A pending part reduced to 1 by this division is dropped (for n = 100003²,
+rho returns the split (100003, 100003), and isolating the first divides the second to 1).
+There is no merge step, so a defect that skips this division shows up as a
 second `Factor` for p or a wrong exponent. Parts are processed depth-first, the smaller part
 of each split first.
 
@@ -142,14 +141,11 @@ For each argument n:
    included: the 2²⁰-th evaluation is the last one made for that c.
 4. **ECM** (below), level by level up to `--max-level`.
 5. Any divisor d found by step 3 or 4 is split off: d and m / d each re-enter at step 2, the
-   smaller first. A composite part split off by rho runs rho from c = 1 and then ECM from
-   level 15, σ = 6. A composite part split off by ECM at level L, σ_w skips rho and resumes
-   ECM at level L with σ = σ_w, running the rest of level L's curves (level L's count less the
-   curves with σ below σ_w in that level), then the later levels. Every σ below σ_w, and
-   every c of rho, failed on m, and gcds that are 1 or m reduce to 1 or m′ modulo any divisor
-   m′ of m, so those runs would fail again on the part; skipping the ECM ones saves curves and
-   changes no factorization. σ_w itself is rerun because that curve can split the part at a
-   later stage 2 step. The saving is observable through `curves_run` (R25).
+   smaller first, and each composite part runs steps 3 and 4 from their start (rho from
+   c = 1, ECM from level 15 with σ = 6), with no state carried from the call that split it.
+   Restarting repeats curves that failed on m, at a measured cost of 5–11% of one pass of the
+   level reached; the operator chose that over a resume rule whose saving no test could
+   observe.
 
 If step 4 exhausts its budget the remaining cofactor is reported unfactored (exit 3).
 
@@ -201,9 +197,9 @@ If step 4 exhausts its budget the remaining cofactor is reported unfactored (exi
   first batch with a success is the lowest successful σ overall, for any K. The output, exit 3
   included, therefore does not depend on K, the machine or its core count; a larger K only
   wastes the curves after the hit in its batch.
-- **Progress.** When stderr is a terminal, ECM prints one line to stderr as it starts each
-  level: `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)`. Nothing is printed when
-  stderr is not a terminal, so tests and pipes see no progress output.
+- **Progress.** ECM prints one line to stderr as it starts each level, whether or not stderr
+  is a terminal: `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)`. stdout is
+  never affected, so pipes and the corpus see only the factorization.
 - **Interrupt.** Ctrl-C (SIGINT) stops the run: workers are shut down, no traceback or worker
   output is printed, stdout keeps only lines already completed, and the exit code is 130.
   Rust installs the handler with the `ctrlc` crate. Python pool workers ignore SIGINT (the
@@ -224,7 +220,7 @@ path found it; an unfactored cofactor depends on the path, and both languages im
 same specified algorithms, which the corpus's exit-3 entries pin. This is checked against one
 corpus held in both test suites (R13).
 
-The records (`found_by`, `param`, `proof`, `curves_run`) are asserted by each language's own
+The records (`found_by`, `param`, `proof`) are asserted by each language's own
 suite against its own expected values; they are not a cross-language contract.
 
 ### PR2: teaching outputs
@@ -271,7 +267,8 @@ All four read the PR1 result; none changes the engine.
   primes just above and below it, 2¹²⁷ − 1 (prime, `prime_test`), and 2⁶⁴ + 1
   (= 274177 × 67280421310721; rho or ECM splits off 274177, which must then be classified
   prime by step 2's `m < 100003²` rule, not reported unfactored), and the smallest prime above
-  99991², 9998200087 (trial division ends with p² < m, and step 2 must still classify it).
+  99991², 9998200087 (trial division ends with p² < m, and step 2 must still classify it),
+  and 100003² (a split whose two parts are the same prime).
 - **Rho-sized:** semiprimes of two 10-digit primes.
 - **ECM-sized:** the product of a 20-digit prime and a 40-digit prime, chosen so that a debug
   build finishes well under the 45 s nextest cap; the chosen σ is pinned.
@@ -289,28 +286,30 @@ All four read the PR1 result; none changes the engine.
   are a test seam: the engine itself never waits on a clock (N2).
 - **g = m:** a curve whose gcd equals m is counted as failed and the run continues (a
   constructed case where every prime of m shares the curve's group order bound).
-- **Interrupt and progress:** each test runs the program on a pseudo-terminal, waits for the
-  first `pfactor: ECM level` line, then sends SIGINT to the process group, so no test sleeps
-  on a guess. Python's test does this inline in `test_pfactor.py` with the standard library
-  `pty` module (the Python mutation sandbox copies only `pfactor.py`, `test_pfactor.py` and
-  the cosmic-ray files). The Rust binary is driven from BATS through
-  `tests/helpers/pty_run.py`, which exits 1 if the progress line has not appeared after 30 s
-  or the program reaches EOF first. SIGINT exits 130 with no traceback on stderr and only
-  completed lines on stdout; progress lines appear only when stderr is a terminal and never
-  in piped stderr.
+- **Interrupt and progress:** each test starts the program in its own process group, reads
+  its stderr until the first `pfactor: ECM level` line, then sends SIGINT to the process
+  group, so no test sleeps on a guess. Python's test is a `unittest.TestCase` in
+  `test_pfactor.py` (`subprocess.Popen(..., start_new_session=True)`, `os.killpg`). Rust's
+  test is in `pfactor/pfactor-rs/tests/` and runs `env!("CARGO_BIN_EXE_pfactor")` with
+  `CommandExt::process_group(0)` and the system `kill -INT -<pgid>`, so cargo-mutants runs it.
+  SIGINT exits 130 with no traceback on stderr and only completed lines on stdout.
 - **Corpus format and location:** the corpus is UTF-8, one entry per line, three tab-separated
   fields: arguments (space-separated), exit code, and expected stdout with `\n` for newline,
   `\t` for tab and `\\` for backslash; lines starting with `#` are comments. It is held
   twice, inside each mutation sandbox: as the string constant `CORPUS` in
   `pfactor/test_pfactor.py`, and as `pfactor/pfactor-rs/tests/corpus.txt` read with
   `include_str!`. The root test `tests/test_pfactor_corpus_sync.py` asserts the two are
-  identical text. A corpus edit therefore touches files the sub-project workflows, pre-push
-  and the mutation gates already watch.
+  identical text. `.github/workflows/scripts.yml`'s `paths` and the root-test regex in
+  `scripts/pre-push` gain `pfactor/test_pfactor.py` and `pfactor/pfactor-rs/tests/corpus.txt`,
+  so an edit to either copy runs the sync test locally and in CI.
 - **Cross-language:** both suites assert every corpus entry (R13), and each suite asserts the
   corpus has at least 20 entries and covers every path.
-- **Records:** each suite's own unit tests assert `found_by`, `param`, `proof` and `curves_run`
-  for at least one prime of each `found_by` value, one `divides` and one `trial_bound` proof,
-  an n = p²q case (one `Factor` for p, exponent 2), and a three-prime ECM case (R25).
+- **Records:** each suite's own unit tests assert, through the engine API, `found_by`,
+  `param` and `proof` on fixed inputs covering at least one prime of each `found_by` value
+  (`trial`, `prime_test`, `rho`, `ecm`), one `divides` and one `trial_bound` proof, an
+  n = p²q case (one `Factor` for p, exponent 2) and n = 100003² (one `Factor`, exponent 2, no
+  `Factor` for 1). Path coverage is asserted here, not in the corpus, whose stdout cannot
+  show which method found a prime. PR2's `--trace` output is likewise tested per language.
 - `scripts/cli_contract.py`, BATS failure-mode tests for the Rust CLI, both mutation gates,
   and 90% line coverage per language, as for every sub-project.
 
@@ -330,28 +329,28 @@ All four read the PR1 result; none changes the engine.
 - **R10.** `[PR1]` ECM runs each level's curves in parallel batches of K consecutive σ values, K being the worker count (default: available cores), with no batch crossing a level boundary, and returns the divisor of the lowest successful σ in the first batch that has a success; stdout and exit code are identical for K = 1, 2 and 7 on a case whose lowest successful σ lies past the first K = 7 batch and whose batch holds a second, higher-σ success. The test asserts the winning σ through the engine API (`param`).
 - **R11.** `[PR1]` When Python's process pool cannot be created or fails, ECM runs the same batches serially, prints `pfactor: multiprocessing unavailable, running ECM serially (fix semaphore support to enable parallel curves)` to stderr once, and its stdout and exit code are unchanged.
 - **R12.** `[PR1]` `--max-level D` accepts only 15, 20, 25, 30 or 35 (default 35 in `pfactor-rs`, 25 in `pfactor.py`) and stops ECM after level D; a cofactor left over prints as `× c<digits> (composite, unfactored)` at the end of its line (several cofactors: each so, ascending by value, after the primes), all other arguments still print, and the exit code is 3.
-- **R13.** `[PR1]` The corpus holds at least 20 entries of arguments (with `--max-level` given explicitly on every entry that reaches ECM), exit code and expected stdout, as UTF-8 lines of three tab-separated fields with stdout escaped as `\n`, `\t`, `\\`; it covers at least one prime isolated by each of trial division, primality test, rho and ECM, and one exit-3 entry; it is held as the `CORPUS` constant in `pfactor/test_pfactor.py` and as `pfactor/pfactor-rs/tests/corpus.txt` (read with `include_str!`), `tests/test_pfactor_corpus_sync.py` asserts the two are identical text, and each language's suite asserts the entry count, runs every entry, and asserts byte-identical stdout and the same exit code.
+- **R13.** `[PR1]` The corpus holds at least 20 entries of arguments (with `--max-level` given explicitly on every entry that reaches ECM), exit code and expected stdout, as UTF-8 lines of three tab-separated fields with stdout escaped as `\n`, `\t`, `\\`, including at least one exit-3 entry; it is held as the `CORPUS` constant in `pfactor/test_pfactor.py` and as `pfactor/pfactor-rs/tests/corpus.txt` (read with `include_str!`); `tests/test_pfactor_corpus_sync.py` asserts the two are identical text, and both paths are added to `.github/workflows/scripts.yml` `paths` and to the root-test regex in `scripts/pre-push`; each language's suite asserts the entry count, runs every entry, and asserts byte-identical stdout and the same exit code.
 - **R14.** `[PR1]` Every recorded factor carries `found_by` in {`trial`, `prime_test`, `rho`, `ecm`}: `trial` only from trial division (step 1), `prime_test` only for the unsplit post-trial cofactor, and `rho` or `ecm` for every prime isolated by a split that method made, including primes proven by the `m < 100003²` rule; PR1 output does not print it.
 - **R15.** `[PR1]` `typings/gmpy2/__init__.pyi` declares `is_strong_bpsw_prp`, and `tests/test_gmpy2_stub.py` passes.
 - **R16.** `[PR1]` A concurrency test pins the ECM pool to at least 2 workers and proves two curves run at the same time with a clock both must reach within 10 s, failing (not hanging) otherwise, in both languages.
 - **R17.** `[PR2]` `--tree` prints, after the factorization line, a tree whose composite nodes split into their smallest prime factor and the quotient, drawn with `├── ` and `└── `; `pfactor --tree 360` prints the 360 tree given in the PR2 section of this spec verbatim.
 - **R18.** `[PR2]` `--tree` on an argument with more than 64 prime factors (with multiplicity) prints `(tree omitted: more than 64 prime factors)` instead of a tree.
-- **R19.** `[PR2]` `--trace` prints one line `  <prime>: found by <method>` per distinct prime, method being `trial division` (`proof = divides`), `trial division (no divisor up to √<cofactor>)` (`proof = trial_bound`, whether `found_by` is `trial` or `prime_test`), `Baillie–PSW` (`prime_test` with `proof = bpsw`), `Pollard rho (c = <c>)` or `ECM (σ = <σ>, B1 = <B1>)`; the corpus gains `--trace` entries covering each method, asserted by both suites.
+- **R19.** `[PR2]` `--trace` prints one line `  <prime>: found by <method>` per distinct prime, method being `trial division` (`proof = divides`), `trial division (no divisor up to √<cofactor>)` (`proof = trial_bound`, whether `found_by` is `trial` or `prime_test`), `Baillie–PSW` (`prime_test` with `proof = bpsw`), `Pollard rho (c = <c>)` or `ECM (σ = <σ>, B1 = <B1>)`; each language's suite tests `--trace` for every method with its own expected output; `--trace` is not in the shared corpus.
 - **R20.** `[PR2]` `--facts` prints `  τ(n) = <v>`, `  σ(n) = <v>`, `  φ(n) = <v>`, `  class: <prime|perfect|abundant|deficient|unit>`, and `  divisors: <comma-separated list>` when n ≤ 1000000; with an unfactored cofactor it prints `  facts omitted: factorization incomplete` instead.
 - **R21.** `[PR2]` `--gcd` and `--lcm` with two or more arguments print `gcd = <factored form> = <value>` and `lcm = <factored form> = <value>` after the per-argument lines, and exit 1 if either disagrees with Euclid's algorithm; with fewer than two arguments they exit 2.
-- **R22.** `[PR1]` When stderr is a terminal, each ECM level prints `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)` to stderr as it starts; when stderr is not a terminal, nothing is printed.
-- **R23.** `[PR1]` SIGINT sent to the process group during a run exits 130 in both languages (Rust through the `ctrlc` crate; Python workers ignore SIGINT and the parent terminates them without waiting for running curves), prints no traceback or worker output, and leaves only completed lines on stdout; the Python test drives a pty inline in `test_pfactor.py`, the Rust test drives the binary from BATS through `tests/helpers/pty_run.py`, each waits for the first `pfactor: ECM level` line before signalling, and `pty_run.py` exits 1 if that line has not appeared after 30 s or at EOF.
-- **R24.** `[PR1]` Each `Factor` records `param` (`none` for `trial` and `prime_test`, `c=<c>` for `rho`, `sigma=<σ>,B1=<B1>` for `ecm`) and `proof` (`divides`, `trial_bound` or `bpsw`); an isolated prime is divided out, with full multiplicity, of every pending part of its argument, so each prime yields exactly one `Factor`; each suite asserts one `Factor` with exponent 2 for p on an n = p²q case.
-- **R25.** `[PR1]` A composite part split off by rho runs rho from c = 1 and then ECM from level 15, σ = 6; a composite part split off by ECM at level L, σ_w skips rho and runs ECM from level L, σ_w, through the rest of level L's curves and the later levels; the result exposes `curves_run` (ECM curves started for the argument, all parts), and each suite asserts its value on a three-prime ECM case, where restarting at level 15 would give a larger count.
+- **R22.** `[PR1]` Each ECM level prints `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)` to stderr as it starts, whether or not stderr is a terminal; stdout never carries progress.
+- **R23.** `[PR1]` SIGINT sent to the process group during a run exits 130 in both languages (Rust through the `ctrlc` crate; Python workers ignore SIGINT and the parent terminates them without waiting for running curves), prints no traceback or worker output, and leaves only completed lines on stdout; each test starts the program in its own process group, reads stderr until the first `pfactor: ECM level` line, then signals the group: Python as a `unittest.TestCase` in `test_pfactor.py`, Rust in `pfactor/pfactor-rs/tests/` using `env!("CARGO_BIN_EXE_pfactor")`.
+- **R24.** `[PR1]` Each `Factor` records `param` (`none` for `trial` and `prime_test`, `c=<c>` for `rho`, `sigma=<σ>,B1=<B1>` for `ecm`) and `proof` (`divides`, `trial_bound` or `bpsw`); an isolated prime is divided out, with full multiplicity, of every pending part of its argument, so each prime yields exactly one `Factor`, and a pending part reduced to 1 is dropped; each suite asserts one `Factor` with exponent 2 for p on an n = p²q case and one `Factor` with exponent 2 (none for 1) on n = 100003².
+- **R25.** `[PR1]` Each composite part of a split runs rho from c = 1 and then ECM from level 15, σ = 6, carrying no state from the split; each suite asserts through the engine API, on fixed inputs, at least one prime recorded with each `found_by` value (`trial`, `prime_test`, `rho`, `ecm`) and each `proof` value (`divides`, `trial_bound`, `bpsw`).
 - **R26.** `[PR1]` ECM stage 2 uses B2 = 100 · B1 and D = 2310, baby steps jQ for j in [1, 1155] with gcd(j, 2310) = 1, giant steps k from max(1, ⌊B1/2310⌋) to ⌈B2/2310⌉, multiplies the accumulator by (X_{R_k}·Z_{jQ} − X_{jQ}·Z_{R_k}) once for each j with kD + j or kD − j a prime in (B1, B2], and takes one gcd per k. Baby steps come from Q and 2Q by differential addition ((j + 2)Q from jQ and 2Q with difference (j − 2)Q), DQ from the Montgomery ladder on Q, R_{k₀} and R_{k₀+1} from the Montgomery ladder on DQ, and each later R_{k+1} from R_k and DQ with difference R_{k−1}.
 
 ### V
 
 - **V1.** Both programs factor every test-corpus input with byte-identical output on `claude` (Linux amd64) and on the Mac Studio (arm64).
 - **V2.** Record wall-clock per ECM level for both languages on `claude` (release build, default pool) in `pfactor/README.md`.
-- **V3.** Measure the success rate of each ECM level on 20 random products of a level-sized prime and a 50-digit prime; any level below 50% has its curve count raised until it reaches 50% before PR1 merges, and the final rates go in `pfactor/README.md` beside the schedule.
+- **V3.** As the first task of the PR1 plan, measure the success rate of each ECM level in Rust on 100 seeded products of a level-sized prime and a 50-digit prime; raise the curve count of any level below 50% until it reaches 50% before the engine is built on the schedule, and record the final rates in `pfactor/README.md` beside the schedule (a 20-sample prototype gave 10/20 at level 15 and 11/20 at level 20).
 - **V4.** Coverage at least 90% per language and `mutation-pr` / `mutation-py` green on the PR1 and PR2 diffs, from CI output.
-- **V5.** Time each language's full test suite under `taskset -c 0,1`; if 75 mutants of it do not fit a 60-minute mutation shard (with the 5× timeout multiplier on loop-bound mutants), shrink the ECM and exit-3 corpus entries before PR1 merges. The measured suite times and the computed shard fit go in the PR1 body.
+- **V5.** Time each language's full test suite under `taskset -c 0,1`: the Python suite must finish in under 30 s (cosmic-ray caps each mutant at 60 s and scores a timeout as killed), and if 75 mutants of either suite do not fit a 60-minute mutation shard (with the 5× timeout multiplier on loop-bound mutants), shrink the ECM and exit-3 corpus entries before PR1 merges. The measured times and the computed fit go in the PR1 body.
 
 ### N
 
@@ -552,6 +551,50 @@ Disposition: Addressed (operator, 2026-12-21, accepted (a)–(g)) — an isolate
 divided out of every pending part, one `Factor` per prime, no merge (Core result, R24); rho
 resume dropped, ECM resume with `curves_run` (R25); baby steps, DQ and R_k construction
 written out (Stage 2, R26).
+
+### Round 5
+
+Reviewed at commit: `24f5edb` (round-4 revision); all three lenses re-run.
+
+#### Goal-Fit (round 5)
+
+Finding: (1) HIGH, introduced by round 4: `curves_run` counted curves started, so its value
+depends on K (36 at K = 1, 73 at K = 48 on one level-20 case) while R25 asserted a fixed
+value. (2) HIGH: R19's `--trace` corpus entries reinstated the cross-language record contract
+the operator removed. (3) MEDIUM: with records out of the corpus, R13's path-coverage clause
+could not fail (level-15 ECM splits 10-digit primes, so a rho-less engine prints the same).
+(4) LOW: ECM resume saves at most ~10% (restart costs 5–11% of one level pass).
+Assumption: the Python suite fits 75 cosmic-ray mutants per 60-minute shard on 2 vCPU.
+Disposition: Addressed (operator, 2026-12-21) — resume and `curves_run` dropped, parts restart
+(operator's choice; step 5, R25); `--trace` tested per language (R19); path coverage asserted
+through each suite's engine API (R25, Testing); Python suite under 30 s added to V5.
+
+#### Ergonomics (round 5)
+
+Finding: (1) HIGH: the corpus sync test ran on no one-copy edit (`scripts.yml` paths and the
+`scripts/pre-push:343` root regex match nothing under `pfactor/`). (2) HIGH: the BATS Rust
+SIGINT test would always skip green (`tests/scripts/amicable.bats:46`: scripts.yml runs BATS
+without building crates) and cargo-mutants never runs BATS. (3) MEDIUM: cosmic-ray's fixed
+60 s per-mutant cap scores timeouts as killed, so a slow Python suite would pass vacuously.
+(4) LOW: the inline test must be a `unittest.TestCase`.
+Assumption: the Python suite finishes well under 60 s on 2 vCPU.
+Disposition: Addressed (operator, 2026-12-21) — both corpus paths added to `scripts.yml` and
+the pre-push root regex (R13); progress always on stderr, so no pty: the Rust SIGINT test
+moves into `pfactor-rs/tests/` with `CARGO_BIN_EXE_pfactor` (operator's choice; R22, R23);
+V5 Python bound of 30 s.
+
+#### Risk (round 5)
+
+Finding: (1) HIGH: same `curves_run` K-dependence. (2) MEDIUM: divide-out can leave a pending
+part equal to 1 (n = 100003²: rho returns (100003, 100003)), which step 2 would record as
+prime. (3) LOW: the σ_w rerun claim is false for d itself. Verified: R26's baby-step and
+giant-step chain matches a scalar ladder on all 578 odd j ≤ 1155 and k = 1..60 (σ = 6, mod
+1000000007), 0 mismatches.
+Assumption: measured with a prototype of the spec's stage 1 and 2 on 20 seeded trials: level
+15 succeeded 10/20 and level 20 11/20, at V3's 50% bar within ±11 points.
+Disposition: Addressed (operator, 2026-12-21) — parts reduced to 1 dropped, 100003² added to
+boundaries and R24; resume removed, so (3) is moot; schedule kept, V3 runs first in the PR1
+plan with 100 samples per level in Rust (operator's choice).
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
