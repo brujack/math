@@ -10,6 +10,10 @@ Current state: `main` still prints nothing and exits 0; the engine arrives task 
 
 - `src/ecm.rs` — `curve(m, sigma, b1) -> Option<Integer>` runs one ECM curve (Montgomery form, Suyama start, stage 1, stage 2 per R26 with B2 = 100·B1) and returns g only when 1 < g < m; `SCHEDULE` is the (level, B1, curves) table; a `Stage2Plan` (the per-giant-step baby steps whose kD±j is prime) is built once per B1 and cached for all curves
 - `examples/v3.rs` — `cargo run --release --example v3 -- <15|20|25|30|35>` measures one level's success over 100 seeded products and prints `level <D>: <n>/100`
+- `src/record.rs` — the output records: `FoundBy`, `Param`, `Proof`, `Factor`, `Factorization`
+- `src/trial.rs` — `trial_divide(n) -> (Vec<Factor>, Integer)` divides out every prime up to `B0` = 100000 (sieve built once in a `OnceLock`); after each prime p, a remaining m > 1 with m < p² is recorded as a `TrialBound` factor and the cofactor becomes 1, so a returned cofactor is 1 or has no prime factor ≤ B0 and exceeds 99991²; n ≤ 0 comes back unchanged
+- `src/prime.rs` — `classify(m) -> Option<Proof>` for an m > 1 with no prime factor ≤ B0: `TrialBound` below 100003², `Bpsw` when `is_probably_prime(24)` is not `No` (GMP runs BPSW in place of the first 24 Miller–Rabin rounds), else `None`; a test pins `B0.next_prime() == 100003`
+- `.cargo/mutants.toml` — one equivalent: `trial.rs` `m < p*p` → `<=` (m = p² is impossible once p is divided out); its pattern embeds the line number
 
 - `Makefile`, `rustfmt.toml`, `install_deps.sh`, `.config/nextest.toml` — rendered from `scripts/crate_templates/`; edit the template, never this copy
 - Edition 2024, `unsafe_code = "forbid"`, no `rust-version`
