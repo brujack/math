@@ -86,7 +86,7 @@ def trial_divide(n: mpz | int) -> tuple[list[Factor], mpz]:
         while gmpy2.is_divisible(m, p):
             m //= p
             exponent += 1
-        if exponent:
+        if exponent > 0:
             factors.append(Factor(mpz(p), exponent, "trial", PARAM_NONE, "divides"))
         if m < p * p:
             if m > 1:
