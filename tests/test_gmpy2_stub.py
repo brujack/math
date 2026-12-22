@@ -6,14 +6,15 @@ provide), and must define every gmpy2 attribute the sub-projects reference.
 """
 
 import ast
+import os
+import subprocess
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STUB = REPO_ROOT / "typings" / "gmpy2" / "__init__.pyi"
-SOURCES = sorted(
-    p for project in ("e", "pi") for p in (REPO_ROOT / project).glob("*.py")
-)
+# A hook-exported GIT_* would point `git ls-files` at the wrong repository.
+_GIT_ENV_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
 # Names that always refer to the gmpy2 module; further aliases are derived
 # from each module's own bindings (see _module_aliases).
 BASE_ALIASES = {"gmpy2", "_gmpy2"}
@@ -21,6 +22,32 @@ BASE_ALIASES = {"gmpy2", "_gmpy2"}
 
 def _parse(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+
+def _imports_gmpy2(tree: ast.Module) -> bool:
+    """True when the module itself imports gmpy2 (``import gmpy2`` or ``from gmpy2 import``)."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(
+            alias.name == "gmpy2" for alias in node.names
+        ):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.module == "gmpy2":
+            return True
+    return False
+
+
+def _gmpy2_sources() -> list[Path]:
+    """Every tracked ``*.py`` that imports gmpy2, so a new sub-project is scanned without
+    editing this list."""
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV_VARS}
+    listing = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "--", "*.py"],
+        capture_output=True,
+        check=True,
+        env=env,
+    ).stdout.decode("utf-8")
+    paths = [REPO_ROOT / name for name in listing.split("\0") if name]
+    return sorted(p for p in paths if _imports_gmpy2(_parse(p)))
 
 
 def _stub_top_level_names(tree: ast.Module) -> set[str]:
@@ -138,7 +165,7 @@ def _object_violations(tree: ast.Module) -> list[int]:
 
 def _referenced_gmpy2_names() -> set[str]:
     referenced: set[str] = set()
-    for path in SOURCES:
+    for path in _gmpy2_sources():
         referenced |= _gmpy2_names_in(_parse(path))
     return referenced
 
@@ -198,6 +225,38 @@ class TestGmpy2Stub(unittest.TestCase):
         referenced = _referenced_gmpy2_names()
         self.assertTrue(referenced, "no gmpy2 references found; scan is broken")
         self.assertEqual(sorted(referenced - defined), [])
+
+    def test_the_scan_covers_every_tracked_file_that_imports_gmpy2(self):
+        scanned = {p.relative_to(REPO_ROOT).as_posix() for p in _gmpy2_sources()}
+        for name in (
+            "e/e.py",
+            "pi/pi.py",
+            "pfactor/pfactor.py",
+            "pfactor/test_pfactor.py",
+        ):
+            self.assertIn(name, scanned)
+        self.assertNotIn("tests/test_gmpy2_stub.py", scanned)
+
+    def test_a_missing_name_in_any_scanned_file_is_reported(self):
+        defined = _stub_top_level_names(_parse(STUB))
+        tree = ast.parse("import gmpy2\nx = gmpy2.is_strong_bpsw_prp\ny = gmpy2.nope\n")
+        self.assertTrue(_imports_gmpy2(tree))
+        self.assertEqual(sorted(_gmpy2_names_in(tree) - defined), ["nope"])
+
+    def test_imports_gmpy2_sees_both_import_forms_and_nothing_else(self):
+        for src in (
+            "import gmpy2\n",
+            "import os, gmpy2 as g\n",
+            "from gmpy2 import mpz\n",
+        ):
+            self.assertTrue(_imports_gmpy2(ast.parse(src)), src)
+        for src in (
+            "import os\n",
+            "from os import gmpy2\n",
+            "x = 'gmpy2'\n",
+            "import gmpy3\n",
+        ):
+            self.assertFalse(_imports_gmpy2(ast.parse(src)), src)
 
     def test_scan_follows_require_gmpy2_alias(self):
         tree = ast.parse(

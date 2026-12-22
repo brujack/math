@@ -5,6 +5,7 @@ import io
 import math
 import multiprocessing
 import os
+import queue
 import runpy
 import signal
 import subprocess
@@ -14,7 +15,7 @@ import threading
 import time
 import typing
 import unittest
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
@@ -46,8 +47,51 @@ from pfactor import (
     trial_divide,
 )
 
+_REAL_WORKER_POOL = pfactor.WorkerPool
 PRIME_SQUARE_LIMIT = 100_003 * 100_003
 LARGE_PRIME = mpz(1_000_000_000_000_037)
+
+# The shared corpus (R13), byte for byte what pfactor-rs/tests/corpus.txt holds;
+# tests/test_pfactor_corpus_sync.py fails when the two differ. Each non-comment line has three
+# tab-separated fields: space-separated arguments, the exit code, and the expected stdout with
+# `\n`, `\t` and `\\` escapes. A raw f-string, so those escapes reach `_unescape` untouched.
+_TAB = "\t"  # a literal trailing tab would be trailing whitespace in this file
+CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fields (UTF-8):
+#   1. arguments, space-separated (--max-level is explicit on every entry that reaches ECM)
+#   2. exit code
+#   3. expected stdout, with \n for newline, \t for tab and \\ for backslash
+# Lines starting with # are comments. The same text is held in pfactor/test_pfactor.py as CORPUS.
+360	0	360 = 2^3 × 3^2 × 5\n
+97	0	97 = 97 (prime)\n
+1	0	1 = 1 (unit)\n
+2	0	2 = 2 (prime)\n
+4	0	4 = 2^2\n
+012	0	12 = 2^2 × 3\n
+360 97 1	0	360 = 2^3 × 3^2 × 5\n97 = 97 (prime)\n1 = 1 (unit)\n
+100000	0	100000 = 2^5 × 5^5\n
+99991	0	99991 = 99991 (prime)\n
+9998200081	0	9998200081 = 99991^2\n
+9998200087	0	9998200087 = 9998200087 (prime)\n
+10000600009	0	10000600009 = 100003^2\n
+600851475143	0	600851475143 = 71 × 839 × 1471 × 6857\n
+4294967297	0	4294967297 = 641 × 6700417\n
+18446744073709551617	0	18446744073709551617 = 274177 × 67280421310721\n
+170141183460469231731687303715884105727	0	170141183460469231731687303715884105727 = 170141183460469231731687303715884105727 (prime)\n
+--max-level 35 360	0	360 = 2^3 × 3^2 × 5\n
+0	2{_TAB}
+-5	2{_TAB}
++12	2{_TAB}
+1_2	2{_TAB}
+0x1f	2{_TAB}
+360 0	2{_TAB}
+--max-level 16 360	2{_TAB}
+--max-level 15 10000000992523000000000000046090004574538507	0	10000000992523000000000000046090004574538507 = 10000000992523 × 1000000000000000000000000004609\n
+--max-level 15 10000000000000000019000000000000000005889	3	10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n
+--max-level 15 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n97 = 97 (prime)\n
+--max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n
+--max-level 15 100000009577830075953751932050240311636053252042805766991427	0	100000009577830075953751932050240311636053252042805766991427 = 10000000042453^2 × 10000000872877 × 100000000000000000039\n
+--max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n
+"""
 
 
 def _next_prime_above(n: int) -> int:
@@ -428,17 +472,31 @@ class RhoProperty(unittest.TestCase):
 
 
 class EntryPointTest(unittest.TestCase):
-    def test_main_returns_zero(self):
-        self.assertEqual(pfactor.main(), 0)
+    def test_main_reads_sys_argv_by_default(self):
+        out = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["pfactor.py", "360"]),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(pfactor.main(), 0)
+        self.assertEqual(out.getvalue(), "360 = 2^3 × 3^2 × 5\n")
 
     def test_guard_exits_with_main_status(self):
-        with self.assertRaises(SystemExit) as cm:
+        out = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["pfactor.py", "0"]),
+            contextlib.redirect_stderr(out),
+            self.assertRaises(SystemExit) as cm,
+        ):
             runpy.run_path(pfactor.__file__, run_name="__main__")
-        self.assertEqual(cm.exception.code, 0)
+        self.assertEqual(cm.exception.code, 2)
+        self.assertEqual(
+            out.getvalue(), "Error: N must be a positive integer, got '0'\n"
+        )
 
     def test_module_runs_via_subprocess(self):
         proc = subprocess.run(
-            [sys.executable, pfactor.__file__],
+            [sys.executable, pfactor.__file__, "360"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -447,6 +505,8 @@ class EntryPointTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout, "360 = 2^3 × 3^2 × 5\n")
+        self.assertEqual(proc.stderr, "")
 
 
 P = 1_000_000_007
@@ -958,7 +1018,7 @@ def _wins_at(*winners: int) -> Callable[[mpz, int, int], mpz | None]:
 
 
 def _thread_pool(workers: int) -> "pfactor.WorkerPool":
-    return pfactor.WorkerPool(workers, ThreadPoolExecutor)
+    return _REAL_WORKER_POOL(workers, ThreadPoolExecutor)
 
 
 def _run_ecm(
@@ -1549,6 +1609,1163 @@ class FallbackTest(unittest.TestCase):
         self.assertEqual(calls, [{"wait": False, "cancel_futures": True}])
 
 
+def _line(factorization: "pfactor.Factorization") -> str:
+    return pfactor.format_line(factorization)
+
+
+def _no_rho(_m: mpz | int) -> None:
+    return None
+
+
+@contextlib.contextmanager
+def _fast_ecm(curve_fn: Callable[[mpz, int, int], mpz | None] | None = None):
+    """Rho finds nothing, ECM runs on two threads and every curve is `curve_fn` (default: a
+    miss), so a test reaches the pipeline's ECM paths in milliseconds."""
+    with (
+        mock.patch.object(pfactor, "rho", _no_rho),
+        mock.patch.object(pfactor, "curve", curve_fn or _wins_at()),
+        mock.patch.object(pfactor, "WorkerPool", _thread_pool),
+        mock.patch.object(pfactor, "default_workers", return_value=2),
+    ):
+        yield
+
+
+def _run_main(*args: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = pfactor.main(list(args))
+    return code, out.getvalue(), err.getvalue()
+
+
+def _run_pipeline(
+    n: int, level: int, workers: int = 2
+) -> tuple["pfactor.Factorization", str]:
+    pool = _thread_pool(workers)
+    progress = io.StringIO()
+    try:
+        return pfactor.factorize(mpz(n), level, pool, progress), progress.getvalue()
+    finally:
+        pool.close()
+
+
+Row = tuple[int, int, str, str, str]
+
+
+def _rows(f: "pfactor.Factorization") -> list[Row]:
+    return [(int(x.prime), x.exponent, x.found_by, x.param, x.proof) for x in f.factors]
+
+
+L15 = "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n"
+L20 = "pfactor: ECM level 20 digits (B1 = 11000, 90 curves)\n"
+ECM6 = "sigma=6,B1=2000"
+P1, P2 = 10000000042453, 10000000872877
+T21 = 100000000000000000039
+U21 = 100000000000000000151
+
+
+class PipelineTest(unittest.TestCase):
+    def test_one_has_no_factors(self):
+        f, progress = _run_pipeline(1, 15)
+        self.assertEqual((f.n, f.factors, f.unfactored, progress), (1, [], [], ""))
+
+    def test_trial_primes_are_divides_and_the_last_is_trial_bound(self):
+        f, progress = _run_pipeline(360, 15)
+        self.assertEqual(
+            _rows(f),
+            [
+                (2, 3, "trial", "none", "divides"),
+                (3, 2, "trial", "none", "divides"),
+                (5, 1, "trial", "none", "trial_bound"),
+            ],
+        )
+        self.assertEqual((f.unfactored, progress), ([], ""))
+
+    def test_the_result_carries_n_as_an_mpz(self):
+        f, _ = _run_pipeline(360, 15)
+        self.assertEqual(f.n, 360)
+        self.assertIsInstance(f.n, type(mpz(1)))
+
+    def test_the_unsplit_cofactor_is_prime_test_with_bpsw(self):
+        n = 2**127 - 1
+        f, progress = _run_pipeline(n, 15)
+        self.assertEqual(_rows(f), [(n, 1, "prime_test", "none", "bpsw")])
+        self.assertEqual(progress, "")
+
+    def test_the_unsplit_cofactor_just_above_the_bound_is_trial_bound(self):
+        f, _ = _run_pipeline(9_998_200_087, 15)
+        self.assertEqual(
+            _rows(f), [(9_998_200_087, 1, "prime_test", "none", "trial_bound")]
+        )
+
+    def test_rho_split_parts_carry_rho_whichever_rule_proves_them(self):
+        f, progress = _run_pipeline(18446744073709551617, 15)
+        param = f.factors[0].param
+        self.assertIn(param, ("c=1", "c=2", "c=3"))
+        self.assertEqual(
+            _rows(f),
+            [
+                (274177, 1, "rho", param, "trial_bound"),
+                (67280421310721, 1, "rho", param, "bpsw"),
+            ],
+        )
+        self.assertEqual(progress, "")
+
+    def test_p_squared_q_and_q_p_squared_are_one_factor_each(self):
+        for n, want in (
+            (100003 * 100003 * 100019, [(100003, 2), (100019, 1)]),
+            (100003 * 100019 * 100019, [(100003, 1), (100019, 2)]),
+            (100003**3, [(100003, 3)]),
+            (100003**2, [(100003, 2)]),
+        ):
+            with self.subTest(n=n):
+                f, _ = _run_pipeline(n, 15)
+                self.assertEqual([(r[0], r[1]) for r in _rows(f)], want)
+                self.assertEqual(f.unfactored, [])
+
+    def test_primes_come_out_ascending_though_rho_finds_the_middle_one_first(self):
+        f, _ = _run_pipeline(100003 * 100019 * 100153, 15)
+        self.assertEqual([r[0] for r in _rows(f)], [100003, 100019, 100153])
+        self.assertEqual({r[2] for r in _rows(f)}, {"rho"})
+
+    def test_a_failed_progress_write_raises_before_any_curve(self):
+        class Fail(io.StringIO):
+            def write(self, s: str) -> int:
+                raise OSError("closed")
+
+        calls: list[int] = []
+
+        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
+            calls.append(sigma)
+            return None
+
+        pool = _thread_pool(2)
+        self.addCleanup(pool.close)
+        with _fast_ecm(curve_fn), self.assertRaisesRegex(OSError, "closed"):
+            pfactor.factorize(mpz(T21 * U21), 15, pool, Fail())
+        self.assertEqual(calls, [])
+
+    def test_ecm_split_parts_carry_ecm_with_sigma_and_b1(self):
+        # The fake curve splits at sigma 6 as the real run does for this product.
+        small, large = 10000000992523, 1000000000000000000000000004609
+
+        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
+            return mpz(small) if sigma == 6 and m == small * large else None
+
+        with _fast_ecm(curve_fn):
+            f, progress = _run_pipeline(small * large, 15)
+        self.assertEqual(
+            _rows(f),
+            [
+                (small, 1, "ecm", ECM6, "bpsw"),
+                (large, 1, "ecm", ECM6, "bpsw"),
+            ],
+        )
+        self.assertEqual((f.unfactored, progress), ([], L15))
+
+    def test_max_level_bounds_ecm_and_leaves_the_cofactor_unfactored(self):
+        with _fast_ecm():
+            f, progress = _run_pipeline(T21 * U21, 15)
+        self.assertEqual((f.factors, f.unfactored, progress), ([], [T21 * U21], L15))
+
+    def test_a_higher_max_level_runs_every_level_up_to_it(self):
+        with _fast_ecm():
+            f, progress = _run_pipeline(T21 * U21, 20)
+        self.assertEqual(f.unfactored, [T21 * U21])
+        self.assertEqual(progress, L15 + L20)
+
+    def test_a_prime_beside_an_unfactored_cofactor_is_still_recorded(self):
+        with _fast_ecm():
+            f, _ = _run_pipeline(2 * T21 * U21, 15)
+        self.assertEqual(_rows(f), [(2, 1, "trial", "none", "divides")])
+        self.assertEqual(f.unfactored, [T21 * U21])
+
+    def test_two_unfactored_cofactors_are_ascending_after_the_primes(self):
+        small, large = P1 * P2, T21 * U21
+
+        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
+            return mpz(small) if sigma == 6 and m == small * large else None
+
+        with _fast_ecm(curve_fn):
+            f, _ = _run_pipeline(2 * small * large, 15)
+        self.assertEqual([r[0] for r in _rows(f)], [2])
+        self.assertEqual(f.unfactored, [small, large])
+
+    def test_the_smaller_part_runs_ecm_first(self):
+        # ECM splits n = p1^2 * p2 * t into A = p1 * p2 and B = p1 * t at sigma 6; B splits again.
+        # A, run first, is parked; B then isolates p1, which settle divides out of A, leaving the
+        # prime p2. A larger-first order would reduce A to p2 before ECM ever ran on it:
+        # two progress lines, not three.
+        n = P1 * P1 * P2 * T21
+        a, b = P1 * P2, P1 * T21
+
+        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
+            if sigma != 6:
+                return None
+            if m == n:
+                return mpz(a)
+            return mpz(P1) if m == b else None
+
+        with _fast_ecm(curve_fn):
+            f, progress = _run_pipeline(n, 15)
+        self.assertEqual(f.unfactored, [])
+        self.assertEqual(
+            _rows(f),
+            [
+                (P1, 2, "ecm", ECM6, "bpsw"),
+                (P2, 1, "ecm", ECM6, "bpsw"),
+                (T21, 1, "ecm", ECM6, "bpsw"),
+            ],
+        )
+        self.assertEqual(progress, L15 * 3)
+
+    def test_a_part_ecm_gives_up_on_is_divided_by_primes_isolated_later(self):
+        # The real run of the case above (R24): no fake, so rho, the curves and the pool are
+        # the production ones.
+        f, progress = _run_pipeline(P1 * P1 * P2 * T21, 15)
+        self.assertEqual(f.unfactored, [])
+        self.assertEqual(
+            _rows(f),
+            [
+                (P1, 2, "ecm", ECM6, "bpsw"),
+                (P2, 1, "ecm", ECM6, "bpsw"),
+                (T21, 1, "ecm", ECM6, "bpsw"),
+            ],
+        )
+        self.assertEqual(progress, L15 * 3)
+
+    def test_a_composite_part_restarts_ecm_from_level_15(self):
+        # R25. ECM splits a * b * t at level 20, sigma 37 (finding a); b * t restarts at level
+        # 15 (a second level-15 line), runs level 20 again and wins at sigma 54. A child that
+        # carried the parent's level would print three lines.
+        a, b, t = 10000000001200621, 30000000003614219, 10**30 + 57
+        f, progress = _run_pipeline(a * b * t, 20)
+        self.assertEqual(f.unfactored, [])
+        p37, p54 = "sigma=37,B1=11000", "sigma=54,B1=11000"
+        self.assertEqual(
+            _rows(f),
+            [
+                (a, 1, "ecm", p37, "bpsw"),
+                (b, 1, "ecm", p54, "bpsw"),
+                (t, 1, "ecm", p54, "bpsw"),
+            ],
+        )
+        self.assertEqual(progress, L15 + L20 + L15 + L20)
+
+    def test_a_20_digit_prime_times_a_40_digit_prime_splits_at_the_pinned_sigma(self):
+        p, q = 10000000000001000027, 1000000000000000000000000000000000000003
+        f, progress = _run_pipeline(p * q, 20)
+        param = "sigma=31,B1=11000"
+        self.assertEqual(
+            _rows(f), [(p, 1, "ecm", param, "bpsw"), (q, 1, "ecm", param, "bpsw")]
+        )
+        self.assertEqual((f.unfactored, progress), ([], L15 + L20))
+
+    @settings(max_examples=12, deadline=None, database=None, phases=FAST_FAIL)
+    @given(
+        st.lists(
+            st.sampled_from(
+                [2, 3, 5, 97, 99_991, 100_003, 100_019, 100_153, 999_983, 2_147_483_647]
+            ),
+            min_size=1,
+            max_size=5,
+        )
+    )
+    def test_products_of_known_primes_factor_back(self, picks):
+        n = math.prod(picks)
+        f, _ = _run_pipeline(n, 15)
+        self.assertEqual(f.unfactored, [])
+        self.assertEqual(math.prod(x.prime**x.exponent for x in f.factors), n)
+        self.assertEqual(
+            [(int(x.prime), x.exponent) for x in f.factors],
+            sorted((p, picks.count(p)) for p in set(picks)),
+        )
+
+
+def _part(
+    value: int, found_by: "pfactor.FoundBy" = "ecm", param: str = "none"
+) -> "pfactor._Part":
+    return pfactor._Part(mpz(value), found_by, param)
+
+
+class IsolateTest(unittest.TestCase):
+    def test_a_prime_is_divided_out_of_every_pending_part_with_multiplicity(self):
+        factors: list[Factor] = []
+        pending = [_part(100003**2 * 100019), _part(100019), _part(100153)]
+        pfactor._isolate(factors, pending, _part(100003, "rho", "c=2"), "trial_bound")
+        self.assertEqual([(int(p.value)) for p in pending], [100019, 100019, 100153])
+        self.assertEqual(factors, [Factor(mpz(100003), 3, "rho", "c=2", "trial_bound")])
+
+    def test_a_part_reduced_to_one_is_dropped(self):
+        factors: list[Factor] = []
+        pending = [_part(100003**2), _part(100019)]
+        pfactor._isolate(factors, pending, _part(100003), "trial_bound")
+        self.assertEqual([int(p.value) for p in pending], [100019])
+        self.assertEqual(factors[0].exponent, 3)
+
+    def test_no_pending_parts_gives_exponent_one(self):
+        factors: list[Factor] = []
+        pfactor._isolate(factors, [], _part(100003), "bpsw")
+        self.assertEqual(factors, [Factor(mpz(100003), 1, "ecm", "none", "bpsw")])
+
+
+def _known(prime: int, exponent: int) -> Factor:
+    return Factor(mpz(prime), exponent, "rho", "c=1", "trial_bound")
+
+
+class SettleTest(unittest.TestCase):
+    def test_returns_unfactored_remainders_ascending(self):
+        small = T21 * U21
+        large = 100000000000000000193 * 100000000000000000289
+        factors: list[Factor] = []
+        parked = [_part(large), _part(small)]
+        self.assertEqual(pfactor._settle(factors, parked), [small, large])
+        self.assertEqual(factors, [])
+
+    def test_nothing_parked_changes_nothing(self):
+        factors = [_known(100003, 1)]
+        self.assertEqual(pfactor._settle(factors, []), [])
+        self.assertEqual(factors, [_known(100003, 1)])
+
+    def test_divides_a_prime_out_of_every_parked_part_and_totals_the_exponent(self):
+        factors = [_known(100003, 1)]
+        parked = [
+            _part(100003 * 100003 * 100019, "rho", "c=2"),
+            _part(100003 * 100153, "ecm", "sigma=7,B1=2000"),
+        ]
+        self.assertEqual(pfactor._settle(factors, parked), [])
+        self.assertEqual(
+            _rows(Factorization(mpz(1), factors, [])),
+            [
+                (100003, 4, "rho", "c=1", "trial_bound"),
+                (100019, 1, "rho", "c=2", "trial_bound"),
+                (100153, 1, "ecm", "sigma=7,B1=2000", "trial_bound"),
+            ],
+        )
+
+    def test_drops_a_part_reduced_to_one(self):
+        factors = [_known(100003, 1)]
+        self.assertEqual(pfactor._settle(factors, [_part(100003 * 100003)]), [])
+        self.assertEqual([(int(x.prime), x.exponent) for x in factors], [(100003, 3)])
+
+    def test_keeps_a_composite_remainder_unfactored_without_a_factor(self):
+        factors = [_known(100003, 1)]
+        rest = T21 * U21
+        self.assertEqual(pfactor._settle(factors, [_part(rest * 100003)]), [rest])
+        self.assertEqual([(int(x.prime), x.exponent) for x in factors], [(100003, 2)])
+
+    def test_proves_a_large_remainder_prime_by_bpsw(self):
+        factors = [_known(100003, 1)]
+        parked = [_part(T21 * 100003, "prime_test")]
+        self.assertEqual(pfactor._settle(factors, parked), [])
+        self.assertEqual(
+            _rows(Factorization(mpz(1), factors, []))[1],
+            (T21, 1, "prime_test", "none", "bpsw"),
+        )
+        self.assertEqual(len(factors), 2)
+
+    def test_divides_a_newly_proven_prime_out_of_the_other_parked_parts(self):
+        # The lone prime 100019 is isolated first; 100003 * 100019 then reduces to 100003.
+        factors: list[Factor] = []
+        parked = [
+            _part(100003 * 100019, "rho", "c=1"),
+            _part(100019, "ecm", ECM6),
+        ]
+        self.assertEqual(pfactor._settle(factors, parked), [])
+        self.assertEqual(
+            [(int(x.prime), x.exponent, x.found_by) for x in factors],
+            [(100019, 2, "ecm"), (100003, 1, "rho")],
+        )
+
+    def test_an_isolated_prime_is_recorded_once_with_the_total_exponent(self):
+        factors: list[Factor] = []
+        rest_a, rest_b = T21 * U21, 100000000000000000193 * 100000000000000000289
+        parked = [_part(100003 * rest_b), _part(100003), _part(100003 * rest_a)]
+        self.assertEqual(pfactor._settle(factors, parked), [rest_a, rest_b])
+        self.assertEqual([(int(x.prime), x.exponent) for x in factors], [(100003, 3)])
+
+
+def _fact(
+    n: int | mpz,
+    factors: list[Factor] | None = None,
+    unfactored: list[int] | None = None,
+) -> Factorization:
+    return Factorization(mpz(n), factors or [], [mpz(c) for c in unfactored or []])
+
+
+class FormatLineTest(unittest.TestCase):
+    def test_unit(self):
+        self.assertEqual(_line(_fact(1)), "1 = 1 (unit)")
+
+    def test_prime(self):
+        self.assertEqual(_line(_fact(97, [_known(97, 1)])), "97 = 97 (prime)")
+
+    def test_prime_power_is_not_a_prime_line(self):
+        self.assertEqual(_line(_fact(4, [_known(2, 2)])), "4 = 2^2")
+
+    def test_exponents_and_separator(self):
+        f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(_line(f), "360 = 2^3 × 3^2 × 5")
+
+    def test_two_distinct_primes_have_no_prime_marker(self):
+        self.assertEqual(_line(_fact(6, [_known(2, 1), _known(3, 1)])), "6 = 2 × 3")
+
+    def test_unfactored_follow_the_primes(self):
+        big = 10**60 + 1
+        self.assertEqual(
+            _line(_fact(10, [_known(2, 1)], [big])),
+            "10 = 2 × c61 (composite, unfactored)",
+        )
+
+    def test_unfactored_alone_has_no_leading_separator(self):
+        self.assertEqual(
+            _line(_fact(1, [], [1_000_000])), "1 = c7 (composite, unfactored)"
+        )
+
+    def test_several_unfactored_each_get_a_marker_in_given_order(self):
+        self.assertEqual(
+            _line(_fact(0, [_known(3, 1)], [25, 1000])),
+            "0 = 3 × c2 (composite, unfactored) × c4 (composite, unfactored)",
+        )
+
+    def test_a_lone_prime_with_a_cofactor_is_not_marked_prime(self):
+        self.assertEqual(
+            _line(_fact(6, [_known(2, 1)], [9])),
+            "6 = 2 × c1 (composite, unfactored)",
+        )
+
+    def test_a_lone_prime_power_with_a_cofactor_is_not_marked_prime(self):
+        self.assertEqual(
+            _line(_fact(18, [_known(2, 2)], [9])),
+            "18 = 2^2 × c1 (composite, unfactored)",
+        )
+
+    def test_a_huge_number_prints_in_full(self):
+        n = mpz(10**5000 + 1)
+        self.assertEqual(_line(_fact(n, [_known(97, 1)])), f"{n} = 97 (prime)")
+
+
+class ParseNumberTest(unittest.TestCase):
+    def test_accepts_ascii_digits_and_prints_the_canonical_value(self):
+        for text, want in (
+            ("1", 1),
+            ("360", 360),
+            ("012", 12),
+            ("9" * 800, 10**800 - 1),
+        ):
+            with self.subTest(text=text[:20]):
+                self.assertEqual(pfactor.parse_number(text), want)
+
+    def test_rejects_everything_else(self):
+        for text in (
+            "0",
+            "00",
+            "",
+            "-5",
+            "+12",
+            " 12",
+            "12 ",
+            "12\n",
+            "1_2",
+            "0x1f",
+            "١٢",
+            "1.5",
+            "1e3",
+            "-",
+            "--help",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(pfactor.parse_number(text))
+
+
+class ParseArgsTest(unittest.TestCase):
+    def test_numbers_only_use_the_default_level(self):
+        self.assertEqual(pfactor.parse_args(["360", "97"]), (25, ["360", "97"]))
+        self.assertEqual(pfactor.DEFAULT_LEVEL, 25)
+
+    def test_no_arguments_is_no_candidates(self):
+        self.assertEqual(pfactor.parse_args([]), (25, []))
+
+    def test_max_level_may_appear_before_between_or_after_the_numbers(self):
+        for args in (
+            ["--max-level", "20", "360"],
+            ["360", "--max-level", "20"],
+            ["360", "--max-level=20"],
+            ["--max-level=20", "360"],
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(pfactor.parse_args(args), (20, ["360"]))
+        self.assertEqual(
+            pfactor.parse_args(["360", "--max-level=20", "97"]), (20, ["360", "97"])
+        )
+
+    def test_every_level_is_accepted(self):
+        for level in (15, 20, 25, 30, 35):
+            with self.subTest(level=level):
+                self.assertEqual(
+                    pfactor.parse_args(["--max-level", str(level), "1"]), (level, ["1"])
+                )
+                self.assertEqual(
+                    pfactor.parse_args([f"--max-level={level}", "1"]), (level, ["1"])
+                )
+        self.assertEqual(pfactor.LEVELS, (15, 20, 25, 30, 35))
+
+    def test_the_last_max_level_wins(self):
+        self.assertEqual(
+            pfactor.parse_args(["--max-level", "15", "--max-level=30", "1"]),
+            (30, ["1"]),
+        )
+        self.assertEqual(
+            pfactor.parse_args(["--max-level", "20", "1", "--max-level=15"]),
+            (15, ["1"]),
+        )
+
+    def test_a_bad_or_missing_level_is_a_usage_error(self):
+        for args in (
+            ["360", "--max-level", "16"],
+            ["360", "--max-level=16"],
+            ["360", "--max-level="],
+            ["360", "--max-level", "+15"],
+            ["360", "--max-level=015"],
+            ["360", "--max-level", "0015"],
+            ["360", "--max-level", " 15"],
+            ["360", "--max-level", "15 "],
+            ["360", "--max-level=1_5"],
+            ["360", "--max-level", "١٥"],
+            ["--max-level", "x", "360"],
+            ["--max-level", "16", "--max-level", "15", "360"],
+            ["--max-level", "--help"],
+            ["--max-level", "--"],
+        ):
+            with self.subTest(args=args), self.assertRaises(pfactor.UsageError) as cm:
+                pfactor.parse_args(args)
+            self.assertTrue(
+                str(cm.exception).startswith("Error: --max-level '"), cm.exception
+            )
+            self.assertTrue(
+                str(cm.exception).endswith("is not one of 15, 20, 25, 30, 35"),
+                cm.exception,
+            )
+
+    def test_the_error_names_the_bad_value(self):
+        with self.assertRaises(pfactor.UsageError) as cm:
+            pfactor.parse_args(["--max-level", "16"])
+        self.assertEqual(
+            str(cm.exception),
+            "Error: --max-level '16' is not one of 15, 20, 25, 30, 35",
+        )
+
+    def test_a_level_without_a_value_is_a_usage_error(self):
+        for args in (["360", "--max-level"], ["--max-level"]):
+            with self.subTest(args=args), self.assertRaises(pfactor.UsageError) as cm:
+                pfactor.parse_args(args)
+            self.assertEqual(str(cm.exception), "Error: --max-level needs a value")
+
+    def test_help_anywhere_asks_for_help(self):
+        for args in (
+            ["360", "--help"],
+            ["-h"],
+            ["360", "-h", "0"],
+            ["--help", "--max-level", "16"],
+            ["--max-level", "20", "-h"],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(pfactor.parse_args(args))
+
+    def test_the_first_help_or_bad_level_decides(self):
+        for args in (["--max-level", "16", "--help"], ["--max-level=16", "-h"]):
+            with self.subTest(args=args), self.assertRaises(pfactor.UsageError):
+                pfactor.parse_args(args)
+
+    def test_double_dash_makes_every_later_argument_a_number_candidate(self):
+        self.assertEqual(pfactor.parse_args(["--", "-5"]), (25, ["-5"]))
+        self.assertEqual(
+            pfactor.parse_args(["--", "--max-level", "360"]),
+            (25, ["--max-level", "360"]),
+        )
+        self.assertEqual(
+            pfactor.parse_args(["--max-level", "20", "--", "360", "--help"]),
+            (20, ["360", "--help"]),
+        )
+        self.assertEqual(pfactor.parse_args(["1", "--", "--"]), (25, ["1", "--"]))
+
+    def test_double_dash_alone_is_no_candidates(self):
+        self.assertEqual(pfactor.parse_args(["--"]), (25, []))
+        self.assertEqual(pfactor.parse_args(["--max-level=15", "--"]), (15, []))
+
+    def test_other_options_are_number_candidates_and_nothing_is_abbreviated(self):
+        for arg in (
+            "-x",
+            "-5",
+            "-",
+            "--5",
+            "--max",
+            "--max-lev",
+            "--max-lev=20",
+            "--max-level20",
+            "--max-levelx",
+            "--help2",
+            "--smoke",
+            "-hh",
+        ):
+            with self.subTest(arg=arg):
+                self.assertEqual(pfactor.parse_args(["1", arg]), (25, ["1", arg]))
+
+    def test_the_rule_is_documented_where_it_is_implemented(self):
+        doc = pfactor.parse_args.__doc__ or ""
+        for phrase in ("left to right", "`--max-level D`", "`--`", "number candidate"):
+            self.assertIn(phrase, doc)
+
+
+SEMIPRIME_41 = "10000000000000000019000000000000000005889"
+FACTORED_360 = "360 = 2^3 × 3^2 × 5\n"
+USAGE_PREFIX = "usage: pfactor"
+
+
+class _BrokenStream(io.StringIO):
+    """A text stream whose first `ok_writes` writes work and every later one fails."""
+
+    def __init__(self, fileno: int = -1, ok_writes: int = 0) -> None:
+        super().__init__()
+        self._fileno = fileno
+        self._ok_writes = ok_writes
+
+    def write(self, s: str) -> int:
+        if self._ok_writes == 0:
+            raise OSError("closed")
+        self._ok_writes -= 1
+        return super().write(s)
+
+    def fileno(self) -> int:
+        return self._fileno
+
+
+class _SpyPool(pfactor.WorkerPool):
+    """A thread-backed WorkerPool that records its construction and its shutdown calls."""
+
+    instances: typing.ClassVar[list["_SpyPool"]] = []
+
+    def __init__(self, workers: int) -> None:
+        super().__init__(workers, ThreadPoolExecutor)
+        self.calls: list[str] = []
+        _SpyPool.instances.append(self)
+
+    def close(self) -> None:
+        self.calls.append("close")
+        super().close()
+
+    def terminate(self) -> None:
+        self.calls.append("terminate")
+        super().terminate()
+
+
+class MainTest(unittest.TestCase):
+    def test_prints_the_factorization_of_360(self):
+        self.assertEqual(_run_main("360"), (0, FACTORED_360, ""))
+
+    def test_a_prime_and_the_unit(self):
+        self.assertEqual(
+            _run_main("97", "1"), (0, "97 = 97 (prime)\n1 = 1 (unit)\n", "")
+        )
+
+    def test_several_arguments_print_in_argument_order(self):
+        self.assertEqual(
+            _run_main("360", "97", "1", "18446744073709551617"),
+            (
+                0,
+                (
+                    f"{FACTORED_360}97 = 97 (prime)\n1 = 1 (unit)\n"
+                    "18446744073709551617 = 274177 × 67280421310721\n"
+                ),
+                "",
+            ),
+        )
+
+    def test_leading_zeros_print_the_canonical_value(self):
+        self.assertEqual(_run_main("012"), (0, "12 = 2^2 × 3\n", ""))
+
+    def test_a_number_printed_in_full_is_not_limited_by_the_int_digit_cap(self):
+        digits = "1" + "0" * 5000
+        self.assertEqual(_run_main(digits), (0, f"{digits} = 2^5000 × 5^5000\n", ""))
+
+    def test_smoke_alone_factors_the_contract_arguments(self):
+        self.assertEqual(_run_main("--smoke"), (0, pfactor.CONTRACT_EXPECT + "\n", ""))
+
+    def test_smoke_beside_other_arguments_is_a_bad_number(self):
+        self.assertEqual(
+            _run_main("360", "--smoke"),
+            (2, "", "Error: N must be a positive integer, got '--smoke'\n"),
+        )
+
+    def test_rejected_arguments_exit_2_with_the_message_and_empty_stdout(self):
+        for bad in (
+            "0",
+            "00",
+            "-5",
+            "+12",
+            " 12",
+            "12 ",
+            "1_2",
+            "0x1f",
+            "١٢",
+            "",
+            "1.5",
+            "1e3",
+            "-x",
+            "-0x1f",
+            "-1_2",
+            "-12a",
+            "--5",
+            "-",
+            "-5.5",
+            "--help2",
+            "--max",
+        ):
+            with self.subTest(arg=bad):
+                self.assertEqual(
+                    _run_main(bad),
+                    (2, "", f"Error: N must be a positive integer, got '{bad}'\n"),
+                )
+
+    def test_no_argument_is_factored_when_a_later_one_is_bad(self):
+        self.assertEqual(
+            _run_main("360", "0"),
+            (2, "", "Error: N must be a positive integer, got '0'\n"),
+        )
+
+    def test_the_first_bad_argument_is_the_one_reported(self):
+        self.assertEqual(
+            _run_main("-5", "0"),
+            (2, "", "Error: N must be a positive integer, got '-5'\n"),
+        )
+
+    def test_double_dash_makes_later_arguments_numbers(self):
+        self.assertEqual(
+            _run_main("--", "-5"),
+            (2, "", "Error: N must be a positive integer, got '-5'\n"),
+        )
+        self.assertEqual(_run_main("--", "360"), (0, FACTORED_360, ""))
+        self.assertEqual(
+            _run_main("--max-level", "20", "--", "360", "--help"),
+            (2, "", "Error: N must be a positive integer, got '--help'\n"),
+        )
+
+    def test_no_argument_or_only_options_is_a_usage_error(self):
+        for args in ((), ("--max-level", "20"), ("--",), ("--max-level=15", "--")):
+            with self.subTest(args=args):
+                code, out, err = _run_main(*args)
+                self.assertEqual((code, out), (2, ""))
+                self.assertTrue(err.startswith(USAGE_PREFIX), err)
+                self.assertTrue(err.endswith("]\n"), repr(err))
+                self.assertEqual(err.count("\n"), 1)
+
+    def test_a_bad_level_exits_2_with_empty_stdout(self):
+        for args in (
+            ("360", "--max-level"),
+            ("360", "--max-level", "16"),
+            ("--max-level", "x", "360"),
+            ("--max-level", "16", "--help"),
+        ):
+            with self.subTest(args=args):
+                code, out, err = _run_main(*args)
+                self.assertEqual((code, out), (2, ""))
+                self.assertTrue(err.startswith("Error: --max-level"), err)
+                self.assertTrue(err.endswith("\n"))
+
+    def test_every_schedule_level_is_accepted(self):
+        for level in ("15", "20", "25", "30", "35"):
+            with self.subTest(level=level):
+                self.assertEqual(
+                    _run_main("--max-level", level, "360"), (0, FACTORED_360, "")
+                )
+
+    def test_help_anywhere_prints_help_to_stdout_without_factoring(self):
+        for args in (
+            ("360", "--help"),
+            ("-h",),
+            ("360", "-h", "0"),
+            ("--help", "--max-level", "16"),
+        ):
+            with self.subTest(args=args):
+                code, out, err = _run_main(*args)
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn("--max-level", out)
+                self.assertTrue(out.startswith(USAGE_PREFIX), out)
+                self.assertTrue(out.endswith("\n"))
+                self.assertFalse(out.endswith("\n\n"))
+                self.assertNotIn("360 =", out)
+
+    def test_help_names_the_default_level_and_the_worker_count(self):
+        with mock.patch.object(pfactor, "default_workers", return_value=7):
+            _, out, _ = _run_main("-h")
+        flat = " ".join(out.split())
+        self.assertIn("one of 15, 20, 25, 30, 35 (default 25)", flat)
+        self.assertIn("ECM runs on 7 worker processes", flat)
+
+    def test_default_workers_is_the_cores_available_to_this_process(self):
+        with mock.patch.object(os, "process_cpu_count", return_value=6):
+            self.assertEqual(pfactor.default_workers(), 6)
+        with mock.patch.object(os, "process_cpu_count", return_value=None):
+            self.assertEqual(pfactor.default_workers(), 1)
+        self.assertGreaterEqual(pfactor.default_workers(), 1)
+
+    def test_default_workers_falls_back_to_cpu_count_before_python_3_13(self):
+        with mock.patch.dict(vars(os)):
+            delattr(os, "process_cpu_count")
+            with mock.patch.object(os, "cpu_count", return_value=3):
+                self.assertEqual(pfactor.default_workers(), 3)
+            with mock.patch.object(os, "cpu_count", return_value=None):
+                self.assertEqual(pfactor.default_workers(), 1)
+        self.assertTrue(hasattr(os, "process_cpu_count"))
+
+    def test_the_last_max_level_wins(self):
+        with _fast_ecm():
+            two = _run_main("--max-level", "15", "--max-level", "20", SEMIPRIME_41)
+            one = _run_main("--max-level", "20", SEMIPRIME_41, "--max-level=15")
+        self.assertEqual(two[2], L15 + L20)
+        self.assertEqual(one[2], L15)
+
+    def test_an_unfactored_cofactor_exits_3_beside_factored_lines(self):
+        with _fast_ecm():
+            got = _run_main("--max-level", "15", "360", SEMIPRIME_41, "97")
+        self.assertEqual(
+            got,
+            (
+                3,
+                (
+                    f"{FACTORED_360}{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+                    "97 = 97 (prime)\n"
+                ),
+                L15,
+            ),
+        )
+
+    def test_the_exit_code_stays_3_after_a_later_factored_line(self):
+        with _fast_ecm():
+            code, _, _ = _run_main("--max-level", "15", SEMIPRIME_41, "97", "1")
+        self.assertEqual(code, 3)
+
+    def test_the_default_level_is_25_in_python(self):
+        with _fast_ecm():
+            _, _, err = _run_main(SEMIPRIME_41)
+        self.assertEqual(err.count("pfactor: ECM level"), 3)
+
+    def test_one_pool_serves_the_whole_run_and_is_closed(self):
+        _SpyPool.instances.clear()
+        with (
+            _fast_ecm(),
+            mock.patch.object(pfactor, "WorkerPool", _SpyPool),
+            mock.patch.object(pfactor, "default_workers", return_value=5),
+        ):
+            _run_main("--max-level", "15", SEMIPRIME_41, "97", SEMIPRIME_41)
+        (pool,) = _SpyPool.instances
+        self.assertEqual(pool.workers, 5)
+        self.assertEqual(pool.calls[0], "close")
+
+    def test_the_pool_is_closed_when_a_run_fails(self):
+        _SpyPool.instances.clear()
+        with (
+            _fast_ecm(),
+            mock.patch.object(pfactor, "WorkerPool", _SpyPool),
+            contextlib.redirect_stderr(_BrokenStream()),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = pfactor.main(["--max-level", "15", SEMIPRIME_41])
+        self.assertEqual(code, 1)
+        (pool,) = _SpyPool.instances
+        self.assertEqual(pool.calls[0], "close")
+
+    def test_ctrl_c_exits_130_keeps_completed_lines_and_closes_the_pool(self):
+        _SpyPool.instances.clear()
+        real = pfactor.factorize
+
+        def interrupt_on_97(n: mpz | int, *rest: typing.Any):
+            if n == 97:
+                raise KeyboardInterrupt
+            return real(n, *rest)
+
+        with (
+            mock.patch.object(pfactor, "WorkerPool", _SpyPool),
+            mock.patch.object(pfactor, "factorize", interrupt_on_97),
+        ):
+            got = _run_main("360", "97", "1")
+        self.assertEqual(got, (130, FACTORED_360, ""))
+        (pool,) = _SpyPool.instances
+        self.assertEqual(pool.calls[0], "close")
+
+    def test_a_failed_progress_write_exits_1_with_the_error_and_no_line(self):
+        err = _BrokenStream()
+        out = io.StringIO()
+        with (
+            _fast_ecm(),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = pfactor.main(["--max-level", "15", SEMIPRIME_41])
+        self.assertEqual((code, out.getvalue()), (1, ""))
+
+    def test_the_error_of_a_failed_progress_write_is_reported_when_stderr_recovers(
+        self,
+    ):
+        err = _BrokenStream(ok_writes=1)
+        out = io.StringIO()
+        flaky = mock.Mock(side_effect=[OSError("pipe gone")])
+        with (
+            _fast_ecm(),
+            mock.patch.object(pfactor, "ecm", flaky),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = pfactor.main(["--max-level", "15", SEMIPRIME_41])
+        self.assertEqual(
+            (code, out.getvalue(), err.getvalue()), (1, "", "Error: pipe gone\n")
+        )
+
+    def test_a_failed_stdout_write_exits_1_and_silences_stdout(self):
+        with tempfile.TemporaryFile("w") as sink:
+            out = _BrokenStream(fileno=sink.fileno())
+            err = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = pfactor.main(["360", "97"])
+            self.assertEqual((code, err.getvalue()), (1, "Error: closed\n"))
+            self.assertTrue(
+                os.path.samestat(os.fstat(sink.fileno()), os.stat(os.devnull))
+            )
+
+    def test_a_failed_help_write_exits_1(self):
+        with tempfile.TemporaryFile("w") as sink:
+            out = _BrokenStream(fileno=sink.fileno())
+            err = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = pfactor.main(["--help"])
+            self.assertEqual((code, err.getvalue()), (1, "Error: closed\n"))
+
+    def test_a_failed_stderr_write_turns_a_usage_error_into_exit_1(self):
+        out = io.StringIO()
+        with (
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(_BrokenStream()),
+        ):
+            self.assertEqual(pfactor.main(["0"]), 1)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_quiet_stdout_points_the_descriptor_at_devnull(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "out"
+            with path.open("w") as handle:
+                with mock.patch.object(sys, "stdout", handle):
+                    pfactor._quiet_stdout()
+                handle.write("lost")
+                handle.flush()
+            self.assertEqual(path.read_text(), "")
+
+    def test_a_closed_stdout_pipe_exits_1_without_a_traceback(self):
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        try:
+            proc = subprocess.run(
+                [sys.executable, pfactor.__file__, "360"],
+                stdin=subprocess.DEVNULL,
+                stdout=write_end,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        finally:
+            os.close(write_end)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertTrue(proc.stderr.startswith("Error:"), proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertNotIn("Exception ignored", proc.stderr)
+
+
+def _unescape(field: str) -> str:
+    out: list[str] = []
+    chars = iter(field)
+    for c in chars:
+        if c != "\\":
+            out.append(c)
+            continue
+        match next(chars, None):
+            case "n":
+                out.append("\n")
+            case "t":
+                out.append("\t")
+            case "\\":
+                out.append("\\")
+            case other:
+                raise ValueError(f"bad escape \\{other} in {field!r}")
+    return "".join(out)
+
+
+class CorpusEntry(typing.NamedTuple):
+    args: list[str]
+    code: int
+    stdout: str
+
+
+def _corpus_entries() -> list[CorpusEntry]:
+    entries = []
+    for line in CORPUS.splitlines():
+        if line.startswith("#"):
+            continue
+        fields: list[str] = line.split("\t")
+        if len(fields) != 3:
+            raise ValueError(f"corpus line {line!r} needs three fields")
+        entries.append(
+            CorpusEntry(fields[0].split(" "), int(fields[1]), _unescape(fields[2]))
+        )
+    return entries
+
+
+def _names_max_level(entry: CorpusEntry) -> bool:
+    return "--max-level" in entry.args
+
+
+class CorpusTest(unittest.TestCase):
+    def test_unescape_handles_each_escape_and_plain_text(self):
+        self.assertEqual(_unescape("a\\nb\\tc\\\\d × e"), "a\nb\tc\\d × e")
+        self.assertEqual(_unescape(""), "")
+
+    def test_unescape_rejects_an_unknown_or_dangling_escape(self):
+        for bad in ("\\x", "abc\\"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                _unescape(bad)
+
+    def test_the_corpus_has_thirty_entries_and_the_required_ones(self):
+        entries = _corpus_entries()
+        self.assertEqual(len(entries), 30)
+        self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
+        self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
+        self.assertTrue(
+            any(e.args == ["1_2"] and e.code == 2 for e in entries), "the 1_2 entry"
+        )
+        self.assertTrue(any(_names_max_level(e) for e in entries), "an ECM entry")
+        for e in entries:
+            if _names_max_level(e):
+                self.assertEqual(e.args[0], "--max-level", e.args)
+
+    def test_corpus_entries_that_stop_before_ecm(self):
+        for entry in _corpus_entries():
+            if _names_max_level(entry):
+                continue
+            with self.subTest(args=entry.args):
+                code, out, err = _run_main(*entry.args)
+                self.assertEqual((out, code), (entry.stdout, entry.code))
+                self.assertNotIn("pfactor: ECM level", err)
+
+    def test_corpus_entries_that_reach_ecm(self):
+        for entry in _corpus_entries():
+            if not _names_max_level(entry):
+                continue
+            with self.subTest(args=entry.args):
+                code, out, _ = _run_main(*entry.args)
+                self.assertEqual((out, code), (entry.stdout, entry.code))
+
+
+SIGINT_NUMBER = "1000000000000000000000001000060000000000000000000000057000171"
+SIGINT_DEADLINE = 30.0
+
+
+class SigintTest(unittest.TestCase):
+    """R23: SIGINT to the process group exits 130, leaves only completed lines on stdout and
+    prints no traceback. The test waits for the first ECM progress line before signalling, so
+    it never sleeps on a guess, and every wait shares one deadline so a mutant that drops the
+    progress line or the termination fails instead of hanging."""
+
+    def test_sigint_exits_130_with_only_completed_lines_and_no_worker_survives(self):
+        # Two 31-digit primes: rho cannot split it and ECM stays busy far longer than the test.
+        started = time.monotonic()
+        with subprocess.Popen(
+            [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        ) as proc:
+            group = proc.pid
+            try:
+                self._interrupt_and_check(proc, group, started)
+            finally:
+                _kill_group(group)
+
+    def _interrupt_and_check(
+        self, proc: "subprocess.Popen[str]", group: int, started: float
+    ) -> None:
+        def time_left() -> float:
+            return max(SIGINT_DEADLINE - (time.monotonic() - started), 0)
+
+        lines: queue.Queue[str | None] = queue.Queue()
+
+        def read_stderr() -> None:
+            assert proc.stderr is not None
+            for line in proc.stderr:
+                lines.put(line)
+            lines.put(None)
+
+        reader = threading.Thread(target=read_stderr, daemon=True)
+        reader.start()
+        stderr_text = ""
+        while True:
+            try:
+                line = lines.get(timeout=time_left())
+            except queue.Empty:
+                self.fail(
+                    f"no ECM progress line in time; stderr so far: {stderr_text!r}"
+                )
+            if line is None:
+                self.fail(
+                    f"pfactor ended before any ECM progress line: {stderr_text!r}"
+                )
+            stderr_text += line
+            if line.startswith("pfactor: ECM level"):
+                break
+        os.killpg(group, signal.SIGINT)
+        try:
+            code = proc.wait(timeout=max(time_left(), 1))
+        except subprocess.TimeoutExpired:
+            self.fail("pfactor still running after SIGINT")
+        reader.join(timeout=10)
+        stderr_text += "".join(_drain(lines))
+        assert proc.stdout is not None
+        out = proc.stdout.read()
+        self.assertEqual(code, 130, stderr_text)
+        self.assertEqual(out, FACTORED_360)
+        self.assertNotIn("Traceback", stderr_text)
+        self.assertNotIn("KeyboardInterrupt", stderr_text)
+        deadline = time.monotonic() + 10
+        while not _group_is_gone(group):
+            self.assertLess(
+                time.monotonic(), deadline, f"processes of group {group} survive"
+            )
+            time.sleep(0.05)
+
+
+def _drain(q: "queue.Queue[str | None]") -> Iterator[str]:
+    while True:
+        try:
+            item = q.get_nowait()
+        except queue.Empty:
+            return
+        if item is not None:
+            yield item
+
+
+def _group_is_gone(group: int) -> bool:
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
+def _kill_group(group: int) -> None:
+    """Keeps a failing test from leaving a factorization running."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(group, signal.SIGKILL)
+
+
 class AnnotationTest(unittest.TestCase):
     """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
 
@@ -1616,6 +2833,31 @@ class AnnotationTest(unittest.TestCase):
                 "progress": typing.TextIO,
                 "return": tuple[mpz, int, int] | None,
             },
+            pfactor._first_provable: {
+                "parts": Sequence[pfactor._Part],
+                "return": tuple[int, pfactor.ProofKind] | None,
+            },
+            pfactor._split: {
+                "m": mpz,
+                "max_level": int,
+                "pool": pfactor.WorkerPool,
+                "progress": typing.TextIO,
+                "return": tuple[mpz, pfactor.FoundBy, str] | None,
+            },
+            pfactor.factorize: {
+                "n": int_like,
+                "max_level": int,
+                "pool": pfactor.WorkerPool,
+                "progress": typing.TextIO,
+                "return": Factorization,
+            },
+            pfactor.parse_args: {
+                "args": Sequence[str],
+                "return": tuple[int, list[str]] | None,
+            },
+            pfactor.parse_number: {"arg": str, "return": mpz | None},
+            pfactor._write_stdout: {"text": str, "return": str | None},
+            pfactor.main: {"argv": Sequence[str] | None, "return": int},
             pfactor._curve_task: {
                 "curve_fn": Callable[[mpz, int, int], mpz | None],
                 "m": mpz,

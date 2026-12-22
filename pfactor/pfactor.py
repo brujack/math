@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""pfactor: factor positive integers into primes (scaffold)."""
+"""pfactor: factor positive integers into primes."""
 
+import argparse
 import functools
 import math
+import os
+import re
 import signal
 import sys
 from collections.abc import Callable, Iterator, Sequence
@@ -625,8 +628,320 @@ def ecm(
     return _ecm_with(m, SCHEDULE, max_level, curve, pool, progress)
 
 
-def main() -> int:
-    return 0
+@dataclass
+class _Part:
+    """A part waiting for the pipeline, tagged with the method that produced it."""
+
+    value: mpz
+    found_by: FoundBy
+    param: str
+
+
+def _isolate(
+    factors: list[Factor], pending: list[_Part], part: _Part, proof: ProofKind
+) -> None:
+    """Record the prime `part` and divide it, with full multiplicity, out of every pending
+    part; a part reduced to 1 is dropped, so each prime yields exactly one Factor."""
+    exponent = 1
+    for other in pending:
+        while gmpy2.is_divisible(other.value, part.value):
+            other.value //= part.value
+            exponent += 1
+    pending[:] = [other for other in pending if other.value != 1]
+    factors.append(Factor(part.value, exponent, part.found_by, part.param, proof))
+
+
+def _first_provable(parts: Sequence[_Part]) -> tuple[int, ProofKind] | None:
+    """The index and proof of the first part that step 2 classifies as prime, else None."""
+    for index, part in enumerate(parts):
+        proof = classify(part.value)
+        if proof is not None:
+            return index, proof
+    return None
+
+
+def _settle(factors: list[Factor], parked: list[_Part]) -> list[mpz]:
+    """The parking pass (R24): once nothing is pending, divide every isolated prime out of
+    the parked parts (adding to its exponent), drop parts reduced to 1, and classify the
+    remainders by step 2 without rerunning rho or ECM. A remainder proven prime becomes a
+    Factor with the parked part's found_by and param and is itself divided out of the other
+    parked parts. What is left is returned as the unfactored cofactors, ascending."""
+    for factor in factors:
+        for part in parked:
+            while gmpy2.is_divisible(part.value, factor.prime):
+                part.value //= factor.prime
+                factor.exponent += 1
+    parked[:] = [part for part in parked if part.value != 1]
+    while (found := _first_provable(parked)) is not None:
+        index, proof = found
+        _isolate(factors, parked, parked.pop(index), proof)
+    return sorted(part.value for part in parked)
+
+
+def _split(
+    m: mpz, max_level: int, pool: WorkerPool, progress: TextIO
+) -> tuple[mpz, FoundBy, str] | None:
+    """A divisor of the composite m by rho, then ECM, with the method that found it."""
+    found = rho(m)
+    if found is not None:
+        divisor, c = found
+        return divisor, "rho", rho_param(c)
+    hit = ecm(m, max_level, pool, progress)
+    if hit is None:
+        return None
+    divisor, sigma, b1 = hit
+    return divisor, "ecm", ecm_param(sigma, b1)
+
+
+def factorize(
+    n: mpz | int, max_level: int, pool: WorkerPool, progress: TextIO
+) -> Factorization:
+    """Factors n >= 1 into primes, recording how each was found and proved.
+
+    ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`, and a
+    failed write raises OSError. Each composite part restarts rho at c = 1 and ECM at
+    level 15 (R25); the smaller part of a split is processed first. A part ECM gives up on is
+    parked and settled at the end (R24).
+    """
+    factors, cofactor = trial_divide(n)
+    pending: list[_Part] = []
+    parked: list[_Part] = []
+    if cofactor > 1:
+        pending.append(_Part(cofactor, "prime_test", PARAM_NONE))
+    while pending:
+        part = pending.pop()
+        proof = classify(part.value)
+        if proof is not None:
+            _isolate(factors, pending, part, proof)
+            continue
+        split = _split(part.value, max_level, pool, progress)
+        if split is None:
+            parked.append(part)
+            continue
+        divisor, found_by, param = split
+        other = part.value // divisor
+        smaller, larger = sorted((divisor, other))
+        pending.append(_Part(larger, found_by, param))
+        pending.append(_Part(smaller, found_by, param))
+    unfactored = _settle(factors, parked)
+    factors.sort(key=lambda factor: factor.prime)
+    return Factorization(mpz(n), factors, unfactored)
+
+
+def format_line(f: Factorization) -> str:
+    """One output line: `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)`, `1 = 1 (unit)`; unfactored
+    cofactors follow the primes as `c<digits> (composite, unfactored)`."""
+    if not f.factors and not f.unfactored:
+        return f"{f.n} = 1 (unit)"
+    terms = [
+        str(factor.prime)
+        if factor.exponent == 1
+        else f"{factor.prime}^{factor.exponent}"
+        for factor in f.factors
+    ]
+    terms += [f"c{len(str(c))} (composite, unfactored)" for c in f.unfactored]
+    line = f"{f.n} = {' × '.join(terms)}"
+    if [factor.exponent for factor in f.factors] == [1] and not f.unfactored:
+        return f"{line} (prime)"
+    return line
+
+
+LEVELS = (15, 20, 25, 30, 35)
+# Python's default is 25; the Rust binary's is 35 (stage 1 alone is far slower here).
+DEFAULT_LEVEL = 25
+_LEVEL_BY_TEXT = {str(level): level for level in LEVELS}
+LEVEL_LIST = ", ".join(map(str, LEVELS))
+
+
+class UsageError(Exception):
+    """The command line is malformed; the message goes to stderr and the exit code is 2."""
+
+
+def parse_args(args: Sequence[str]) -> tuple[int, list[str]] | None:
+    """Reads the command line (without the program name) by this rule, which `pfactor-rs`
+    implements identically:
+
+    - Arguments are read left to right, and the first `-h`/`--help` or invalid level read
+      decides: an invalid `--max-level` before `--help` is an error (exit 2), `--help`
+      before it is help (exit 0).
+    - `--max-level D` (two arguments) or `--max-level=D` may appear anywhere, before,
+      between or after the numbers; if it appears more than once the last one wins. A level
+      is valid only as one of the exact strings `15`, `20`, `25`, `30`, `35` (so `+15`,
+      `015`, ` 15` and `١٥` are not); a `--max-level` with no value, or with any other
+      value, exits 2 with empty stdout. The token after `--max-level` is always its value.
+    - `-h` / `--help` anywhere prints help to stdout and exits 0, without factoring anything.
+    - `--` ends option parsing: every later argument is a number candidate.
+    - Every other argument is a number candidate and goes through the grammar check
+      (`parse_number`), dash-leading ones included. No option may be abbreviated.
+    - All number candidates are validated before any is factored; no number candidates
+      means usage text on stderr and exit 2.
+
+    The help and usage text and the error messages on stderr are per language and outside
+    the stdout contract.
+
+    Returns `(max_level, candidates)`, or None when help was asked for first; raises
+    UsageError for a bad or valueless `--max-level`.
+    """
+    max_level = DEFAULT_LEVEL
+    numbers: list[str] = []
+    remaining = iter(args)
+    for arg in remaining:
+        if arg == "--":
+            return max_level, [*numbers, *remaining]
+        if arg in ("-h", "--help"):
+            return None
+        if arg == "--max-level":
+            value = next(remaining, None)
+            if value is None:
+                raise UsageError("Error: --max-level needs a value")
+        elif arg.startswith("--max-level="):
+            value = arg.removeprefix("--max-level=")
+        else:
+            numbers.append(arg)
+            continue
+        level = _LEVEL_BY_TEXT.get(value)
+        if level is None:
+            raise UsageError(f"Error: --max-level '{value}' is not one of {LEVEL_LIST}")
+        max_level = level
+    return max_level, numbers
+
+
+def parse_number(arg: str) -> mpz | None:
+    """The value of an argument that is ASCII digits only and not zero, else None. The digit
+    check is a full match on [0-9]: mpz() itself would take a sign or underscores."""
+    if re.fullmatch("[0-9]+", arg) is None:
+        return None
+    n = mpz(arg)
+    return n if n > 0 else None
+
+
+def default_workers() -> int:
+    """The cores available to this process, at least 1: `os.process_cpu_count` (Python 3.13+,
+    it honours CPU affinity), else `os.cpu_count`."""
+    return getattr(os, "process_cpu_count", os.cpu_count)() or 1
+
+
+def _parser() -> argparse.ArgumentParser:
+    """The command line as argparse describes it; used only to render help and usage text,
+    because argparse cannot place an option among hyphen-leading numbers (see parse_args)."""
+    parser = argparse.ArgumentParser(
+        prog="pfactor",
+        description="Prints `N = p1^e1 × …` for each positive integer argument. "
+        f"ECM runs on {default_workers()} worker processes, one per core available "
+        "to this process.",
+    )
+    parser.add_argument(
+        "--max-level",
+        metavar="D",
+        help=f"Highest ECM level to try, in digits: one of {LEVEL_LIST} "
+        f"(default {DEFAULT_LEVEL})",
+    )
+    parser.add_argument(
+        "numbers",
+        metavar="N",
+        nargs="+",
+        help="Positive integers to factor (ASCII digits only); --max-level may appear "
+        "anywhere",
+    )
+    return parser
+
+
+def _emit(stream: TextIO, text: str) -> None:
+    """Writes `text` and flushes, so each completed line is on its way before the next
+    factoring."""
+    stream.write(text)
+    stream.flush()
+
+
+def _report(code: int, message: str) -> int:
+    """Writes `message` to stderr and returns `code`; if stderr itself fails there is nowhere
+    left to say so, and the code is 1."""
+    try:
+        _emit(sys.stderr, f"{message}\n")
+    except OSError:
+        return 1
+    return code
+
+
+def _quiet_stdout() -> None:
+    """Points file descriptor 1 at /dev/null after a failed stdout write, so the flush at
+    interpreter exit cannot fail again and turn exit 1 into 120."""
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, sys.stdout.fileno())
+    finally:
+        os.close(devnull)
+
+
+def _write_stdout(text: str) -> str | None:
+    """Writes `text` to stdout and flushes; returns None, or the error message when the
+    write failed (stdout is then silenced for good)."""
+    try:
+        _emit(sys.stdout, text)
+    except OSError as error:
+        _quiet_stdout()
+        return f"Error: {error}"
+    return None
+
+
+def _factor_all(numbers: Sequence[mpz], max_level: int, pool: WorkerPool) -> int:
+    """Factors each number in order, printing one flushed line each; returns the exit code."""
+    code = 0
+    for n in numbers:
+        try:
+            f = factorize(n, max_level, pool, sys.stderr)
+        except OSError as error:
+            return _report(1, f"Error: {error}")
+        failure = _write_stdout(f"{format_line(f)}\n")
+        if failure is not None:
+            return _report(1, failure)
+        if f.unfactored:
+            code = 3
+    return code
+
+
+def _run(numbers: Sequence[mpz], max_level: int) -> int:
+    """Runs on one WorkerPool, closed on every exit path. Ctrl-C (R23) ends the run with exit
+    130 and no traceback; the lines already printed stand, and closing the pool terminates
+    its workers without waiting for running curves."""
+    pool = WorkerPool(default_workers())
+    try:
+        return _factor_all(numbers, max_level, pool)
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        pool.close()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Runs the CLI on `argv` (default `sys.argv[1:]`): lines go to stdout, errors and ECM
+    progress to stderr. Returns the exit code: 0 all factored, 1 internal error, 2 usage,
+    3 any cofactor left unfactored, 130 interrupted.
+
+    Every argument is validated before any is factored. `--smoke` alone factors
+    CONTRACT_ARGS: `scripts/cli_contract.py` runs every program with it, and the Rust binary
+    has no such flag.
+    """
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["--smoke"]:
+        args = list(CONTRACT_ARGS)
+    try:
+        parsed = parse_args(args)
+    except UsageError as error:
+        return _report(2, str(error))
+    if parsed is None:
+        failure = _write_stdout(_parser().format_help())
+        return 0 if failure is None else _report(1, failure)
+    max_level, candidates = parsed
+    if not candidates:
+        return _report(2, _parser().format_usage().rstrip("\n"))
+    numbers: list[mpz] = []
+    for arg in candidates:
+        n = parse_number(arg)
+        if n is None:
+            return _report(2, f"Error: N must be a positive integer, got '{arg}'")
+        numbers.append(n)
+    return _run(numbers, max_level)
 
 
 if __name__ == "__main__":

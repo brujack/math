@@ -380,6 +380,27 @@ teardown() {
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
 
+@test "pfactor corpus-only change reaches the root test target" {
+    # tests/test_pfactor_corpus_sync.py compares this file with CORPUS in
+    # pfactor/test_pfactor.py, and the file is neither .py nor .rs, so without a trigger
+    # a corpus-only push would skip both the sub-project loop and the sync test.
+    export MOCK_GIT_DIFF_NAMES="pfactor/pfactor-rs/tests/corpus.txt"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    [ "$status" -eq 0 ]
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
+}
+
+@test "pfactor/test_pfactor.py change reaches the root test target" {
+    # The other copy of the corpus: editing CORPUS must run the sync test too.
+    setup_harness_stub # a module change also triggers the (stubbed) equivalents check
+    export MOCK_GIT_DIFF_NAMES="pfactor/test_pfactor.py"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    [ "$status" -eq 0 ]
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
+}
+
 @test ".github/workflows/scripts.yml change reaches the root test target" {
     # Regression guard: tests/scripts/makefile.bats:133 greps this workflow
     # file, so editing it can turn the root suite red while the hook stays
