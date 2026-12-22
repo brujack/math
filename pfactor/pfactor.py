@@ -577,12 +577,14 @@ class WorkerPool:
         return self._executor
 
     def fall_back(self) -> None:
-        """Go serial for good, saying so on stderr the first time only."""
+        """Go serial for good, saying so on stderr the first time only. A closed stderr
+        discards the line; a failed write raises OSError after the pool is shut down, and the
+        CLI turns it into exit 1 like any other stderr failure."""
         if self._serial:
             return
         self._serial = True
-        print(FALLBACK_MESSAGE, file=sys.stderr)
         self.terminate()
+        _emit(sys.stderr, f"{FALLBACK_MESSAGE}\n")
 
     def terminate(self) -> None:
         """Shut the executor down without waiting and stop its workers; idempotent.

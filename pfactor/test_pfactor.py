@@ -2632,6 +2632,7 @@ CLOSED_STDOUT = ("sh", "-c", 'exec "$@" >&-', "sh")
 class StreamFailureTest(unittest.TestCase):
     """The standard streams failing or closed, through real processes."""
 
+    @unittest.skipUnless(os.path.exists("/dev/full"), "needs /dev/full (Linux)")
     def test_a_failed_stderr_write_exits_1_not_120(self):
         with open("/dev/full", "w") as full:
             usage = _run_cli([sys.executable, pfactor.__file__, "0"], stderr=full)
@@ -2665,6 +2666,39 @@ class StreamFailureTest(unittest.TestCase):
         self.assertEqual(unfactored.returncode, 3, unfactored.stderr)
         self.assertNotIn("Traceback", unfactored.stderr)
         self.assertEqual(unfactored.stderr, L15)
+
+    def _main_with_a_failing_pool(self, stderr: typing.TextIO | None):
+        def make_pool(workers: int) -> "pfactor.WorkerPool":
+            def refuse(_workers: int) -> Executor:
+                raise OSError("no semaphores")
+
+            return _REAL_WORKER_POOL(workers, refuse)
+
+        out = io.StringIO()
+        with (
+            mock.patch.object(pfactor, "rho", _no_rho),
+            mock.patch.object(pfactor, "WorkerPool", make_pool),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(stderr),
+        ):
+            code = pfactor.main(["--max-level", "15", SEMIPRIME_41])
+        return code, out.getvalue()
+
+    def test_the_fallback_line_is_discarded_when_stderr_is_closed(self):
+        self.assertEqual(
+            self._main_with_a_failing_pool(None),
+            (3, f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"),
+        )
+
+    def test_a_failed_fallback_line_exits_1(self):
+        self.assertEqual(self._main_with_a_failing_pool(_BrokenStream()), (1, ""))
+
+    def test_the_fallback_line_reaches_stderr_not_stdout(self):
+        err = io.StringIO()
+        code, out = self._main_with_a_failing_pool(err)
+        self.assertEqual(code, 3)
+        self.assertEqual(out, f"{SEMIPRIME_41} = c41 (composite, unfactored)\n")
+        self.assertEqual(err.getvalue(), L15 + FALLBACK_LINE)
 
     def test_emit_discards_text_for_a_closed_stream(self):
         pfactor._emit(None, "text")
