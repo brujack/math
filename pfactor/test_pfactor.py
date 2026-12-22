@@ -15,6 +15,7 @@ import threading
 import time
 import typing
 import unittest
+import weakref
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
@@ -72,6 +73,9 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 99991	0	99991 = 99991 (prime)\n
 9998200081	0	9998200081 = 99991^2\n
 9998200087	0	9998200087 = 9998200087 (prime)\n
+10000000000	0	10000000000 = 2^10 × 5^10\n
+10000000019	0	10000000019 = 10000000019 (prime)\n
+9999999967	0	9999999967 = 9999999967 (prime)\n
 10000600009	0	10000600009 = 100003^2\n
 600851475143	0	600851475143 = 71 × 839 × 1471 × 6857\n
 4294967297	0	4294967297 = 641 × 6700417\n
@@ -2233,8 +2237,12 @@ USAGE_PREFIX = "usage: pfactor"
 class _BrokenStream(io.StringIO):
     """A text stream whose first `ok_writes` writes work and every later one fails."""
 
-    def __init__(self, fileno: int = -1, ok_writes: int = 0) -> None:
+    def __init__(self, fileno: int | None = None, ok_writes: int = 0) -> None:
         super().__init__()
+        if fileno is None:
+            # A descriptor the failing-write handler may redirect to /dev/null harmlessly.
+            fileno = os.open(os.devnull, os.O_WRONLY)
+            weakref.finalize(self, os.close, fileno)
         self._fileno = fileno
         self._ok_writes = ok_writes
 
@@ -2561,8 +2569,7 @@ class MainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "out"
             with path.open("w") as handle:
-                with mock.patch.object(sys, "stdout", handle):
-                    pfactor._quiet_stdout()
+                pfactor._quiet(handle)
                 handle.write("lost")
                 handle.flush()
             self.assertEqual(path.read_text(), "")
@@ -2586,6 +2593,81 @@ class MainTest(unittest.TestCase):
         self.assertTrue(proc.stderr.startswith("Error:"), proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
         self.assertNotIn("Exception ignored", proc.stderr)
+
+
+class SmokeTest(unittest.TestCase):
+    def test_smoke_before_other_arguments_is_a_bad_number(self):
+        self.assertEqual(
+            _run_main("--smoke", "360"),
+            (2, "", "Error: N must be a positive integer, got '--smoke'\n"),
+        )
+        self.assertEqual(
+            _run_main("--smoke", "--max-level", "15"),
+            (2, "", "Error: N must be a positive integer, got '--smoke'\n"),
+        )
+
+
+def _run_cli(
+    argv: Sequence[str],
+    *,
+    stdout: int | typing.IO[str] | None = subprocess.PIPE,
+    stderr: int | typing.IO[str] | None = subprocess.PIPE,
+    shell_prefix: Sequence[str] = (),
+) -> "subprocess.CompletedProcess[str]":
+    return subprocess.run(
+        [*shell_prefix, *argv],
+        stdin=subprocess.DEVNULL,
+        stdout=stdout,
+        stderr=stderr,
+        text=True,
+        timeout=60,
+        cwd=Path(pfactor.__file__).parent,
+        check=False,
+    )
+
+
+CLOSED_STDOUT = ("sh", "-c", 'exec "$@" >&-', "sh")
+
+
+class StreamFailureTest(unittest.TestCase):
+    """The standard streams failing or closed, through real processes."""
+
+    def test_a_failed_stderr_write_exits_1_not_120(self):
+        with open("/dev/full", "w") as full:
+            usage = _run_cli([sys.executable, pfactor.__file__, "0"], stderr=full)
+            ecm = _run_cli(
+                [
+                    sys.executable,
+                    "-c",
+                    QUICK_ECM_DRIVER,
+                    "--max-level",
+                    "15",
+                    SEMIPRIME_41,
+                ],
+                stderr=full,
+            )
+        self.assertEqual((usage.returncode, usage.stdout), (1, ""))
+        self.assertEqual((ecm.returncode, ecm.stdout), (1, ""))
+
+    def test_a_closed_stdout_discards_the_output_and_keeps_the_exit_code(self):
+        done = _run_cli(
+            [sys.executable, pfactor.__file__, "360"], shell_prefix=CLOSED_STDOUT
+        )
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        helped = _run_cli(
+            [sys.executable, pfactor.__file__, "-h"], shell_prefix=CLOSED_STDOUT
+        )
+        self.assertEqual((helped.returncode, helped.stderr), (0, ""))
+        unfactored = _run_cli(
+            [sys.executable, "-c", QUICK_ECM_DRIVER, "--max-level", "15", SEMIPRIME_41],
+            shell_prefix=CLOSED_STDOUT,
+        )
+        self.assertEqual(unfactored.returncode, 3, unfactored.stderr)
+        self.assertNotIn("Traceback", unfactored.stderr)
+        self.assertEqual(unfactored.stderr, L15)
+
+    def test_emit_discards_text_for_a_closed_stream(self):
+        pfactor._emit(None, "text")
 
 
 def _unescape(field: str) -> str:
@@ -2641,9 +2723,9 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _unescape(bad)
 
-    def test_the_corpus_has_28_entries_and_the_required_ones(self):
+    def test_the_corpus_has_31_entries_and_the_required_ones(self):
         entries = _corpus_entries()
-        self.assertEqual(len(entries), 28)
+        self.assertEqual(len(entries), 31)
         self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
         self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
         self.assertTrue(
@@ -2674,6 +2756,11 @@ class CorpusTest(unittest.TestCase):
 
 SIGINT_NUMBER = "1000000000000000000000001000060000000000000000000000057000171"
 SIGINT_DEADLINE = 30.0
+# Runs main() with rho disabled, so ECM (and its worker start-up) begins at once.
+QUICK_ECM_DRIVER = (
+    "import sys, pfactor; pfactor.rho = lambda m: None; "
+    "sys.exit(pfactor.main(sys.argv[1:]))"
+)
 
 
 class SigintTest(unittest.TestCase):
@@ -2682,25 +2769,46 @@ class SigintTest(unittest.TestCase):
     it never sleeps on a guess, and every wait shares one deadline so a mutant that drops the
     progress line or the termination fails instead of hanging."""
 
-    def test_sigint_exits_130_with_only_completed_lines_and_no_worker_survives(self):
-        # Two 31-digit primes: rho cannot split it and ECM stays busy far longer than the test.
+    def _run_interrupted(self, argv: list[str], delay: float) -> None:
         started = time.monotonic()
         with subprocess.Popen(
-            [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER],
+            argv,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
+            cwd=Path(pfactor.__file__).parent,
         ) as proc:
             group = proc.pid
             try:
-                self._interrupt_and_check(proc, group, started)
+                self._interrupt_and_check(proc, group, started, delay)
             finally:
                 _kill_group(group)
 
+    def test_sigint_exits_130_with_only_completed_lines_and_no_worker_survives(self):
+        # Two 31-digit primes: rho cannot split it and ECM stays busy far longer than the test.
+        self._run_interrupted(
+            [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER], 0
+        )
+
+    def test_sigint_while_the_workers_start_prints_no_traceback(self):
+        # The executor starts its forkserver and workers inside the first submit, right after
+        # the progress line; a child that is still importing has the default SIGINT action
+        # until its initializer runs. Rho is patched out so each run is quick.
+        for delay_ms in (0, 10, 20, 40, 80, 120):
+            with self.subTest(delay_ms=delay_ms):
+                self._run_interrupted(
+                    [sys.executable, "-c", QUICK_ECM_DRIVER, "360", SIGINT_NUMBER],
+                    delay_ms / 1000,
+                )
+
     def _interrupt_and_check(
-        self, proc: "subprocess.Popen[str]", group: int, started: float
+        self,
+        proc: "subprocess.Popen[str]",
+        group: int,
+        started: float,
+        delay: float,
     ) -> None:
         def time_left() -> float:
             return max(SIGINT_DEADLINE - (time.monotonic() - started), 0)
@@ -2730,6 +2838,7 @@ class SigintTest(unittest.TestCase):
             stderr_text += line
             if line.startswith("pfactor: ECM level"):
                 break
+        time.sleep(delay)
         os.killpg(group, signal.SIGINT)
         try:
             code = proc.wait(timeout=max(time_left(), 1))
@@ -2743,6 +2852,7 @@ class SigintTest(unittest.TestCase):
         self.assertEqual(out, FACTORED_360)
         self.assertNotIn("Traceback", stderr_text)
         self.assertNotIn("KeyboardInterrupt", stderr_text)
+        self.assertNotIn("Error", stderr_text)
         deadline = time.monotonic() + 10
         while not _group_is_gone(group):
             self.assertLess(
@@ -2866,6 +2976,11 @@ class AnnotationTest(unittest.TestCase):
             },
             pfactor.parse_number: {"arg": str, "return": mpz | None},
             pfactor._write_stdout: {"text": str, "return": str | None},
+            pfactor._emit: {
+                "stream": typing.TextIO | None,
+                "text": str,
+                "return": type(None),
+            },
             pfactor.main: {"argv": Sequence[str] | None, "return": int},
             pfactor._curve_task: {
                 "curve_fn": Callable[[mpz, int, int], mpz | None],

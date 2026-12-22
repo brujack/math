@@ -2,7 +2,9 @@
 """pfactor: factor positive integers into primes."""
 
 import argparse
+import contextlib
 import functools
+import io
 import math
 import os
 import re
@@ -497,8 +499,9 @@ def run_batch(
     futures: list[Future[mpz | None]] = []
     try:
         try:
-            for sigma in sigmas:
-                futures.append(executor.submit(fn, sigma))
+            with _sigint_blocked():
+                for sigma in sigmas:
+                    futures.append(executor.submit(fn, sigma))
         except (RuntimeError, OSError) as exc:
             raise PoolFailure(str(exc)) from exc
         try:
@@ -514,9 +517,32 @@ def run_batch(
     return None
 
 
+@contextlib.contextmanager
+def _sigint_blocked() -> Iterator[None]:
+    """Blocks SIGINT in this thread for the body, the pattern of CPython's resource tracker.
+
+    A process pool starts its workers (and the forkserver) inside `submit`, and a new child
+    runs with the default SIGINT action until `_ignore_sigint` has run, after its imports.
+    A Ctrl-C in that window would print a KeyboardInterrupt traceback from the child (R23). The
+    children inherit this mask, so they never see the signal before they ignore it; the
+    parent keeps it pending and takes it, as a KeyboardInterrupt, when the mask is restored.
+    """
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
 def _ignore_sigint() -> None:
-    """Pool initializer: workers ignore SIGINT so only the parent sees Ctrl-C (spec: Interrupt)."""
+    """Pool initializer: workers ignore SIGINT so only the parent sees Ctrl-C (spec: Interrupt).
+
+    The worker was started with SIGINT blocked (see `_sigint_blocked`); once the signal is
+    ignored (which discards anything pending) the block is lifted, so the worker does not
+    carry an odd mask into anything it runs.
+    """
     signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
 
 
 def _make_executor(workers: int) -> Executor:
@@ -866,31 +892,35 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _emit(stream: TextIO, text: str) -> None:
+def _emit(stream: TextIO | None, text: str) -> None:
     """Writes `text` and flushes, so each completed line is on its way before the next
-    factoring."""
+    factoring. A closed standard stream (`None`, as with `>&-`) discards the text, as the
+    Rust CLI does when its descriptor is closed."""
+    if stream is None:
+        return
     stream.write(text)
     stream.flush()
 
 
+def _quiet(stream: TextIO) -> None:
+    """Points the stream's file descriptor at /dev/null after a failed write, so the flush at
+    interpreter exit cannot fail again on the bytes left buffered and turn exit 1 into 120."""
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, stream.fileno())
+    finally:
+        os.close(devnull)
+
+
 def _report(code: int, message: str) -> int:
     """Writes `message` to stderr and returns `code`; if stderr itself fails there is nowhere
-    left to say so, and the code is 1."""
+    left to say so: it is silenced for good and the code is 1."""
     try:
         _emit(sys.stderr, f"{message}\n")
     except OSError:
+        _quiet(sys.stderr)
         return 1
     return code
-
-
-def _quiet_stdout() -> None:
-    """Points file descriptor 1 at /dev/null after a failed stdout write, so the flush at
-    interpreter exit cannot fail again and turn exit 1 into 120."""
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    try:
-        os.dup2(devnull, sys.stdout.fileno())
-    finally:
-        os.close(devnull)
 
 
 def _write_stdout(text: str) -> str | None:
@@ -899,7 +929,7 @@ def _write_stdout(text: str) -> str | None:
     try:
         _emit(sys.stdout, text)
     except OSError as error:
-        _quiet_stdout()
+        _quiet(sys.stdout)
         return f"Error: {error}"
     return None
 
@@ -909,7 +939,7 @@ def _factor_all(numbers: Sequence[mpz], max_level: int, pool: WorkerPool) -> int
     code = 0
     for n in numbers:
         try:
-            f = factorize(n, max_level, pool, sys.stderr)
+            f = factorize(n, max_level, pool, sys.stderr or io.StringIO())
         except OSError as error:
             return _report(1, f"Error: {error}")
         failure = _write_stdout(f"{format_line(f)}\n")
