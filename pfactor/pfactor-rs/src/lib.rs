@@ -9,4 +9,5 @@ use rayon as _;
 pub mod ecm;
 pub mod prime;
 pub mod record;
+pub mod rho;
 pub mod trial;
