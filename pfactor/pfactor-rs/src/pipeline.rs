@@ -28,7 +28,7 @@ pub fn factorize(
 ) -> io::Result<Factorization> {
     debug_assert!(*n >= 1);
     let (mut factors, cofactor) = trial_divide(n);
-    let mut unfactored = Vec::new();
+    let mut parked = Vec::new();
     let mut pending = Vec::new();
     if cofactor > 1 {
         pending.push(Part { value: cofactor, found_by: FoundBy::PrimeTest, param: Param::None });
@@ -42,12 +42,37 @@ pub fn factorize(
             pending.push(Part { value: larger, found_by, param });
             pending.push(Part { value: smaller, found_by, param });
         } else {
-            unfactored.push(part.value);
+            parked.push(part);
         }
     }
+    let mut unfactored = settle(&mut factors, parked);
     factors.sort_by(|a, b| a.prime.cmp(&b.prime));
     unfactored.sort();
     Ok(Factorization { n: n.clone(), factors, unfactored })
+}
+
+/// The parking pass: once nothing is pending, divides every isolated prime out of the parked
+/// parts (adding to its exponent), drops parts reduced to 1, and classifies the remainders by
+/// step 2 without rerunning rho or ECM. A remainder proven prime becomes a `Factor` with the
+/// parked part's `found_by` and `param`, and is itself divided out of the other parked parts.
+/// What is left is the unfactored cofactors.
+fn settle(factors: &mut Vec<Factor>, mut parked: Vec<Part>) -> Vec<Integer> {
+    for factor in factors.iter_mut() {
+        for part in &mut parked {
+            while part.value.is_divisible(&factor.prime) {
+                part.value.div_exact_mut(&factor.prime);
+                factor.exponent += 1;
+            }
+        }
+    }
+    parked.retain(|part| part.value != 1);
+    while let Some((index, proof)) =
+        parked.iter().enumerate().find_map(|(i, part)| classify(&part.value).map(|pr| (i, pr)))
+    {
+        let part = parked.remove(index);
+        isolate(factors, &mut parked, part, proof);
+    }
+    parked.into_iter().map(|part| part.value).collect()
 }
 
 /// Finds a divisor of the composite `m` by rho, then ECM, with the method that found it.
@@ -65,7 +90,7 @@ fn split(
 }
 
 /// Records the prime `part` and divides it, with full multiplicity, out of every pending part;
-/// a pending part reduced to 1 is dropped, so each prime yields exactly one `Factor`.
+/// a part reduced to 1 is dropped, so each prime yields exactly one `Factor`.
 fn isolate(factors: &mut Vec<Factor>, pending: &mut Vec<Part>, part: Part, proof: Proof) {
     let mut exponent = 1;
     for other in pending.iter_mut() {
@@ -292,20 +317,125 @@ mod tests {
         assert_eq!(f.unfactored, vec![small, large]);
     }
 
+    fn parked(value: Integer, found_by: FoundBy, param: Param) -> Part {
+        Part { value, found_by, param }
+    }
+
+    fn known(prime: u32, exponent: u32) -> Factor {
+        Factor {
+            prime: Integer::from(prime),
+            exponent,
+            found_by: FoundBy::Rho,
+            param: Param::Rho { c: 1 },
+            proof: Proof::TrialBound,
+        }
+    }
+
     #[test]
-    fn the_smaller_part_of_a_split_is_processed_first() {
-        // ECM splits p1^2 * p2 * t at sigma 6 into A = p1 * p2 (both succeed at once, 27 digits)
-        // and B = p1 * t. A, run first, finds no split within level 15 and is left unfactored;
-        // B then isolates p1, which is divided out of pending parts only, so A keeps its p1.
-        // Processing B first would divide p1 out of A and factor p2 as well.
+    fn settle_with_nothing_parked_changes_nothing() {
+        let mut factors = vec![known(100_003, 1)];
+        assert!(settle(&mut factors, Vec::new()).is_empty());
+        assert_eq!(factors, vec![known(100_003, 1)]);
+    }
+
+    #[test]
+    fn settle_divides_a_prime_out_of_every_parked_part_and_totals_the_exponent() {
+        let mut factors = vec![known(100_003, 1)];
+        let rho2 = Param::Rho { c: 2 };
+        let parts = vec![
+            parked(int("100003") * int("100003") * int("100019"), FoundBy::Rho, rho2),
+            parked(int("100003") * int("100153"), FoundBy::Ecm, Param::Ecm { sigma: 7, b1: 2000 }),
+        ];
+        let unfactored = settle(&mut factors, parts);
+        assert!(unfactored.is_empty());
+        let got: Vec<(Integer, u32, FoundBy, Param, Proof)> = factors
+            .iter()
+            .map(|f| (f.prime.clone(), f.exponent, f.found_by, f.param, f.proof))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (int("100003"), 4, FoundBy::Rho, Param::Rho { c: 1 }, Proof::TrialBound),
+                (int("100019"), 1, FoundBy::Rho, rho2, Proof::TrialBound),
+                (
+                    int("100153"),
+                    1,
+                    FoundBy::Ecm,
+                    Param::Ecm { sigma: 7, b1: 2000 },
+                    Proof::TrialBound
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn settle_drops_a_part_reduced_to_one() {
+        let mut factors = vec![known(100_003, 1)];
+        let parts = vec![parked(int("100003") * int("100003"), FoundBy::Rho, Param::Rho { c: 1 })];
+        assert!(settle(&mut factors, parts).is_empty());
+        assert_eq!(factors.len(), 1);
+        assert_eq!(factors[0].exponent, 3);
+    }
+
+    #[test]
+    fn settle_keeps_a_composite_remainder_unfactored_without_a_factor() {
+        let mut factors = vec![known(100_003, 1)];
+        let rest = int("100000000000000000039") * int("100000000000000000151");
+        let parts = vec![parked(Integer::from(&rest * 100_003u32), FoundBy::Ecm, Param::None)];
+        assert_eq!(settle(&mut factors, parts), vec![rest]);
+        assert_eq!(factors.len(), 1);
+        assert_eq!(factors[0].exponent, 2);
+    }
+
+    #[test]
+    fn settle_proves_a_large_remainder_prime_by_bpsw() {
+        let mut factors = vec![known(100_003, 1)];
+        let big = int("100000000000000000039");
+        let parts = vec![parked(Integer::from(&big * 100_003u32), FoundBy::PrimeTest, Param::None)];
+        assert!(settle(&mut factors, parts).is_empty());
+        assert_eq!(factors.len(), 2);
+        assert_eq!(factors[1].prime, big);
+        assert_eq!(factors[1].found_by, FoundBy::PrimeTest);
+        assert_eq!(factors[1].proof, Proof::Bpsw);
+    }
+
+    #[test]
+    fn settle_divides_a_newly_proven_prime_out_of_the_other_parked_parts() {
+        // The lone prime 100019 is isolated first; 100003 * 100019 then reduces to 100003.
+        let mut factors = Vec::new();
+        let parts = vec![
+            parked(int("100003") * int("100019"), FoundBy::Rho, Param::Rho { c: 1 }),
+            parked(int("100019"), FoundBy::Ecm, Param::Ecm { sigma: 6, b1: 2000 }),
+        ];
+        assert!(settle(&mut factors, parts).is_empty());
+        let got: Vec<(Integer, u32, FoundBy)> =
+            factors.iter().map(|f| (f.prime.clone(), f.exponent, f.found_by)).collect();
+        assert_eq!(got, vec![(int("100019"), 2, FoundBy::Ecm), (int("100003"), 1, FoundBy::Rho)]);
+    }
+
+    #[test]
+    fn a_part_ecm_gives_up_on_is_divided_by_primes_isolated_later() {
+        // ECM splits p1^2 * p2 * t at sigma 6 into A = p1 * p2 (27 digits) and B = p1 * t. A, run
+        // first, finds no split within level 15 and is parked. B then isolates p1, and the
+        // parking pass divides it out of A with full multiplicity, leaving the prime p2.
         let (p1, p2) = (int("10000000042453"), int("10000000872877"));
         let t = int("100000000000000000039");
         let n = Integer::from(&p1 * &p1) * &p2 * &t;
-        let (f, _) = run(&n, 15);
-        let primes: Vec<(Integer, u32)> =
-            f.factors.iter().map(|x| (x.prime.clone(), x.exponent)).collect();
-        assert_eq!(primes, vec![(p1.clone(), 1), (t, 1)]);
-        assert_eq!(f.unfactored, vec![p1 * p2]);
+        let (f, progress) = run(&n, 15);
+        assert!(f.unfactored.is_empty());
+        let ecm_param = Param::Ecm { sigma: 6, b1: 2000 };
+        assert_eq!(
+            rows(&f),
+            vec![
+                (p1, 2, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+                (p2, 1, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+                (t, 1, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+            ]
+        );
+        // The whole argument, A and B each start ECM once. Run B first and A would reach
+        // the parking pass as the prime p2 without ever running ECM: two lines, not three.
+        let line = "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n";
+        assert_eq!(progress, line.repeat(3));
     }
 
     mod properties {
