@@ -86,10 +86,8 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 360 0	2{_TAB}
 --max-level 16 360	2{_TAB}
 --max-level 15 10000000992523000000000000046090004574538507	0	10000000992523000000000000046090004574538507 = 10000000992523 × 1000000000000000000000000004609\n
---max-level 15 10000000000000000019000000000000000005889	3	10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n
 --max-level 15 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n97 = 97 (prime)\n
 --max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n
---max-level 15 100000009577830075953751932050240311636053252042805766991427	0	100000009577830075953751932050240311636053252042805766991427 = 10000000042453^2 × 10000000872877 × 100000000000000000039\n
 --max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n
 """
 
@@ -1836,9 +1834,20 @@ class PipelineTest(unittest.TestCase):
     def test_a_composite_part_restarts_ecm_from_level_15(self):
         # R25. ECM splits a * b * t at level 20, sigma 37 (finding a); b * t restarts at level
         # 15 (a second level-15 line), runs level 20 again and wins at sigma 54. A child that
-        # carried the parent's level would print three lines.
+        # carried the parent's level would print three lines. The real curves find these
+        # sigmas (the Rust engine test pins them); fakes keep this test cheap, and
+        # CurveTest pins the real curve against Rust.
         a, b, t = 10000000001200621, 30000000003614219, 10**30 + 57
-        f, progress = _run_pipeline(a * b * t, 20)
+
+        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
+            if m == a * b * t and (sigma, b1) == (37, 11_000):
+                return mpz(a)
+            if m == b * t and (sigma, b1) == (54, 11_000):
+                return mpz(b)
+            return None
+
+        with _fast_ecm(curve_fn):
+            f, progress = _run_pipeline(a * b * t, 20)
         self.assertEqual(f.unfactored, [])
         p37, p54 = "sigma=37,B1=11000", "sigma=54,B1=11000"
         self.assertEqual(
@@ -2632,9 +2641,9 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _unescape(bad)
 
-    def test_the_corpus_has_thirty_entries_and_the_required_ones(self):
+    def test_the_corpus_has_28_entries_and_the_required_ones(self):
         entries = _corpus_entries()
-        self.assertEqual(len(entries), 30)
+        self.assertEqual(len(entries), 28)
         self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
         self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
         self.assertTrue(

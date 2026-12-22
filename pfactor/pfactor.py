@@ -144,19 +144,39 @@ class _BrentRun:
         self.used += 1
         return (v * v + self.c) % self.m
 
+    def _stretch(self, wanted: int) -> int:
+        """Charge up to `wanted` evaluations of f at once and return how many were granted
+        (R8: never more than the budget left, so none is made over budget)."""
+        granted = min(wanted, self.budget - self.used)
+        self.used += granted
+        return granted
+
     def _advance(self, r: int) -> None:
-        for _ in range(r):
-            self.y = self._step(self.y)
+        # A short stretch leaves the budget spent, so the first `_stretch` of `_batches` is
+        # granted nothing and raises: no evaluation is ever made over budget.
+        y, c, m = self.y, self.c, self.m
+        for _ in range(self._stretch(r)):
+            y = (y * y + c) % m
+        self.y = y
 
     def _batches(self, r: int) -> None:
-        for k in range(0, r, RHO_BATCH):
-            self.ys = self.y
-            for _ in range(min(RHO_BATCH, r - k)):
-                self.y = self._step(self.y)
-                self.q = self.q * abs(self.x - self.y) % self.m
-            self.g = gmpy2.gcd(self.q, self.m)
-            if self.g != 1:
-                break
+        c, m, x = self.c, self.m, self.x
+        y, q = self.y, self.q
+        try:
+            for k in range(0, r, RHO_BATCH):
+                self.ys = y
+                wanted = min(RHO_BATCH, r - k)
+                granted = self._stretch(wanted)
+                for _ in range(granted):
+                    y = (y * y + c) % m
+                    q = q * abs(x - y) % m
+                if granted < wanted:
+                    raise _OutOfBudget
+                self.g = gmpy2.gcd(q, m)
+                if self.g != 1:
+                    break
+        finally:
+            self.y, self.q = y, q
 
     def _backtrack(self) -> mpz:
         """Re-walk the failed batch one step at a time from ys until the gcd exceeds 1."""
