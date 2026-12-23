@@ -152,6 +152,22 @@ above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D
 reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
 
 [[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_BitXor"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_FloorDiv"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
 operator = "core/ReplaceBinaryOperator_Add_Mul"
 function = "_baby_js"
 line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
@@ -378,6 +394,14 @@ reason = "a local variable annotation is never evaluated (PEP 526), so the expre
 
 [[equivalent]]
 operator = "core/ReplaceBinaryOperator_BitOr_RShift"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Sub"
 function = "run_batch"
 line = "futures: list[Future[mpz | None]] = []"
 col = 29
