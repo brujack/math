@@ -864,6 +864,60 @@ def facts_text(f: Factorization) -> str:
     return text
 
 
+class InconsistentError(Exception):
+    """A factorization disagrees with the number it came from: a bug, exit 1."""
+
+
+def _euclid(a: mpz, b: mpz) -> mpz:
+    """Euclid's algorithm, the check on the lines read off the factorizations (R21)."""
+    while b:
+        a, b = b, a % b
+    return a
+
+
+def _summary_line(
+    name: str,
+    fs: Sequence[Factorization],
+    pick: Callable[[Iterator[int]], int],
+    expected: mpz,
+) -> str:
+    """`<name> = <factored form> = <value>`, the form taking each prime of `fs` with the
+    exponent `pick` leaves of its exponents in every number (0 where a number lacks it).
+    Refused unless the value is `expected`."""
+    powers = [{factor.prime: factor.exponent for factor in f.factors} for f in fs]
+    terms: list[str] = []
+    value = mpz(1)
+    for prime in sorted(set().union(*powers)):
+        exponent = pick(p.get(prime, 0) for p in powers)
+        match exponent:
+            case 0:
+                continue
+            case 1:
+                terms.append(str(prime))
+            case _:
+                terms.append(f"{prime}^{exponent}")
+        # int() as in facts_text: the stub types mpz ** int as mpz | mpfr.
+        value *= mpz(int(prime) ** exponent)
+    if value != expected:
+        raise InconsistentError(
+            f"{name} from the factorizations ({value}) disagrees with Euclid's algorithm "
+            f"({expected})"
+        )
+    return f"{name} = {' × '.join(terms) or '1'} = {value}"
+
+
+def gcd_line(fs: Sequence[Factorization]) -> str:
+    """The greatest common divisor of the numbers of `fs`, from their factorizations."""
+    expected = functools.reduce(_euclid, (f.n for f in fs))
+    return _summary_line("gcd", fs, min, expected)
+
+
+def lcm_line(fs: Sequence[Factorization]) -> str:
+    """The least common multiple of the numbers of `fs`, from their factorizations."""
+    expected = functools.reduce(lambda a, b: a // _euclid(a, b) * b, (f.n for f in fs))
+    return _summary_line("lcm", fs, max, expected)
+
+
 LEVELS = (15, 20, 25, 30, 35)
 # Python's default is 25; the Rust binary's is 35 (stage 1 alone is far slower here).
 DEFAULT_LEVEL = 25
@@ -875,7 +929,27 @@ class UsageError(Exception):
     """The command line is malformed; the message goes to stderr and the exit code is 2."""
 
 
-def parse_args(args: Sequence[str]) -> tuple[int, list[str]] | None:
+# The valueless flags and what each prints (R17 to R21).
+_FLAG_HELP = {
+    "--tree": "Print each number's factor tree",
+    "--trace": "Print how each prime was found",
+    "--facts": "Print τ, σ, φ, the class and, for small numbers, the divisors",
+    "--gcd": "Print the greatest common divisor of two or more numbers",
+    "--lcm": "Print the least common multiple of two or more numbers",
+}
+
+
+@dataclass(frozen=True)
+class Command:
+    """What the command line asks for: the ECM level, the number candidates as typed and the
+    flags given, without their dashes."""
+
+    max_level: int
+    numbers: list[str]
+    flags: frozenset[str]
+
+
+def parse_args(args: Sequence[str]) -> Command | None:
     """Reads the command line (without the program name) by this rule, which `pfactor-rs`
     implements identically:
 
@@ -887,6 +961,9 @@ def parse_args(args: Sequence[str]) -> tuple[int, list[str]] | None:
       is valid only as one of the exact strings `15`, `20`, `25`, `30`, `35` (so `+15`,
       `015`, ` 15` and `١٥` are not); a `--max-level` with no value, or with any other
       value, exits 2 with empty stdout. The token after `--max-level` is always its value.
+    - `--tree`, `--trace`, `--facts`, `--gcd` and `--lcm` take no value, may appear in the
+      same places as `--max-level`, and mean the same when repeated (`--tree=1` is a number
+      candidate).
     - `-h` / `--help` anywhere prints help to stdout and exits 0, without factoring anything.
     - `--` ends option parsing: every later argument is a number candidate.
     - Every other argument is a number candidate and goes through the grammar check
@@ -897,17 +974,21 @@ def parse_args(args: Sequence[str]) -> tuple[int, list[str]] | None:
     The help and usage text and the error messages on stderr are per language and outside
     the stdout contract.
 
-    Returns `(max_level, candidates)`, or None when help was asked for first; raises
-    UsageError for a bad or valueless `--max-level`.
+    Returns the Command, or None when help was asked for first; raises UsageError for a
+    bad or valueless `--max-level`.
     """
     max_level = DEFAULT_LEVEL
     numbers: list[str] = []
+    flags: set[str] = set()
     remaining = iter(args)
     for arg in remaining:
         if arg == "--":
-            return max_level, [*numbers, *remaining]
+            return Command(max_level, [*numbers, *remaining], frozenset(flags))
         if arg in ("-h", "--help"):
             return None
+        if arg in _FLAG_HELP:
+            flags.add(arg.removeprefix("--"))
+            continue
         if arg == "--max-level":
             value = next(remaining, None)
             if value is None:
@@ -921,7 +1002,7 @@ def parse_args(args: Sequence[str]) -> tuple[int, list[str]] | None:
         if level is None:
             raise UsageError(f"Error: --max-level '{value}' is not one of {LEVEL_LIST}")
         max_level = level
-    return max_level, numbers
+    return Command(max_level, numbers, frozenset(flags))
 
 
 def parse_number(arg: str) -> mpz | None:
@@ -942,8 +1023,11 @@ def default_workers() -> int:
 def _parser() -> argparse.ArgumentParser:
     """The command line as argparse describes it; used only to render help and usage text,
     because argparse cannot place an option among hyphen-leading numbers (see parse_args)."""
+    flags = " ".join(f"[{flag}]" for flag in _FLAG_HELP)
     parser = argparse.ArgumentParser(
         prog="pfactor",
+        # Written out to stay one line: argparse would wrap it.
+        usage=f"%(prog)s [-h] [--max-level D] {flags} N [N ...]",
         description="Prints `N = p1^e1 × …` for each positive integer argument. "
         f"ECM runs on {default_workers()} worker processes, one per core available "
         "to this process.",
@@ -961,6 +1045,8 @@ def _parser() -> argparse.ArgumentParser:
         help="Positive integers to factor (ASCII digits only); --max-level may appear "
         "anywhere",
     )
+    for flag, help_text in _FLAG_HELP.items():
+        parser.add_argument(flag, action="store_true", help=help_text)
     return parser
 
 
@@ -1006,29 +1092,64 @@ def _write_stdout(text: str) -> str | None:
     return None
 
 
-def _factor_all(numbers: Sequence[mpz], max_level: int, pool: WorkerPool) -> int:
-    """Factors each number in order, printing one flushed line each; returns the exit code."""
+# The text a flag adds under a factorization line, in output order.
+_TEACHING = (("tree", tree_text), ("trace", trace_text), ("facts", facts_text))
+
+
+def _print_summary(
+    fs: Sequence[Factorization], flags: frozenset[str], code: int
+) -> int:
+    """Writes the gcd line, then the lcm line, as `flags` asks; returns `code`, or 1 when a
+    write or a check fails. With an unfactored cofactor anywhere (`code` is then 3) both are
+    replaced by one note."""
+    lines = [
+        line for name, line in (("gcd", gcd_line), ("lcm", lcm_line)) if name in flags
+    ]
+    if not lines:
+        return code
+    if any(f.unfactored for f in fs):
+        failure = _write_stdout("gcd/lcm omitted: factorization incomplete\n")
+        return code if failure is None else _report(1, failure)
+    for line in lines:
+        try:
+            text = line(fs)
+        except InconsistentError as error:
+            return _report(1, f"Error: {error}")
+        failure = _write_stdout(f"{text}\n")
+        if failure is not None:
+            return _report(1, failure)
+    return code
+
+
+def _factor_all(
+    numbers: Sequence[mpz], max_level: int, flags: frozenset[str], pool: WorkerPool
+) -> int:
+    """Factors each number in order, printing its line and what `flags` adds under it in one
+    flushed write, then the closing lines; returns the exit code."""
     code = 0
+    done: list[Factorization] = []
     for n in numbers:
         try:
             f = factorize(n, max_level, pool, sys.stderr or io.StringIO())
         except OSError as error:
             return _report(1, f"Error: {error}")
-        failure = _write_stdout(f"{format_line(f)}\n")
+        extra = [render(f) for name, render in _TEACHING if name in flags]
+        failure = _write_stdout("".join([f"{format_line(f)}\n", *extra]))
         if failure is not None:
             return _report(1, failure)
         if f.unfactored:
             code = 3
-    return code
+        done.append(f)
+    return _print_summary(done, flags, code)
 
 
-def _run(numbers: Sequence[mpz], max_level: int) -> int:
+def _run(numbers: Sequence[mpz], max_level: int, flags: frozenset[str]) -> int:
     """Runs on one WorkerPool, closed on every exit path. Ctrl-C (R23) ends the run with exit
     130 and no traceback; the lines already printed stand, and closing the pool terminates
     its workers without waiting for running curves."""
     pool = WorkerPool(default_workers())
     try:
-        return _factor_all(numbers, max_level, pool)
+        return _factor_all(numbers, max_level, flags, pool)
     except KeyboardInterrupt:
         return 130
     finally:
@@ -1040,7 +1161,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     progress to stderr. Returns the exit code: 0 all factored, 1 internal error, 2 usage,
     3 any cofactor left unfactored, 130 interrupted.
 
-    Every argument is validated before any is factored. `--smoke` alone factors
+    `--gcd` and `--lcm` need two numbers, checked before any is validated. Every argument
+    is validated before any is factored. `--smoke` alone factors
     CONTRACT_ARGS: `scripts/cli_contract.py` runs every program with it, and the Rust binary
     has no such flag.
     """
@@ -1054,16 +1176,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if parsed is None:
         failure = _write_stdout(_parser().format_help())
         return 0 if failure is None else _report(1, failure)
-    max_level, candidates = parsed
+    max_level, candidates = parsed.max_level, parsed.numbers
     if not candidates:
         return _report(2, _parser().format_usage().rstrip("\n"))
+    if parsed.flags & {"gcd", "lcm"} and len(candidates) < 2:
+        return _report(2, "Error: --gcd and --lcm need at least two numbers")
     numbers: list[mpz] = []
     for arg in candidates:
         n = parse_number(arg)
         if n is None:
             return _report(2, f"Error: N must be a positive integer, got '{arg}'")
         numbers.append(n)
-    return _run(numbers, max_level)
+    return _run(numbers, max_level, parsed.flags)
 
 
 if __name__ == "__main__":
