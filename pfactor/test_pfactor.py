@@ -101,9 +101,20 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 360 0	2{_TAB}
 --max-level 16 360	2{_TAB}
 --max-level 15 10000000992523000000000000046090004574538507	0	10000000992523000000000000046090004574538507 = 10000000992523 × 1000000000000000000000000004609\n
---max-level 15 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n97 = 97 (prime)\n
 --max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n
 --max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n
+--tree 360	0	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n
+--facts 360	0	360 = 2^3 × 3^2 × 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n
+--facts 1	0	1 = 1 (unit)\n  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n  divisors: 1\n
+--facts 6	0	6 = 2 × 3\n  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n  divisors: 1, 2, 3, 6\n
+--facts 97	0	97 = 97 (prime)\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n
+--facts 1000001	0	1000001 = 101 × 9901\n  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n
+--tree 36893488147419103232	0	36893488147419103232 = 2^65\n(tree omitted: more than 64 prime factors)\n
+--facts 12 97 --tree	0	12 = 2^2 × 3\n12\n├── 2\n└── 6\n    ├── 2\n    └── 3\n  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n  divisors: 1, 2, 3, 4, 6, 12\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n
+--gcd --lcm 360 84	0	360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\ngcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n
+--gcd 360	2{_TAB}
+360 --trace=1	2{_TAB}
+--max-level 15 --lcm --gcd --facts --tree 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n(tree omitted: factorization incomplete)\n  facts omitted: factorization incomplete\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\ngcd/lcm omitted: factorization incomplete\n
 """
 
 
@@ -3622,9 +3633,9 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _unescape(bad)
 
-    def test_the_corpus_has_31_entries_and_the_required_ones(self):
+    def test_the_corpus_has_42_entries_and_the_required_ones(self):
         entries = _corpus_entries()
-        self.assertEqual(len(entries), 31)
+        self.assertEqual(len(entries), 42)
         self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
         self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
         self.assertTrue(
