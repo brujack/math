@@ -50,6 +50,27 @@ WRAP
   export PATH="${PG_DIR}/bin:${PATH}"
 }
 
+# pg_gitleaks_fake <repo_root> -- puts tests/helpers/gitleaks-fake first on PATH as `gitleaks`,
+# so a test that runs the full hook passes the secret scan (ADR-0104) without the real binary.
+# The hook prefers the binary dotfiles pins under HOME, so HOME moves into BATS_TEST_TMPDIR
+# unless it is already there, and a pinned binary still in sight is refused.
+pg_gitleaks_fake() {
+  local bin="${BATS_TEST_TMPDIR:?}/gitleaks-fake-bin" pinned
+  if [[ "${HOME}" != "${BATS_TEST_TMPDIR}"/* ]]; then
+    export HOME="${BATS_TEST_TMPDIR}/home"
+    mkdir -p "${HOME}" || return 1
+  fi
+  for pinned in "${HOME}"/.local/share/dotfiles/pinned/gitleaks-*/gitleaks; do
+    if [[ -e "${pinned}" ]]; then
+      printf 'pg_gitleaks_fake: %s exists; set HOME to a fixture first\n' "${pinned}" >&2
+      return 1
+    fi
+  done
+  mkdir -p "${bin}" || return 1
+  ln -sf "${1}/tests/helpers/gitleaks-fake" "${bin}/gitleaks" || return 1
+  export PATH="${bin}:${PATH}"
+}
+
 # pg_hook_copy <hook> -- writes an executable line-preserving copy of <hook> and prints
 # its path. The original `_pcg_fetch` body stays in the copy, verbatim, under the name
 # `_pcg_fetch_real` (only its header line is rewritten), so its lines trace as the real hook's.

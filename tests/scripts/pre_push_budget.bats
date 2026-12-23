@@ -6,6 +6,7 @@
 # true for every push and the check untestable. The stub dir holds only `make`.
 
 ZEROS="0000000000000000000000000000000000000000"
+PUSH_URL="https://github.com/brujack/math.git"
 
 setup() {
     unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
@@ -19,6 +20,7 @@ setup() {
     # A line-preserving copy of the hook whose _pcg_fetch is a fake, so no test reaches GitHub.
     source "${REPO_ROOT}/tests/helpers/push_gates.bash"
     pg_env "${BATS_TEST_TMPDIR}" || return 1
+    pg_gitleaks_fake "${REPO_ROOT}" || return 1
     PG_HOOK="$(pg_hook_copy "${REPO_ROOT}/scripts/pre-push")" || return 1
     export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/make_calls"
     : > "${MOCK_CALLS_FILE}"
@@ -31,6 +33,8 @@ setup() {
     FIX="${BATS_TEST_TMPDIR}/fixture"
     mkdir -p "${FIX}/scripts"
     "${REAL_GIT}" -C "${FIX}" init -q -b master
+    # The secret scan needs a remote whose URL matches the pushed one to know which commits are new.
+    "${REAL_GIT}" -C "${FIX}" remote add origin "${PUSH_URL}"
     printf 'small\n' > "${FIX}/CLAUDE.md"
     cp "${REPO_ROOT}/scripts/claude_md_budget.py" "${FIX}/scripts/claude_md_budget.py"
     commit_all "base"
@@ -49,7 +53,7 @@ head_sha() { "${REAL_GIT}" -C "${FIX}" rev-parse HEAD; }
 # Runs the hook in the fixture with a one-ref (or multi-line) push on stdin.
 run_hook() {
     cd "${FIX}" || return 1
-    PATH="${STUBS}:${PATH}" run bash "${PG_HOOK}" <<< "$1"
+    PATH="${STUBS}:${PATH}" run bash "${PG_HOOK}" origin "${PUSH_URL}" <<< "$1"
 }
 
 @test "CLAUDE.md-only push over 30000 bytes is refused" {
@@ -230,18 +234,29 @@ run_hook() {
 }
 
 @test "a sha with no merge-base and no root commit is refused as having no base" {
-    local fake=1234567890123456789012345678901234567890
+    local sha old
+    old="$(head_sha)"
+    printf 'y\n' > "${FIX}/other.txt"
+    commit_all "change"
+    sha="$(head_sha)"
+    # A real sha, because the secret scan runs first and blocks one it cannot resolve. Only the
+    # two queries the base is derived from fail.
+    printf '#!/usr/bin/env bash\ncase "$*" in "merge-base "* | "rev-list --max-parents=0 "*) exit 1 ;; esac\nexec "%s" "$@"\n' "${REAL_GIT}" > "${STUBS}/git"
+    chmod +x "${STUBS}/git"
     # An existing remote sha, not zeros: with zeros the range code after the
     # check dies with 128 before the refusal is reported.
-    run_hook "refs/heads/feat ${fake} refs/heads/feat $(head_sha)"
+    run_hook "refs/heads/feat ${sha} refs/heads/feat ${old}"
     [ "$status" -eq 1 ]
-    [[ "${output}" == *"refusing ${fake}: cannot determine a base"* ]]
+    [[ "${output}" == *"refusing ${sha}: cannot determine a base"* ]]
 }
 
 @test "mktemp failure is refused with its own message" {
     big_claude_md 29000
     commit_all "grow"
-    printf '#!/usr/bin/env bash\nexit 1\n' > "${STUBS}/mktemp"
+    # Fails only a bare mktemp called from the repository root, which is the checker's: the
+    # secret scan runs first and needs `mktemp -d` here, and the gitleaks fake a bare one in the
+    # scan's own directory.
+    printf '#!/usr/bin/env bash\n[[ "$#" -eq 0 && "${PWD}" -ef "%s" ]] && exit 1\nexec "%s" "$@"\n' "${FIX}" "$(command -v mktemp)" > "${STUBS}/mktemp"
     chmod +x "${STUBS}/mktemp"
     run_hook "refs/heads/feat $(head_sha) refs/heads/feat ${ZEROS}"
     [ "$status" -eq 1 ]
