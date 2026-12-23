@@ -138,7 +138,7 @@ lint-hooks:
 	fi
 	@if [ -n "$(SHELLCHECK)" ]; then \
 	  shellcheck $(SHELL_SOURCES) && printf "shellcheck OK\n" || exit 1; \
-	  if [ -n "$(BATS_SOURCES)" ]; then shellcheck --severity=warning $(BATS_SOURCES) tests/helpers/gitleaks-fake && printf "shellcheck bats OK\n" || exit 1; fi; \
+	  shellcheck --severity=warning $(BATS_SOURCES) tests/helpers/gitleaks-fake && printf "shellcheck bats OK\n" || exit 1; \
 	else \
 	  printf "shellcheck not found, skipping (install: brew install shellcheck)\n"; \
 	fi
