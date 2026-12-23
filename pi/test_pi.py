@@ -503,6 +503,17 @@ class TestTruncation(unittest.TestCase):
         self.assertEqual((ctx.precision, ctx.round), before)
 
     @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_failed_conversion_restores_the_rounding_mode(self):
+        import gmpy2
+
+        before = gmpy2.get_context().round
+        value = unittest.mock.Mock()
+        value.digits.side_effect = ValueError("bad")
+        with self.assertRaisesRegex(ValueError, "bad"):
+            _gmpy2_mpfr_to_str(value, 5)
+        self.assertEqual(gmpy2.get_context().round, before)
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_converts_no_more_digits_than_it_prints(self):
         # The 100-digit preview of a huge result must not convert the whole result.
         value = unittest.mock.Mock()

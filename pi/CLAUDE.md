@@ -199,7 +199,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestCliContractConstants`           | 2     | Pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`                             |
 | `TestRefuseLargeRun`                 | 1     | Threshold boundaries                                                    |
 | `TestParseArgs`                      | 7     | Flags, `--smoke`, non-TTY exit 2                                        |
-| `TestTruncation`                     | 5     | Last digits before the run of nines at 762, both backends, no gmpy2     |
+| `TestTruncation`                     | 6     | Last digits before the run of nines at 762, both backends, no gmpy2     |
 | `TestPiToStrNegativeSign`            | 1     | Negative-mpfr sign-strip branch in `_gmpy2_mpfr_to_str`                 |
 | `TestShowPiPreviewNoDecimal`         | 1     | Else branch when preview string lacks `.`                               |
 | `TestGetTargetDigitsInteractive`     | 5     | Interactive prompt: valid, retries, large-N decline + accept            |
