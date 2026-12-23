@@ -269,6 +269,7 @@ Add a new row to the group that matches its priority.
 | pfactor quadratic sieve | Add a self-initialising quadratic sieve (GF(2) linear algebra) for balanced semiprimes of ~60–90 digits, beyond ECM's reach. Out of scope for spec `specs/2026-12-21-factor-design.md` (N1). |
 | pfactor corpus-only pre-push | `scripts/pre-push` names `pfactor/pfactor-rs/tests/corpus.txt` in its root-scope regex, but the R17 docs-only exemption (`_pg_path_inert`) treats every `*.txt` as inert, so a push whose only change is that file skips gates and the corpus sync test runs only in CI (`scripts.yml`). R17 is byte-identical across repos, so the fix is a non-`.txt` corpus name or an R17 change fleet-wide (PR1 branch code review). |
 | install_deps.sh crate count | `scripts/crate_templates/install_deps.sh` lines 4 and 8 still say "all 14 crates"; pfactor-rs makes 15. Template edit and re-render, out of scope for spec `specs/2026-12-21-factor-design.md` (N6) (PR1 branch code review). |
+| pfactor stale ECM curves | After an ECM hit the batch's other running curves are left to finish until the pool closes, so the next part's batch waits behind them in Python; correctness is unaffected (PR1 bug-scan). Cancel or terminate them on a hit. |
 
 ---
 
