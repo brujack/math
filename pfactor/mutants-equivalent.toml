@@ -90,7 +90,7 @@ line = "if g > 1:"
 col = 19
 above = "g = gmpy2.gcd(abs(self.x - ys), self.m)"
 variant = 0
-reason = "m is odd on every call (trial division removes 2 first), so a gcd with m is never 2 and > 1, > 2 agree."
+reason = "backtrack never sees g = 2: when 2 | m the factor 2 first appears in a batch whose earlier differences are all odd (even c: r = 1 batch, y1 - y0 = 2 + c; odd c: y alternates parity, step 2 of the r = 2 batch), so a g = m batch puts the odd part at the odd step (odd divisor) or gives gcd m, never 2; so > 1 and > 2 agree."
 
 [[equivalent]]
 operator = "core/ReplaceComparisonOperator_Gt_NotEq"
