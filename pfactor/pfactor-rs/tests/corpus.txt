@@ -44,4 +44,5 @@
 --gcd --lcm 360 84	0	360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\ngcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n
 --gcd 360	2	
 360 --trace=1	2	
+--gcd --lcm 75 20 18	0	75 = 3 × 5^2\n20 = 2^2 × 5\n18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n
 --max-level 15 --lcm --gcd --facts --tree 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n(tree omitted: factorization incomplete)\n  facts omitted: factorization incomplete\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\ngcd/lcm omitted: factorization incomplete\n

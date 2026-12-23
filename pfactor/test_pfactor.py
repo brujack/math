@@ -114,6 +114,7 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 --gcd --lcm 360 84	0	360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\ngcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n
 --gcd 360	2{_TAB}
 360 --trace=1	2{_TAB}
+--gcd --lcm 75 20 18	0	75 = 3 × 5^2\n20 = 2^2 × 5\n18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n
 --max-level 15 --lcm --gcd --facts --tree 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n(tree omitted: factorization incomplete)\n  facts omitted: factorization incomplete\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\ngcd/lcm omitted: factorization incomplete\n
 """
 
@@ -3095,9 +3096,11 @@ class ClosingLinesTest(unittest.TestCase):
                 )
 
     def test_three_numbers(self):
-        code, out, err = _run_main("--gcd", "360", "84", "90")
+        # No two of these share the gcd or the lcm of all three.
+        code, out, err = _run_main("--gcd", "--lcm", "75", "20", "18")
         self.assertEqual((code, err), (0, ""))
-        self.assertTrue(out.endswith("90 = 2 × 3^2 × 5\ngcd = 2 × 3 = 6\n"), out)
+        closing = "18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n"
+        self.assertTrue(out.endswith(closing), out)
 
     def test_the_closing_lines_follow_the_teaching_blocks(self):
         self.assertEqual(
@@ -3681,9 +3684,9 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _unescape(bad)
 
-    def test_the_corpus_has_42_entries_and_the_required_ones(self):
+    def test_the_corpus_has_43_entries_and_the_required_ones(self):
         entries = _corpus_entries()
-        self.assertEqual(len(entries), 42)
+        self.assertEqual(len(entries), 43)
         self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
         self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
         self.assertTrue(

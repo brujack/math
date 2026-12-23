@@ -750,4 +750,14 @@ mod tests {
             assert_eq!(String::from_utf8(err).unwrap(), "Error: closed\n");
         }
     }
+
+    #[test]
+    fn a_failed_lcm_write_after_a_written_gcd_line_is_exit_1() {
+        let fs = [twelve_claiming(12), twelve_claiming(12)];
+        let mut out = Flaky { ok_writes: 1, written: Vec::new() };
+        let mut err = Vec::new();
+        assert_eq!(print_summary(&fs, BOTH, 0, &mut out, &mut err), 1);
+        assert_eq!(String::from_utf8(out.written).unwrap(), "gcd = 2^2 × 3 = 12\n");
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: closed\n");
+    }
 }
