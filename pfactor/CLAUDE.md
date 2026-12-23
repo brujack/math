@@ -15,5 +15,6 @@ Current structure:
   - ECM: `SCHEDULE`, `curve(m, sigma, b1)` (Montgomery/Suyama, stage 2 per R26 with a per-B1 plan sieved in blocks of 128 giant steps and cached per process), `run_batch` (lowest-σ success, futures read in σ order), `ecm(m, max_level, pool, progress)` (σ from 6 across levels, batches of `pool.workers` cut at level boundaries, progress line before each level, a failed write raises)
   - `WorkerPool(workers, factory)`: lazy `ProcessPoolExecutor` with a `SIG_IGN` initializer; `fall_back()` prints the R11 line once and runs serially; `terminate()`/`close()` stop the workers without waiting (`terminate_workers()` behind a 3.14 version guard, because the template's pyright floor is 3.11)
 - Mutation testing: run the cosmic-ray harness under Python 3.14 (CI's version); type annotations with `|` are pinned by `AnnotationTest`; large-list mismatches use `_CheapListDiffs` so failing mutants fail in seconds, not by timeout
+- Shared predicates (`_above_one`, `_below_square`, `_coprime`, `_nontrivial`) are each unit-tested on their full domain at the bounds, so a comparison flipped at any call site dies there; `mutants-equivalent.toml` stays empty
 - `test_pfactor.py` — unit tests
 - `install_deps.sh`, `Makefile`, `pyrightconfig.json`, `cosmic-ray.toml` — rendered from `scripts/crate_templates/python/`; edit the template, never this copy

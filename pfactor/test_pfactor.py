@@ -17,7 +17,12 @@ import typing
 import unittest
 import weakref
 from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from concurrent.futures import (
+    Executor,
+    Future,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+)
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from unittest import mock
@@ -445,6 +450,12 @@ class RhoTest(unittest.TestCase):
         self.assertIsNone(pfactor._BrentRun(mpz(53_401_297), 1, 485).run())
         self.assertEqual(pfactor._BrentRun(mpz(53_401_297), 1, 486).run(), 7727)
 
+    def test_a_fresh_run_has_made_no_evaluation_and_found_nothing(self):
+        run = pfactor._BrentRun(mpz(15), 2, 10)
+        self.assertEqual((run.m, run.c, run.budget, run.used), (15, 2, 10, 0))
+        self.assertEqual((run.y, run.x, run.ys), (2, 2, 2))
+        self.assertEqual((run.q, run.g), (1, 1))
+
     def test_charge_spends_exactly_what_is_left(self):
         run = pfactor._BrentRun(mpz(15), 1, 10)
         run._charge(4)
@@ -555,6 +566,18 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(
             out.getvalue(), "Error: N must be a positive integer, got '0'\n"
         )
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort at or below "__main__" too: the guard is an equality, not an order.
+        for name in ("pfactor", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                out = io.StringIO()
+                with (
+                    mock.patch.object(sys, "argv", ["pfactor.py", "360"]),
+                    contextlib.redirect_stdout(out),
+                ):
+                    runpy.run_path(pfactor.__file__, run_name=name)
+                self.assertEqual(out.getvalue(), "")
 
     def test_module_runs_via_subprocess(self):
         proc = subprocess.run(
@@ -895,6 +918,33 @@ class CurveArithmeticTest(_CheapListDiffs):
             with self.subTest(k=k):
                 self.assertEqual(_affine(pt), _ref_mul(dqx, a, k))
 
+    def test_baby_steps_stop_after_the_last_wanted_j(self):
+        point, curve, _, _ = _setup()
+        real_add = pfactor._Curve.add
+        with mock.patch.object(
+            pfactor._Curve, "add", autospec=True, side_effect=real_add
+        ) as add:
+            curve.baby_steps(point)
+        # One addition per odd j from 1 to the last wanted one, none past it.
+        self.assertEqual(add.call_count, len(range(1, max(_baby_values()) + 1, 2)))
+
+    def test_stage_2_needs_one_active_list_per_giant_step(self):
+        point, curve, _, _ = _setup()
+        exact = pfactor._Stage2Plan(1, 3, [[], [], []])
+        self.assertIsNone(curve.stage2(point, exact))
+        for count in (2, 4):
+            with self.subTest(count=count):
+                plan = pfactor._Stage2Plan(1, 3, [[] for _ in range(count)])
+                with self.assertRaises(ValueError):
+                    curve.stage2(point, plan)
+
+    def test_stage_2_with_nothing_to_multiply_finds_nothing_modulo_an_even_m(self):
+        # The accumulator starts at the multiplicative identity: any other start shows up as
+        # a common factor with an even modulus.
+        plan = pfactor._Stage2Plan(1, 3, [[], [], []])
+        curve = pfactor._Curve(mpz(2 * P), mpz(7))
+        self.assertIsNone(curve.stage2((mpz(3), mpz(5)), plan))
+
     def test_giant_steps_respect_k0_and_kmax(self):
         point, curve, _, _ = _setup()
         dq = curve.ladder(point, D)
@@ -999,6 +1049,32 @@ class SieveHelperTest(_CheapListDiffs):
         # k = 22 of b1 = 600: both outermost cells (49667 and 51973) are prime.
         plan = pfactor._build_plan(600)
         self.assertEqual(plan.active[21][-1], len(pfactor._baby_js()) - 1)
+
+    def test_plan_sieves_one_tight_window_per_block_of_128_giant_steps(self):
+        real_window_flags = pfactor._window_flags
+        reach = max(_baby_values())
+        calls: list[tuple[int, int]] = []
+
+        def spy(lo: int, length: int, base: list[int]) -> bytearray:
+            calls.append((lo, length))
+            return real_window_flags(lo, length, base)
+
+        # 127, 128 and 129 giant steps: one block, one block, then a second block of one.
+        for b1, blocks in [(2933, 1), (2945, 1), (2960, 2)]:
+            with self.subTest(b1=b1):
+                calls.clear()
+                with mock.patch.object(pfactor, "_window_flags", spy):
+                    pfactor._build_plan(b1)
+                k0, kmax = max(b1 // D, 1), -(-100 * b1 // D)
+                expected = [
+                    (
+                        first * D - reach,
+                        (min(first + 127, kmax) - first) * D + 2 * reach + 1,
+                    )
+                    for first in range(k0, kmax + 1, 128)
+                ]
+                self.assertEqual(len(expected), blocks)
+                self.assertEqual(calls, expected)
 
     def test_blocked_plan_equals_the_window_per_giant_step_plan(self):
         # More giant steps than one block (128) at b1 >= 11000, so block edges are crossed.
@@ -1496,8 +1572,12 @@ class ProcessPoolTest(unittest.TestCase):
 
 def _hit_with_a_slow_sibling(pid_dir: str, m: mpz, sigma: int, b1: int) -> mpz | None:
     """Sigma 6 hits once sigma 7 is running; sigma 7 would run for eight seconds."""
-    with open(os.path.join(pid_dir, str(sigma)), "w") as handle:
+    # Written whole, then renamed: a bare open() makes an empty file the other curve (and the
+    # test) can see before the pid is in it.
+    target = os.path.join(pid_dir, str(sigma))
+    with open(target + ".part", "w") as handle:
         handle.write(str(os.getpid()))
+    os.replace(target + ".part", target)
     if sigma == 7:
         time.sleep(8)
         return None
@@ -1547,6 +1627,42 @@ class TerminateTest(unittest.TestCase):
                 )
                 time.sleep(0.05)
         self.assertEqual(len(set(pids)), 2)
+
+
+class _FakeProcessPool(ProcessPoolExecutor):
+    """A ProcessPoolExecutor that starts nothing and records how it was stopped."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def terminate_workers(self) -> None:
+        self.calls.append("terminate_workers")
+
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+        self.calls.append(f"shutdown(wait={wait}, cancel_futures={cancel_futures})")
+
+
+class VersionGuardTest(unittest.TestCase):
+    """`terminate_workers` exists from Python 3.14; older versions shut the pool down."""
+
+    def stopped_on(self, version: tuple[int, ...]) -> list[str]:
+        pool = pfactor.WorkerPool(2)
+        fake = _FakeProcessPool()
+        pool._executor = fake
+        with mock.patch.object(sys, "version_info", version):
+            pool.terminate()
+        self.assertIsNone(pool._executor)
+        return fake.calls
+
+    def test_before_3_14_the_pool_is_shut_down_without_waiting(self):
+        shutdown = ["shutdown(wait=False, cancel_futures=True)"]
+        self.assertEqual(self.stopped_on((3, 13, 9)), shutdown)
+        self.assertEqual(self.stopped_on((2, 99)), shutdown)
+
+    def test_from_3_14_the_workers_are_terminated(self):
+        for version in [(3, 14), (3, 14, 0), (3, 15, 0), (4, 0)]:
+            with self.subTest(version=version):
+                self.assertEqual(self.stopped_on(version), ["terminate_workers"])
 
 
 class InitializerTest(unittest.TestCase):
@@ -2910,6 +3026,16 @@ class CorpusTest(unittest.TestCase):
 
 SIGINT_NUMBER = "1000000000000000000000001000060000000000000000000000057000171"
 SIGINT_DEADLINE = 30.0
+# Runs argv[1:] with SIGINT at the given disposition. A process started with SIGINT ignored
+# (a suite launched with `&`) passes that on to every child, and Python then installs no
+# KeyboardInterrupt handler, so the child under test must be given the default back first.
+_SIGINT_LAUNCHER = """\
+import os, signal, sys
+signal.signal(signal.SIGINT, signal.{disposition})
+os.execv(sys.argv[1], sys.argv[1:])
+"""
+SIGINT_DEFAULT_LAUNCHER = _SIGINT_LAUNCHER.format(disposition="SIG_DFL")
+SIGINT_IGNORED_LAUNCHER = _SIGINT_LAUNCHER.format(disposition="SIG_IGN")
 # Runs main() with rho disabled, so ECM (and its worker start-up) begins at once.
 QUICK_ECM_DRIVER = (
     "import sys, pfactor; pfactor.rho = lambda m: None; "
@@ -2926,7 +3052,7 @@ class SigintTest(unittest.TestCase):
     def _run_interrupted(self, argv: list[str], delay: float) -> None:
         started = time.monotonic()
         with subprocess.Popen(
-            argv,
+            [sys.executable, "-c", SIGINT_DEFAULT_LAUNCHER, *argv],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -2945,6 +3071,30 @@ class SigintTest(unittest.TestCase):
         self._run_interrupted(
             [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER], 0
         )
+
+    def test_the_check_holds_when_the_suite_itself_runs_with_sigint_ignored(self):
+        one_check = (
+            "test_pfactor.SigintTest."
+            "test_sigint_exits_130_with_only_completed_lines_and_no_worker_survives"
+        )
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                SIGINT_IGNORED_LAUNCHER,
+                sys.executable,
+                "-m",
+                "unittest",
+                one_check,
+            ],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=SIGINT_DEADLINE + 30,
+            cwd=Path(pfactor.__file__).parent,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_sigint_while_the_workers_start_prints_no_traceback(self):
         # The executor starts its forkserver and workers inside the first submit, right after
