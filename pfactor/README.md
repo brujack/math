@@ -129,7 +129,7 @@ $ echo $?
 
 ## Performance
 
-Measured on host `claude` (Threadripper 3960X, 48 threads), 2026-12-23, release build and the default pool, on an input no level can split: `--max-level 35` on the 100-digit product of the primes after 10^49 and 2·10^49, so every level runs all its curves and the run exits 3. Each level's time is the gap between its progress line and the next.
+Measured on host `claude` (Threadripper 3960X, 48 threads), 2026-12-23, release build and the default pool, on an input no level can split: `--max-level 35` on the 99-digit product of the primes 10^49 + 9 and 2·10^49 + 41, so every level runs all its curves and the run exits 3. Each level's time is the gap between its progress line and the next one, or the end of the run for level 35.
 
 | Stage | Curves | Rust | Python |
 | ----- | ------ | ---- | ------ |
