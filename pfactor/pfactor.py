@@ -623,15 +623,15 @@ def _curve_task(
 def _ecm_with(
     m: mpz | int,
     schedule: Sequence[tuple[int, int, int]],
-    max_level: int,
     curve_fn: Callable[[mpz, int, int], mpz | None],
     pool: WorkerPool,
     progress: TextIO,
 ) -> tuple[mpz, int, int] | None:
     """`ecm` over an explicit schedule and curve function, so tests can fake both.
 
-    Sigma starts at 6 and continues across levels. Each level is cut into batches of
-    K = `pool.workers` consecutive sigmas, the last batch of a level being
+    Runs every level of `schedule` and none other; `ecm` cuts the schedule to its
+    `max_level`. Sigma starts at 6 and continues across the levels run. Each level is cut
+    into batches of K = `pool.workers` consecutive sigmas, the last batch of a level being
     shorter, so no batch crosses a level boundary. A failed `progress` write raises before
     any curve of that level runs.
     """
@@ -639,8 +639,6 @@ def _ecm_with(
     width = pool.workers
     next_sigma = 6
     for level, b1, curves in schedule:
-        if level > max_level:
-            continue
         progress.write(
             f"pfactor: ECM level {level} digits (B1 = {b1}, {curves} curves)\n"
         )
@@ -658,13 +656,15 @@ def _ecm_with(
 def ecm(
     m: mpz | int, max_level: int, pool: WorkerPool, progress: TextIO
 ) -> tuple[mpz, int, int] | None:
-    """Runs the ECM levels of SCHEDULE up to `max_level` on m.
+    """Runs the ECM levels of SCHEDULE up to `max_level` on m: the schedule is cut to the
+    levels at or below `max_level` and `_ecm_with` runs that cut.
 
     Returns the divisor, its sigma and the B1 of its level, or None. `max_level` must be one of
     15, 20, 25, 30, 35 (the CLI validates it). `progress` is a text stream; a failed write
     raises (OSError propagates).
     """
-    return _ecm_with(m, SCHEDULE, max_level, curve, pool, progress)
+    schedule = [row for row in SCHEDULE if row[0] <= max_level]
+    return _ecm_with(m, schedule, curve, pool, progress)
 
 
 @dataclass

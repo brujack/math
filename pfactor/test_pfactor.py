@@ -1154,7 +1154,6 @@ def _thread_pool(workers: int) -> "pfactor.WorkerPool":
 
 def _run_ecm(
     schedule: Sequence[tuple[int, int, int]],
-    max_level: int,
     curve_fn: Callable[[mpz, int, int], mpz | None],
     workers: int,
     progress: typing.TextIO | None = None,
@@ -1162,7 +1161,7 @@ def _run_ecm(
     pool = _thread_pool(workers)
     try:
         return pfactor._ecm_with(
-            mpz(1), schedule, max_level, curve_fn, pool, progress or io.StringIO()
+            mpz(1), schedule, curve_fn, pool, progress or io.StringIO()
         )
     finally:
         pool.close()
@@ -1303,7 +1302,7 @@ class EcmTest(unittest.TestCase):
         # batch also succeeds: K = 7 sees both, K = 1 sees only 14.
         for workers in (1, 2, 7):
             with self.subTest(workers=workers):
-                got = _run_ecm(FAKE, 20, _wins_at(14, 15, 20), workers)
+                got = _run_ecm(FAKE, _wins_at(14, 15, 20), workers)
                 self.assertEqual(got, (14, 14, 100))
 
     def test_batches_do_not_cross_a_level_boundary(self):
@@ -1312,12 +1311,10 @@ class EcmTest(unittest.TestCase):
         schedule = [(15, 100, 3), (20, 200, 5)]
         for workers in (2, 3, 4, 7):
             with self.subTest(workers=workers):
-                self.assertEqual(
-                    _run_ecm(schedule, 20, _wins_at(9), workers), (9, 9, 200)
-                )
+                self.assertEqual(_run_ecm(schedule, _wins_at(9), workers), (9, 9, 200))
 
     def test_none_when_no_level_succeeds(self):
-        self.assertIsNone(_run_ecm(FAKE, 20, _wins_at(), 2))
+        self.assertIsNone(_run_ecm(FAKE, _wins_at(), 2))
 
     def test_max_level_stops_after_that_level(self):
         seen: list[int] = []
@@ -1326,10 +1323,17 @@ class EcmTest(unittest.TestCase):
             seen.append(sigma)
             return None
 
-        self.assertIsNone(_run_ecm(FAKE, 15, record, 2))
+        pool = _thread_pool(2)
+        with (
+            mock.patch.object(pfactor, "SCHEDULE", FAKE),
+            mock.patch.object(pfactor, "curve", record),
+        ):
+            got = pfactor.ecm(mpz(1), 15, pool, io.StringIO())
+        pool.close()
+        self.assertIsNone(got)
         self.assertEqual(sorted(seen), list(range(6, 16)))
 
-    def test_levels_above_max_level_are_skipped_not_run(self):
+    def test_levels_above_max_level_are_cut_not_run(self):
         seen: list[int] = []
 
         def record(m: mpz, sigma: int, b1: int) -> mpz | None:
@@ -1337,15 +1341,31 @@ class EcmTest(unittest.TestCase):
             return None
 
         schedule = [(15, 100, 1), (35, 300, 1), (20, 200, 1)]
-        self.assertIsNone(_run_ecm(schedule, 20, record, 1))
+        pool = _thread_pool(1)
+        with (
+            mock.patch.object(pfactor, "SCHEDULE", schedule),
+            mock.patch.object(pfactor, "curve", record),
+        ):
+            got = pfactor.ecm(mpz(1), 20, pool, io.StringIO())
+        pool.close()
+        self.assertIsNone(got)
         self.assertEqual(seen, [100, 200])
+
+    def test_a_max_level_below_every_level_runs_nothing(self):
+        out = io.StringIO()
+        pool = _thread_pool(1)
+        with mock.patch.object(pfactor, "SCHEDULE", FAKE):
+            got = pfactor.ecm(mpz(1), 10, pool, out)
+        pool.close()
+        self.assertIsNone(got)
+        self.assertEqual(out.getvalue(), "")
 
     def test_curve_receives_the_modulus_and_the_level_b1(self):
         def fn(m: mpz, sigma: int, b1: int) -> mpz | None:
             return m + b1 if sigma == 16 else None
 
         pool = _thread_pool(2)
-        got = pfactor._ecm_with(mpz(1_000_003), FAKE, 20, fn, pool, io.StringIO())
+        got = pfactor._ecm_with(mpz(1_000_003), FAKE, fn, pool, io.StringIO())
         pool.close()
         self.assertEqual(got, (1_000_203, 16, 200))
 
@@ -1353,16 +1373,16 @@ class EcmTest(unittest.TestCase):
         out = io.StringIO()
         # Success at sigma 16 lies in level 2: both levels start, no third would.
         schedule = [(15, 100, 10), (20, 200, 12), (25, 300, 5)]
-        _run_ecm(schedule, 25, _wins_at(16), 2, out)
+        _run_ecm(schedule, _wins_at(16), 2, out)
         self.assertEqual(
             out.getvalue(),
             "pfactor: ECM level 15 digits (B1 = 100, 10 curves)\n"
             "pfactor: ECM level 20 digits (B1 = 200, 12 curves)\n",
         )
 
-    def test_progress_covers_every_level_up_to_max_level_when_nothing_succeeds(self):
+    def test_progress_covers_every_level_of_the_schedule_when_nothing_succeeds(self):
         out = io.StringIO()
-        _run_ecm([(15, 100, 2), (20, 200, 2), (25, 300, 2)], 20, _wins_at(), 2, out)
+        _run_ecm([(15, 100, 2), (20, 200, 2)], _wins_at(), 2, out)
         self.assertEqual(
             out.getvalue(),
             "pfactor: ECM level 15 digits (B1 = 100, 2 curves)\n"
@@ -1377,7 +1397,7 @@ class EcmTest(unittest.TestCase):
             at_run.append(out.getvalue())
             return None
 
-        _run_ecm([(15, 100, 1), (20, 200, 1)], 20, record, 1, out)
+        _run_ecm([(15, 100, 1), (20, 200, 1)], record, 1, out)
         self.assertEqual(
             at_run,
             [
@@ -1401,7 +1421,7 @@ class EcmTest(unittest.TestCase):
             return None
 
         with self.assertRaises(OSError):
-            _run_ecm(FAKE, 15, record, 1, Broken())
+            _run_ecm(FAKE[:1], record, 1, Broken())
         self.assertEqual(ran, [])
 
     def test_a_progress_write_failing_at_the_second_level_runs_only_the_first(self):
@@ -1418,7 +1438,7 @@ class EcmTest(unittest.TestCase):
             return None
 
         with self.assertRaises(OSError):
-            _run_ecm(FAKE, 20, record, 1, FailsSecond())
+            _run_ecm(FAKE, record, 1, FailsSecond())
         self.assertEqual(ran, list(range(6, 16)))
 
     def test_sigma_continues_across_levels_when_nothing_succeeds(self):
@@ -1428,14 +1448,14 @@ class EcmTest(unittest.TestCase):
             calls.append((b1, sigma))
             return None
 
-        _run_ecm(FAKE, 20, record, 3)
+        _run_ecm(FAKE, record, 3)
         expected = [(100, s) for s in range(6, 16)] + [(200, s) for s in range(16, 28)]
         self.assertEqual(sorted(calls), expected)
 
     def test_a_one_worker_pool_gives_the_same_result(self):
         out = io.StringIO()
         pool = _thread_pool(1)
-        got = pfactor._ecm_with(mpz(1), FAKE, 20, _wins_at(14, 15), pool, out)
+        got = pfactor._ecm_with(mpz(1), FAKE, _wins_at(14, 15), pool, out)
         pool.close()
         self.assertEqual(got, (14, 14, 100))
         self.assertTrue(out.getvalue().endswith("(B1 = 100, 10 curves)\n"))
@@ -1448,7 +1468,7 @@ class EcmTest(unittest.TestCase):
             return mpz(sigma) if sigma == 9 else None
 
         pool = _thread_pool(1)
-        got = pfactor._ecm_with(mpz(1), FAKE, 20, record, pool, io.StringIO())
+        got = pfactor._ecm_with(mpz(1), FAKE, record, pool, io.StringIO())
         pool.close()
         self.assertEqual(got, (9, 9, 100))
         self.assertEqual(seen, [6, 7, 8, 9])
@@ -1510,7 +1530,7 @@ class ProcessPoolTest(unittest.TestCase):
         barrier = self.manager.Barrier(2)
         curve_fn = functools.partial(_meet_curve, barrier)
         out = io.StringIO()
-        got = pfactor._ecm_with(mpz(1), [(15, 100, 6)], 15, curve_fn, self.pool, out)
+        got = pfactor._ecm_with(mpz(1), [(15, 100, 6)], curve_fn, self.pool, out)
         self.assertEqual(got, (6, 6, 100))
 
     def test_real_curves_split_through_the_process_pool(self):
@@ -1527,7 +1547,7 @@ class ProcessPoolTest(unittest.TestCase):
         try:
             with contextlib.redirect_stderr(err):
                 got = pfactor._ecm_with(
-                    mpz(1), [(15, 100, 6)], 15, _die_in_a_worker, pool, io.StringIO()
+                    mpz(1), [(15, 100, 6)], _die_in_a_worker, pool, io.StringIO()
                 )
         finally:
             pool.close()
@@ -1575,7 +1595,7 @@ class TerminateTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pid_dir:
             curve_fn = functools.partial(_hit_with_a_slow_sibling, pid_dir)
             got = pfactor._ecm_with(
-                mpz(1), [(15, 100, 2)], 15, curve_fn, pool, io.StringIO()
+                mpz(1), [(15, 100, 2)], curve_fn, pool, io.StringIO()
             )
             self.assertEqual(got, (6, 6, 100))
             pids = [int((Path(pid_dir) / name).read_text()) for name in ("6", "7")]
@@ -1660,9 +1680,7 @@ class FallbackTest(unittest.TestCase):
     ) -> tuple[tuple[mpz, int, int] | None, str]:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            got = pfactor._ecm_with(
-                mpz(1), FAKE, 20, _wins_at(14, 15), pool, io.StringIO()
-            )
+            got = pfactor._ecm_with(mpz(1), FAKE, _wins_at(14, 15), pool, io.StringIO())
         return got, err.getvalue()
 
     def test_a_pool_that_cannot_be_created_runs_serially_and_says_so_once(self):
@@ -1725,7 +1743,7 @@ class FallbackTest(unittest.TestCase):
         pool = _thread_pool(2)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), self.assertRaises(RuntimeError):
-            pfactor._ecm_with(mpz(1), FAKE, 20, boom, pool, io.StringIO())
+            pfactor._ecm_with(mpz(1), FAKE, boom, pool, io.StringIO())
         pool.close()
         self.assertEqual(err.getvalue(), "")
 
@@ -1738,7 +1756,7 @@ class FallbackTest(unittest.TestCase):
 
         pool = pfactor.WorkerPool(2, factory)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(OSError):
-            pfactor._ecm_with(mpz(1), FAKE, 20, boom, pool, io.StringIO())
+            pfactor._ecm_with(mpz(1), FAKE, boom, pool, io.StringIO())
 
     def test_fall_back_prints_once_and_shuts_the_executor_down(self):
         shutdowns: list[dict[str, bool]] = []
@@ -3213,7 +3231,6 @@ class AnnotationTest(unittest.TestCase):
             pfactor._ecm_with: {
                 "m": int_like,
                 "schedule": Sequence[tuple[int, int, int]],
-                "max_level": int,
                 "curve_fn": Callable[[mpz, int, int], mpz | None],
                 "pool": pfactor.WorkerPool,
                 "progress": typing.TextIO,
