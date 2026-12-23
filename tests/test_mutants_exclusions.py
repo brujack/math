@@ -30,7 +30,6 @@ EXPECTED = {
     "factorial/factorial-rs",
     "goldbach/goldbach-rs",
     "perfect-numbers/perfect-numbers-rs",
-    "pfactor/pfactor-rs",
     "pi/pi-rs",
     "prime/prime-rs",
     "twin-primes/twin-primes-rs",
@@ -149,7 +148,7 @@ class CheckConfigTest(unittest.TestCase):
 
 
 class MutantsExclusionsTest(unittest.TestCase):
-    def test_crate_set_is_the_expected_eleven(self) -> None:
+    def test_crate_set_is_the_expected_ten(self) -> None:
         self.assertEqual(crate_dirs(), EXPECTED)
 
     def test_each_file_has_a_nonempty_exclude_re_list_or_only_test_args(self) -> None:
