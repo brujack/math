@@ -23,9 +23,9 @@ const DEFAULT_LEVEL: u32 = 35;
 
 /// The five output flags, without their `--`, and their help.
 const OUTPUT_FLAGS: [(&str, &str); 5] = [
-    ("tree", "Draw each number's factor tree"),
-    ("trace", "Name the method that found each prime"),
-    ("facts", "Print divisor count, divisor sum, totient, class and divisors"),
+    ("tree", "Print each number's factor tree"),
+    ("trace", "Print how each prime was found"),
+    ("facts", "Print τ, σ, φ, the class and, for small numbers, the divisors"),
     ("gcd", "Print the greatest common divisor of two or more numbers"),
     ("lcm", "Print the least common multiple of two or more numbers"),
 ];

@@ -1,4 +1,5 @@
-//! Teaching text of a factorization: factor tree, method trace and arithmetic facts.
+//! Teaching text of a factorization (factor tree, method trace, arithmetic facts) and the gcd
+//! and lcm lines of several.
 
 use crate::format::term;
 use crate::record::{Factor, Factorization, Param, Proof};
@@ -526,5 +527,50 @@ mod tests {
         let fs = [of_84(), of_360()];
         assert_eq!(lcm_line(&fs), Ok("lcm = 2^3 × 3^2 × 5 × 7 = 2520".to_string()));
         assert_eq!(gcd_line(&fs), Ok("gcd = 2^2 × 3 = 12".to_string()));
+    }
+
+    /// The record of 2^a × 3^b × 5^c × 7^d for `exponents` (a, b, c, d).
+    fn from_exponents(exponents: [u32; 4]) -> Factorization {
+        let powers: Vec<(u64, u32)> =
+            [2, 3, 5, 7].into_iter().zip(exponents).filter(|&(_, e)| e > 0).collect();
+        let n: u64 = powers.iter().map(|&(p, e)| p.pow(e)).product();
+        let factors = powers.iter().map(|&(p, e)| known(&p.to_string(), e)).collect();
+        Factorization { n: Integer::from(n), factors, unfactored: Vec::new() }
+    }
+
+    fn value(line: &str) -> Integer {
+        int(line.rsplit(" = ").next().unwrap())
+    }
+
+    // The renderers against definitions that use no factorization.
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(20))]
+
+        #[test]
+        fn facts_match_counting_by_trial(exponents in proptest::array::uniform4(0u32..3)) {
+            let f = from_exponents(exponents);
+            let n = f.n.to_u64().unwrap();
+            let divisors: Vec<u64> = (1..=n).filter(|&d| n.is_multiple_of(d)).collect();
+            let shares_a_factor = |k: u64| divisors[1..].iter().any(|&d| k.is_multiple_of(d));
+            let coprime = (1..=n).filter(|&k| !shares_a_factor(k)).count();
+            let listed: Vec<String> = divisors.iter().map(u64::to_string).collect();
+            let text = facts(&f);
+            let lines: Vec<&str> = text.lines().collect();
+            proptest::prop_assert_eq!(lines[0], format!("  τ(n) = {}", divisors.len()));
+            proptest::prop_assert_eq!(lines[1], format!("  σ(n) = {}", divisors.iter().sum::<u64>()));
+            proptest::prop_assert_eq!(lines[2], format!("  φ(n) = {coprime}"));
+            proptest::prop_assert_eq!(lines[4], format!("  divisors: {}", listed.join(", ")));
+        }
+
+        #[test]
+        fn gcd_and_lcm_match_the_integers(
+            rows in proptest::collection::vec(proptest::array::uniform4(0u32..5), 2..6)
+        ) {
+            let fs: Vec<Factorization> = rows.into_iter().map(from_exponents).collect();
+            let gcd = fs.iter().fold(Integer::new(), |all, f| all.gcd(&f.n));
+            let lcm = fs.iter().fold(Integer::from(1), |all, f| all.lcm(&f.n));
+            proptest::prop_assert_eq!(value(&gcd_line(&fs).unwrap()), gcd);
+            proptest::prop_assert_eq!(value(&lcm_line(&fs).unwrap()), lcm);
+        }
     }
 }

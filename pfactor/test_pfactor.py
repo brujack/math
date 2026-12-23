@@ -2550,6 +2550,55 @@ class FactsHugeTeachTest(unittest.TestCase):
         )
 
 
+def _from_exponents(exponents: Sequence[int]) -> Factorization:
+    """The record of 2^a × 3^b × 5^c × 7^d for `exponents` (a, b, c, d)."""
+    powers = [(p, e) for p, e in zip((2, 3, 5, 7), exponents, strict=True) if e]
+    n = math.prod(p**e for p, e in powers)
+    return _fact(n, [_known(p, e) for p, e in powers])
+
+
+class PropertyTeachTest(unittest.TestCase):
+    """The renderers against definitions that use no factorization."""
+
+    @settings(max_examples=20, deadline=None, database=None, phases=FAST_FAIL)
+    @given(st.tuples(*[st.integers(min_value=0, max_value=2)] * 4))
+    def test_facts_match_counting_by_trial(self, exponents):
+        f = _from_exponents(exponents)
+        n = int(f.n)
+        divisors = [d for d in range(1, n + 1) if n % d == 0]
+        coprime = sum(math.gcd(k, n) == 1 for k in range(1, n + 1))
+        lines = facts_text(f).splitlines()
+        self.assertEqual(lines[0], f"  τ(n) = {len(divisors)}")
+        self.assertEqual(lines[1], f"  σ(n) = {sum(divisors)}")
+        self.assertEqual(lines[2], f"  φ(n) = {coprime}")
+        self.assertEqual(lines[4], f"  divisors: {', '.join(map(str, divisors))}")
+
+    @settings(max_examples=60, deadline=None, database=None, phases=FAST_FAIL)
+    @given(
+        st.lists(
+            st.tuples(*[st.integers(min_value=0, max_value=4)] * 4),
+            min_size=2,
+            max_size=5,
+        )
+    )
+    def test_gcd_and_lcm_match_the_integers(self, rows):
+        fs = [_from_exponents(row) for row in rows]
+        numbers = [int(f.n) for f in fs]
+        gcd = pfactor.gcd_line(fs).rpartition(" = ")[2]
+        lcm = pfactor.lcm_line(fs).rpartition(" = ")[2]
+        self.assertEqual((int(gcd), int(lcm)), (math.gcd(*numbers), math.lcm(*numbers)))
+
+    @settings(max_examples=40, deadline=None, database=None, phases=FAST_FAIL)
+    @given(st.tuples(*[st.integers(min_value=0, max_value=4)] * 4))
+    def test_tree_leaves_multiply_to_n(self, exponents):
+        f = _from_exponents(exponents)
+        lines = tree_text(f).splitlines()
+        leaves = [int(line.split("├── ")[1]) for line in lines if "├── " in line]
+        last = int(lines[-1].rpartition(" ")[2])
+        self.assertEqual(math.prod(leaves) * last, f.n)
+        self.assertEqual([*leaves, last], sorted([*leaves, last]))
+
+
 class FactsIncompleteTeachTest(unittest.TestCase):
     def test_incomplete(self):
         f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
@@ -2879,8 +2928,7 @@ class ParseArgsTest(unittest.TestCase):
             pfactor.parse_args(["--max-level", "--tree", "360"])
 
     def test_the_command_is_frozen(self):
-        command = pfactor.parse_args(["1"])
-        assert command is not None
+        command = _cmd(25, ["1"])
         for field in dataclasses.fields(command):
             with (
                 self.subTest(field=field.name),

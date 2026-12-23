@@ -139,7 +139,7 @@ The teaching flags read the finished factorization and do no further factoring. 
 pfactor [--max-level D] [--tree] [--trace] [--facts] [--gcd] [--lcm] N [N ...]
 ```
 
-`N` is a positive integer written as ASCII digits; `--max-level` and the flags below may appear anywhere, and the last `--max-level` wins. Every argument is checked before any is factored. One line per argument goes to stdout in argument order; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. The Python program also accepts `--smoke` alone, which factors a fixed contract argument for `scripts/cli_contract.py`; the Rust binary has no such flag.
+`N` is a positive integer written as ASCII digits; `--max-level` and the flags below may appear anywhere, and the last `--max-level` wins. Every argument is checked before any is factored. For each argument, in order, its factorization line goes to stdout, followed by what the flags add; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. The Python program also accepts `--smoke` alone, which factors a fixed contract argument for `scripts/cli_contract.py`; the Rust binary has no such flag.
 
 | Flag      | Adds                                                                             |
 | --------- | -------------------------------------------------------------------------------- |
