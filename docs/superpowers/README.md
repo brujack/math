@@ -84,7 +84,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-02 | ai-config [readme-mutation-tables](https://github.com/brujack/ai-config/blob/master/docs/superpowers/plans/2026-12-02-readme-mutation-tables.md) | ai-config [`2026-12-01-readme-quality-tables-design.md`](https://github.com/brujack/ai-config/blob/master/docs/superpowers/specs/2026-12-01-readme-quality-tables-design.md) (cross-repo) | Done (math#289, 0b9cd47) |
 | 2026-12-02 | [project-readme-standard](plans/2026-12-02-project-readme-standard.md) | [spec](specs/2026-12-02-project-readme-standard-design.md) | Done |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
-| 2026-12-21 | [pfactor-pr1](plans/2026-12-21-pfactor-pr1.md) (PR1 of 2) | [spec](specs/2026-12-21-factor-design.md) | Planned |
+| 2026-12-21 | [pfactor-pr1](plans/2026-12-21-pfactor-pr1.md) (PR1 of 2) | [spec](specs/2026-12-21-factor-design.md) | In Progress |
 
 ---
 
