@@ -11,6 +11,7 @@ gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -501,11 +502,26 @@ class TestTruncation(unittest.TestCase):
             self.check(lambda digits: _pi_to_str(value, digits))
         self.check(lambda digits: _convert_mpmath_worker(value._mpf_, prec, digits))
 
-    def test_mpmath_conversion_past_the_int_to_str_limit(self):
-        with mpmath.workdps(5050):
-            text = _pi_to_str(+mpmath.pi, 5000)
-            self.assertEqual(text[:5000], mpmath.nstr(mpmath.pi, 5040)[:5000])
-        self.assertEqual(len(text), 5002)
+    def test_long_output_without_gmpy2(self):
+        # Python refuses to print an int of more than 4300 digits. gmpy2 has no such limit and
+        # backs mpmath when it is installed, so it is hidden in a process of its own.
+        code = (
+            "import sys; sys.modules['gmpy2'] = None; import mpmath, pi; "
+            "mpmath.mp.dps = 5050; value = +mpmath.pi; "
+            "print(pi._pi_to_str(value, 5000)); "
+            "print(pi._convert_mpmath_worker(value._mpf_, mpmath.mp.prec, 5000))"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.stderr, "")
+        with mpmath.workdps(5100):
+            expected = mpmath.nstr(+mpmath.pi, 5080)[:5002]
+        self.assertEqual(done.stdout.split(), [expected, expected])
 
 
 # ---------------------------------------------------------------------------

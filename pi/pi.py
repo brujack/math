@@ -367,28 +367,18 @@ def _mpfr_digits_toward_zero(value, count):
     return mantissa, exp
 
 
-def _mpf_to_str(mpf_tuple, prec, digits):
-    """
-    Truncate a non-negative mpmath value, given as its ``_mpf_`` tuple, to *digits* decimals.
-
-    Integer arithmetic on the value's *prec* fraction bits: ``mpmath.nstr`` rounds the last
-    digit, and ``str`` of a Python int stops at 4300 digits, which ``numeral`` does not.
-    """
-    fixed = mpmath.libmp.to_fixed(mpf_tuple, prec)
-    text = mpmath.libmp.numeral((fixed * 10**digits) >> prec, 10).rjust(digits + 1, "0")
-    return f"{text[:-digits]}.{text[-digits:]}"
-
-
 def _pi_to_str(pi_value, digits):
     """
     Convert a π value to a decimal string with *digits* decimal places.
 
     Dispatches to the fast gmpy2/MPFR path for gmpy2.mpfr values, otherwise
-    falls back to integer arithmetic on the mpmath value.
+    falls back to mpmath.nstr (pure Python), rounding down so that both truncate.
     """
     if _gmpy2 is not None and isinstance(pi_value, _gmpy2.mpfr):
         return _gmpy2_mpfr_to_str(pi_value, digits)
-    return _mpf_to_str(pi_value._mpf_, mpmath.mp.prec, digits)
+    return mpmath.nstr(
+        pi_value, digits + 1, strip_zeros=False, rnd=mpmath.libmp.round_down
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -410,14 +400,16 @@ def _convert_mpmath_worker(mpf_tuple, prec, digits):
     """
     Subprocess worker (mpmath path): convert an mpf to a decimal string.
     Running in a subprocess bypasses the GIL so the main-thread progress
-    display is not starved by the pure-Python conversion.
+    display is not starved by the pure-Python mpmath.nstr call.
 
     The value arrives as its exact ``_mpf_`` tuple plus the precision (bits)
     it was computed at. A pickled mpf is rebuilt at the child's default
     53-bit precision under the ``spawn`` context, which would corrupt digits
-    past ~16.
+    past ~16, so precision is applied here with ``workprec`` (scoped, so a
+    serial in-process call leaves global mpmath state untouched).
     """
-    return _mpf_to_str(mpf_tuple, prec, digits)
+    with mpmath.workprec(prec):
+        return _pi_to_str(mpmath.mpf(mpf_tuple), digits)
 
 
 def _pwrite_all(fd, data, offset):
