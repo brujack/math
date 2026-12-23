@@ -785,6 +785,81 @@ def format_line(f: Factorization) -> str:
     return line
 
 
+TREE_LIMIT = 64
+DIVISOR_LIMIT = 1_000_000
+
+
+def tree_text(f: Factorization) -> str:
+    """The factor tree of `f.n`: each composite splits into its smallest prime and the rest."""
+    if f.unfactored:
+        return "(tree omitted: factorization incomplete)\n"
+    primes = [factor.prime for factor in f.factors for _ in range(factor.exponent)]
+    if len(primes) > TREE_LIMIT:
+        return f"(tree omitted: more than {TREE_LIMIT} prime factors)\n"
+    lines = [str(f.n)]
+    rest = f.n
+    for depth, prime in enumerate(primes[:-1]):
+        rest //= prime
+        indent = "    " * depth
+        lines += [f"{indent}├── {prime}", f"{indent}└── {rest}"]
+    return "".join(f"{line}\n" for line in lines)
+
+
+def _method_text(factor: Factor) -> str:
+    """How `factor` was found: rho and ECM name themselves, the rest follow the proof."""
+    match factor.found_by:
+        case "rho":
+            return f"Pollard rho ({factor.param.replace('=', ' = ')})"
+        case "ecm":
+            curve_text = factor.param.replace("sigma", "σ").replace("=", " = ")
+            return f"ECM ({curve_text.replace(',', ', ')})"
+        case _:
+            return {
+                "divides": "trial division",
+                "trial_bound": f"trial division (no divisor up to √{factor.prime})",
+                "bpsw": "Baillie–PSW",
+            }[factor.proof]
+
+
+def trace_text(f: Factorization) -> str:
+    """One line per prime, ascending, saying which method found it."""
+    return "".join(
+        f"  {factor.prime}: found by {_method_text(factor)}\n" for factor in f.factors
+    )
+
+
+def _divisors(factors: Sequence[Factor]) -> list[int]:
+    """Every divisor of the product of `factors`, ascending."""
+    divisors = [1]
+    for factor in factors:
+        prime, top = int(factor.prime), factor.exponent
+        divisors = [d * prime**k for d in divisors for k in range(top + 1)]
+    return sorted(divisors)
+
+
+def facts_text(f: Factorization) -> str:
+    """τ, σ, φ, the class and, up to DIVISOR_LIMIT, the divisors of `f.n`."""
+    if f.unfactored:
+        return "  facts omitted: factorization incomplete\n"
+    powers = [(int(factor.prime), factor.exponent) for factor in f.factors]
+    tau = mpz(math.prod(e + 1 for _, e in powers))
+    sigma = mpz(math.prod((p ** (e + 1) - 1) // (p - 1) for p, e in powers))
+    phi = mpz(math.prod(p ** (e - 1) * (p - 1) for p, e in powers))
+    match [factor.exponent for factor in f.factors]:
+        case []:
+            kind = "unit"
+        case [1]:
+            kind = "prime"
+        case _:
+            sign = (sigma > 2 * f.n) - (sigma < 2 * f.n)
+            kind = {-1: "deficient", 0: "perfect", 1: "abundant"}[sign]
+    text = f"  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {kind}\n"
+    if f.n <= DIVISOR_LIMIT:
+        divisors = ", ".join(map(str, _divisors(f.factors)))
+        text += f"  divisors: {divisors}\n"
+    return text
+
+
 LEVELS = (15, 20, 25, 30, 35)
 # Python's default is 25; the Rust binary's is 35 (stage 1 alone is far slower here).
 DEFAULT_LEVEL = 25

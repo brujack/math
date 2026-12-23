@@ -49,9 +49,12 @@ from pfactor import (
     Factorization,
     classify,
     ecm_param,
+    facts_text,
     rho,
     rho_for_c,
     rho_with_budget,
+    trace_text,
+    tree_text,
     trial_divide,
 )
 
@@ -2309,6 +2312,236 @@ class FormatLineTest(unittest.TestCase):
     def test_a_huge_number_prints_in_full(self):
         n = mpz(10**5000 + 1)
         self.assertEqual(_line(_fact(n, [_known(97, 1)])), f"{n} = 97 (prime)")
+
+
+TREE_360 = (
+    "360\n"
+    "├── 2\n"
+    "└── 180\n"
+    "    ├── 2\n"
+    "    └── 90\n"
+    "        ├── 2\n"
+    "        └── 45\n"
+    "            ├── 3\n"
+    "            └── 15\n"
+    "                ├── 3\n"
+    "                └── 5\n"
+)
+
+
+class TreeTeachTest(unittest.TestCase):
+    def test_360_ladder(self):
+        f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(tree_text(f), TREE_360)
+
+
+class TreeLimitTeachTest(unittest.TestCase):
+    def test_one_is_its_value_alone(self):
+        self.assertEqual(tree_text(_fact(1)), "1\n")
+
+    def test_prime_is_its_value_alone(self):
+        self.assertEqual(tree_text(_fact(97, [_known(97, 1)])), "97\n")
+
+    def test_four(self):
+        self.assertEqual(tree_text(_fact(4, [_known(2, 2)])), "4\n├── 2\n└── 2\n")
+
+    def test_64_prime_factors_still_have_a_tree(self):
+        expected = f"{2**64}\n" + "".join(
+            f"{'    ' * depth}├── 2\n{'    ' * depth}└── {2 ** (63 - depth)}\n"
+            for depth in range(63)
+        )
+        self.assertEqual(tree_text(_fact(2**64, [_known(2, 64)])), expected)
+
+    def test_65_prime_factors_are_omitted(self):
+        self.assertEqual(
+            tree_text(_fact(2**65, [_known(2, 65)])),
+            "(tree omitted: more than 64 prime factors)\n",
+        )
+
+    def test_count_is_across_distinct_primes(self):
+        f = _fact(2**64 * 3, [_known(2, 64), _known(3, 1)])
+        self.assertEqual(tree_text(f), "(tree omitted: more than 64 prime factors)\n")
+
+
+class TreeIncompleteTeachTest(unittest.TestCase):
+    def test_incomplete(self):
+        f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
+        self.assertEqual(tree_text(f), "(tree omitted: factorization incomplete)\n")
+
+    def test_incomplete_wins_over_too_many_factors(self):
+        f = _fact(2**65 * 1000036000099, [_known(2, 65)], [1000036000099])
+        self.assertEqual(tree_text(f), "(tree omitted: factorization incomplete)\n")
+
+
+def _trace_line(found_by: pfactor.FoundBy, param: str, proof: pfactor.ProofKind) -> str:
+    factor = Factor(mpz(100003), 1, found_by, param, proof)
+    return trace_text(_fact(100003, [factor]))
+
+
+class TraceMethodTeachTest(unittest.TestCase):
+    def test_trial_division(self):
+        self.assertEqual(
+            _trace_line("trial", "none", "divides"),
+            "  100003: found by trial division\n",
+        )
+
+    def test_trial_division_up_to_the_root(self):
+        self.assertEqual(
+            _trace_line("trial", "none", "trial_bound"),
+            "  100003: found by trial division (no divisor up to √100003)\n",
+        )
+
+    def test_prime_test_with_trial_bound(self):
+        self.assertEqual(
+            _trace_line("prime_test", "none", "trial_bound"),
+            "  100003: found by trial division (no divisor up to √100003)\n",
+        )
+
+    def test_prime_test_with_bpsw(self):
+        self.assertEqual(
+            _trace_line("prime_test", "none", "bpsw"),
+            "  100003: found by Baillie–PSW\n",
+        )
+
+    def test_rho_wins_over_its_proof(self):
+        self.assertEqual(
+            _trace_line("rho", "c=1", "trial_bound"),
+            "  100003: found by Pollard rho (c = 1)\n",
+        )
+
+    def test_ecm_wins_over_its_proof(self):
+        self.assertEqual(
+            _trace_line("ecm", "sigma=6,B1=2000", "bpsw"),
+            "  100003: found by ECM (σ = 6, B1 = 2000)\n",
+        )
+
+
+class TraceTeachTest(unittest.TestCase):
+    def test_one_has_no_lines(self):
+        self.assertEqual(trace_text(_fact(1)), "")
+
+    def test_one_line_per_prime_ascending_whatever_the_exponent(self):
+        two = Factor(mpz(2), 3, "trial", "none", "divides")
+        three = Factor(mpz(3), 2, "trial", "none", "divides")
+        self.assertEqual(
+            trace_text(_fact(72, [two, three])),
+            "  2: found by trial division\n  3: found by trial division\n",
+        )
+
+    def test_incomplete_keeps_the_known_primes_and_skips_the_cofactor(self):
+        f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
+        self.assertEqual(trace_text(f), "  2: found by Pollard rho (c = 1)\n")
+
+
+def _facts(tau: int, sigma: int, phi: int, kind: str, divisors: str) -> str:
+    return (
+        f"  τ(n) = {tau}\n"
+        f"  σ(n) = {sigma}\n"
+        f"  φ(n) = {phi}\n"
+        f"  class: {kind}\n"
+        f"  divisors: {divisors}\n"
+    )
+
+
+class FactsTeachTest(unittest.TestCase):
+    def test_one_is_a_unit(self):
+        self.assertEqual(facts_text(_fact(1)), _facts(1, 1, 1, "unit", "1"))
+
+    def test_prime(self):
+        self.assertEqual(
+            facts_text(_fact(97, [_known(97, 1)])),
+            _facts(2, 98, 96, "prime", "1, 97"),
+        )
+
+    def test_perfect(self):
+        self.assertEqual(
+            facts_text(_fact(6, [_known(2, 1), _known(3, 1)])),
+            _facts(4, 12, 2, "perfect", "1, 2, 3, 6"),
+        )
+
+    def test_deficient_prime_power(self):
+        self.assertEqual(
+            facts_text(_fact(8, [_known(2, 3)])),
+            _facts(4, 15, 4, "deficient", "1, 2, 4, 8"),
+        )
+
+    def test_abundant(self):
+        self.assertEqual(
+            facts_text(_fact(12, [_known(2, 2), _known(3, 1)])),
+            _facts(6, 28, 4, "abundant", "1, 2, 3, 4, 6, 12"),
+        )
+
+    def test_360(self):
+        f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(
+            facts_text(f),
+            _facts(
+                24,
+                1170,
+                96,
+                "abundant",
+                "1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, "
+                "60, 72, 90, 120, 180, 360",
+            ),
+        )
+
+    def test_1000000_still_lists_its_divisors(self):
+        f = _fact(1_000_000, [_known(2, 6), _known(5, 6)])
+        self.assertEqual(
+            facts_text(f),
+            _facts(
+                49,
+                2480437,
+                400000,
+                "abundant",
+                "1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, "
+                "200, 250, 320, 400, 500, 625, 800, 1000, 1250, 1600, 2000, 2500, "
+                "3125, 4000, 5000, 6250, 8000, 10000, 12500, 15625, 20000, 25000, "
+                "31250, 40000, 50000, 62500, 100000, 125000, 200000, 250000, "
+                "500000, 1000000",
+            ),
+        )
+
+    def test_1000001_has_no_divisor_list(self):
+        f = _fact(1_000_001, [_known(101, 1), _known(9901, 1)])
+        self.assertEqual(
+            facts_text(f),
+            "  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n",
+        )
+
+
+class FactsHugeTeachTest(unittest.TestCase):
+    def test_values_past_the_int_to_str_limit_print_in_full(self):
+        f = _fact(mpz(1) << 20000, [_known(2, 20000)])
+        self.assertEqual(
+            facts_text(f),
+            "  τ(n) = 20001\n"
+            f"  σ(n) = {mpz(2) ** 20001 - 1}\n"
+            f"  φ(n) = {mpz(2) ** 19999}\n"
+            "  class: deficient\n",
+        )
+
+    def test_tau_of_15000_distinct_primes_prints_in_full(self):
+        primes = [mpz(2)]
+        while len(primes) < 15000:
+            primes.append(gmpy2.next_prime(primes[-1]))
+        n = sigma = phi = mpz(1)
+        for p in primes:
+            n, sigma, phi = n * p, sigma * (p + 1), phi * (p - 1)
+        f = _fact(n, [_known(int(p), 1) for p in primes])
+        self.assertEqual(
+            facts_text(f),
+            f"  τ(n) = {mpz(2) ** 15000}\n"
+            f"  σ(n) = {sigma}\n"
+            f"  φ(n) = {phi}\n"
+            "  class: abundant\n",
+        )
+
+
+class FactsIncompleteTeachTest(unittest.TestCase):
+    def test_incomplete(self):
+        f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
+        self.assertEqual(facts_text(f), "  facts omitted: factorization incomplete\n")
 
 
 class ParseNumberTest(unittest.TestCase):
