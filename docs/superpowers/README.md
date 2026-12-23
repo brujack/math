@@ -269,6 +269,7 @@ Add a new row to the group that matches its priority.
 | pfactor quadratic sieve | Add a self-initialising quadratic sieve (GF(2) linear algebra) for balanced semiprimes of ~60–90 digits, beyond ECM's reach. Out of scope for spec `specs/2026-12-21-factor-design.md` (N1). |
 | install_deps.sh crate count | `scripts/crate_templates/install_deps.sh` lines 4 and 8 still say "all 14 crates"; pfactor-rs makes 15. Template edit and re-render, out of scope for spec `specs/2026-12-21-factor-design.md` (N6) (PR1 branch code review). |
 | pfactor stale ECM curves | After an ECM hit the batch's other running curves are left to finish until the pool closes, so the next part's batch waits behind them in Python; correctness is unaffected (PR1 bug-scan). Cancel or terminate them on a hit. |
+| Python mutation tree memory cap | `scripts/crate_templates/python/Makefile` caps each mutant process at `ulimit -v 8388608`, but nothing bounds the whole tree: in pfactor PR1 mutant `ReplaceBinaryOperator_Mul_LShift@25` (`pfactor.py:352`) drove 30 processes to 14.6 GB and the ~16 GB runner SIGTERMed shard 17/40. pfactor caps RLIMIT_AS at 1 GiB in `test_pfactor.py`; a fleet-wide per-process or cgroup cap belongs in the template, out of scope for spec `specs/2026-12-21-factor-design.md` (N6). |
 
 ---
 
