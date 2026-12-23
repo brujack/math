@@ -1,9 +1,15 @@
 //! Teaching text of a factorization: factor tree, method trace and arithmetic facts.
 
-use crate::record::{Factorization, Param, Proof};
+use crate::record::{Factor, Factorization, Param, Proof};
 use rug::Integer;
 use rug::ops::Pow;
 use std::cmp::Ordering;
+
+/// R18: a tree is drawn for at most this many prime factors, counted with multiplicity.
+const MAX_TREE_FACTORS: u64 = 64;
+
+/// R20: the divisors of `n` are listed only up to this `n`.
+const MAX_LISTED_N: u32 = 1_000_000;
 
 /// The factor tree of `f.n`, one line per node, each split being smallest prime and quotient.
 pub fn tree(f: &Factorization) -> String {
@@ -11,8 +17,8 @@ pub fn tree(f: &Factorization) -> String {
         return "(tree omitted: factorization incomplete)\n".to_string();
     }
     let count: u64 = f.factors.iter().map(|x| u64::from(x.exponent)).sum();
-    if count > 64 {
-        return "(tree omitted: more than 64 prime factors)\n".to_string();
+    if count > MAX_TREE_FACTORS {
+        return format!("(tree omitted: more than {MAX_TREE_FACTORS} prime factors)\n");
     }
     let primes: Vec<&Integer> =
         f.factors.iter().flat_map(|x| (0..x.exponent).map(|_| &x.prime)).collect();
@@ -49,6 +55,20 @@ pub fn trace(f: &Factorization) -> String {
         .collect()
 }
 
+/// Every divisor of the product of `factors`, ascending: each divisor so far times p^0 to p^e.
+fn divisors(factors: &[Factor]) -> Vec<Integer> {
+    let mut all = vec![Integer::from(1)];
+    for x in factors {
+        let mut layer = all.clone();
+        for _ in 0..x.exponent {
+            layer = layer.iter().map(|d| Integer::from(d * &x.prime)).collect();
+            all.extend_from_slice(&layer);
+        }
+    }
+    all.sort();
+    all
+}
+
 /// The divisor count, divisor sum, totient, class and (for small `n`) divisors of `f.n`.
 pub fn facts(f: &Factorization) -> String {
     if !f.unfactored.is_empty() {
@@ -74,9 +94,9 @@ pub fn facts(f: &Factorization) -> String {
         },
     };
     let mut text = format!("  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {class}\n");
-    if let Some(n) = f.n.to_u32().filter(|&n| n <= 1_000_000) {
-        let divisors: Vec<String> = (1..=n).filter(|d| n % d == 0).map(|d| d.to_string()).collect();
-        text.push_str(&format!("  divisors: {}\n", divisors.join(", ")));
+    if f.n <= MAX_LISTED_N {
+        let listed: Vec<String> = divisors(&f.factors).iter().map(ToString::to_string).collect();
+        text.push_str(&format!("  divisors: {}\n", listed.join(", ")));
     }
     text
 }
@@ -84,7 +104,7 @@ pub fn facts(f: &Factorization) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::record::{Factor, FoundBy};
+    use crate::record::FoundBy;
 
     fn int(s: &str) -> Integer {
         s.parse().unwrap()
@@ -312,5 +332,27 @@ mod tests {
     fn facts_of_an_incomplete_factorization_are_omitted() {
         let f = partial("20002", &[("2", 1)], "10001");
         assert_eq!(facts(&f), "  facts omitted: factorization incomplete\n");
+    }
+
+    #[test]
+    fn facts_of_2_to_the_100_are_exact() {
+        let expected = "  τ(n) = 101\n  \
+            σ(n) = 2535301200456458802993406410751\n  \
+            φ(n) = 633825300114114700748351602688\n  \
+            class: deficient\n";
+        let f = fact("1267650600228229401496703205376", &[("2", 100)]);
+        assert_eq!(facts(&f), expected);
+    }
+
+    #[test]
+    fn facts_count_more_divisors_than_a_u64_holds() {
+        let primes = "2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97 101 \
+            103 107 109 113 127 131 137 139 149 151 157 163 167 173 179 181 191 193 197 199 211 \
+            223 227 229 233 239 241 251 257 263 269 271 277 281 283 293 307 311";
+        let factors: Vec<(&str, u32)> = primes.split_whitespace().map(|p| (p, 1)).collect();
+        assert_eq!(factors.len(), 64);
+        let n = factors.iter().fold(Integer::from(1), |n, &(p, _)| n * int(p));
+        let text = facts(&fact(&n.to_string(), &factors));
+        assert_eq!(text.lines().next(), Some("  τ(n) = 18446744073709551616"));
     }
 }
