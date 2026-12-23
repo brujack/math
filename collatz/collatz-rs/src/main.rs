@@ -128,12 +128,12 @@ mod tests {
     // --- collatz_next ---
     #[test]
     fn test_collatz_next_even() {
-        assert_eq!(collatz_next(6), 3);
+        assert_eq!(collatz_next(6), Some(3));
     }
 
     #[test]
     fn test_collatz_next_odd() {
-        assert_eq!(collatz_next(3), 10);
+        assert_eq!(collatz_next(3), Some(10));
     }
 
     // --- chain_length ---
@@ -174,6 +174,37 @@ mod tests {
         // n=3's chain passes through 10, 16, 8 which exceed limit=5
         let mut cache = make_cache(5);
         assert_eq!(chain_length(3, &mut cache, 5), 7);
+    }
+
+    #[test]
+    fn test_collatz_next_is_none_exactly_when_u64_overflows() {
+        let first_too_big = u64::MAX / 3; // 3n is u64::MAX itself, so only the + 1 overflows
+        assert_eq!(first_too_big % 2, 1);
+        assert_eq!(collatz_next(first_too_big), None);
+        assert_eq!(collatz_next(first_too_big + 2), None); // 3n overflows
+        assert_eq!(collatz_next(first_too_big - 2), Some(u64::MAX - 5));
+        assert_eq!(collatz_next(u64::MAX - 1), Some(u64::MAX / 2));
+    }
+
+    #[test]
+    fn test_chain_length_past_u64() {
+        // 12327829503 climbs to 20722398914405051728, above u64::MAX, for one step; 23035537407
+        // spends ten steps up there, two of them odd; 319804831 stays below.
+        assert_eq!(chain_length(12_327_829_503, &mut make_cache(10), 10), 543);
+        assert_eq!(chain_length(23_035_537_407, &mut make_cache(10), 10), 836);
+        assert_eq!(chain_length(319_804_831, &mut make_cache(10), 10), 592);
+    }
+
+    #[test]
+    fn test_values_past_u64_are_never_cached() {
+        let mut cache = make_cache(1000);
+        chain_length(12_327_829_503, &mut cache, 1000);
+        for n in 2..=1000 {
+            if cache[n as usize] != 0 {
+                let cached = cache[n as usize] - 1;
+                assert_eq!(cached, chain_length(n, &mut make_cache(1000), 1000), "{n}");
+            }
+        }
     }
 
     // --- generate_records ---
@@ -296,13 +327,13 @@ mod tests {
         #[test]
         fn prop_collatz_next_even(n in 1u64..=5_000u64) {
             let even = n * 2;
-            assert_eq!(collatz_next(even), even / 2);
+            assert_eq!(collatz_next(even), Some(even / 2));
         }
 
         #[test]
         fn prop_collatz_next_odd(n in 0u64..=5_000u64) {
             let odd = n * 2 + 1;
-            assert_eq!(collatz_next(odd), 3 * odd + 1);
+            assert_eq!(collatz_next(odd), Some(3 * odd + 1));
         }
     }
 
