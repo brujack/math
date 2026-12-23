@@ -39,7 +39,7 @@ jobs:
       # The planner lists mutants with cargo-mutants but builds nothing, so
       # this job needs no toolchain step (mutation-pr.yml's plan job does the same).
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-mutants@27.1.0
           fallback: none
@@ -115,7 +115,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: cargo-mutants@27.1.0
           fallback: none
