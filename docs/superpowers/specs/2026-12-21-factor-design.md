@@ -674,3 +674,27 @@ Stopped: reviewer recommended stopping in round 1
 - V3: pfactor/README.md ECM schedule (fafe76c): 100 seeded products per level, Rust, each level alone: 64/63/64/61/70 successes for levels 15/20/25/30/35, all at or above 50%; no curve count needed raising.
 - V4: CI output pending: coverage jobs and mutation-pr / mutation-py run on the PR. Local: cosmic-ray 3.14 full module 2379 mutants, 0 undeclared survivors (57 declared equivalents); cargo-mutants 0 missed.
 - V5: taskset -c 0,1 on claude: Python suite 262 tests in 21.1-22.3 s (< 30 s); Rust suite 155 tests in 14.35 s. Fit: 75 Python mutants x ~22 s = ~28 min; 75 Rust mutants at ~8 s each measured on 48 threads (22 in 3 min) is ~10 min there, and on 2 vCPU an estimated ~35 s each (incremental build + 14 s suite) is ~44 min; both under 60 min. CI's mutation-pr / mutation-py runs give the real figures.
+
+## Spec alignment (2026-12-23, PR2)
+
+- spec: docs/superpowers/specs/2026-12-21-factor-design.md
+- anchor: 608b2cd1888a62b14e1832b3b66cd8c68047e4eb
+- in scope: R17, R18, R19, R20, R21
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R22, R23, R24, R25, R26
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: Python suite 27.4 s under taskset -c 0,1 at machine load 25 (347 tests), 2026-12-23; limit 30 s

@@ -9,7 +9,7 @@ Factors positive integers into primes and prints each one as `N = p1^e1 × p2^e2
 
 ## What it computes
 
-For every positive integer argument the program prints one line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`. A number it cannot finish within its work budget prints its proven primes followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3. The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus.
+For every positive integer argument the program prints one line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`. A number it cannot finish within its work budget prints its proven primes followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3. Five flags add what follows from the factorization: `--tree` draws it as a factor tree, `--trace` says which method found each prime, `--facts` prints the number's arithmetic functions, and `--gcd` and `--lcm` combine several numbers. The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus.
 
 ## Quick start
 
@@ -61,45 +61,106 @@ Stage 1 is that multiplication by k. Stage 2 allows the group order to be B1-smo
 
 Curves are in Montgomery form with the Suyama parametrization, so a single integer σ determines the curve and a starting point with a rational parameter and no square root. The success probability for one curve at a given B1 depends on the factor size, so the program runs a schedule of levels, each aimed at a factor of about that many digits, with B1 and a curve count chosen for it; the measured success rates are under Performance.
 
+### Counting and summing divisors
+
+Write n = p1^e1 × … × pk^ek. A divisor of n cannot contain a prime that n lacks, or contain one more often than n does, so every divisor is p1^a1 × … × pk^ak with 0 ≤ ai ≤ ei. Unique factorization makes different choices of exponents different numbers. So counting divisors is counting choices: each prime offers e + 1 exponents, independently of the others, and τ(n) = ∏(e + 1).
+
+To add the divisors, multiply out the product (1 + p1 + … + p1^e1) × … × (1 + pk + … + pk^ek). Each term of the expansion takes one power from each bracket, so every divisor appears exactly once, and the product is σ(n). Each bracket is a geometric series: if S = 1 + p + … + p^e then p·S − S = p^(e+1) − 1, so S = (p^(e+1) − 1)/(p − 1).
+
+For 360 = 2^3 × 3^2 × 5: τ = 4 · 3 · 2 = 24, and σ = (1 + 2 + 4 + 8)(1 + 3 + 9)(1 + 5) = 15 · 13 · 6 = 1170.
+
+The program lists the divisors themselves only for n up to 1000000. It builds the list one prime at a time: every divisor found so far, times each of p^0 to p^e.
+
+### Euler's totient
+
+φ(n) counts the integers from 1 to n that share no factor with n. Take a prime power p^e first. A number shares a factor with p^e only if p divides it, and there are p^(e−1) multiples of p from 1 to p^e. The rest are coprime, so φ(p^e) = p^e − p^(e−1) = p^(e−1)(p − 1).
+
+Different primes combine by multiplication. When a and b share no factor, the Chinese remainder theorem says that each residue modulo ab corresponds to exactly one pair (residue modulo a, residue modulo b). A residue is coprime to ab exactly when the first is coprime to a and the second to b, so φ(ab) = φ(a)·φ(b). Applying this to the prime powers gives φ(n) = ∏p^(e−1)(p − 1).
+
+For 360: φ = (4 · 1)(3 · 2)(1 · 4) = 96.
+
+### Perfect, abundant and deficient numbers
+
+A number is perfect when its proper divisors (all but n itself) add up to n, abundant when they add up to more and deficient when to less. σ(n) includes n, so the proper divisors add up to σ(n) − n, and the three cases are σ(n) equal to, above and below 2n. 6 is perfect (σ = 12), 8 is deficient (σ = 15, below 16) and 360 is abundant (σ = 1170, above 720). A prime p has σ = p + 1, which is below 2p, so every prime is deficient; the program labels it `prime`, which says more, and labels 1 `unit`.
+
+### Greatest common divisor and least common multiple
+
+d divides n exactly when no prime has a larger exponent in d than in n. A common divisor of several numbers can therefore use each prime at most as often as the number that has it least, so the greatest one takes the smallest exponent of each prime (0, and so left out, if any number lacks the prime). A common multiple must use each prime at least as often as the number that has it most, so the least one takes the largest exponent.
+
+For 360 = 2^3 × 3^2 × 5 and 84 = 2^2 × 3 × 7: the gcd is 2^2 × 3 = 12 and the lcm is 2^3 × 3^2 × 5 × 7 = 2520. For two numbers gcd(a, b) · lcm(a, b) = a · b, because for each prime the two exponents x and y satisfy min(x, y) + max(x, y) = x + y: here 12 · 2520 = 360 · 84 = 30240. The identity does not carry over to three or more numbers.
+
+Euclid's algorithm reaches the gcd without any factorization: gcd(a, b) = gcd(b, a mod b), because a and a mod b differ by a multiple of b, and gcd(a, 0) = a. For 360 and 84 the remainders are 24, 12 and 0. The program uses it as a check: it computes the gcd this way (and the lcm as a / gcd(a, b) · b, one number at a time) and refuses to print a line read off the factorizations that disagrees.
+
 ## Algorithm
 
 The pipeline is trial division by every prime up to 100000, a strong Baillie-PSW primality test for what remains, Pollard-Brent rho for small factors, and parallel elliptic-curve factoring at increasing levels (15, 20, 25, 30 and 35 digits) for larger ones. A composite found is split in two and each part goes back through the primality test; the smaller part is processed first. A prime found as a divisor is divided out of every other pending part with full multiplicity. A part ECM gives up on is parked, and after all work is done every proven prime is divided out of the parked parts once more, so a part that reduces to a prime or one is not reported as unfactored.
 
 ECM runs σ = 6, 7, … in batches, one curve per worker, with the batch width equal to the worker count and cut at level boundaries. Within a batch the lowest σ that succeeds wins, so the output does not depend on timing or on the number of workers. A progress line `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)` goes to stderr as each level starts.
 
+The teaching flags read the finished factorization and do no further factoring. Each proven prime carries the method that found it, which is what `--trace` prints. A divisor found by rho or ECM keeps that method even when a later primality test is what accepts it; a prime left over by trial division or a primality test is described by its proof.
+
 ### From math to code
 
-| Step                                   | Mathematics                                                                                                    | Python                       | Rust                                    |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------- |
-| Program entry point                    | n = p1^e1 × … × pk^ek (the fundamental theorem of arithmetic)                                                  | `pfactor.py:main`            | `pfactor-rs/src/main.rs:main`           |
-| Command line                           | arguments are ASCII digit strings; `--max-level` one of 15, 20, 25, 30, 35                                     | `pfactor.py:parse_args`      | `pfactor-rs/src/lib.rs:parse_args`      |
-| Per-argument pipeline                  | trial, test, split, repeat until every part is prime                                                           | `pfactor.py:factorize`       | `pfactor-rs/src/pipeline.rs:factorize`  |
-| Trial division                         | a composite has a factor ≤ √m; test m < p² after dividing p out                                                | `pfactor.py:trial_divide`    | `pfactor-rs/src/trial.rs:trial_divide`  |
-| Prime test                             | exact below 100003², strong Baillie-PSW above                                                                  | `pfactor.py:classify`        | `pfactor-rs/src/prime.rs:classify`      |
-| Rho                                    | collision of x → x² + c mod p after about √p steps; Brent cycle, gcd per batch of 100, one-step backtrack      | `pfactor.py:rho`             | `pfactor-rs/src/rho.rs:rho`             |
-| Rho budget                             | at most 2^20 evaluations of f per c                                                                            | `pfactor.py:rho_with_budget` | `pfactor-rs/src/rho.rs:rho_with_budget` |
-| One ECM curve                          | Montgomery form, Suyama start, stage 1 by every prime power up to B1, stage 2 over one prime up to B2 = 100·B1 | `pfactor.py:curve`           | `pfactor-rs/src/ecm.rs:curve`           |
-| Stage 2 block                          | primes q = kD ± j, D = 2310                                                                                    | `pfactor.py:STAGE2_D`        | `pfactor-rs/src/ecm.rs:D`               |
-| Level schedule                         | (digits, B1, curves) for 15, 20, 25, 30, 35                                                                    | `pfactor.py:SCHEDULE`        | `pfactor-rs/src/ecm.rs:SCHEDULE`        |
-| ECM batch                              | curves run in parallel, lowest σ wins                                                                          | `pfactor.py:run_batch`       | `pfactor-rs/src/batch.rs:run_batch`     |
-| ECM across levels                      | σ = 6, 7, … across the schedule up to `--max-level`                                                            | `pfactor.py:ecm`             | `pfactor-rs/src/batch.rs:ecm`           |
-| Output line                            | `N = p1^e1 × …`                                                                                                | `pfactor.py:format_line`     | `pfactor-rs/src/format.rs:format_line`  |
-| Equivalent form (an identity, no code) | Hasse: \|#E(𝔽_p) − (p + 1)\| ≤ 2√p                                                                             | —                            | —                                       |
+| Step                                   | Mathematics                                                                                                    | Python                       | Rust                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------- |
+| Program entry point                    | n = p1^e1 × … × pk^ek (the fundamental theorem of arithmetic)                                                  | `pfactor.py:main`            | `pfactor-rs/src/main.rs:main`            |
+| Command line                           | arguments are ASCII digit strings; `--max-level` one of 15, 20, 25, 30, 35                                     | `pfactor.py:parse_args`      | `pfactor-rs/src/lib.rs:parse_args`       |
+| Per-argument pipeline                  | trial, test, split, repeat until every part is prime                                                           | `pfactor.py:factorize`       | `pfactor-rs/src/pipeline.rs:factorize`   |
+| Trial division                         | a composite has a factor ≤ √m; test m < p² after dividing p out                                                | `pfactor.py:trial_divide`    | `pfactor-rs/src/trial.rs:trial_divide`   |
+| Prime test                             | exact below 100003², strong Baillie-PSW above                                                                  | `pfactor.py:classify`        | `pfactor-rs/src/prime.rs:classify`       |
+| Rho                                    | collision of x → x² + c mod p after about √p steps; Brent cycle, gcd per batch of 100, one-step backtrack      | `pfactor.py:rho`             | `pfactor-rs/src/rho.rs:rho`              |
+| Rho budget                             | at most 2^20 evaluations of f per c                                                                            | `pfactor.py:rho_with_budget` | `pfactor-rs/src/rho.rs:rho_with_budget`  |
+| One ECM curve                          | Montgomery form, Suyama start, stage 1 by every prime power up to B1, stage 2 over one prime up to B2 = 100·B1 | `pfactor.py:curve`           | `pfactor-rs/src/ecm.rs:curve`            |
+| Stage 2 block                          | primes q = kD ± j, D = 2310                                                                                    | `pfactor.py:STAGE2_D`        | `pfactor-rs/src/ecm.rs:D`                |
+| Level schedule                         | (digits, B1, curves) for 15, 20, 25, 30, 35                                                                    | `pfactor.py:SCHEDULE`        | `pfactor-rs/src/ecm.rs:SCHEDULE`         |
+| ECM batch                              | curves run in parallel, lowest σ wins                                                                          | `pfactor.py:run_batch`       | `pfactor-rs/src/batch.rs:run_batch`      |
+| ECM across levels                      | σ = 6, 7, … across the schedule up to `--max-level`                                                            | `pfactor.py:ecm`             | `pfactor-rs/src/batch.rs:ecm`            |
+| Output line                            | `N = p1^e1 × …`                                                                                                | `pfactor.py:format_line`     | `pfactor-rs/src/format.rs:format_line`   |
+| Factor tree                            | each composite splits into its smallest prime and the quotient; at most 64 prime factors                       | `pfactor.py:tree_text`       | `pfactor-rs/src/teach.rs:tree`           |
+| Method trace                           | which method found each prime                                                                                  | `pfactor.py:trace_text`      | `pfactor-rs/src/teach.rs:trace`          |
+| Method name                            | rho and ECM name their parameters; otherwise the proof                                                         | `pfactor.py:_method_text`    | `pfactor-rs/src/teach.rs:trace`          |
+| Arithmetic facts                       | τ = ∏(e + 1), σ = ∏(p^(e+1) − 1)/(p − 1), φ = ∏p^(e−1)(p − 1), σ against 2n                                    | `pfactor.py:facts_text`      | `pfactor-rs/src/teach.rs:facts`          |
+| Divisor list                           | one choice of exponent per prime                                                                               | `pfactor.py:_divisors`       | `pfactor-rs/src/teach.rs:divisors`       |
+| Prime power as text                    | p^e, written p when e = 1                                                                                      | `pfactor.py:_summary_line`   | `pfactor-rs/src/format.rs:term`          |
+| Euclid's algorithm                     | gcd(a, b) = gcd(b, a mod b)                                                                                    | `pfactor.py:_euclid`         | `pfactor-rs/src/teach.rs:euclid`         |
+| Exponents of one number                | the map from p to e                                                                                            | `pfactor.py:_powers`         | —                                        |
+| Smallest exponents                     | the primes every number has                                                                                    | `pfactor.py:gcd_line`        | `pfactor-rs/src/teach.rs:shared_powers`  |
+| Largest exponents                      | the primes any number has                                                                                      | `pfactor.py:lcm_line`        | `pfactor-rs/src/teach.rs:highest_powers` |
+| GCD line                               | ∏p^min(e), checked against Euclid                                                                              | `pfactor.py:gcd_line`        | `pfactor-rs/src/teach.rs:gcd_line`       |
+| LCM line                               | ∏p^max(e), checked against Euclid                                                                              | `pfactor.py:lcm_line`        | `pfactor-rs/src/teach.rs:lcm_line`       |
+| Factored form and check                | the product of the prime powers must equal Euclid's value                                                      | `pfactor.py:_summary_line`   | `pfactor-rs/src/teach.rs:summary_line`   |
+| Closing lines                          | gcd, then lcm; omitted if any factorization is incomplete                                                      | `pfactor.py:_print_summary`  | `pfactor-rs/src/lib.rs:print_summary`    |
+| Equivalent form (an identity, no code) | Hasse: \|#E(𝔽_p) − (p + 1)\| ≤ 2√p                                                                             | —                            | —                                        |
+| Equivalent form (an identity, no code) | gcd(a, b) · lcm(a, b) = a · b                                                                                  | —                            | —                                        |
 
 ## Usage
 
 ```bash
-pfactor [--max-level D] N [N ...]
+pfactor [--max-level D] [--tree] [--trace] [--facts] [--gcd] [--lcm] N [N ...]
 ```
 
-`N` is a positive integer written as ASCII digits; `--max-level` may appear anywhere and the last one wins. Every argument is checked before any is factored. One line per argument goes to stdout in argument order; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. The Python program also accepts `--smoke` alone, which factors a fixed contract argument for `scripts/cli_contract.py`; the Rust binary has no such flag.
+`N` is a positive integer written as ASCII digits; `--max-level` and the flags below may appear anywhere, and the last `--max-level` wins. Every argument is checked before any is factored. For each argument, in order, its factorization line goes to stdout, followed by what the flags add; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. The Python program also accepts `--smoke` alone, which factors a fixed contract argument for `scripts/cli_contract.py`; the Rust binary has no such flag.
+
+| Flag      | Adds                                                                             |
+| --------- | -------------------------------------------------------------------------------- |
+| `--tree`  | under each factorization, the factor tree                                        |
+| `--trace` | under each factorization, one line per prime naming the method that found it     |
+| `--facts` | under each factorization, τ, σ, φ, the class and, for n ≤ 1000000, the divisors  |
+| `--gcd`   | after all the numbers, their greatest common divisor in factored form and value  |
+| `--lcm`   | after all the numbers, their least common multiple in factored form and value    |
+
+The flags take no value and a repeated flag means the same as one. The order of the output is fixed, whatever order the flags are typed in: for each number the factorization line, then tree, trace and facts; after the last number the gcd line, then the lcm line. `--gcd` and `--lcm` need at least two numbers, otherwise the program exits 2 and prints nothing on stdout.
+
+A tree splits each composite into its smallest prime and the rest. A prime or 1 is just its value, and a number with more than 64 prime factors, counted with multiplicity, gets a one-line omission note instead. A trace line for 1 does not exist, since 1 has no primes. In `no divisor up to √p`, p is the prime itself: it is what was left when the square-root bound was reached.
+
+When a factorization is incomplete (exit 3), its tree and facts are replaced by omission notes (the tree note says incomplete even if there are also more than 64 factors), its trace lists only the proven primes, and if any number is incomplete the gcd and lcm lines are replaced by a single note.
 
 Exit status:
 
 | Code | Meaning                                                                        |
 | ---- | ------------------------------------------------------------------------------ |
 | 0    | every argument fully factored                                                  |
-| 1    | internal error, for example a write failure                                    |
+| 1    | internal error: a write failure, or a gcd or lcm that disagrees with Euclid    |
 | 2    | usage error                                                                    |
 | 3    | at least one argument left with a composite part unfactored                    |
 | 130  | interrupted (SIGINT); the Python program terminates its worker processes first |
@@ -125,6 +186,70 @@ $ pfactor --max-level 7 5
 Error: --max-level '7' is not one of 15, 20, 25, 30, 35
 $ echo $?
 2
+```
+
+The flags, again with identical output from both programs:
+
+```bash
+$ pfactor --tree 360
+360 = 2^3 × 3^2 × 5
+360
+├── 2
+└── 180
+    ├── 2
+    └── 90
+        ├── 2
+        └── 45
+            ├── 3
+            └── 15
+                ├── 3
+                └── 5
+$ pfactor --tree 36893488147419103232
+36893488147419103232 = 2^65
+(tree omitted: more than 64 prime factors)
+$ pfactor --trace 360 18446744073709551617
+360 = 2^3 × 3^2 × 5
+  2: found by trial division
+  3: found by trial division
+  5: found by trial division (no divisor up to √5)
+18446744073709551617 = 274177 × 67280421310721
+  274177: found by Pollard rho (c = 1)
+  67280421310721: found by Pollard rho (c = 1)
+$ pfactor --facts 360
+360 = 2^3 × 3^2 × 5
+  τ(n) = 24
+  σ(n) = 1170
+  φ(n) = 96
+  class: abundant
+  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
+$ pfactor --gcd --lcm 360 84
+360 = 2^3 × 3^2 × 5
+84 = 2^2 × 3 × 7
+gcd = 2^2 × 3 = 12
+lcm = 2^3 × 3^2 × 5 × 7 = 2520
+$ pfactor --gcd 8 9
+8 = 2^3
+9 = 3^2
+gcd = 1 = 1
+$ pfactor --gcd 360
+Error: --gcd and --lcm need at least two numbers
+$ echo $?
+2
+$ pfactor --max-level 15 --tree --facts --gcd 97 10000000000000000019000000000000000005889
+97 = 97 (prime)
+97
+  τ(n) = 2
+  σ(n) = 98
+  φ(n) = 96
+  class: prime
+  divisors: 1, 97
+pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
+10000000000000000019000000000000000005889 = c41 (composite, unfactored)
+(tree omitted: factorization incomplete)
+  facts omitted: factorization incomplete
+gcd/lcm omitted: factorization incomplete
+$ echo $?
+3
 ```
 
 ## Performance
@@ -159,7 +284,7 @@ Wall time for the 100 samples under `nice -n 10`: 0 s, 10 s, 128 s, 1707 s and 1
 
 ## Correctness
 
-Each prime in the output is either found as a divisor, proven by the trial-division bound (no prime factor up to 100000 and the number below 100003 squared), or accepted by the strong Baillie-PSW test. A divisor found by rho or ECM is a true divisor (it divides m and satisfies 1 < g < m), so a composite can only be split correctly; the only unproven claim is a Baillie-PSW "prime" above the exact bound. The Python and Rust programs share one test corpus of 31 entries (`pfactor-rs/tests/corpus.txt`, mirrored byte for byte by `CORPUS` in `test_pfactor.py` and checked by `tests/test_pfactor_corpus_sync.py`). Mutation testing is gated per PR; the mutants no test can kill are declared one by one, each with its proof, in `mutants-equivalent.toml`.
+Each prime in the output is either found as a divisor, proven by the trial-division bound (no prime factor up to 100000 and the number below 100003 squared), or accepted by the strong Baillie-PSW test. A divisor found by rho or ECM is a true divisor (it divides m and satisfies 1 < g < m), so a composite can only be split correctly; the gcd and lcm lines are checked against Euclid's algorithm before they are printed; the only unproven claim is a Baillie-PSW "prime" above the exact bound. The Python and Rust programs share one test corpus (`pfactor-rs/tests/corpus.txt`, mirrored byte for byte by `CORPUS` in `test_pfactor.py` and checked by `tests/test_pfactor_corpus_sync.py`). Mutation testing is gated per PR; the mutants no test can kill are declared one by one, each with its proof, in `mutants-equivalent.toml`.
 
 ## Build and test
 

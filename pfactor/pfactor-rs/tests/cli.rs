@@ -338,3 +338,64 @@ fn r13_corpus_entries_that_reach_ecm() {
         check(entry);
     }
 }
+
+#[test]
+fn r21_gcd_and_lcm_follow_the_factorization_lines() {
+    let out = pfactor(&["--gcd", "--lcm", "360", "84"]);
+    assert_eq!(
+        stdout(&out),
+        "360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\n\
+         gcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n"
+    );
+    assert_eq!(stderr(&out), "");
+    assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn r21_gcd_of_one_number_exits_2_with_empty_stdout() {
+    let out = pfactor(&["--gcd", "360"]);
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: --gcd and --lcm need at least two numbers\n");
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn r3_a_flag_with_a_value_is_a_bad_number() {
+    let out = pfactor(&["--tree=1", "360"]);
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '--tree=1'\n");
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn r3_an_abbreviated_flag_is_a_bad_number() {
+    let out = pfactor(&["--tre", "360"]);
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '--tre'\n");
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn r17_r19_r20_tree_trace_and_facts_of_a_prime() {
+    let out = pfactor(&["97", "--facts", "--trace", "--tree"]);
+    assert_eq!(
+        stdout(&out),
+        "97 = 97 (prime)\n97\n  97: found by trial division (no divisor up to √97)\n  \
+         τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n"
+    );
+    assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn r21_lcm_alone_is_omitted_for_an_unfactored_number_in_the_middle() {
+    let semiprime = "10000000000000000019000000000000000005889";
+    let out = pfactor(&["--max-level", "15", "--lcm", "360", semiprime, "84"]);
+    assert_eq!(
+        stdout(&out),
+        format!(
+            "360 = 2^3 × 3^2 × 5\n{semiprime} = c41 (composite, unfactored)\n\
+             84 = 2^2 × 3 × 7\ngcd/lcm omitted: factorization incomplete\n"
+        )
+    );
+    assert_eq!(out.status.code(), Some(3));
+}

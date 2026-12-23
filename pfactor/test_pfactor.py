@@ -1,4 +1,5 @@
 import contextlib
+import dataclasses
 import functools
 import inspect
 import io
@@ -49,9 +50,12 @@ from pfactor import (
     Factorization,
     classify,
     ecm_param,
+    facts_text,
     rho,
     rho_for_c,
     rho_with_budget,
+    trace_text,
+    tree_text,
     trial_divide,
 )
 
@@ -97,9 +101,21 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 360 0	2{_TAB}
 --max-level 16 360	2{_TAB}
 --max-level 15 10000000992523000000000000046090004574538507	0	10000000992523000000000000046090004574538507 = 10000000992523 × 1000000000000000000000000004609\n
---max-level 15 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n97 = 97 (prime)\n
 --max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n
 --max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n
+--tree 360	0	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n
+--facts 360	0	360 = 2^3 × 3^2 × 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n
+--facts 1	0	1 = 1 (unit)\n  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n  divisors: 1\n
+--facts 6	0	6 = 2 × 3\n  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n  divisors: 1, 2, 3, 6\n
+--facts 97	0	97 = 97 (prime)\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n
+--facts 1000001	0	1000001 = 101 × 9901\n  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n
+--tree 36893488147419103232	0	36893488147419103232 = 2^65\n(tree omitted: more than 64 prime factors)\n
+--facts 12 97 --tree	0	12 = 2^2 × 3\n12\n├── 2\n└── 6\n    ├── 2\n    └── 3\n  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n  divisors: 1, 2, 3, 4, 6, 12\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n
+--gcd --lcm 360 84	0	360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\ngcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n
+--gcd 360	2{_TAB}
+360 --trace=1	2{_TAB}
+--gcd --lcm 75 20 18	0	75 = 3 × 5^2\n20 = 2^2 × 5\n18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n
+--max-level 15 --lcm --gcd --facts --tree 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n(tree omitted: factorization incomplete)\n  facts omitted: factorization incomplete\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\ngcd/lcm omitted: factorization incomplete\n
 """
 
 
@@ -2311,6 +2327,400 @@ class FormatLineTest(unittest.TestCase):
         self.assertEqual(_line(_fact(n, [_known(97, 1)])), f"{n} = 97 (prime)")
 
 
+TREE_360 = (
+    "360\n"
+    "├── 2\n"
+    "└── 180\n"
+    "    ├── 2\n"
+    "    └── 90\n"
+    "        ├── 2\n"
+    "        └── 45\n"
+    "            ├── 3\n"
+    "            └── 15\n"
+    "                ├── 3\n"
+    "                └── 5\n"
+)
+
+
+class TreeTeachTest(unittest.TestCase):
+    def test_360_ladder(self):
+        f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(tree_text(f), TREE_360)
+
+
+class TreeLimitTeachTest(unittest.TestCase):
+    def test_one_is_its_value_alone(self):
+        self.assertEqual(tree_text(_fact(1)), "1\n")
+
+    def test_prime_is_its_value_alone(self):
+        self.assertEqual(tree_text(_fact(97, [_known(97, 1)])), "97\n")
+
+    def test_four(self):
+        self.assertEqual(tree_text(_fact(4, [_known(2, 2)])), "4\n├── 2\n└── 2\n")
+
+    def test_64_prime_factors_still_have_a_tree(self):
+        expected = f"{2**64}\n" + "".join(
+            f"{'    ' * depth}├── 2\n{'    ' * depth}└── {2 ** (63 - depth)}\n"
+            for depth in range(63)
+        )
+        self.assertEqual(tree_text(_fact(2**64, [_known(2, 64)])), expected)
+
+    def test_65_prime_factors_are_omitted(self):
+        self.assertEqual(
+            tree_text(_fact(2**65, [_known(2, 65)])),
+            "(tree omitted: more than 64 prime factors)\n",
+        )
+
+    def test_count_is_across_distinct_primes(self):
+        f = _fact(2**64 * 3, [_known(2, 64), _known(3, 1)])
+        self.assertEqual(tree_text(f), "(tree omitted: more than 64 prime factors)\n")
+
+
+class TreeIncompleteTeachTest(unittest.TestCase):
+    def test_incomplete(self):
+        f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
+        self.assertEqual(tree_text(f), "(tree omitted: factorization incomplete)\n")
+
+    def test_incomplete_wins_over_too_many_factors(self):
+        f = _fact(2**65 * 1000036000099, [_known(2, 65)], [1000036000099])
+        self.assertEqual(tree_text(f), "(tree omitted: factorization incomplete)\n")
+
+
+def _trace_line(found_by: pfactor.FoundBy, param: str, proof: pfactor.ProofKind) -> str:
+    factor = Factor(mpz(100003), 1, found_by, param, proof)
+    return trace_text(_fact(100003, [factor]))
+
+
+class TraceMethodTeachTest(unittest.TestCase):
+    def test_trial_division(self):
+        self.assertEqual(
+            _trace_line("trial", "none", "divides"),
+            "  100003: found by trial division\n",
+        )
+
+    def test_trial_division_up_to_the_root(self):
+        self.assertEqual(
+            _trace_line("trial", "none", "trial_bound"),
+            "  100003: found by trial division (no divisor up to √100003)\n",
+        )
+
+    def test_prime_test_with_trial_bound(self):
+        self.assertEqual(
+            _trace_line("prime_test", "none", "trial_bound"),
+            "  100003: found by trial division (no divisor up to √100003)\n",
+        )
+
+    def test_prime_test_with_bpsw(self):
+        self.assertEqual(
+            _trace_line("prime_test", "none", "bpsw"),
+            "  100003: found by Baillie–PSW\n",
+        )
+
+    def test_rho_wins_over_its_proof(self):
+        self.assertEqual(
+            _trace_line("rho", "c=1", "trial_bound"),
+            "  100003: found by Pollard rho (c = 1)\n",
+        )
+
+    def test_ecm_wins_over_its_proof(self):
+        self.assertEqual(
+            _trace_line("ecm", "sigma=6,B1=2000", "bpsw"),
+            "  100003: found by ECM (σ = 6, B1 = 2000)\n",
+        )
+
+
+class TraceTeachTest(unittest.TestCase):
+    def test_one_has_no_lines(self):
+        self.assertEqual(trace_text(_fact(1)), "")
+
+    def test_one_line_per_prime_ascending_whatever_the_exponent(self):
+        two = Factor(mpz(2), 3, "trial", "none", "divides")
+        three = Factor(mpz(3), 2, "trial", "none", "divides")
+        self.assertEqual(
+            trace_text(_fact(72, [two, three])),
+            "  2: found by trial division\n  3: found by trial division\n",
+        )
+
+    def test_incomplete_keeps_the_known_primes_and_skips_the_cofactor(self):
+        f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
+        self.assertEqual(trace_text(f), "  2: found by Pollard rho (c = 1)\n")
+
+
+def _facts(tau: int, sigma: int, phi: int, kind: str, divisors: str) -> str:
+    return (
+        f"  τ(n) = {tau}\n"
+        f"  σ(n) = {sigma}\n"
+        f"  φ(n) = {phi}\n"
+        f"  class: {kind}\n"
+        f"  divisors: {divisors}\n"
+    )
+
+
+class FactsTeachTest(unittest.TestCase):
+    def test_one_is_a_unit(self):
+        self.assertEqual(facts_text(_fact(1)), _facts(1, 1, 1, "unit", "1"))
+
+    def test_prime(self):
+        self.assertEqual(
+            facts_text(_fact(97, [_known(97, 1)])),
+            _facts(2, 98, 96, "prime", "1, 97"),
+        )
+
+    def test_perfect(self):
+        self.assertEqual(
+            facts_text(_fact(6, [_known(2, 1), _known(3, 1)])),
+            _facts(4, 12, 2, "perfect", "1, 2, 3, 6"),
+        )
+
+    def test_deficient_prime_power(self):
+        self.assertEqual(
+            facts_text(_fact(8, [_known(2, 3)])),
+            _facts(4, 15, 4, "deficient", "1, 2, 4, 8"),
+        )
+
+    def test_abundant(self):
+        self.assertEqual(
+            facts_text(_fact(12, [_known(2, 2), _known(3, 1)])),
+            _facts(6, 28, 4, "abundant", "1, 2, 3, 4, 6, 12"),
+        )
+
+    def test_360(self):
+        f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(
+            facts_text(f),
+            _facts(
+                24,
+                1170,
+                96,
+                "abundant",
+                "1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, "
+                "60, 72, 90, 120, 180, 360",
+            ),
+        )
+
+    def test_1000000_still_lists_its_divisors(self):
+        f = _fact(1_000_000, [_known(2, 6), _known(5, 6)])
+        self.assertEqual(
+            facts_text(f),
+            _facts(
+                49,
+                2480437,
+                400000,
+                "abundant",
+                "1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, "
+                "200, 250, 320, 400, 500, 625, 800, 1000, 1250, 1600, 2000, 2500, "
+                "3125, 4000, 5000, 6250, 8000, 10000, 12500, 15625, 20000, 25000, "
+                "31250, 40000, 50000, 62500, 100000, 125000, 200000, 250000, "
+                "500000, 1000000",
+            ),
+        )
+
+    def test_1000001_has_no_divisor_list(self):
+        f = _fact(1_000_001, [_known(101, 1), _known(9901, 1)])
+        self.assertEqual(
+            facts_text(f),
+            "  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n",
+        )
+
+
+class FactsHugeTeachTest(unittest.TestCase):
+    def test_values_past_the_int_to_str_limit_print_in_full(self):
+        f = _fact(mpz(1) << 20000, [_known(2, 20000)])
+        self.assertEqual(
+            facts_text(f),
+            "  τ(n) = 20001\n"
+            f"  σ(n) = {mpz(2) ** 20001 - 1}\n"
+            f"  φ(n) = {mpz(2) ** 19999}\n"
+            "  class: deficient\n",
+        )
+
+    def test_tau_of_15000_distinct_primes_prints_in_full(self):
+        primes = [mpz(2)]
+        while len(primes) < 15000:
+            primes.append(gmpy2.next_prime(primes[-1]))
+        n = sigma = phi = mpz(1)
+        for p in primes:
+            n, sigma, phi = n * p, sigma * (p + 1), phi * (p - 1)
+        f = _fact(n, [_known(int(p), 1) for p in primes])
+        self.assertEqual(
+            facts_text(f),
+            f"  τ(n) = {mpz(2) ** 15000}\n"
+            f"  σ(n) = {sigma}\n"
+            f"  φ(n) = {phi}\n"
+            "  class: abundant\n",
+        )
+
+
+def _from_exponents(exponents: Sequence[int]) -> Factorization:
+    """The record of 2^a × 3^b × 5^c × 7^d for `exponents` (a, b, c, d)."""
+    powers = [(p, e) for p, e in zip((2, 3, 5, 7), exponents, strict=True) if e]
+    n = math.prod(p**e for p, e in powers)
+    return _fact(n, [_known(p, e) for p, e in powers])
+
+
+class PropertyTeachTest(unittest.TestCase):
+    """The renderers against definitions that use no factorization."""
+
+    @settings(max_examples=20, deadline=None, database=None, phases=FAST_FAIL)
+    @given(st.tuples(*[st.integers(min_value=0, max_value=2)] * 4))
+    def test_facts_match_counting_by_trial(self, exponents):
+        f = _from_exponents(exponents)
+        n = int(f.n)
+        divisors = [d for d in range(1, n + 1) if n % d == 0]
+        coprime = sum(math.gcd(k, n) == 1 for k in range(1, n + 1))
+        lines = facts_text(f).splitlines()
+        self.assertEqual(lines[0], f"  τ(n) = {len(divisors)}")
+        self.assertEqual(lines[1], f"  σ(n) = {sum(divisors)}")
+        self.assertEqual(lines[2], f"  φ(n) = {coprime}")
+        self.assertEqual(lines[4], f"  divisors: {', '.join(map(str, divisors))}")
+
+    @settings(max_examples=60, deadline=None, database=None, phases=FAST_FAIL)
+    @given(
+        st.lists(
+            st.tuples(*[st.integers(min_value=0, max_value=4)] * 4),
+            min_size=2,
+            max_size=5,
+        )
+    )
+    def test_gcd_and_lcm_match_the_integers(self, rows):
+        fs = [_from_exponents(row) for row in rows]
+        numbers = [int(f.n) for f in fs]
+        gcd = pfactor.gcd_line(fs).rpartition(" = ")[2]
+        lcm = pfactor.lcm_line(fs).rpartition(" = ")[2]
+        self.assertEqual((int(gcd), int(lcm)), (math.gcd(*numbers), math.lcm(*numbers)))
+
+    @settings(max_examples=40, deadline=None, database=None, phases=FAST_FAIL)
+    @given(st.tuples(*[st.integers(min_value=0, max_value=4)] * 4))
+    def test_tree_leaves_multiply_to_n(self, exponents):
+        f = _from_exponents(exponents)
+        lines = tree_text(f).splitlines()
+        leaves = [int(line.split("├── ")[1]) for line in lines if "├── " in line]
+        last = int(lines[-1].rpartition(" ")[2])
+        self.assertEqual(math.prod(leaves) * last, f.n)
+        self.assertEqual([*leaves, last], sorted([*leaves, last]))
+
+
+class FactsIncompleteTeachTest(unittest.TestCase):
+    def test_incomplete(self):
+        f = _fact(2 * 1000036000099, [_known(2, 1)], [1000036000099])
+        self.assertEqual(facts_text(f), "  facts omitted: factorization incomplete\n")
+
+
+def _of_360() -> Factorization:
+    return _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+
+
+def _of_84() -> Factorization:
+    return _fact(84, [_known(2, 2), _known(3, 1), _known(7, 1)])
+
+
+class GcdLineTest(unittest.TestCase):
+    def test_takes_the_smallest_shared_exponents(self):
+        fs = [_of_360(), _of_84()]
+        self.assertEqual(pfactor.gcd_line(fs), "gcd = 2^2 × 3 = 12")
+
+    def test_three_numbers(self):
+        fs = [
+            _of_360(),
+            _of_84(),
+            _fact(90, [_known(2, 1), _known(3, 2), _known(5, 1)]),
+        ]
+        self.assertEqual(pfactor.gcd_line(fs), "gcd = 2 × 3 = 6")
+
+    def test_coprime_numbers_give_one(self):
+        eight = _fact(8, [_known(2, 3)])
+        nine = _fact(9, [_known(3, 2)])
+        five = _fact(5, [_known(5, 1)])
+        for fs in ([eight, nine], [_fact(1), five], [five, _fact(1)]):
+            with self.subTest(fs=fs):
+                self.assertEqual(pfactor.gcd_line(fs), "gcd = 1 = 1")
+
+    def test_a_prime_missing_from_one_number_does_not_hide_a_later_shared_one(self):
+        six = _fact(6, [_known(2, 1), _known(3, 1)])
+        fifteen = _fact(15, [_known(3, 1), _known(5, 1)])
+        self.assertEqual(pfactor.gcd_line([six, fifteen]), "gcd = 3 = 3")
+
+    def test_a_prime_is_its_own_form(self):
+        seven = _fact(7, [_known(7, 1)])
+        self.assertEqual(pfactor.gcd_line([seven, seven]), "gcd = 7 = 7")
+
+    def test_a_value_past_the_int_to_str_limit_prints_in_full(self):
+        big = _fact(mpz(1) << 20000, [_known(2, 20000)])
+        bigger = _fact(mpz(3) << 20000, [_known(2, 20000), _known(3, 1)])
+        self.assertEqual(
+            pfactor.gcd_line([big, bigger]), f"gcd = 2^20000 = {mpz(2) ** 20000}"
+        )
+
+    def test_a_record_that_does_not_multiply_to_n_is_an_internal_error(self):
+        wrong = _fact(361, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        with self.assertRaises(pfactor.InconsistentError) as cm:
+            pfactor.gcd_line([wrong, _of_84()])
+        self.assertEqual(
+            str(cm.exception),
+            "gcd from the factorizations (12) disagrees with Euclid's algorithm (1)",
+        )
+
+    def test_the_records_are_left_as_they_were(self):
+        fs = [_of_360(), _of_84()]
+        pfactor.gcd_line(fs)
+        self.assertEqual(fs, [_of_360(), _of_84()])
+
+
+class LcmLineTest(unittest.TestCase):
+    def test_takes_the_largest_exponents(self):
+        expected = "lcm = 2^3 × 3^2 × 5 × 7 = 2520"
+        self.assertEqual(pfactor.lcm_line([_of_360(), _of_84()]), expected)
+        # A later number raises the exponents of 2 and 3.
+        self.assertEqual(pfactor.lcm_line([_of_84(), _of_360()]), expected)
+
+    def test_three_numbers(self):
+        fs = [
+            _fact(4, [_known(2, 2)]),
+            _fact(6, [_known(2, 1), _known(3, 1)]),
+            _fact(10, [_known(2, 1), _known(5, 1)]),
+        ]
+        self.assertEqual(pfactor.lcm_line(fs), "lcm = 2^2 × 3 × 5 = 60")
+
+    def test_coprime_prime_powers_keep_their_exponents(self):
+        fs = [_fact(8, [_known(2, 3)]), _fact(9, [_known(3, 2)])]
+        self.assertEqual(pfactor.lcm_line(fs), "lcm = 2^3 × 3^2 = 72")
+
+    def test_of_one_and_a_prime_is_the_prime(self):
+        fs = [_fact(1), _fact(5, [_known(5, 1)])]
+        self.assertEqual(pfactor.lcm_line(fs), "lcm = 5 = 5")
+
+    def test_primes_ascend_by_value_whatever_the_argument_order(self):
+        six = _fact(6, [_known(2, 1), _known(3, 1)])
+        eleven = _fact(11, [_known(11, 1)])
+        for fs in ([six, eleven], [eleven, six]):
+            with self.subTest(first=fs[0].n):
+                self.assertEqual(pfactor.lcm_line(fs), "lcm = 2 × 3 × 11 = 66")
+
+    def test_of_units_is_one(self):
+        self.assertEqual(pfactor.lcm_line([_fact(1), _fact(1)]), "lcm = 1 = 1")
+
+    def test_a_prime_is_its_own_form(self):
+        seven = _fact(7, [_known(7, 1)])
+        self.assertEqual(pfactor.lcm_line([seven, seven]), "lcm = 7 = 7")
+
+    def test_a_value_past_the_int_to_str_limit_prints_in_full(self):
+        twos = _fact(mpz(1) << 15000, [_known(2, 15000)])
+        threes = _fact(3**100, [_known(3, 100)])
+        value = (mpz(1) << 15000) * 3**100
+        self.assertEqual(
+            pfactor.lcm_line([twos, threes]), f"lcm = 2^15000 × 3^100 = {value}"
+        )
+
+    def test_a_record_that_does_not_multiply_to_n_is_an_internal_error(self):
+        wrong = _fact(361, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        with self.assertRaises(pfactor.InconsistentError) as cm:
+            pfactor.lcm_line([wrong, _of_84()])
+        self.assertEqual(
+            str(cm.exception),
+            "lcm from the factorizations (2520) disagrees with Euclid's algorithm (30324)",
+        )
+
+
 class ParseNumberTest(unittest.TestCase):
     def test_accepts_ascii_digits_and_prints_the_canonical_value(self):
         for text, want in (
@@ -2344,13 +2754,17 @@ class ParseNumberTest(unittest.TestCase):
                 self.assertIsNone(pfactor.parse_number(text))
 
 
+def _cmd(max_level: int, numbers: list[str], *flags: str) -> "pfactor.Command":
+    return pfactor.Command(max_level, numbers, frozenset(flags))
+
+
 class ParseArgsTest(unittest.TestCase):
     def test_numbers_only_use_the_default_level(self):
-        self.assertEqual(pfactor.parse_args(["360", "97"]), (25, ["360", "97"]))
+        self.assertEqual(pfactor.parse_args(["360", "97"]), _cmd(25, ["360", "97"]))
         self.assertEqual(pfactor.DEFAULT_LEVEL, 25)
 
     def test_no_arguments_is_no_candidates(self):
-        self.assertEqual(pfactor.parse_args([]), (25, []))
+        self.assertEqual(pfactor.parse_args([]), _cmd(25, []))
 
     def test_max_level_may_appear_before_between_or_after_the_numbers(self):
         for args in (
@@ -2360,30 +2774,32 @@ class ParseArgsTest(unittest.TestCase):
             ["--max-level=20", "360"],
         ):
             with self.subTest(args=args):
-                self.assertEqual(pfactor.parse_args(args), (20, ["360"]))
+                self.assertEqual(pfactor.parse_args(args), _cmd(20, ["360"]))
         self.assertEqual(
-            pfactor.parse_args(["360", "--max-level=20", "97"]), (20, ["360", "97"])
+            pfactor.parse_args(["360", "--max-level=20", "97"]), _cmd(20, ["360", "97"])
         )
 
     def test_every_level_is_accepted(self):
         for level in (15, 20, 25, 30, 35):
             with self.subTest(level=level):
                 self.assertEqual(
-                    pfactor.parse_args(["--max-level", str(level), "1"]), (level, ["1"])
+                    pfactor.parse_args(["--max-level", str(level), "1"]),
+                    _cmd(level, ["1"]),
                 )
                 self.assertEqual(
-                    pfactor.parse_args([f"--max-level={level}", "1"]), (level, ["1"])
+                    pfactor.parse_args([f"--max-level={level}", "1"]),
+                    _cmd(level, ["1"]),
                 )
         self.assertEqual(pfactor.LEVELS, (15, 20, 25, 30, 35))
 
     def test_the_last_max_level_wins(self):
         self.assertEqual(
             pfactor.parse_args(["--max-level", "15", "--max-level=30", "1"]),
-            (30, ["1"]),
+            _cmd(30, ["1"]),
         )
         self.assertEqual(
             pfactor.parse_args(["--max-level", "20", "1", "--max-level=15"]),
-            (15, ["1"]),
+            _cmd(15, ["1"]),
         )
 
     def test_a_bad_or_missing_level_is_a_usage_error(self):
@@ -2444,20 +2860,20 @@ class ParseArgsTest(unittest.TestCase):
                 pfactor.parse_args(args)
 
     def test_double_dash_makes_every_later_argument_a_number_candidate(self):
-        self.assertEqual(pfactor.parse_args(["--", "-5"]), (25, ["-5"]))
+        self.assertEqual(pfactor.parse_args(["--", "-5"]), _cmd(25, ["-5"]))
         self.assertEqual(
             pfactor.parse_args(["--", "--max-level", "360"]),
-            (25, ["--max-level", "360"]),
+            _cmd(25, ["--max-level", "360"]),
         )
         self.assertEqual(
             pfactor.parse_args(["--max-level", "20", "--", "360", "--help"]),
-            (20, ["360", "--help"]),
+            _cmd(20, ["360", "--help"]),
         )
-        self.assertEqual(pfactor.parse_args(["1", "--", "--"]), (25, ["1", "--"]))
+        self.assertEqual(pfactor.parse_args(["1", "--", "--"]), _cmd(25, ["1", "--"]))
 
     def test_double_dash_alone_is_no_candidates(self):
-        self.assertEqual(pfactor.parse_args(["--"]), (25, []))
-        self.assertEqual(pfactor.parse_args(["--max-level=15", "--"]), (15, []))
+        self.assertEqual(pfactor.parse_args(["--"]), _cmd(25, []))
+        self.assertEqual(pfactor.parse_args(["--max-level=15", "--"]), _cmd(15, []))
 
     def test_other_options_are_number_candidates_and_nothing_is_abbreviated(self):
         for arg in (
@@ -2475,11 +2891,63 @@ class ParseArgsTest(unittest.TestCase):
             "-hh",
         ):
             with self.subTest(arg=arg):
-                self.assertEqual(pfactor.parse_args(["1", arg]), (25, ["1", arg]))
+                self.assertEqual(pfactor.parse_args(["1", arg]), _cmd(25, ["1", arg]))
+
+    def test_each_flag_may_appear_before_between_or_after_the_numbers(self):
+        for name in ("tree", "trace", "facts", "gcd", "lcm"):
+            for args in (
+                [f"--{name}", "360", "84"],
+                ["360", f"--{name}", "84"],
+                ["360", "84", f"--{name}"],
+                [f"--{name}", "360", f"--{name}", "84"],
+            ):
+                with self.subTest(args=args):
+                    self.assertEqual(
+                        pfactor.parse_args(args), _cmd(25, ["360", "84"], name)
+                    )
+
+    def test_flags_mix_with_each_other_and_with_max_level(self):
+        args = ["--lcm", "--facts", "1", "--max-level", "20", "--tree", "2"]
+        self.assertEqual(
+            pfactor.parse_args([*args, "--trace", "--gcd"]),
+            _cmd(20, ["1", "2"], "tree", "trace", "facts", "gcd", "lcm"),
+        )
+
+    def test_a_flag_after_double_dash_is_a_number_candidate(self):
+        self.assertEqual(
+            pfactor.parse_args(["--tree", "--", "--gcd", "1"]),
+            _cmd(25, ["--gcd", "1"], "tree"),
+        )
+
+    def test_a_flag_with_a_value_or_abbreviated_is_a_number_candidate(self):
+        for arg in ("--tree=1", "--tre", "--gc", "--facts=", "-tree", "tree"):
+            with self.subTest(arg=arg):
+                self.assertEqual(pfactor.parse_args(["1", arg]), _cmd(25, ["1", arg]))
+
+    def test_the_token_after_max_level_is_its_value_even_if_a_flag(self):
+        with self.assertRaisesRegex(pfactor.UsageError, "'--tree'"):
+            pfactor.parse_args(["--max-level", "--tree", "360"])
+
+    def test_the_command_is_frozen(self):
+        command = _cmd(25, ["1"])
+        for field in dataclasses.fields(command):
+            with (
+                self.subTest(field=field.name),
+                self.assertRaises(dataclasses.FrozenInstanceError),
+            ):
+                setattr(command, field.name, None)
 
     def test_the_rule_is_documented_where_it_is_implemented(self):
         doc = pfactor.parse_args.__doc__ or ""
-        for phrase in ("left to right", "`--max-level D`", "`--`", "number candidate"):
+        for phrase in (
+            "left to right",
+            "`--max-level D`",
+            "`--`",
+            "number candidate",
+            "`--tree`, `--trace`, `--facts`, `--gcd`",
+            "`--lcm`",
+            "take no value",
+        ):
             self.assertIn(phrase, doc)
 
 
@@ -2527,6 +2995,209 @@ class _SpyPool(pfactor.WorkerPool):
     def terminate(self) -> None:
         self.calls.append("terminate")
         super().terminate()
+
+
+LINE_84 = "84 = 2^2 × 3 × 7\n"
+TRACE_360 = (
+    "  2: found by trial division\n"
+    "  3: found by trial division\n"
+    "  5: found by trial division (no divisor up to √5)\n"
+)
+DIVISORS_360 = (
+    "1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, "
+    "180, 360"
+)
+
+
+class FlagOutputTest(unittest.TestCase):
+    def test_tree_follows_its_factorization_line(self):
+        self.assertEqual(
+            _run_main("--tree", "360", "97"),
+            (0, f"{FACTORED_360}{TREE_360}97 = 97 (prime)\n97\n", ""),
+        )
+
+    def test_trace_follows_its_factorization_line(self):
+        self.assertEqual(
+            _run_main("360", "--trace", "1"),
+            (0, f"{FACTORED_360}{TRACE_360}1 = 1 (unit)\n", ""),
+        )
+
+    def test_facts_follow_the_factorization_line(self):
+        facts = _facts(24, 1170, 96, "abundant", DIVISORS_360)
+        self.assertEqual(_run_main("360", "--facts"), (0, f"{FACTORED_360}{facts}", ""))
+
+    def test_the_order_is_tree_trace_facts_whatever_the_flag_order(self):
+        facts = _facts(24, 1170, 96, "abundant", DIVISORS_360)
+        unit = _facts(1, 1, 1, "unit", "1")
+        want = f"{FACTORED_360}{TREE_360}{TRACE_360}{facts}1 = 1 (unit)\n1\n{unit}"
+        flags = ("--facts", "--trace", "--tree")
+        self.assertEqual(_run_main(*flags, "360", "1"), (0, want, ""))
+        self.assertEqual(_run_main("360", *flags, *flags, "1"), (0, want, ""))
+
+    def test_each_argument_is_one_write(self):
+        out, err = _BrokenStream(ok_writes=1), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = pfactor.main(["--trace", "--tree", "360", "97"])
+        self.assertEqual(
+            (code, out.getvalue(), err.getvalue()),
+            (1, f"{FACTORED_360}{TREE_360}{TRACE_360}", "Error: closed\n"),
+        )
+
+    def test_an_incomplete_factorization_says_what_is_omitted_and_exits_3(self):
+        with _fast_ecm():
+            code, out, _ = _run_main(
+                "--max-level", "15", "--tree", "--trace", "--facts", SEMIPRIME_41
+            )
+        self.assertEqual(
+            (code, out),
+            (
+                3,
+                (
+                    f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+                    "(tree omitted: factorization incomplete)\n"
+                    "  facts omitted: factorization incomplete\n"
+                ),
+            ),
+        )
+
+    def test_help_lists_the_five_flags_without_values(self):
+        code, out, _ = _run_main("--help")
+        self.assertEqual(code, 0)
+        for name in ("tree", "trace", "facts", "gcd", "lcm"):
+            self.assertIn(f"[--{name}]", out)
+            self.assertRegex(out, rf"\n  --{name} +\S")
+
+
+GCD_360_84 = "gcd = 2^2 × 3 = 12\n"
+LCM_360_84 = "lcm = 2^3 × 3^2 × 5 × 7 = 2520\n"
+OMITTED = "gcd/lcm omitted: factorization incomplete\n"
+TOO_FEW = "Error: --gcd and --lcm need at least two numbers\n"
+MISMATCH = (
+    "Error: gcd from the factorizations (1) disagrees with Euclid's algorithm (2)\n"
+)
+
+
+class ClosingLinesTest(unittest.TestCase):
+    def test_gcd_then_lcm_follow_every_argument_whatever_the_flag_order(self):
+        want = f"{FACTORED_360}{LINE_84}{GCD_360_84}{LCM_360_84}"
+        for args in (
+            ("--gcd", "--lcm", "360", "84"),
+            ("--lcm", "360", "--gcd", "84", "--lcm"),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(_run_main(*args), (0, want, ""))
+
+    def test_each_flag_prints_only_its_line(self):
+        for flag, line in (("--gcd", GCD_360_84), ("--lcm", LCM_360_84)):
+            with self.subTest(flag=flag):
+                self.assertEqual(
+                    _run_main(flag, "360", "84"),
+                    (0, f"{FACTORED_360}{LINE_84}{line}", ""),
+                )
+
+    def test_three_numbers(self):
+        # No two of these share the gcd or the lcm of all three.
+        code, out, err = _run_main("--gcd", "--lcm", "75", "20", "18")
+        self.assertEqual((code, err), (0, ""))
+        closing = "18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n"
+        self.assertTrue(out.endswith(closing), out)
+
+    def test_the_closing_lines_follow_the_teaching_blocks(self):
+        self.assertEqual(
+            _run_main("--gcd", "--tree", "97", "97"),
+            (0, "97 = 97 (prime)\n97\n" * 2 + "gcd = 97 = 97\n", ""),
+        )
+
+    def test_one_number_is_a_usage_error_before_anything_is_validated(self):
+        for args in (
+            ("--gcd", "360"),
+            ("--lcm", "360"),
+            ("--gcd", "--lcm", "0"),
+            ("360", "--tree", "--lcm"),
+        ):
+            with (
+                self.subTest(args=args),
+                mock.patch.object(pfactor, "factorize") as factorize,
+            ):
+                self.assertEqual(_run_main(*args), (2, "", TOO_FEW))
+                factorize.assert_not_called()
+
+    def test_no_numbers_at_all_stays_the_usage_text(self):
+        code, out, err = _run_main("--gcd", "--lcm")
+        self.assertEqual((code, out), (2, ""))
+        self.assertTrue(err.startswith(USAGE_PREFIX), err)
+
+    def test_one_number_is_fine_without_gcd_or_lcm(self):
+        self.assertEqual(_run_main("--tree", "1"), (0, "1 = 1 (unit)\n1\n", ""))
+
+    def test_an_unfactored_argument_omits_both_lines_once_and_exits_3(self):
+        with _fast_ecm():
+            code, out, _ = _run_main(
+                "--max-level", "15", "--gcd", "--lcm", SEMIPRIME_41, "360"
+            )
+        self.assertEqual(
+            (code, out),
+            (
+                3,
+                (
+                    f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+                    f"{FACTORED_360}{OMITTED}"
+                ),
+            ),
+        )
+
+    def test_a_failed_closing_write_exits_1(self):
+        for numbers, max_writes in ((("360", "84"), 2), (("360", "84"), 3)):
+            out, err = _BrokenStream(ok_writes=max_writes), io.StringIO()
+            with (
+                self.subTest(ok_writes=max_writes),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+            ):
+                code = pfactor.main(["--gcd", "--lcm", *numbers])
+                self.assertEqual((code, err.getvalue()), (1, "Error: closed\n"))
+                lines = [FACTORED_360, LINE_84, GCD_360_84]
+                self.assertEqual(out.getvalue(), "".join(lines[:max_writes]))
+
+    def test_lcm_alone_with_an_unfactored_number_in_the_middle_is_omitted(self):
+        with _fast_ecm():
+            code, out, _ = _run_main(
+                "--max-level", "15", "--lcm", "360", SEMIPRIME_41, "84"
+            )
+        self.assertEqual(
+            (code, out),
+            (
+                3,
+                (
+                    f"{FACTORED_360}{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+                    f"{LINE_84}{OMITTED}"
+                ),
+            ),
+        )
+
+    def test_a_failed_omission_write_exits_1(self):
+        out, err = _BrokenStream(ok_writes=2), io.StringIO()
+        with (
+            _fast_ecm(),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = pfactor.main(["--max-level", "15", "--gcd", SEMIPRIME_41, "360"])
+        self.assertEqual(code, 1)
+        self.assertTrue(err.getvalue().endswith("Error: closed\n"), err.getvalue())
+
+    def test_a_mismatch_exits_1_with_nothing_on_stdout_for_that_line(self):
+        def wrong_record(n: mpz, *_: typing.Any) -> Factorization:
+            return _fact(n)
+
+        with mock.patch.object(pfactor, "factorize", wrong_record):
+            got = _run_main("--gcd", "--lcm", "2", "4")
+        self.assertEqual(got, (1, "2 = 1 (unit)\n4 = 1 (unit)\n", MISMATCH))
+
+    def test_ctrl_c_in_a_closing_line_exits_130_and_keeps_what_was_printed(self):
+        with mock.patch.object(pfactor, "lcm_line", side_effect=KeyboardInterrupt):
+            got = _run_main("--gcd", "--lcm", "360", "84")
+        self.assertEqual(got, (130, f"{FACTORED_360}{LINE_84}{GCD_360_84}", ""))
 
 
 class MainTest(unittest.TestCase):
@@ -2589,6 +3260,8 @@ class MainTest(unittest.TestCase):
             "-",
             "-5.5",
             "--help2",
+            "--tree=1",
+            "--tre",
             "--max",
         ):
             with self.subTest(arg=bad):
@@ -3011,9 +3684,9 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _unescape(bad)
 
-    def test_the_corpus_has_31_entries_and_the_required_ones(self):
+    def test_the_corpus_has_43_entries_and_the_required_ones(self):
         entries = _corpus_entries()
-        self.assertEqual(len(entries), 31)
+        self.assertEqual(len(entries), 43)
         self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
         self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
         self.assertTrue(
@@ -3298,7 +3971,7 @@ class AnnotationTest(unittest.TestCase):
             },
             pfactor.parse_args: {
                 "args": Sequence[str],
-                "return": tuple[int, list[str]] | None,
+                "return": pfactor.Command | None,
             },
             pfactor.parse_number: {"arg": str, "return": mpz | None},
             pfactor._write_stdout: {"text": str, "return": str | None},

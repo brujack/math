@@ -1,6 +1,15 @@
-//! Plain one-line output of a factorization (N7: no method, tree, trace or facts).
+//! Plain one-line output of a factorization.
 
 use crate::record::Factorization;
+use rug::Integer;
+
+/// One prime power as text: `p`, or `p^e` for an exponent other than 1.
+pub(crate) fn term(prime: &Integer, exponent: u32) -> String {
+    match exponent {
+        1 => prime.to_string(),
+        e => format!("{prime}^{e}"),
+    }
+}
 
 /// Formats `f` as `N = p1^e1 × p2 × c<digits> (composite, unfactored)`.
 ///
@@ -10,14 +19,8 @@ pub fn format_line(f: &Factorization) -> String {
     if f.factors.is_empty() && f.unfactored.is_empty() {
         return format!("{} = 1 (unit)", f.n);
     }
-    let mut terms: Vec<String> = f
-        .factors
-        .iter()
-        .map(|factor| match factor.exponent {
-            1 => factor.prime.to_string(),
-            e => format!("{}^{e}", factor.prime),
-        })
-        .collect();
+    let mut terms: Vec<String> =
+        f.factors.iter().map(|factor| term(&factor.prime, factor.exponent)).collect();
     terms.extend(
         f.unfactored.iter().map(|c| format!("c{} (composite, unfactored)", c.to_string().len())),
     );
@@ -32,7 +35,6 @@ pub fn format_line(f: &Factorization) -> String {
 mod tests {
     use super::*;
     use crate::record::{Factor, FoundBy, Param, Proof};
-    use rug::Integer;
 
     fn factor(prime: u32, exponent: u32) -> Factor {
         Factor {
