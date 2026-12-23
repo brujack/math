@@ -1048,7 +1048,7 @@ def _parser() -> argparse.ArgumentParser:
         "numbers",
         metavar="N",
         nargs="+",
-        help="Positive integers to factor (ASCII digits only); --max-level may appear "
+        help="Positive integers to factor (ASCII digits only); options may appear "
         "anywhere",
     )
     for flag, help_text in _FLAG_HELP.items():
