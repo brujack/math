@@ -469,7 +469,14 @@ class TestGmpy2Conversions(unittest.TestCase):
 class TestTruncation(unittest.TestCase):
     """Decimals 762 to 767 of pi are 999999: rounding any later digit carries into them."""
 
-    ENDINGS = ((761, "721134"), (762, "211349"), (763, "113499"), (764, "134999"))
+    # Decimal 32 is a 0, which must be printed.
+    ENDINGS = (
+        (32, "327950"),
+        (761, "721134"),
+        (762, "211349"),
+        (763, "113499"),
+        (764, "134999"),
+    )
 
     def check(self, convert):
         for digits, ending in self.ENDINGS:
@@ -494,6 +501,14 @@ class TestTruncation(unittest.TestCase):
         before = (ctx.precision, ctx.round)
         self.check(lambda digits: _gmpy2_mpfr_to_str(value, digits))
         self.assertEqual((ctx.precision, ctx.round), before)
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_converts_no_more_digits_than_it_prints(self):
+        # The 100-digit preview of a huge result must not convert the whole result.
+        value = unittest.mock.Mock()
+        value.digits.return_value = ("3141592", 1, 53)
+        self.assertEqual(_gmpy2_mpfr_to_str(value, 5), "3.14159")
+        value.digits.assert_called_once_with(10, 6)
 
     def test_mpmath_conversion(self):
         with mpmath.workdps(1000):
