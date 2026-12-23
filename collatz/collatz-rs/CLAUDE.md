@@ -44,8 +44,8 @@ Current coverage: 98.46% (64/65 lines covered, Linux tarpaulin, 2026-11-17).
 
 | Area               | Tests |
 |--------------------|-------|
-| `collatz_next`     | 2     |
-| `chain_length`     | 6     |
+| `collatz_next`     | 3     |
+| `chain_length`     | 8     |
 | `generate_records` | 3     |
 | `warns_large_n`    | 1     |
 | `run`              | 7     |

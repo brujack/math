@@ -592,9 +592,7 @@ class TestConvertMpmathWorker(unittest.TestCase):
         result = _convert_mpmath_worker(
             self._pi_mpf._mpf_, self._pi_mpf.context.prec, 10
         )
-        # mpmath.nstr rounds to nearest — compare only the first 9 digits
-        # (digit 10 is ambiguous due to rounding of the trailing digits).
-        self.assertEqual(result[:10], PI_REF[:10])
+        self.assertEqual(result, PI_REF[:12])
 
 
 # ---------------------------------------------------------------------------
