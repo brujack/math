@@ -3347,6 +3347,8 @@ class AddressSpaceCapTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "RLIMIT_AS is enforced on Linux only")
     def test_suite_process_is_capped(self):
         soft = resource.getrlimit(resource.RLIMIT_AS)[0]
+        # RLIM_INFINITY is -1, so a bare <= would pass with no cap at all.
+        self.assertNotEqual(soft, resource.RLIM_INFINITY)
         self.assertLessEqual(soft, ADDRESS_SPACE_CAP)
 
     @unittest.skipUnless(sys.platform == "linux", "RLIMIT_AS is enforced on Linux only")
@@ -3359,7 +3361,9 @@ class AddressSpaceCapTest(unittest.TestCase):
             ]
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertLessEqual(int(completed.stdout), ADDRESS_SPACE_CAP)
+        soft = int(completed.stdout)
+        self.assertNotEqual(soft, resource.RLIM_INFINITY)
+        self.assertLessEqual(soft, ADDRESS_SPACE_CAP)
 
     def _cap_with(self, limits, **setrlimit_kwargs):
         with (
