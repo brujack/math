@@ -6,6 +6,7 @@ import math
 import multiprocessing
 import os
 import queue
+import resource
 import runpy
 import signal
 import subprocess
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import typing
 import unittest
 import weakref
@@ -99,6 +101,39 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 --max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n
 --max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n
 """
+
+
+# Per-process address-space cap for the suite and every process it starts. The Makefile's
+# `ulimit -v 8388608` caps each process, but this suite spawns a tree (CLI subprocesses,
+# each with a pool of cpu_count workers, plus real pools). A mutant such as
+# `16 * u3 * v` -> `16 << u3 * v` makes every ECM process build a gigantic mpz, so the
+# tree reached 14.6 GB (30 processes) in 17 s and the ~16 GB CI runner SIGTERMed the job.
+# rlimits are inherited across fork and exec; 1 GiB per process bounds the tree at
+# processes x 1 GiB. The largest legitimate per-process virtual size measured in the
+# suite is about 475 MiB (threads and glibc arenas inflate VSZ above RSS).
+ADDRESS_SPACE_CAP = 1 << 30
+
+
+def _cap_address_space(cap: int) -> bool:
+    """Lower this process's soft RLIMIT_AS to ``cap``; return True if it was lowered.
+
+    Never raises a lower limit, keeps the hard limit, and is a no-op where RLIMIT_AS is
+    missing or ``setrlimit`` refuses (macOS does not enforce it).
+    """
+    limit_as = getattr(resource, "RLIMIT_AS", None)
+    if limit_as is None:
+        return False
+    try:
+        soft, hard = resource.getrlimit(limit_as)
+        if soft != resource.RLIM_INFINITY and soft <= cap:
+            return False
+        resource.setrlimit(limit_as, (cap, hard))
+    except (ValueError, OSError):
+        return False
+    return True
+
+
+_cap_address_space(ADDRESS_SPACE_CAP)
 
 
 def _next_prime_above(n: int) -> int:
@@ -3301,6 +3336,79 @@ class AnnotationTest(unittest.TestCase):
             if any("|" in text for text in strings.values()):
                 with self.subTest(function=name):
                     self.assertIn(function, listed)
+
+
+class AddressSpaceCapTest(unittest.TestCase):
+    """The module-level cap reaches every process the suite starts (shard-17 mutant)."""
+
+    def test_cap_is_a_gibibyte(self):
+        self.assertEqual(ADDRESS_SPACE_CAP, 1 << 30)
+
+    @unittest.skipUnless(sys.platform == "linux", "RLIMIT_AS is enforced on Linux only")
+    def test_suite_process_is_capped(self):
+        soft = resource.getrlimit(resource.RLIMIT_AS)[0]
+        self.assertLessEqual(soft, ADDRESS_SPACE_CAP)
+
+    @unittest.skipUnless(sys.platform == "linux", "RLIMIT_AS is enforced on Linux only")
+    def test_child_process_inherits_cap(self):
+        completed = _run_cli(
+            [
+                sys.executable,
+                "-c",
+                "import resource; print(resource.getrlimit(resource.RLIMIT_AS)[0])",
+            ]
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertLessEqual(int(completed.stdout), ADDRESS_SPACE_CAP)
+
+    def _cap_with(self, limits, **setrlimit_kwargs):
+        with (
+            mock.patch.object(resource, "getrlimit", return_value=limits),
+            mock.patch.object(resource, "setrlimit", **setrlimit_kwargs) as setter,
+        ):
+            return _cap_address_space(1 << 30), setter
+
+    def test_lowers_soft_limit_and_keeps_hard(self):
+        applied, setter = self._cap_with((resource.RLIM_INFINITY, 5 << 30))
+        self.assertTrue(applied)
+        setter.assert_called_once_with(resource.RLIMIT_AS, (1 << 30, 5 << 30))
+
+    def test_unlimited_hard_limit_is_kept(self):
+        limits = (resource.RLIM_INFINITY, resource.RLIM_INFINITY)
+        applied, setter = self._cap_with(limits)
+        self.assertTrue(applied)
+        setter.assert_called_once_with(
+            resource.RLIMIT_AS, (1 << 30, resource.RLIM_INFINITY)
+        )
+
+    def test_never_raises_a_lower_soft_limit(self):
+        applied, setter = self._cap_with((1 << 29, 5 << 30))
+        self.assertFalse(applied)
+        setter.assert_not_called()
+
+    def test_soft_limit_equal_to_cap_is_left_alone(self):
+        applied, setter = self._cap_with((1 << 30, 5 << 30))
+        self.assertFalse(applied)
+        setter.assert_not_called()
+
+    def test_soft_limit_one_above_cap_is_lowered(self):
+        applied, setter = self._cap_with(((1 << 30) + 1, 5 << 30))
+        self.assertTrue(applied)
+        setter.assert_called_once_with(resource.RLIMIT_AS, (1 << 30, 5 << 30))
+
+    def test_setrlimit_failure_is_swallowed(self):
+        for error in (ValueError("bad"), OSError("denied")):
+            with self.subTest(error=error):
+                applied, setter = self._cap_with(
+                    (resource.RLIM_INFINITY, resource.RLIM_INFINITY), side_effect=error
+                )
+                self.assertFalse(applied)
+                setter.assert_called_once()
+
+    def test_platform_without_rlimit_as_is_a_no_op(self):
+        bare = types.SimpleNamespace()
+        with mock.patch.object(sys.modules[__name__], "resource", bare):
+            self.assertFalse(_cap_address_space(1 << 30))
 
 
 if __name__ == "__main__":
