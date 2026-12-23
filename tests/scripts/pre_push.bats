@@ -13,6 +13,9 @@ assert_no_match() {
 }
 
 ZEROS="0000000000000000000000000000000000000000"
+# Full-length, because the secret scan blocks a ref line whose sha is not 40 hex digits.
+LOCAL_SHA="abc1230000000000000000000000000000000000"
+REMOTE_SHA="abc4560000000000000000000000000000000000"
 
 setup() {
     # Isolate git and HOME from the caller's environment (core.md tdd-007/009).
@@ -27,6 +30,7 @@ setup() {
     # _pcg_fetch is a fake (tests/helpers/push_gates.bash), so no test reaches GitHub.
     source "${REPO_ROOT}/tests/helpers/push_gates.bash"
     pg_env "${BATS_TEST_TMPDIR}" || return 1
+    pg_gitleaks_fake "${REPO_ROOT}" || return 1
     PG_HOOK="$(pg_hook_copy "${REPO_ROOT}/scripts/pre-push")" || return 1
     export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/mock_calls"
     export MOCK_GIT_SHOW_TOPLEVEL="${BATS_TEST_TMPDIR}/fake-worktree"
@@ -40,14 +44,14 @@ teardown() {
 
 @test "branch deletion push skips make" {
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat ${ZEROS} refs/heads/feat abc123"
+        <<< "refs/heads/feat ${ZEROS} refs/heads/feat ${LOCAL_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "^make"
 }
 
 @test "no changed files in push range skips make" {
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "^make"
 }
@@ -56,7 +60,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test" "${MOCK_CALLS_FILE}"
 }
@@ -65,7 +69,7 @@ teardown() {
     setup_harness_stub # crate src also triggers the (stubbed) mutants exclusion check
     export MOCK_GIT_DIFF_NAMES="factorial/factorial-rs/src/main.rs"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/factorial/factorial-rs test" "${MOCK_CALLS_FILE}"
 }
@@ -74,7 +78,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\ne/e.py'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c "^make" "${MOCK_CALLS_FILE}")" -eq 4 ]
 }
@@ -85,7 +89,7 @@ teardown() {
     # pushed with no local test at all.
     export MOCK_GIT_DIFF_NAMES="scripts/pre-push"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -93,7 +97,7 @@ teardown() {
 @test "deny.toml-only push runs the root test target" {
     export MOCK_GIT_DIFF_NAMES="deny.toml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -102,7 +106,7 @@ teardown() {
     # Guard against widening the root-scope regex to every *.toml.
     export MOCK_GIT_DIFF_NAMES="pi/pi-rs/Cargo.toml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "^make"
 }
@@ -110,7 +114,7 @@ teardown() {
 @test "bats-only change runs the root test target and no sub-project suite" {
     export MOCK_GIT_DIFF_NAMES="tests/scripts/pre_push.bats"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qE "^make -C [^ ]+ test$" "${MOCK_CALLS_FILE}"
     [ "$(grep -c "^make" "${MOCK_CALLS_FILE}")" -eq 1 ]
@@ -120,7 +124,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"ok pi"* ]]
 }
@@ -130,7 +134,7 @@ teardown() {
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\nfib/fib.py\ne/e.py'
     export MOCK_MAKE_FAIL_DIR="fib"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"FAIL fib"* ]]
     [[ "${output}" == *"ok pi"* ]]
@@ -144,7 +148,7 @@ teardown() {
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\nfib/fib.py\ne/e.py'
     export MOCK_MAKE_KILL_DIR="e"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"FAIL e"* ]]
     [[ "${output}" == *"ok pi"* ]]
@@ -155,7 +159,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\nfib/fib.py\nsq/sq.py\ne/e.py\nfactorial/factorial.py\ncollatz/collatz.py\namicable/amicable.py'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" != *"skipping"* ]]
     [ "$(grep -c "^make" "${MOCK_CALLS_FILE}")" -eq 14 ]
@@ -166,7 +170,7 @@ teardown() {
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     ln -s "${PG_HOOK}" "${BATS_TEST_TMPDIR}/pre-push-link"
     run bash "${BATS_TEST_TMPDIR}/pre-push-link" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"ok pi"* ]]
 }
@@ -179,7 +183,7 @@ teardown() {
     mkdir -p "${BATS_TEST_TMPDIR}/real"
     cp "${PG_HOOK}" "${REPO_ROOT}/scripts/parallel-make-test.sh" "${BATS_TEST_TMPDIR}/real/"
     run bash "${BATS_TEST_TMPDIR}/hooks/pre-push" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"ok pi"* ]]
 }
@@ -191,7 +195,7 @@ teardown() {
     export MOCK_MAKE_CONCURRENCY_DIR="${BATS_TEST_TMPDIR}/probe"
     mkdir -p "${MOCK_MAKE_CONCURRENCY_DIR}"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     local f max=0 n
     for f in "${MOCK_MAKE_CONCURRENCY_DIR}"/seen.*; do
@@ -208,7 +212,7 @@ teardown() {
     export MOCK_MAKE_CONCURRENCY_DIR="${BATS_TEST_TMPDIR}/probe"
     mkdir -p "${MOCK_MAKE_CONCURRENCY_DIR}"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     local f max=0 n
     for f in "${MOCK_MAKE_CONCURRENCY_DIR}"/seen.*; do
@@ -223,7 +227,7 @@ teardown() {
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     export MOCK_MAKE_EXIT=1
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -ne 0 ]
     assert_log_has "${ORDER_LOG}" "make"
 }
@@ -231,14 +235,16 @@ teardown() {
 @test "new branch push uses merge-base and calls make for changed files" {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
-    run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat ${ZEROS}"
+    # A new branch has no remote sha, so the secret scan needs a remote whose URL matches.
+    export MOCK_GIT_REMOTE_URL="${PUSH_URL}"
+    run bash "${PG_HOOK}" origin "${PUSH_URL}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${ZEROS}"
     [ "$status" -eq 0 ]
     grep -q "merge-base" "${MOCK_CALLS_FILE}"
     # The sub-project selection must diff the merge-base..local range. Matching
     # only "merge-base" passes even when the range is built from something else,
     # because the CLAUDE.md budget check also calls merge-base.
-    grep -qxF "git diff --name-only ${MOCK_GIT_MERGE_BASE}..abc123" "${MOCK_CALLS_FILE}"
+    grep -qxF "git diff --name-only ${MOCK_GIT_MERGE_BASE}..${LOCAL_SHA}" "${MOCK_CALLS_FILE}"
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test" "${MOCK_CALLS_FILE}"
 }
 
@@ -249,7 +255,7 @@ teardown() {
     setup_harness_stub # crate src also triggers the (stubbed) mutants exclusion check
     export MOCK_GIT_DIFF_NAMES="pi/pi-rs/src/lib.rs"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi/pi-rs test" "${MOCK_CALLS_FILE}"
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test"
@@ -262,7 +268,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="descartes/descartes.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes test" "${MOCK_CALLS_FILE}"
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes/descartes-rs test" "${MOCK_CALLS_FILE}"
@@ -271,7 +277,7 @@ teardown() {
 @test "python test file change in a twinned dir also runs the rust sibling suite" {
     export MOCK_GIT_DIFF_NAMES="descartes/test_descartes.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes test" "${MOCK_CALLS_FILE}"
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes/descartes-rs test" "${MOCK_CALLS_FILE}"
@@ -281,7 +287,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test" "${MOCK_CALLS_FILE}"
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi/pi-rs test" "${MOCK_CALLS_FILE}"
@@ -294,7 +300,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="triangle/triangle.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/triangle test" "${MOCK_CALLS_FILE}"
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree/e/e-rs"
@@ -304,7 +310,7 @@ teardown() {
     setup_harness_stub # a README.md push also triggers the (stubbed) README check
     export MOCK_GIT_DIFF_NAMES="descartes/README.md"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree/descartes"
@@ -313,7 +319,7 @@ teardown() {
 @test "scripts-only change reaches the root test target" {
     export MOCK_GIT_DIFF_NAMES="scripts/run-bash-coverage.sh"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qE "^make -C [^ ]+ test$" "${MOCK_CALLS_FILE}" || {
         printf 'expected the root test target, got:\n%s\n' \
@@ -325,7 +331,7 @@ teardown() {
 @test "repo-level python test change triggers the root suite" {
     export MOCK_GIT_DIFF_NAMES="tests/test_tool_pins.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qE "^make" "${MOCK_CALLS_FILE}" || {
         printf 'expected a make call for a tests/*.py change, got:\n%s\n' \
@@ -341,7 +347,7 @@ teardown() {
     # release workflows — never runs on the change class it guards.
     export MOCK_GIT_DIFF_NAMES=".github/workflows/release-sq-rs.yml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qE "^make -C [^ ]+ test$" "${MOCK_CALLS_FILE}" || {
         printf 'expected the root test target, got:\n%s\n' \
@@ -355,7 +361,7 @@ teardown() {
     # type-check, but the trigger pattern did not name it.
     export MOCK_GIT_DIFF_NAMES="pyrightconfig.json"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -365,7 +371,7 @@ teardown() {
     # import, but the trigger pattern did not name it.
     export MOCK_GIT_DIFF_NAMES="requirements-dev.txt"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -375,7 +381,7 @@ teardown() {
     # and pyright accepts Any there, so a stub-only push must run it.
     export MOCK_GIT_DIFF_NAMES="typings/gmpy2/__init__.pyi"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -386,7 +392,7 @@ teardown() {
     # a corpus-only push would skip both the sub-project loop and the sync test.
     export MOCK_GIT_DIFF_NAMES="pfactor/pfactor-rs/tests/corpus.txt"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -396,7 +402,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pfactor/test_pfactor.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -407,7 +413,7 @@ teardown() {
     # silent unless it is named in the trigger pattern.
     export MOCK_GIT_DIFF_NAMES=".github/workflows/scripts.yml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -417,7 +423,7 @@ teardown() {
     # workflow, so a hold-step edit must run the root suite (ai-config ADR-0085).
     export MOCK_GIT_DIFF_NAMES=".github/workflows/auto-merge.yml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -427,7 +433,7 @@ teardown() {
     # policy, so editing it must run the root suite.
     export MOCK_GIT_DIFF_NAMES="renovate.json"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
@@ -442,7 +448,7 @@ teardown() {
     # target is never reached.
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$"
 }
@@ -508,7 +514,7 @@ teardown() {
 @test "python install_deps.sh-only change runs root lint-hooks and nothing else" {
     export MOCK_GIT_DIFF_NAMES="amicable/install_deps.sh"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree lint-hooks" "${MOCK_CALLS_FILE}"
     [ "$(grep -c "^make" "${MOCK_CALLS_FILE}")" -eq 1 ]
@@ -517,7 +523,7 @@ teardown() {
 @test "rust install_deps.sh-only change runs root lint-hooks, not the crate suite" {
     export MOCK_GIT_DIFF_NAMES="pi/pi-rs/install_deps.sh"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree lint-hooks" "${MOCK_CALLS_FILE}"
     assert_no_match "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi/pi-rs test"
@@ -527,7 +533,7 @@ teardown() {
     export MOCK_GIT_DIFF_NAMES="amicable/install_deps.sh"
     export MOCK_MAKE_EXIT=1
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -ne 0 ]
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree lint-hooks" "${MOCK_CALLS_FILE}"
 }
@@ -536,7 +542,7 @@ teardown() {
     # Root `make test` already runs `lint`, which runs `lint-hooks`.
     export MOCK_GIT_DIFF_NAMES="scripts/rust-check.sh"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree test" "${MOCK_CALLS_FILE}"
     assert_no_match "lint-hooks"
@@ -546,7 +552,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES=$'pi/install_deps.sh\npi/pi.py'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree lint-hooks" "${MOCK_CALLS_FILE}"
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test" "${MOCK_CALLS_FILE}"
@@ -557,7 +563,7 @@ teardown() {
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\nfib/fib.py\nsq/sq.py\ne/e.py\nfactorial/factorial.py\ncollatz/collatz.py\namicable/amicable.py\namicable/install_deps.sh'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" != *"skipping local tests"* ]]
     grep -qxF "make -C ${BATS_TEST_TMPDIR}/fake-worktree lint-hooks" "${MOCK_CALLS_FILE}"
@@ -568,7 +574,7 @@ teardown() {
     setup_harness_stub # a README.md push also triggers the (stubbed) README check
     export MOCK_GIT_DIFF_NAMES=$'amicable/README.md\namicable/install_deps.sh.bak'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_no_match "^make"
@@ -628,7 +634,7 @@ STUB
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 11 ]
     grep -qxF "python3 cwd=amicable args=../scripts/cli_contract.py amicable.py" "${MOCK_CALLS_FILE}"
@@ -641,7 +647,7 @@ STUB
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\nfib/fib.py\nsq/sq.py\ne/e.py\nfactorial/factorial.py\ncollatz/collatz.py\namicable/amicable.py\nscripts/cli_contract.py'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" != *"skipping local tests"* ]]
     # The module changes also run the equivalents check, exactly once.
@@ -655,7 +661,7 @@ STUB
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     # The module change runs the equivalents check but never the CLI harness.
     assert_no_match "^python3 .*cli_contract"
@@ -666,7 +672,7 @@ STUB
     export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
     export MOCK_PYTHON_FAIL_DIR="fib"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -ne 0 ]
     [[ "${output}" == *"CLI contract harness failed for fib"* ]]
     assert_no_match "cwd=perfect-numbers"
@@ -690,7 +696,7 @@ exec "${REPO_ROOT}/tests/mocks/git" "\$@"
 STUB
     chmod +x "${BATS_TEST_TMPDIR}/stub-bin/git"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 11 ]
 }
@@ -699,7 +705,7 @@ STUB
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES=$'scripts/cli_contract.pyc\ntests/scripts/cli_contract.py'
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "^python3 "
 }
@@ -711,8 +717,8 @@ STUB
 
 # A ref line needs an existing remote sha; an all-zeros one exits 128 under
 # the git mock.
-WIRING_LOCAL="abc123"
-WIRING_REMOTE="abc456"
+WIRING_LOCAL="${LOCAL_SHA}"
+WIRING_REMOTE="${REMOTE_SHA}"
 
 # Every wiring test fails the token lookup explicitly, rather than relying on
 # the gh mock's default empty output being rejected by accident.
@@ -868,7 +874,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "python3 cwd=triangle args=../scripts/cli_contract.py triangle.py" "${MOCK_CALLS_FILE}"
 }
@@ -877,7 +883,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "python3 cwd=descartes args=../scripts/cli_contract.py descartes.py" "${MOCK_CALLS_FILE}"
 }
@@ -889,7 +895,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="pi/pi-rs/src/lib.rs"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     grep -qxF "python3 cwd=$(basename "${MOCK_GIT_SHOW_TOPLEVEL}") args=-m unittest tests.test_mutants_exclusions" "${MOCK_CALLS_FILE}"
 }
@@ -898,7 +904,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="e/e-rs/.cargo/mutants.toml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_mutants_exclusions' "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
@@ -907,7 +913,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "tests.test_mutants_exclusions"
 }
@@ -918,7 +924,7 @@ run_in_pgroup() {
     MOCK_PYTHON_FAIL_DIR="$(basename "${MOCK_GIT_SHOW_TOPLEVEL}")"
     export MOCK_PYTHON_FAIL_DIR
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"mutants exclusion check failed"* ]]
 }
@@ -930,7 +936,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="pi/mutants-equivalent.toml"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
@@ -939,7 +945,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="perfect-numbers/perfect_numbers.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
@@ -948,7 +954,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="pi/test_pi.py"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "tests.test_mutants_equivalent"
 }
@@ -957,7 +963,7 @@ run_in_pgroup() {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "tests.test_mutants_equivalent"
 }
@@ -968,7 +974,7 @@ run_in_pgroup() {
     MOCK_PYTHON_FAIL_DIR="$(basename "${MOCK_GIT_SHOW_TOPLEVEL}")"
     export MOCK_PYTHON_FAIL_DIR
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"mutants equivalents check failed"* ]]
 }
@@ -980,7 +986,7 @@ assert_readme_check_runs() { # <changed path>
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="$1"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
 }
@@ -1006,7 +1012,7 @@ assert_readme_check_runs() { # <changed path>
         : > "${MOCK_CALLS_FILE}"
         export MOCK_GIT_DIFF_NAMES="${dir}/${module}.py"
         run bash "${PG_HOOK}" \
-            <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+            <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
         [ "$status" -eq 0 ]
         [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
         count=$((count + 1))
@@ -1030,7 +1036,7 @@ assert_readme_check_runs() { # <changed path>
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="renovate.json"
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_no_match "tests.test_project_readmes"
 }
@@ -1041,7 +1047,7 @@ assert_readme_check_runs() { # <changed path>
     MOCK_PYTHON_FAIL_DIR="$(basename "${MOCK_GIT_SHOW_TOPLEVEL}")"
     export MOCK_PYTHON_FAIL_DIR
     run bash "${PG_HOOK}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"project README check failed"* ]]
 }
@@ -1058,7 +1064,7 @@ assert_readme_check_runs() { # <changed path>
         : > "${MOCK_CALLS_FILE}"
         export MOCK_GIT_DIFF_NAMES="${dir}/${module}.py"
         run bash "${PG_HOOK}" \
-            <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+            <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
         [ "$status" -eq 0 ]
         [ "$(grep -c 'args=-m unittest tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
         count=$((count + 1))
@@ -1100,6 +1106,17 @@ assert_log_has() { # <file> <fixed string>
     fi
 }
 
+# Passes when ${output} is exactly the given text once the secret scan's own lines are removed.
+# The scan runs first and reports every ref it scanned, so those lines precede the gates' message.
+assert_output_but_scan() { # <expected>
+    local rest
+    rest="$(printf '%s\n' "${output}" | sed '/^pre-push: secret scan: /d')"
+    if [ "${rest}" != "$1" ]; then
+        printf 'expected, apart from secret scan lines:\n%s\ngot:\n%s\n' "$1" "${output}" >&2
+        return 1
+    fi
+}
+
 assert_log_lacks() { # <file> <fixed string>
     if grep -qF -- "$2" "$1" 2>/dev/null; then
         printf 'expected %s to lack %s, it holds:\n%s\n' "$1" "$2" "$(cat "$1")" >&2
@@ -1108,13 +1125,20 @@ assert_log_lacks() { # <file> <fixed string>
 }
 
 @test "gates: the push-gates block is the template, pinned to ai-config docs/templates/pre-push-gates" {
-    local hash expected="e38c2b5fa6a5de641a421a1e1e71fe10061ab6d6ccf4c7aa4749de9156794689"
+    local hash expected="a68b1b5168e8a17363d2db278300ca0811f982b69e3ffe3fe25bd60afba03eb2"
     hash="$(sed -n '/^# >>> push-gates wiring$/,/^# <<< push-gates wiring$/p' "${REPO_ROOT}/scripts/pre-push" | sha256sum | cut -d' ' -f1)"
     if [ "${hash}" != "${expected}" ]; then
         printf 'the push-gates block in scripts/pre-push (sha256 %s) is not the ai-config docs/templates/pre-push-gates block (sha256 %s); paste the template byte for byte\n' \
             "${hash}" "${expected}" >&2
         return 1
     fi
+}
+
+@test "gates: the gitleaks fake is the template, pinned to ai-config docs/templates/gitleaks-fake" {
+    local fake="${REPO_ROOT}/tests/helpers/gitleaks-fake" hash
+    hash="$(sha256sum "${fake}" | cut -d' ' -f1)"
+    [ "${hash}" = "dc0144d2b82b948d88fdd32b2050e14a02a254d5e0a0a548361dbd4e85198c49" ]
+    [ -x "${fake}" ]
 }
 
 @test "gates: the block sits directly after the push-content-gate wiring" {
@@ -1133,18 +1157,18 @@ assert_log_lacks() { # <file> <fixed string>
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_log_has "${GATES_LOG}" "url=${PUSH_URL}"
     assert_log_has "${GATES_LOG}" "sha=${FAKE_MASTER_SHA}"
-    assert_log_has "${GATES_LOG}" "refs=refs/heads/feat abc123 refs/heads/feat abc456"
+    assert_log_has "${GATES_LOG}" "refs=refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$(head -n 1 "${ORDER_LOG}")" = "gates" ]
     assert_log_has "${ORDER_LOG}" "make"
 }
 
 @test "gates: the driver is fetched at the master sha the commits endpoint returned" {
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     assert_log_has "${FETCH_LOG}" "repos/brujack/ai-config/commits/master"
     assert_log_has "${FETCH_LOG}" "repos/brujack/ai-config/contents/.claude/hooks/push-gates.sh?ref=${FAKE_MASTER_SHA}"
@@ -1155,7 +1179,7 @@ assert_log_lacks() { # <file> <fixed string>
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     export GATES_RC=1
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
     [ "$(cat "${ORDER_LOG}")" = "gates" ]
     assert_no_match "^make"
@@ -1166,9 +1190,9 @@ assert_log_lacks() { # <file> <fixed string>
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     export FAKE_MASTER_FAIL=1
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "pre-push: gates: cannot load push gates from GitHub; push blocked" ]
+    assert_output_but_scan "pre-push: gates: cannot load push gates from GitHub; push blocked"
     assert_no_match "^make"
     if [ -e "${ORDER_LOG}" ]; then
         printf 'the recorder ran although the master lookup failed: %s\n' "$(cat "${ORDER_LOG}")" >&2
@@ -1183,7 +1207,7 @@ assert_log_lacks() { # <file> <fixed string>
     setup_harness_stub # a README.md push also triggers the (stubbed) README check
     export MOCK_GIT_DIFF_NAMES="README.md"
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     assert_log_has "${GATES_LOG}" "url=${PUSH_URL}"
@@ -1192,15 +1216,15 @@ assert_log_lacks() { # <file> <fixed string>
 
 @test "gates: a branch deletion push reaches the recorder when the exemption does not apply, and blocks when the gates cannot load" {
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat ${ZEROS} refs/heads/feat abc123"
+        <<< "refs/heads/feat ${ZEROS} refs/heads/feat ${LOCAL_SHA}"
     [ "$status" -eq 0 ]
     assert_log_has "${GATES_LOG}" "url=${PUSH_URL}"
     assert_log_has "${ORDER_LOG}" "gates"
     export FAKE_MASTER_FAIL=1
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
-        <<< "refs/heads/feat ${ZEROS} refs/heads/feat abc123"
+        <<< "refs/heads/feat ${ZEROS} refs/heads/feat ${LOCAL_SHA}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "pre-push: gates: cannot load push gates from GitHub; push blocked" ]
+    assert_output_but_scan "pre-push: gates: cannot load push gates from GitHub; push blocked"
 }
 
 @test "gates: a refused main push fetches the push-content gate and never the driver" {
@@ -1316,6 +1340,40 @@ assert_no_fetch() {
     fi
 }
 
+# --- Secret scan (ADR-0104, spec R25) -----------------------------------------
+# HOME is a test directory (setup), so the pinned binary dotfiles installs is out of reach, and
+# the PATH below holds links to every system tool except gitleaks.
+@test "scan: a push of a non-docs commit is blocked when gitleaks is not installed" {
+    local bin="${BATS_TEST_TMPDIR}/no-gitleaks" dir tool
+    exempt_fixture
+    exempt_commit code.c "int y;"
+    mkdir -p "${bin}"
+    local -a dirs
+    IFS=: read -ra dirs <<< "${NO_MOCK_PATH}"
+    for dir in "${dirs[@]}"; do
+        for tool in "${dir}"/*; do
+            [[ -x "${tool}" && ! -d "${tool}" && "${tool##*/}" != gitleaks && ! -e "${bin}/${tool##*/}" ]] || continue
+            ln -s "${tool}" "${bin}/${tool##*/}"
+        done
+    done
+    run env PATH="${bin}" bash -c 'command -v gitleaks'
+    [ "$status" -ne 0 ]
+    NO_MOCK_PATH="${bin}"
+    run_exempt_hook "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}"
+    [ "$status" -ne 0 ]
+    [[ "${output}" == *"gitleaks 8.30.1 required"* ]]
+    # Blocked by the scan, before anything is fetched.
+    assert_no_fetch
+}
+
+@test "scan: the fake helper refuses to run while a pinned gitleaks is in sight" {
+    mkdir -p "${HOME}/.local/share/dotfiles/pinned/gitleaks-8.30.1"
+    : > "${HOME}/.local/share/dotfiles/pinned/gitleaks-8.30.1/gitleaks"
+    run pg_gitleaks_fake "${REPO_ROOT}"
+    [ "$status" -eq 1 ]
+    [[ "${output}" == *"set HOME to a fixture first"* ]]
+}
+
 @test "exempt: a docs-only update of an existing branch passes offline and fetches nothing" {
     exempt_fixture
     exempt_commit docs/notes.md "more notes"
@@ -1350,7 +1408,7 @@ assert_no_fetch() {
     run_exempt_hook "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}
 refs/heads/other ${FX_LOCAL} refs/heads/other ${ZEROS}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "${GATES_BLOCK_LINE}" ]
+    assert_output_but_scan "${GATES_BLOCK_LINE}"
     assert_log_has "${FETCH_LOG}" "repos/brujack/ai-config/commits/master"
 }
 
@@ -1363,7 +1421,7 @@ refs/heads/other ${FX_LOCAL} refs/heads/other ${ZEROS}"
     run_exempt_hook "refs/heads/feat ${docs_sha} refs/heads/feat ${FX_BASE}
 refs/heads/code ${FX_LOCAL} refs/heads/code ${FX_BASE}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "${GATES_BLOCK_LINE}" ]
+    assert_output_but_scan "${GATES_BLOCK_LINE}"
 }
 
 @test "exempt: a .sh file under docs/ blocks when the gates cannot load" {
@@ -1371,7 +1429,7 @@ refs/heads/code ${FX_LOCAL} refs/heads/code ${FX_BASE}"
     exempt_commit docs/run.sh "echo hi"
     run_exempt_hook "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "${GATES_BLOCK_LINE}" ]
+    assert_output_but_scan "${GATES_BLOCK_LINE}"
 }
 
 @test "exempt: a .md file that starts with a shebang blocks when the gates cannot load" {
@@ -1379,7 +1437,7 @@ refs/heads/code ${FX_LOCAL} refs/heads/code ${FX_BASE}"
     exempt_commit docs/trojan.md "#!/bin/sh"
     run_exempt_hook "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "${GATES_BLOCK_LINE}" ]
+    assert_output_but_scan "${GATES_BLOCK_LINE}"
 }
 
 @test "exempt: a tracking ref that differs from the remote sha blocks the docs-only push" {
@@ -1388,7 +1446,7 @@ refs/heads/code ${FX_LOCAL} refs/heads/code ${FX_BASE}"
     PATH="${NO_MOCK_PATH}" git -C "${FX}" update-ref refs/remotes/origin/feat "${FX_LOCAL}"
     run_exempt_hook "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "${GATES_BLOCK_LINE}" ]
+    assert_output_but_scan "${GATES_BLOCK_LINE}"
 }
 
 @test "exempt: a push to a remote that is not named origin blocks" {
@@ -1399,7 +1457,7 @@ refs/heads/code ${FX_LOCAL} refs/heads/code ${FX_BASE}"
     run env PATH="${NO_MOCK_PATH}" bash "${PG_HOOK}" upstream "${PUSH_URL}" \
         <<< "refs/heads/feat ${FX_LOCAL} refs/heads/feat ${FX_BASE}"
     [ "$status" -eq 1 ]
-    [ "${output}" = "${GATES_BLOCK_LINE}" ]
+    assert_output_but_scan "${GATES_BLOCK_LINE}"
 }
 
 # R29/N3: for a push touching an item-relevant path the hook prints the mutation-gate
@@ -1435,10 +1493,10 @@ assert_no_mutants_run() {
 @test "items: an item-relevant push prints the items, passes no --pr and exits 0" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"uncleared item: sq/mutants-equivalent.toml"* ]]
-    grep -q "^items base123 abc123$" "${ITEMS_LOG}"
+    grep -q "^items base123 ${LOCAL_SHA}$" "${ITEMS_LOG}"
     assert_no_mutants_run
 }
 
@@ -1448,18 +1506,18 @@ assert_no_mutants_run() {
     chmod +x "${BATS_TEST_TMPDIR}/trap-bin/gh"
     export GH_TRAP_LOG="${BATS_TEST_TMPDIR}/gh-trap.log"
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ ! -e "${GH_TRAP_LOG}" ]
     assert_no_match "^gh "
-    grep -q "^items base123 abc123$" "${ITEMS_LOG}"
+    grep -q "^items base123 ${LOCAL_SHA}$" "${ITEMS_LOG}"
 }
 
 @test "items: an items script exiting 1 does not fail the push" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
     export MOCK_ITEMS_EXIT=1
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
 }
 
@@ -1467,7 +1525,7 @@ assert_no_mutants_run() {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
     export MOCK_ITEMS_EXIT=3
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"mutation gate items: exit 3; push continues"* ]]
 }
@@ -1476,7 +1534,7 @@ assert_no_mutants_run() {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
     export MOCK_ITEMS_EXIT=2
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"mutation gate items: exit 2; push continues"* ]]
 }
@@ -1485,7 +1543,7 @@ assert_no_mutants_run() {
     items_fixture
     rm -f "${MOCK_GIT_SHOW_TOPLEVEL}/scripts/mutation-gate-items.sh"
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"mutation gate items: script not found; push continues"* ]]
 }
@@ -1493,7 +1551,7 @@ assert_no_mutants_run() {
 @test "items: a README.md push prints nothing and never calls the items script or gh" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="README.md"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     [[ "${output}" != *"item"* ]]
@@ -1504,7 +1562,7 @@ assert_no_mutants_run() {
 @test "items: a deletion push never calls the items script" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat ${ZEROS} refs/heads/feat abc123"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${ZEROS} refs/heads/feat ${LOCAL_SHA}"
     [ "$status" -eq 0 ]
     [ ! -e "${ITEMS_LOG}" ]
 }
@@ -1519,7 +1577,7 @@ assert_no_mutants_run() {
         sq/sq-rs/Cargo.toml sq/sq-rs/build.rs sq/sq-rs/tests/it.rs sq/sq-rs/.cargo/config.toml; do
         rm -f "${ITEMS_LOG}"
         export MOCK_GIT_DIFF_NAMES="${p}"
-        run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+        run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
         [ "$status" -eq 0 ] || { printf 'status %s for %s\n%s\n' "${status}" "${p}" "${output}" >&2; return 1; }
         [ -e "${ITEMS_LOG}" ] || { printf 'not triggered by %s\n' "${p}" >&2; return 1; }
     done
@@ -1528,7 +1586,7 @@ assert_no_mutants_run() {
 @test "items: a crate Cargo.toml-only push triggers the listing (the items script's own selector)" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/sq-rs/Cargo.toml"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ -e "${ITEMS_LOG}" ]
 }
@@ -1536,7 +1594,7 @@ assert_no_mutants_run() {
 @test "items: a docs-only change under a crate does not trigger the listing" {
     items_fixture
     export MOCK_GIT_DIFF_NAMES="sq/sq-rs/README.md"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
     [ ! -e "${ITEMS_LOG}" ]
@@ -1550,7 +1608,7 @@ assert_no_mutants_run() {
     cat > "${BATS_TEST_TMPDIR}/range-bin/git" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$*" == *"diff"* ]]; then
-    [[ "$*" == *"base123..abc123"* ]] && printf '%s\n' "sq/mutants-equivalent.toml"
+    [[ "$*" == *"base123..abc1230000000000000000000000000000000000"* ]] && printf '%s\n' "sq/mutants-equivalent.toml"
     exit 0
 fi
 exec "${REAL_MOCK_GIT:?}" "$@"
@@ -1558,7 +1616,7 @@ STUB
     chmod +x "${BATS_TEST_TMPDIR}/range-bin/git"
     export REAL_MOCK_GIT="${REPO_ROOT}/tests/mocks/git"
     export PATH="${BATS_TEST_TMPDIR}/range-bin:${PATH}"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc123"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${LOCAL_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"uncleared item: sq/mutants-equivalent.toml"* ]]
     [ -e "${ITEMS_LOG}" ]
@@ -1569,7 +1627,7 @@ STUB
     # The git mock treats an empty MOCK_GIT_MERGE_BASE as unset, so fail the subcommand: no base either way.
     export MOCK_GIT_EXIT_MERGE_BASE=1
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
-    run bash "${PG_HOOK}" <<< "refs/heads/feat abc123 refs/heads/feat abc456"
+    run bash "${PG_HOOK}" <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
     [[ "${output}" == *"no merge base with origin/master; push continues"* ]]
     [ ! -e "${ITEMS_LOG}" ]
@@ -1584,8 +1642,8 @@ printf 'items %s\n' "$*" >> "${ITEMS_LOG:?}"
 exit 1
 STUB
     export MOCK_GIT_DIFF_NAMES="sq/mutants-equivalent.toml"
-    run bash "${PG_HOOK}" <<< $'refs/heads/one abc111 refs/heads/one abc000\nrefs/heads/two abc222 refs/heads/two abc000'
+    run bash "${PG_HOOK}" <<< $'refs/heads/one abc1110000000000000000000000000000000000 refs/heads/one abc0000000000000000000000000000000000000\nrefs/heads/two abc2220000000000000000000000000000000000 refs/heads/two abc0000000000000000000000000000000000000'
     [ "$status" -eq 0 ]
-    grep -q "^items base123 abc111$" "${ITEMS_LOG}"
-    grep -q "^items base123 abc222$" "${ITEMS_LOG}"
+    grep -q "^items base123 abc1110000000000000000000000000000000000$" "${ITEMS_LOG}"
+    grep -q "^items base123 abc2220000000000000000000000000000000000$" "${ITEMS_LOG}"
 }
