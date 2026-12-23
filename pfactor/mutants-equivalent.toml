@@ -1,0 +1,466 @@
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_primes_upto"
+line = "if limit < 2:"
+col = 15
+above = "\"\"\"The primes up to and including `limit`.\"\"\""
+variant = 1
+reason = "for limit = 1 both guards return []: the sieve of 0..1 holds no prime, so < 1 and < 2 differ only at limit = 1, which yields the same empty list."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_primes_upto"
+line = "for n in range(2, math.isqrt(limit) + 1):"
+col = 19
+above = "sieve[0] = sieve[1] = False"
+variant = 1
+reason = "n = 1 is skipped: sieve[1] is already False, so no multiple is marked."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_primes_upto"
+line = "for n in range(2, math.isqrt(limit) + 1):"
+col = 42
+above = "sieve[0] = sieve[1] = False"
+variant = 0
+reason = "n = isqrt(limit) + 1 has n * n > limit, so its slice is empty and nothing is marked."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_LShift"
+function = "_primes_upto"
+line = "for n in range(2, math.isqrt(limit) + 1):"
+col = 40
+above = "sieve[0] = sieve[1] = False"
+reason = "every n above isqrt(limit) has n * n > limit, so its slice is empty and nothing is marked; the wider range only runs empty iterations."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "trial_divide"
+line = "if m <= 0:"
+col = 12
+above = "m = mpz(n)"
+variant = 0
+reason = "m = 1 gives ([], 1) on either path: the loop divides nothing out and stops at p = 2 with m = 1 < 4 and no factor to record."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Gt_NotEq"
+function = "trial_divide"
+line = "if exponent > 0:"
+col = 20
+above = "exponent += 1"
+reason = "exponent counts divisions and is >= 0, so != 0 and > 0 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Lt_LtE"
+function = "trial_divide"
+line = "if m < p * p:"
+col = 13
+above = "factors.append(Factor(mpz(p), exponent, \"trial\", PARAM_NONE, \"divides\"))"
+reason = "once p is divided out m has no prime factor <= p, so m == p * p cannot occur and < and <= agree."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "trial_divide"
+line = "if m > 1:"
+col = 19
+above = "if m < p * p:"
+variant = 0
+reason = "2 is divided out at p = 2 and later primes leave m without factor 2, so m is never 2 at this test; > 1 and > 2 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Gt_NotEq"
+function = "trial_divide"
+line = "if m > 1:"
+col = 17
+above = "if m < p * p:"
+reason = "m >= 1 here (n <= 0 returned earlier, division keeps m positive), so != 1 and > 1 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "_batches"
+line = "if self.g != 1:"
+col = 22
+above = "self.g = gmpy2.gcd(q, m)"
+reason = "g = gcd(q, m) >= 1 for m >= 1 (gcd(0, m) = m), so != 1 and > 1 agree."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_backtrack"
+line = "if g > 1:"
+col = 19
+above = "g = gmpy2.gcd(abs(self.x - ys), self.m)"
+variant = 0
+reason = "backtrack never sees g = 2: when 2 | m the factor 2 first appears in a batch whose earlier differences are all odd (even c: r = 1 batch, y1 - y0 = 2 + c; odd c: y alternates parity, step 2 of the r = 2 batch), so a g = m batch puts the odd part at the odd step (odd divisor) or gives gcd m, never 2; so > 1 and > 2 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Gt_NotEq"
+function = "_backtrack"
+line = "if g > 1:"
+col = 17
+above = "g = gmpy2.gcd(abs(self.x - ys), self.m)"
+reason = "g = gcd(|x - ys|, m) >= 1 for m >= 1, so != 1 and > 1 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Eq_LtE"
+function = "_search"
+line = "while self.g == 1:"
+col = 21
+above = "r = 1"
+reason = "g = gcd(q, m) >= 1 for m >= 1, so g <= 1 holds exactly when g == 1."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Eq_GtE"
+function = "_search"
+line = "if self.g == self.m:"
+col = 18
+above = "r *= 2"
+reason = "g is a gcd with m, so it divides m and g <= m; >= and == agree."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 34
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+variant = 1
+reason = "j = 0 has gcd(0, 2310) = 2310, which is not 1, so the filter drops it."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 53
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+variant = 0
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 53
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+variant = 1
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_BitOr"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_BitXor"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_FloorDiv"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_Mul"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_Pow"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_Sub"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 51
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "D / 2 = 1155 = 3 * 5 * 7 * 11 and 1154 and 1156 are even, so each of 1154..1157 shares a factor with 2310; every stop value here ends the coprime list at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Eq_LtE"
+function = "_baby_js"
+line = "return tuple(j for j in range(1, STAGE2_D // 2 + 1) if math.gcd(j, STAGE2_D) == 1)"
+col = 81
+above = "\"\"\"The baby-step values j: at most D / 2 and coprime to D (so odd, D being even), ascending.\"\"\""
+reason = "j >= 1 and D > 0 give gcd(j, D) >= 1, so <= 1 holds exactly when == 1."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_BitOr"
+function = "_build_plan"
+line = "flags = _window_flags(lo, (last - first) * STAGE2_D + 2 * reach + 1, base)"
+col = 72
+above = "lo = first * STAGE2_D - reach"
+reason = "(last - first) * 2310 + 2 * reach is even, so ^ 1 and | 1 both equal + 1."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_BitXor"
+function = "_build_plan"
+line = "flags = _window_flags(lo, (last - first) * STAGE2_D + 2 * reach + 1, base)"
+col = 72
+above = "lo = first * STAGE2_D - reach"
+reason = "(last - first) * 2310 + 2 * reach is even, so ^ 1 and | 1 both equal + 1."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "_is_stage2_prime"
+line = "return _in_range(n, b1, b2) and flags[index] != 0"
+col = 49
+above = "\"\"\"True when n lies in (B1, B2] and flags[index], the flag of n, says prime.\"\"\""
+reason = "flags holds the bytes 0 and 1, so != 0 and > 0 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "_start"
+line = "if g != 1:"
+col = 9
+above = "g = gmpy2.gcd(den, m)"
+reason = "g = gcd(16 u^3 v, m) >= 1 for m >= 1, so != 1 and > 1 agree."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Add"
+function = "dbl"
+line = "s = (x + z) * (x + z) % self.m"
+col = 30
+above = "x, z = p"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Sub"
+function = "dbl"
+line = "s = (x + z) * (x + z) % self.m"
+col = 30
+above = "x, z = p"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Add"
+function = "dbl"
+line = "d = (x - z) * (x - z) % self.m"
+col = 30
+above = "s = (x + z) * (x + z) % self.m"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Sub"
+function = "dbl"
+line = "d = (x - z) * (x - z) % self.m"
+col = 30
+above = "s = (x + z) * (x + z) % self.m"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Add"
+function = "add"
+line = "total = (u + v) * (u + v) % self.m"
+col = 34
+above = "v = (p[0] + p[1]) * (q[0] - q[1])"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Sub"
+function = "add"
+line = "total = (u + v) * (u + v) % self.m"
+col = 34
+above = "v = (p[0] + p[1]) * (q[0] - q[1])"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Add"
+function = "add"
+line = "delta = (u - v) * (u - v) % self.m"
+col = 34
+above = "total = (u + v) * (u + v) % self.m"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Mod_Sub"
+function = "add"
+line = "delta = (u - v) * (u - v) % self.m"
+col = 34
+above = "total = (u + v) * (u + v) % self.m"
+reason = "the replaced value differs from the original by a multiple of m, and every result of the function is reduced by its own final % self.m, so the returned point is unchanged."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "baby_steps"
+line = "for j in range(1, max(wanted) + 1, 2):"
+col = 40
+above = "before = current = q"
+variant = 0
+reason = "max(wanted) = 1153 is odd and the step is 2, so stops max + 1 and max + 2 both end the loop at j = 1153."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "stage2"
+line = "if g != 1:"
+col = 17
+above = "g = gmpy2.gcd(acc, self.m)"
+reason = "g = gcd(..., m) >= 1 for m >= 1 (gcd(0, m) = m), so != 1 and > 1 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "curve"
+line = "if g != 1:"
+col = 9
+above = "g = gmpy2.gcd(q[1], modulus)"
+reason = "g = gcd(..., m) >= 1 for m >= 1 (gcd(0, m) = m), so != 1 and > 1 agree."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Add"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_BitAnd"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_BitXor"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Div"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_FloorDiv"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_LShift"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Mod"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Mul"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Pow"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_RShift"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_BitOr_Sub"
+function = "run_batch"
+line = "futures: list[Future[mpz | None]] = []"
+col = 29
+above = "return None"
+reason = "a local variable annotation is never evaluated (PEP 526), so the expression inside it cannot change behaviour."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "_isolate"
+line = "pending[:] = [other for other in pending if other.value != 1]"
+col = 60
+above = "exponent += 1"
+reason = "a part value is a quotient of positive integers, so it is >= 1 and != 1 agrees with > 1."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_NotEq_Gt"
+function = "_settle"
+line = "parked[:] = [part for part in parked if part.value != 1]"
+col = 55
+above = "factor.exponent += 1"
+reason = "a part value is a quotient of positive integers, so it is >= 1 and != 1 agrees with > 1."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "factorize"
+line = "if cofactor > 1:"
+col = 18
+above = "parked: list[_Part] = []"
+variant = 0
+reason = "the cofactor of trial_divide is 1 or above 99991^2, never 2, so > 1 and > 2 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Gt_NotEq"
+function = "factorize"
+line = "if cofactor > 1:"
+col = 16
+above = "parked: list[_Part] = []"
+reason = "factorize requires n >= 1, so the cofactor is >= 1 and != 1 agrees with > 1."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Eq_LtE"
+function = "format_line"
+line = "if factor.exponent == 1"
+col = 27
+above = "str(factor.prime)"
+reason = "every Factor has exponent >= 1, so == 1 and <= 1 agree."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Eq_LtE"
+function = "format_line"
+line = "if [factor.exponent for factor in f.factors] == [1] and not f.unfactored:"
+col = 49
+above = "line = f\"{f.n} = {' × '.join(terms)}\""
+reason = "every exponent is >= 1: a list <= [1] is true only for [] or [1]; [] needs unfactored cofactors (a no-factor, no-cofactor line returned earlier) and `not f.unfactored` rejects it."
+
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Gt_NotEq"
+function = "parse_number"
+line = "return n if n > 0 else None"
+col = 18
+above = "n = mpz(arg)"
+reason = "n matches [0-9]+, so n >= 0 and != 0 agrees with > 0."

@@ -592,8 +592,8 @@ class TestRoot(RepoCase):
         self.assertTrue(any("README.md" in m for m in cpr.check_root(self.root)))
 
     def test_projects_literal(self) -> None:
-        self.assertEqual(len(cpr.PROJECTS), 15)
-        self.assertEqual(len(set(cpr.PROJECTS)), 15)
+        self.assertEqual(len(cpr.PROJECTS), 16)
+        self.assertEqual(len(set(cpr.PROJECTS)), 16)
 
 
 class TestRootLinkEdgeCases(RepoCase):

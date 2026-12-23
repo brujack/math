@@ -13,34 +13,34 @@ setup() {
     export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/xdg"
     export GIT_CONFIG_GLOBAL=/dev/null
     export GIT_CONFIG_NOSYSTEM=1
-    ALL10="amicable collatz descartes e factorial fib perfect-numbers pi sq triangle"
+    ALL_PY="amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle"
 }
 
-@test "template path selects all ten" {
+@test "template path selects all eleven" {
     export MOCK_GIT_DIFF_NAMES="scripts/crate_templates/python/Makefile"
     run -0 bash "${SCRIPT}" origin/master
-    [ "${lines[0]}" = "py_dirs=${ALL10}" ]
+    [ "${lines[0]}" = "py_dirs=${ALL_PY}" ]
     [ "${lines[1]}" = "has_py=true" ]
 }
 
-@test "a py workflow selects all ten" {
+@test "a py workflow selects all eleven" {
     export MOCK_GIT_DIFF_NAMES=".github/workflows/fib-py.yml"
     run -0 bash "${SCRIPT}" origin/master
-    [ "${lines[0]}" = "py_dirs=${ALL10}" ]
+    [ "${lines[0]}" = "py_dirs=${ALL_PY}" ]
     [ "${lines[1]}" = "has_py=true" ]
 }
 
-@test "a python install_deps.sh selects all ten" {
+@test "a python install_deps.sh selects all eleven" {
     export MOCK_GIT_DIFF_NAMES="pi/install_deps.sh"
     run -0 bash "${SCRIPT}" origin/master
-    [ "${lines[0]}" = "py_dirs=${ALL10}" ]
+    [ "${lines[0]}" = "py_dirs=${ALL_PY}" ]
     [ "${lines[1]}" = "has_py=true" ]
 }
 
-@test "mutation-pr.yml selects all ten" {
+@test "mutation-pr.yml selects all eleven" {
     export MOCK_GIT_DIFF_NAMES=".github/workflows/mutation-pr.yml"
     run -0 bash "${SCRIPT}" origin/master
-    [ "${lines[0]}" = "py_dirs=${ALL10}" ]
+    [ "${lines[0]}" = "py_dirs=${ALL_PY}" ]
     [ "${lines[1]}" = "has_py=true" ]
 }
 
@@ -233,7 +233,7 @@ fixture_repo() {
     mkdir -p "${FIX}"
     git -C "${FIX}" init -q -b main
     local d m
-    for d in amicable collatz descartes e factorial fib perfect-numbers pi sq triangle; do
+    for d in amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle; do
         m="${d//-/_}"
         mkdir -p "${FIX}/${d}"
         printf 'a = 1\nb = 2\nc = 3\n' > "${FIX}/${d}/${m}.py"
@@ -452,12 +452,12 @@ _detect_readonly() {
     [ "${n}" -eq 5 ]
 }
 
-@test "PYTHON_DIRS is exactly the ten dirs with a tracked cosmic-ray.toml and module" {
+@test "PYTHON_DIRS is exactly the eleven dirs with a tracked cosmic-ray.toml and module" {
     PATH="${PATH#"${REPO_ROOT}/tests/mocks:"}"
     local want got d
     want="$(git -C "${REPO_ROOT}" ls-files '*/cosmic-ray.toml' | grep -v '.*/.*/' | sed 's|/cosmic-ray.toml$||' | sort | paste -sd' ' -)"
     got="$(_detect_readonly PYTHON_DIRS)"
-    [ "$(printf '%s\n' ${got} | wc -l)" -eq 10 ]
+    [ "$(printf '%s\n' ${got} | wc -l)" -eq 11 ]
     [ -n "${want}" ]
     [ "${got}" = "${want}" ]
     for d in ${got}; do

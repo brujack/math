@@ -312,12 +312,12 @@ class TestHelperBoundaries(unittest.TestCase):
 
 
 class TestReleaseWorkflowDiscovery(unittest.TestCase):
-    def test_fourteen_release_workflows_exist(self):
+    def test_fifteen_release_workflows_exist(self):
         workflows = discover_release_workflows()
         self.assertEqual(
             len(workflows),
-            14,
-            f"expected 14 release-*-rs.yml workflows, found {len(workflows)}: {workflows}",
+            15,
+            f"expected 15 release-*-rs.yml workflows, found {len(workflows)}: {workflows}",
         )
 
 
@@ -492,7 +492,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
         # action's inputs or from scripts/sbom-sign.sh's output filenames would be circular --
         # the test would agree with whatever those produce.
         # INVALIDATING CONDITION: a fifth artifact (an attestation, a second signature format)
-        # added to the fourteen workflows leaves this test green while asserting an incomplete set.
+        # added to the fifteen workflows leaves this test green while asserting an incomplete set.
         for path in self.workflows:
             with self.subTest(workflow=path.name):
                 steps = release_steps(load_workflow(path))
@@ -519,7 +519,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
                 )
 
     def test_sbom_sign_inputs_match_this_workflows_binary(self):
-        # A drift-detector for the copy-paste class fourteen near-identical files
+        # A drift-detector for the copy-paste class fifteen near-identical files
         # invite: binary_path/binary_name are the only per-file-varying values the
         # sbom-sign step introduces. Cross-checked against TWO independent sources
         # -- the filename (binary_name_from_filename) and the pre-existing SHA256
@@ -628,7 +628,15 @@ class TestReleaseWorkflowContract(unittest.TestCase):
         # Executes each workflow's notices step verbatim under `bash -e` (GitHub's
         # default shell) with LICENSES_DIR unset and RUNNER_TEMP lacking notices/,
         # so the default licences path and the step's own mkdir are both exercised.
-        gmp_crates = {"e", "factorial", "fib", "perfect-numbers", "pi", "zeta"}
+        gmp_crates = {
+            "e",
+            "factorial",
+            "fib",
+            "perfect-numbers",
+            "pfactor",
+            "pi",
+            "zeta",
+        }
         lgpl, no_lgpl = set(), set()
         env_base = {
             k: v

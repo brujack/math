@@ -19,11 +19,11 @@ make_crates() {
     done
 }
 
-@test "14 crates all pass → exit 0, 14 invocations with --config before check" {
-    make_crates 14
+@test "15 crates all pass → exit 0, 15 invocations with --config before check" {
+    make_crates 15
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 0 ]
-    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 14 ]
+    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 15 ]
     while IFS= read -r line; do
         [[ "${line}" == *"--config "*" check" ]]
         prefix="${line%% check}"
@@ -33,64 +33,64 @@ make_crates() {
 }
 
 @test "--manifest-path is the absolute path of each crate manifest" {
-    make_crates 14
+    make_crates 15
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 0 ]
     local i
-    for ((i = 1; i <= 14; i++)); do
+    for ((i = 1; i <= 15; i++)); do
         [ "$(command grep -cF -- "--manifest-path ${REPO_ROOT}/c${i}/c${i}-rs/Cargo.toml " "${MOCK_CARGO_LOG}")" -eq 1 ]
     done
 }
 
 @test "--config precedes check on every invocation" {
-    make_crates 14
+    make_crates 15
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 0 ]
-    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 14 ]
+    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 15 ]
     while IFS= read -r line; do
         before_check="${line%% check*}"
         [[ "${before_check}" == "deny --locked --config ${REPO_ROOT}/deny.toml --manifest-path "* ]]
     done < "${MOCK_CARGO_LOG}"
 }
 
-@test "one failing crate → exit 1, all 14 still invoked, failed crate named" {
-    make_crates 14
+@test "one failing crate → exit 1, all 15 still invoked, failed crate named" {
+    make_crates 15
     export MOCK_CARGO_FAIL="c3-rs"
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 1 ]
-    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 14 ]
+    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 15 ]
     [[ "$output" == *"c3/c3-rs"* ]]
-    [[ "$output" == *"1 of 14 crates failed"* ]]
+    [[ "$output" == *"1 of 15 crates failed"* ]]
 }
 
-@test "empty crate list → exit 1, expected 14 crates, found 0" {
+@test "empty crate list → exit 1, expected 15 crates, found 0" {
     make_crates 0
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"expected 14 crates, found 0"* ]]
+    [[ "$output" == *"expected 15 crates, found 0"* ]]
     [ ! -e "${MOCK_CARGO_LOG}" ]
 }
 
-@test "13 crates → exit 1, found 13, cargo never invoked" {
-    make_crates 13
+@test "14 crates → exit 1, found 14, cargo never invoked" {
+    make_crates 14
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"expected 14 crates, found 13"* ]]
+    [[ "$output" == *"expected 15 crates, found 14"* ]]
     [ ! -e "${MOCK_CARGO_LOG}" ]
 }
 
-@test "15 crates → exit 1, found 15" {
-    make_crates 15
+@test "16 crates → exit 1, found 16" {
+    make_crates 16
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 1 ]
-    [[ "$output" == *"expected 14 crates, found 15"* ]]
+    [[ "$output" == *"expected 15 crates, found 16"* ]]
 }
 
 @test "--locked precedes check on every invocation" {
-    make_crates 14
+    make_crates 15
     run "${REPO_ROOT}/scripts/cargo-deny-all.sh"
     [ "$status" -eq 0 ]
-    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 14 ]
+    [ "$(wc -l < "${MOCK_CARGO_LOG}")" -eq 15 ]
     while IFS= read -r line; do
         prefix="${line%% check*}"
         [[ "${prefix}" == *"--locked"* ]]

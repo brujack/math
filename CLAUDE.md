@@ -11,8 +11,8 @@ A trailing pointer on a rule means: before acting on that rule's subject, read t
 High-performance mathematical computation tools.
 
 Each sub-project's `CLAUDE.md` is the source of truth for its detail (a crate's is `<crate>/<crate>-rs/CLAUDE.md`); keep this file and those in sync. → ai-config/docs/knowledge/math-overview.md § Sub-project table
-Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust. → ai-config/docs/knowledge/math-overview.md § Sub-project table
-Rust crates live at `<project>/<project>-rs/` (e.g. `pi/pi-rs`); the Python sub-projects sit at `<project>/` (pi, fib, sq, e, factorial, perfect-numbers, collatz, amicable, triangle, descartes).
+Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust. → ai-config/docs/knowledge/math-overview.md § Sub-project table
+Rust crates live at `<project>/<project>-rs/` (e.g. `pi/pi-rs`); the Python sub-projects sit at `<project>/` (those marked Python above).
 
 ## Architectural Decision Records
 
@@ -47,7 +47,7 @@ make install-deps    # Python deps + actionlint
 
 ### Python (`<project>/`)
 
-Run from `<project>/`; `<name>` is the module and test file stem: pi, fib, sq, e, factorial, `perfect_numbers` (dir `perfect-numbers`), collatz, amicable, triangle, descartes.
+Run from `<project>/`; `<name>` is the module and test file stem: pi, fib, sq, e, factorial, `perfect_numbers` (dir `perfect-numbers`), pfactor, collatz, amicable, triangle, descartes.
 
 ```bash
 cd <project>
@@ -59,7 +59,7 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Rust (`<project>/<project>-rs/`)
 
-All crates (pi, prime, fib, sq, twin-primes, e, factorial, perfect-numbers, collatz, goldbach, clique, amicable, descartes, zeta); the release build target is the project name (`make pi`, `make twin-primes`, ...). → ai-config/docs/knowledge/math-quick-reference.md § Sub-project command blocks
+All crates (pi, prime, fib, sq, twin-primes, e, factorial, perfect-numbers, collatz, goldbach, clique, amicable, descartes, pfactor, zeta); the release build target is the project name (`make pi`, `make twin-primes`, ...). → ai-config/docs/knowledge/math-quick-reference.md § Sub-project command blocks
 
 ```bash
 cd <project>/<project>-rs
@@ -172,7 +172,7 @@ Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml` pu
 
 Pre-commit: `scripts/pre-commit` (`make install-hooks`) runs `make lint` on staged sub-projects and root `.py`, and ggshield (absent or exit 3 warns `SECRET SCAN DID NOT RUN`; other failures block). → ai-config/docs/knowledge/math-ci.md § Pre-commit hook
 
-Pre-push: `scripts/pre-push` runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8, no skip at any count) for sub-projects with `.py`/`.rs` source changes, and the root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml` or the root `Makefile`, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
+Pre-push: `scripts/pre-push` runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8, no skip) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or the pfactor corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
 
 Pre-push suites trigger on `.py`/`.rs` source changes only and run each `make test < /dev/null` (the `resource_tracker` hang). → ai-config/docs/knowledge/math-ci.md § resource_tracker gotcha
 

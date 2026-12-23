@@ -84,7 +84,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-02 | ai-config [readme-mutation-tables](https://github.com/brujack/ai-config/blob/master/docs/superpowers/plans/2026-12-02-readme-mutation-tables.md) | ai-config [`2026-12-01-readme-quality-tables-design.md`](https://github.com/brujack/ai-config/blob/master/docs/superpowers/specs/2026-12-01-readme-quality-tables-design.md) (cross-repo) | Done (math#289, 0b9cd47) |
 | 2026-12-02 | [project-readme-standard](plans/2026-12-02-project-readme-standard.md) | [spec](specs/2026-12-02-project-readme-standard-design.md) | Done |
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
-| 2026-12-21 | [pfactor-pr1](plans/2026-12-21-pfactor-pr1.md) (PR1 of 2) | [spec](specs/2026-12-21-factor-design.md) | Planned |
+| 2026-12-21 | [pfactor-pr1](plans/2026-12-21-pfactor-pr1.md) (PR1 of 2) | [spec](specs/2026-12-21-factor-design.md) | In Progress |
 
 ---
 
@@ -264,8 +264,12 @@ Add a new row to the group that matches its priority.
 | Partition function p(n) CLI | Three algorithms with an oracle between each: the Euler pentagonal recurrence (exact, O(n^1.5)), the Hardy–Ramanujan asymptotic, then the exact Rademacher series (needs MPFR precision control). Ramanujan congruences (p(5k+4) ≡ 0 mod 5, mod 7, mod 11) give free property tests; OEIS A000041. Candidate chosen 2026-12-21, deferred behind factoring. |
 | pfactor `--ascii` output | Print `*` instead of `×` so output pastes back as input and greps as ASCII. Ergonomics lens, spec `specs/2026-12-21-factor-design.md`. |
 | pfactor per-batch progress | Extend the per-level ECM progress line with a curve counter updated per batch, so level 35 is not silent for minutes. Ergonomics lens round 2, spec `specs/2026-12-21-factor-design.md`. |
-| pfactor perfect-power check | Split a cofactor that is a perfect power (`gmpy2.iroot`, rug `is_perfect_power`) before rho and ECM; today the square of a 40-digit prime prints `c80 (composite, unfactored)`. External review F1.8, spec `specs/2026-12-21-factor-design.md`. |
+| pfactor perfect-power check | Split a cofactor that is a perfect power (`gmpy2.iroot`, rug `is_perfect_power`) before rho and ECM; today the square of a 40-digit prime prints `c80 (composite, unfactored)`. A pairwise gcd of parked parts would also split parts sharing a prime: `(10000000042453·10000000872877)²` at `--max-level 15` prints `c27 (composite, unfactored) × c27 (composite, unfactored)` (PR1 Task 7 review). External review F1.8, spec `specs/2026-12-21-factor-design.md`. |
+| Python pyright floor 3.14 | `scripts/crate_templates/python/pyrightconfig.json` sets `pythonVersion` 3.11 while every Python project's CI runs 3.14 and tests already import `annotationlib`; raising it to 3.14 lets `pfactor.py` drop its `sys.version_info >= (3, 14)` guard around `ProcessPoolExecutor.terminate_workers()` and the 5 equivalent mutants it carries (PR1 Task 9 review). Template change, so all Python projects move together. |
 | pfactor quadratic sieve | Add a self-initialising quadratic sieve (GF(2) linear algebra) for balanced semiprimes of ~60–90 digits, beyond ECM's reach. Out of scope for spec `specs/2026-12-21-factor-design.md` (N1). |
+| install_deps.sh crate count | `scripts/crate_templates/install_deps.sh` lines 4 and 8 still say "all 14 crates"; pfactor-rs makes 15. Template edit and re-render, out of scope for spec `specs/2026-12-21-factor-design.md` (N6) (PR1 branch code review). |
+| pfactor stale ECM curves | After an ECM hit the batch's other running curves are left to finish until the pool closes, so the next part's batch waits behind them in Python; correctness is unaffected (PR1 bug-scan). Cancel or terminate them on a hit. |
+| Python mutation tree memory cap | `scripts/crate_templates/python/Makefile` caps each mutant process at `ulimit -v 8388608`, but nothing bounds the whole tree: in pfactor PR1 mutant `ReplaceBinaryOperator_Mul_LShift@25` (`pfactor.py:352`) drove 30 processes to 14.6 GB and the ~16 GB runner SIGTERMed shard 17/40. pfactor caps RLIMIT_AS at 1 GiB in `test_pfactor.py`; a fleet-wide per-process or cgroup cap belongs in the template, out of scope for spec `specs/2026-12-21-factor-design.md` (N6). |
 
 ---
 

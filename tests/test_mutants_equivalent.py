@@ -28,6 +28,7 @@ PROJECTS = (
     "factorial",
     "fib",
     "perfect-numbers",
+    "pfactor",
     "pi",
     "sq",
     "triangle",

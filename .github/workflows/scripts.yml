@@ -38,6 +38,9 @@ on:
       # The Python mutation-pr e2e test pins sq.py's mutant count and test_sq.py's kill set.
       - "sq/sq.py"
       - "sq/test_sq.py"
+      # tests/test_pfactor_corpus_sync.py compares CORPUS in test_pfactor.py with corpus.txt.
+      - "pfactor/pfactor-rs/tests/corpus.txt"
+      - "pfactor/test_pfactor.py"
       # Subjects of root unittest suites: test_automerge_bot_hold.py runs the
       # hold step extracted from auto-merge.yml, test_renovate_automerge_policy.py
       # asserts renovate.json, test_gmpy2_stub.py guards typings/gmpy2 (pyright accepts

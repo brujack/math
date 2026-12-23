@@ -93,7 +93,7 @@ class TestPythonKinds(unittest.TestCase):
             self.assertEqual(rcf.check(root, {}, _PY_KINDS), [])
             text = (root / "perfect-numbers" / "Makefile").read_text()
         self.assertEqual(text, "test perfect-numbers perfect_numbers\n")
-        self.assertEqual(len(first), 10)
+        self.assertEqual(len(first), 11)
         self.assertEqual(second, [])
 
     def test_rust_kind_with_module_placeholder_is_an_error(self):
@@ -165,7 +165,7 @@ class TestCheckAndWrite(unittest.TestCase):
             self.assertEqual(
                 (root / "pi" / "pi-rs" / "Makefile").read_text(), "build pi\n"
             )
-        self.assertEqual(len(first), 14)
+        self.assertEqual(len(first), 15)
         self.assertEqual(second, [])
 
     def test_write_creates_missing_parent_directories(self):
@@ -174,7 +174,7 @@ class TestCheckAndWrite(unittest.TestCase):
             kinds = {"Makefile": "{crate}/{crate}-rs/.config/Makefile"}
             written = rcf.write(root, kinds)
             self.assertEqual(rcf.check(root, kinds), [])
-        self.assertEqual(len(written), 14)
+        self.assertEqual(len(written), 15)
 
     def _sh_tree(self, tmp):
         root = pathlib.Path(tmp)
@@ -243,8 +243,8 @@ class TestCheckAndWrite(unittest.TestCase):
 
 
 class TestRepoCratesMatchTemplates(unittest.TestCase):
-    def test_every_kind_covers_all_14_crates(self):
-        self.assertEqual(len(rcf.CRATES), 14)
+    def test_every_kind_covers_all_15_crates(self):
+        self.assertEqual(len(rcf.CRATES), 15)
         self.assertEqual(
             set(rcf.KINDS),
             {
@@ -295,7 +295,7 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
             for d in {pathlib.PurePosixPath(f).parts[0] for f in out}
             if f"{d}/{d.replace('-', '_')}.py" in out
         )
-        self.assertEqual(len(rcf.PYTHON_PROJECTS), 10)
+        self.assertEqual(len(rcf.PYTHON_PROJECTS), 11)
         self.assertEqual(sorted(rcf.PYTHON_PROJECTS), derived)
 
     def test_scripts_workflow_runs_on_every_rendered_file(self):
@@ -358,7 +358,7 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
 
 
 class TestCargoTomlShape(unittest.TestCase):
-    """R1: the 14 Cargo.toml files differ only in name, description and extra deps."""
+    """R1: the 15 Cargo.toml files differ only in name, description and extra deps."""
 
     # Sections every crate must carry identically (tomllib-parsed values).
     SHARED_TABLES = ("lints", "dev-dependencies")

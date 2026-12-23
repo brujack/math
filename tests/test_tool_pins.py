@@ -160,8 +160,8 @@ _REQUIREMENT = re.compile(r"^(?P<name>[A-Za-z0-9_.-]+)==(?P<version>\d+\.\d+\.\d
 
 
 def pip_installs():
-    """Yield (file, argument) for every `pip install` argument in the 10 Python
-    installers and the 10 `*-py.yml` workflows (both rendered from one template).
+    """Yield (file, argument) for every `pip install` argument in the 11 Python
+    installers and the 11 `*-py.yml` workflows (both rendered from one template).
     """
     for path in [*PYTHON_INSTALLERS, *PYTHON_WORKFLOWS]:
         for match in _PIP_INSTALL.finditer(path.read_text()):
@@ -388,8 +388,8 @@ class TestInstallActionPins(unittest.TestCase):
 class TestPyrightPins(unittest.TestCase):
     def test_every_pyright_install_is_pinned_to_one_version(self):
         sites = list(pyright_installs())
-        # 15 workflow sites (mutation-pr.yml has 4) + 10 installers + requirements-dev.txt
-        self.assertEqual(len(sites), 26, sites)
+        # 16 workflow sites (mutation-pr.yml has 4) + 11 installers + requirements-dev.txt
+        self.assertEqual(len(sites), 28, sites)
         pins = {token for _, token in sites}
         self.assertEqual(len(pins), 1, f"pyright pinned inconsistently: {sorted(pins)}")
         (pin,) = pins
@@ -454,13 +454,13 @@ class TestDevRuffPin(unittest.TestCase):
 
 
 class TestPythonInstallerPins(unittest.TestCase):
-    """Scope: the 10 Python `install_deps.sh` files and the 10 `*-py.yml` workflows."""
+    """Scope: the 11 Python `install_deps.sh` files and the 11 `*-py.yml` workflows."""
 
     def test_every_installer_pip_argument_is_pinned(self):
         sites = list(pip_installs())
         self.assertEqual(
             len({n for n, _ in sites}),
-            20,
+            22,
             "an installer or workflow has no pip install",
         )
         for name, token in sites:

@@ -33,6 +33,7 @@ DIRS = [
     "factorial",
     "fib",
     "perfect-numbers",
+    "pfactor",
     "pi",
     "sq",
     "triangle",
@@ -120,8 +121,8 @@ class SetupJobTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         lines = dict(line.split("=", 1) for line in out.splitlines())
         units = lines["units"].split()
-        self.assertEqual(len(units), 100)
-        self.assertEqual(len(set(units)), 100)
+        self.assertEqual(len(units), 110)
+        self.assertEqual(len(set(units)), 110)
         import json
 
         matrix = json.loads(lines["matrix"])
@@ -915,7 +916,7 @@ class RustSetupJobTests(unittest.TestCase):
 
     def test_every_real_tracked_crate_passes_the_input_check(self):
         dirs = tracked_crate_dirs()
-        self.assertEqual(len(dirs), 14)
+        self.assertEqual(len(dirs), 15)
         self.assertFalse([d for d in dirs if d.startswith("tests/")])
         manifests = [f"{d}/Cargo.toml" for d in dirs]
         for d in dirs:

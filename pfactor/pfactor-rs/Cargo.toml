@@ -1,0 +1,42 @@
+[package]
+name = "pfactor"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Factor positive integers into primes"
+
+[[bin]]
+name = "pfactor"
+path = "src/main.rs"
+
+[lib]
+name = "pfactor"
+path = "src/lib.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+rayon = "1"
+rug = { version = "1.30", default-features = false, features = ["integer"] }
+ctrlc = "3"
+
+[dev-dependencies]
+tempfile = "3"
+proptest = "1"
+criterion = "0.8"
+
+[[bench]]
+name = "pfactor"
+harness = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tarpaulin_include)'] }
+missing_debug_implementations = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+wrong_self_convention = "warn"
+
+[profile.release]
+opt-level     = 3
+lto           = "thin"
+codegen-units = 1
