@@ -2607,8 +2607,10 @@ class GcdLineTest(unittest.TestCase):
 
 class LcmLineTest(unittest.TestCase):
     def test_takes_the_largest_exponents(self):
-        fs = [_of_360(), _of_84()]
-        self.assertEqual(pfactor.lcm_line(fs), "lcm = 2^3 × 3^2 × 5 × 7 = 2520")
+        expected = "lcm = 2^3 × 3^2 × 5 × 7 = 2520"
+        self.assertEqual(pfactor.lcm_line([_of_360(), _of_84()]), expected)
+        # A later number raises the exponents of 2 and 3.
+        self.assertEqual(pfactor.lcm_line([_of_84(), _of_360()]), expected)
 
     def test_three_numbers(self):
         fs = [
