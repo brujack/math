@@ -59,3 +59,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0053](0053-mutation-badges-publish-from-a-separate-write-job.md) | Mutation badges publish from a separate write job on master full sweeps | 2026-12-02 | Accepted |
 | [0054](0054-project-readmes-follow-one-tested-standard.md) | Project READMEs follow one tested nine-section standard | 2026-12-03 | Accepted |
 | [0055](0055-e-digits-from-exact-integer-division.md) | e's digits come from exact integer division, not an MPFR float | 2026-12-03 | Accepted |
+| [0056](0056-pfactor-trial-bpsw-rho-ecm-ladder.md) | pfactor factors with trial division, BPSW, Pollard–Brent rho and ECM | 2026-12-22 | Accepted |
