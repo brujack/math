@@ -28,11 +28,6 @@ fn primes() -> &'static [u32] {
     })
 }
 
-/// True when `m < p^2`.
-fn below_square(m: &Integer, p: u32) -> bool {
-    *m < u64::from(p) * u64::from(p)
-}
-
 /// Divides out every prime up to `B0` from `n`; `n <= 0` is returned unchanged as the cofactor.
 ///
 /// After dividing out each prime `p`, a remaining `m > 1` with `m < p^2` is prime (R6): it
@@ -62,7 +57,7 @@ pub fn trial_divide(n: &Integer) -> (Vec<Factor>, Integer) {
                 proof: Proof::Divides,
             });
         }
-        if m > 1 && below_square(&m, p) {
+        if m > 1 && m < u64::from(p) * u64::from(p) {
             factors.push(Factor {
                 prime: std::mem::replace(&mut m, Integer::from(1)),
                 exponent: 1,
@@ -90,16 +85,6 @@ mod tests {
         let rows =
             factors.iter().map(|f| (f.prime.to_u64().unwrap(), f.exponent, f.proof)).collect();
         (rows, cofactor)
-    }
-
-    #[test]
-    fn below_square_is_strict_at_the_square() {
-        for p in [2_u32, 7, 99_991] {
-            let square = u64::from(p) * u64::from(p);
-            assert!(below_square(&Integer::from(square - 1), p), "p = {p}");
-            assert!(!below_square(&Integer::from(square), p), "p = {p}");
-            assert!(!below_square(&Integer::from(square + 1), p), "p = {p}");
-        }
     }
 
     #[test]

@@ -20,6 +20,7 @@ Current state: the Rust CLI is complete for PR1 (engine, output, exit codes, SIG
 - `src/lib.rs` — `run(args, out, err) -> i32` and `parse_args`, whose doc comment is the argument rule of R3 as amended (left to right; `--max-level D`/`--max-level=D` anywhere, last wins, exact strings 15/20/25/30/35; `-h`/`--help`; `--`; every other argument a number candidate checked as ASCII digits before any is factored); clap only renders help and usage (`command()`, built from `LEVELS` and `DEFAULT_LEVEL`; clap stays because the uniformity test pins it in every crate). Exit 0/1/2/3; one flushed line per argument; ECM progress goes to the unlocked stderr
 - `src/main.rs` — the `ctrlc` handler exits 130; then `run` with unlocked stdout and stderr
 - `tests/cli.rs` (CLI and the corpus runner, split by whether an entry names `--max-level`; entries without it must print no ECM progress), `tests/sigint.rs` (R23), `tests/corpus.txt` (30 entries, shared byte for byte with `CORPUS` in `test_pfactor.py`)
+- `.cargo/mutants.toml` — one equivalent: `trial.rs` `m < p*p` → `<=` (m = p² is impossible once p is divided out); its pattern embeds the line number
 
 - `Makefile`, `rustfmt.toml`, `install_deps.sh`, `.config/nextest.toml` — rendered from `scripts/crate_templates/`; edit the template, never this copy
 - Edition 2024, `unsafe_code = "forbid"`, no `rust-version`
