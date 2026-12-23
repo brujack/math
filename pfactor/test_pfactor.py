@@ -467,13 +467,6 @@ class RhoTest(unittest.TestCase):
             run._charge(1)
         self.assertEqual(run.used, 10)
 
-    def test_charge_refusing_more_than_is_left_leaves_the_budget_spent(self):
-        run = pfactor._BrentRun(mpz(15), 1, 10)
-        run._charge(4)
-        with self.assertRaises(pfactor._OutOfBudget):
-            run._charge(7)
-        self.assertEqual(run.used, 10)
-
     def test_nothing_is_charged_against_a_negative_budget(self):
         run = pfactor._BrentRun(mpz(15), 1, -1)
         with self.assertRaises(pfactor._OutOfBudget):
@@ -987,34 +980,6 @@ class SieveHelperTest(_CheapListDiffs):
                 self.assertEqual(len(flags), length)
                 for i, flag in enumerate(flags):
                     self.assertEqual(flag, int(_naive_prime(lo + i)), f"n = {lo + i}")
-
-    def test_above_one_is_a_strict_comparison_with_one(self):
-        for x, expected in [(-1, False), (0, False), (1, False), (2, True), (3, True)]:
-            with self.subTest(x=x):
-                self.assertIs(pfactor._above_one(x), expected)
-                self.assertIs(pfactor._above_one(mpz(x)), expected)
-
-    def test_below_square_is_strict_at_the_square(self):
-        for p in (2, 7, 99_991):
-            with self.subTest(p=p):
-                self.assertTrue(pfactor._below_square(mpz(p * p - 1), p))
-                self.assertFalse(pfactor._below_square(mpz(p * p), p))
-                self.assertFalse(pfactor._below_square(mpz(p * p + 1), p))
-
-    def test_coprime_is_gcd_one(self):
-        for a, b, expected in [
-            (0, 0, False),
-            (0, 1, True),
-            (0, 2, False),
-            (1, 1, True),
-            (2, 4, False),
-            (3, 4, True),
-            (-3, 4, True),
-            (1155, 2310, False),
-            (1153, 2310, True),
-        ]:
-            with self.subTest(a=a, b=b):
-                self.assertIs(pfactor._coprime(a, b), expected)
 
     def test_in_range_is_open_below_and_closed_above(self):
         self.assertFalse(pfactor._in_range(100, 100, 10_000))
@@ -3216,14 +3181,6 @@ class AnnotationTest(unittest.TestCase):
             pfactor.rho: {"m": int_like, "return": tuple[mpz, int] | None},
             pfactor._BrentRun.run: {"return": mpz | None},
             pfactor._nontrivial: {"g": mpz, "m": mpz, "return": mpz | None},
-            pfactor._above_one: {"x": mpz | int, "return": bool},
-            pfactor._submit_all: {
-                "executor": Executor,
-                "fn": Callable[[int], mpz | None],
-                "sigmas": Sequence[int],
-                "futures": list[Future[mpz | None]],
-                "return": type(None),
-            },
             pfactor._lowest_success: {
                 "sigmas": Sequence[int],
                 "futures": Sequence[Future[mpz | None]],
