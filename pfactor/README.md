@@ -129,7 +129,19 @@ $ echo $?
 
 ## Performance
 
-Measured on host `claude`, no figures yet. The elliptic-curve schedule and its measured success rates are in the ECM schedule below; the trial-division and rho stages finish in milliseconds for inputs below 10^20.
+Measured on host `claude` (Threadripper 3960X, 48 threads), 2026-12-23, release build and the default pool, on an input no level can split: `--max-level 35` on the 100-digit product of the primes after 10^49 and 2·10^49, so every level runs all its curves and the run exits 3. Each level's time is the gap between its progress line and the next.
+
+| Stage | Curves | Rust | Python |
+| ----- | ------ | ---- | ------ |
+| trial division and rho | - | 0.63 s | 1.42 s |
+| ECM level 15 | 25 | 0.03 s | 0.16 s |
+| ECM level 20 | 90 | 0.22 s | 0.49 s |
+| ECM level 25 | 300 | 2.87 s | 6.43 s |
+| ECM level 30 | 700 | 30.34 s | 60.14 s |
+| ECM level 35 | 1800 | 318.85 s | 571.91 s |
+| total | 2915 | 352.94 s | 640.55 s |
+
+An input split at a lower level stops there, so most numbers finish in the first rows. The elliptic-curve schedule and its measured success rates are in the ECM schedule below.
 
 ### ECM schedule
 
