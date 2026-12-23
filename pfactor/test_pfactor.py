@@ -2618,6 +2618,21 @@ class LcmLineTest(unittest.TestCase):
         ]
         self.assertEqual(pfactor.lcm_line(fs), "lcm = 2^2 × 3 × 5 = 60")
 
+    def test_coprime_prime_powers_keep_their_exponents(self):
+        fs = [_fact(8, [_known(2, 3)]), _fact(9, [_known(3, 2)])]
+        self.assertEqual(pfactor.lcm_line(fs), "lcm = 2^3 × 3^2 = 72")
+
+    def test_of_one_and_a_prime_is_the_prime(self):
+        fs = [_fact(1), _fact(5, [_known(5, 1)])]
+        self.assertEqual(pfactor.lcm_line(fs), "lcm = 5 = 5")
+
+    def test_primes_ascend_by_value_whatever_the_argument_order(self):
+        six = _fact(6, [_known(2, 1), _known(3, 1)])
+        eleven = _fact(11, [_known(11, 1)])
+        for fs in ([six, eleven], [eleven, six]):
+            with self.subTest(first=fs[0].n):
+                self.assertEqual(pfactor.lcm_line(fs), "lcm = 2 × 3 × 11 = 66")
+
     def test_of_units_is_one(self):
         self.assertEqual(pfactor.lcm_line([_fact(1), _fact(1)]), "lcm = 1 = 1")
 
@@ -3080,6 +3095,22 @@ class ClosingLinesTest(unittest.TestCase):
                 lines = [FACTORED_360, LINE_84, GCD_360_84]
                 self.assertEqual(out.getvalue(), "".join(lines[:max_writes]))
 
+    def test_lcm_alone_with_an_unfactored_number_in_the_middle_is_omitted(self):
+        with _fast_ecm():
+            code, out, _ = _run_main(
+                "--max-level", "15", "--lcm", "360", SEMIPRIME_41, "84"
+            )
+        self.assertEqual(
+            (code, out),
+            (
+                3,
+                (
+                    f"{FACTORED_360}{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+                    f"{LINE_84}{OMITTED}"
+                ),
+            ),
+        )
+
     def test_a_failed_omission_write_exits_1(self):
         out, err = _BrokenStream(ok_writes=2), io.StringIO()
         with (
@@ -3165,6 +3196,8 @@ class MainTest(unittest.TestCase):
             "-",
             "-5.5",
             "--help2",
+            "--tree=1",
+            "--tre",
             "--max",
         ):
             with self.subTest(arg=bad):

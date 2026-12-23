@@ -875,23 +875,18 @@ def _euclid(a: mpz, b: mpz) -> mpz:
     return a
 
 
-def _summary_line(
-    name: str,
-    fs: Sequence[Factorization],
-    pick: Callable[[Iterator[int]], int],
-    expected: mpz,
-) -> str:
-    """`<name> = <factored form> = <value>`, the form taking each prime of `fs` with the
-    exponent `pick` leaves of its exponents in every number (0 where a number lacks it).
-    Refused unless the value is `expected`."""
-    powers = [{factor.prime: factor.exponent for factor in f.factors} for f in fs]
+def _powers(f: Factorization) -> dict[mpz, int]:
+    """Each prime of `f` with its exponent."""
+    return {factor.prime: factor.exponent for factor in f.factors}
+
+
+def _summary_line(name: str, powers: dict[mpz, int], expected: mpz) -> str:
+    """`<name> = <factored form> = <value>` for `powers`, primes ascending (no primes read
+    1), refused unless the value is `expected`."""
     terms: list[str] = []
     value = mpz(1)
-    for prime in sorted(set().union(*powers)):
-        exponent = pick(p.get(prime, 0) for p in powers)
+    for prime, exponent in sorted(powers.items()):
         match exponent:
-            case 0:
-                continue
             case 1:
                 terms.append(str(prime))
             case _:
@@ -907,15 +902,26 @@ def _summary_line(
 
 
 def gcd_line(fs: Sequence[Factorization]) -> str:
-    """The greatest common divisor of the numbers of `fs`, from their factorizations."""
+    """The greatest common divisor of the numbers of `fs`, from their factorizations: the
+    primes every number has, each with its smallest exponent."""
     expected = functools.reduce(_euclid, (f.n for f in fs))
-    return _summary_line("gcd", fs, min, expected)
+    first, *rest = fs
+    shared = _powers(first)
+    for f in rest:
+        other = _powers(f)
+        shared = {p: min(e, other[p]) for p, e in shared.items() if p in other}
+    return _summary_line("gcd", shared, expected)
 
 
 def lcm_line(fs: Sequence[Factorization]) -> str:
-    """The least common multiple of the numbers of `fs`, from their factorizations."""
+    """The least common multiple of the numbers of `fs`, from their factorizations: every
+    prime of any number, each with its largest exponent."""
     expected = functools.reduce(lambda a, b: a // _euclid(a, b) * b, (f.n for f in fs))
-    return _summary_line("lcm", fs, max, expected)
+    best: dict[mpz, int] = {}
+    for f in fs:
+        for p, e in _powers(f).items():
+            best[p] = max(e, best.get(p, e))
+    return _summary_line("lcm", best, expected)
 
 
 LEVELS = (15, 20, 25, 30, 35)
@@ -1102,17 +1108,19 @@ def _print_summary(
     """Writes the gcd line, then the lcm line, as `flags` asks; returns `code`, or 1 when a
     write or a check fails. With an unfactored cofactor anywhere (`code` is then 3) both are
     replaced by one note."""
-    lines = [
-        line for name, line in (("gcd", gcd_line), ("lcm", lcm_line)) if name in flags
+    renderers = [
+        render
+        for name, render in (("gcd", gcd_line), ("lcm", lcm_line))
+        if name in flags
     ]
-    if not lines:
+    if not renderers:
         return code
     if any(f.unfactored for f in fs):
         failure = _write_stdout("gcd/lcm omitted: factorization incomplete\n")
         return code if failure is None else _report(1, failure)
-    for line in lines:
+    for render in renderers:
         try:
-            text = line(fs)
+            text = render(fs)
         except InconsistentError as error:
             return _report(1, f"Error: {error}")
         failure = _write_stdout(f"{text}\n")
