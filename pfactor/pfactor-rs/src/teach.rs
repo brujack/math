@@ -5,7 +5,7 @@ use crate::record::{Factor, Factorization, Param, Proof};
 use rug::Integer;
 use rug::ops::Pow;
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 /// R18: a tree is drawn for at most this many prime factors, counted with multiplicity.
 const MAX_TREE_FACTORS: u64 = 64;
@@ -16,7 +16,7 @@ const MAX_LISTED_N: u32 = 1_000_000;
 /// `gcd = <factored form> = <value>` of the numbers of `fs`, from their factorizations.
 pub fn gcd_line(fs: &[Factorization]) -> Result<String, String> {
     let expected = fs.iter().fold(Integer::new(), |all, f| euclid(all, f.n.clone()));
-    summary_line("gcd", &combined(fs, u32::min), &expected)
+    summary_line("gcd", &shared_powers(fs), &expected)
 }
 
 /// `lcm = <factored form> = <value>` of the numbers of `fs`, from their factorizations.
@@ -25,7 +25,7 @@ pub fn lcm_line(fs: &[Factorization]) -> Result<String, String> {
         let shared = euclid(all.clone(), f.n.clone());
         all / shared * &f.n
     });
-    summary_line("lcm", &combined(fs, u32::max), &expected)
+    summary_line("lcm", &highest_powers(fs), &expected)
 }
 
 /// Euclid's algorithm, the check on the lines read off the factorizations (R21).
@@ -37,42 +37,51 @@ fn euclid(mut a: Integer, mut b: Integer) -> Integer {
     a
 }
 
-/// `<name> = <factored form> = <value>` for the prime powers `terms` (no term reads 1),
+/// `<name> = <factored form> = <value>` for the prime powers `powers` (none reads 1),
 /// refused unless the value is `expected`.
 fn summary_line(
     name: &str,
-    terms: &[(&Integer, u32)],
+    powers: &BTreeMap<&Integer, u32>,
     expected: &Integer,
 ) -> Result<String, String> {
-    let value = terms.iter().fold(Integer::from(1), |all, &(p, e)| all * Integer::from(p.pow(e)));
+    let value = powers.iter().fold(Integer::from(1), |all, (&p, &e)| all * Integer::from(p.pow(e)));
     if value != *expected {
         return Err(format!(
             "{name} from the factorizations ({value}) disagrees with Euclid's algorithm ({expected})"
         ));
     }
-    let mut form: Vec<String> = terms.iter().map(|&(p, e)| term(p, e)).collect();
+    let mut form: Vec<String> = powers.iter().map(|(&p, &e)| term(p, e)).collect();
     if form.is_empty() {
         form.push("1".to_string());
     }
     Ok(format!("{name} = {} = {value}", form.join(" × ")))
 }
 
-/// Each prime of `fs` once, ascending, with the exponent `pick` leaves of its exponents in
-/// every number (0 where a number lacks it); a prime left with exponent 0 is dropped.
-fn combined(fs: &[Factorization], pick: fn(u32, u32) -> u32) -> Vec<(&Integer, u32)> {
-    let primes: BTreeSet<&Integer> = fs.iter().flat_map(|f| &f.factors).map(|x| &x.prime).collect();
-    primes
-        .into_iter()
-        .filter_map(|p| {
-            let exponent = fs.iter().map(|f| exponent_of(f, p)).reduce(pick)?;
-            (exponent > 0).then_some((p, exponent))
-        })
-        .collect()
+/// The primes every number of `fs` has, each with its smallest exponent.
+fn shared_powers(fs: &[Factorization]) -> BTreeMap<&Integer, u32> {
+    let Some((first, later)) = fs.split_first() else {
+        return BTreeMap::new();
+    };
+    let mut shared: BTreeMap<&Integer, u32> =
+        first.factors.iter().map(|x| (&x.prime, x.exponent)).collect();
+    for f in later {
+        shared = f
+            .factors
+            .iter()
+            .filter_map(|x| shared.get(&x.prime).map(|&e| (&x.prime, e.min(x.exponent))))
+            .collect();
+    }
+    shared
 }
 
-/// The exponent of the prime `p` in `f`, 0 when it does not divide it.
-fn exponent_of(f: &Factorization, p: &Integer) -> u32 {
-    f.factors.iter().find(|x| x.prime == *p).map_or(0, |x| x.exponent)
+/// The primes any number of `fs` has, each with its largest exponent.
+fn highest_powers(fs: &[Factorization]) -> BTreeMap<&Integer, u32> {
+    let mut highest = BTreeMap::new();
+    for x in fs.iter().flat_map(|f| &f.factors) {
+        let exponent = highest.entry(&x.prime).or_insert(x.exponent);
+        *exponent = x.exponent.max(*exponent);
+    }
+    highest
 }
 
 /// The factor tree of `f.n`, one line per node, each split being smallest prime and quotient.
@@ -496,5 +505,26 @@ mod tests {
         let fs = [fact("10", &[("2", 2), ("3", 1)]), fact("12", &[("2", 2), ("3", 1)])];
         let message = "lcm from the factorizations (12) disagrees with Euclid's algorithm (60)";
         assert_eq!(lcm_line(&fs), Err(message.to_string()));
+    }
+
+    #[test]
+    fn lcm_line_orders_primes_ascending_not_as_first_seen() {
+        let fs = [fact("9", &[("3", 2)]), fact("8", &[("2", 3)])];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 2^3 × 3^2 = 72".to_string()));
+        let fs = [fact("11", &[("11", 1)]), fact("2", &[("2", 1)])];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 2 × 11 = 22".to_string()));
+    }
+
+    #[test]
+    fn gcd_line_of_no_numbers_is_refused_without_a_panic() {
+        let message = "gcd from the factorizations (1) disagrees with Euclid's algorithm (0)";
+        assert_eq!(gcd_line(&[]), Err(message.to_string()));
+    }
+
+    #[test]
+    fn a_later_number_raises_an_exponent_already_seen() {
+        let fs = [of_84(), of_360()];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 2^3 × 3^2 × 5 × 7 = 2520".to_string()));
+        assert_eq!(gcd_line(&fs), Ok("gcd = 2^2 × 3 = 12".to_string()));
     }
 }

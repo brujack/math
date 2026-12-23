@@ -368,6 +368,14 @@ fn r3_a_flag_with_a_value_is_a_bad_number() {
 }
 
 #[test]
+fn r3_an_abbreviated_flag_is_a_bad_number() {
+    let out = pfactor(&["--tre", "360"]);
+    assert_eq!(stdout(&out), "");
+    assert_eq!(stderr(&out), "Error: N must be a positive integer, got '--tre'\n");
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
 fn r17_r19_r20_tree_trace_and_facts_of_a_prime() {
     let out = pfactor(&["97", "--facts", "--trace", "--tree"]);
     assert_eq!(
@@ -376,4 +384,18 @@ fn r17_r19_r20_tree_trace_and_facts_of_a_prime() {
          τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n"
     );
     assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn r21_lcm_alone_is_omitted_for_an_unfactored_number_in_the_middle() {
+    let semiprime = "10000000000000000019000000000000000005889";
+    let out = pfactor(&["--max-level", "15", "--lcm", "360", semiprime, "84"]);
+    assert_eq!(
+        stdout(&out),
+        format!(
+            "360 = 2^3 × 3^2 × 5\n{semiprime} = c41 (composite, unfactored)\n\
+             84 = 2^2 × 3 × 7\ngcd/lcm omitted: factorization incomplete\n"
+        )
+    );
+    assert_eq!(out.status.code(), Some(3));
 }
