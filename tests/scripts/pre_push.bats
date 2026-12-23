@@ -1125,7 +1125,7 @@ assert_log_lacks() { # <file> <fixed string>
 }
 
 @test "gates: the push-gates block is the template, pinned to ai-config docs/templates/pre-push-gates" {
-    local hash expected="a68b1b5168e8a17363d2db278300ca0811f982b69e3ffe3fe25bd60afba03eb2"
+    local hash expected="af792af1bcfd10e3df2345eab908afed915d57448ac15677651da0f76ddf9987"
     hash="$(sed -n '/^# >>> push-gates wiring$/,/^# <<< push-gates wiring$/p' "${REPO_ROOT}/scripts/pre-push" | sha256sum | cut -d' ' -f1)"
     if [ "${hash}" != "${expected}" ]; then
         printf 'the push-gates block in scripts/pre-push (sha256 %s) is not the ai-config docs/templates/pre-push-gates block (sha256 %s); paste the template byte for byte\n' \
@@ -1137,7 +1137,7 @@ assert_log_lacks() { # <file> <fixed string>
 @test "gates: the gitleaks fake is the template, pinned to ai-config docs/templates/gitleaks-fake" {
     local fake="${REPO_ROOT}/tests/helpers/gitleaks-fake" hash
     hash="$(sha256sum "${fake}" | cut -d' ' -f1)"
-    [ "${hash}" = "dc0144d2b82b948d88fdd32b2050e14a02a254d5e0a0a548361dbd4e85198c49" ]
+    [ "${hash}" = "fe09388857b4be97ccd4cd6f3cbe472cfa31ecabd2423df8a9668854d8b6c682" ]
     [ -x "${fake}" ]
 }
 
@@ -1364,6 +1364,16 @@ assert_no_fetch() {
     [[ "${output}" == *"gitleaks 8.30.1 required"* ]]
     # Blocked by the scan, before anything is fetched.
     assert_no_fetch
+}
+
+@test "scan: a push that adds a merge of three or more branches is blocked and no make runs" {
+    export MOCK_GIT_DIFF_NAMES="pi/pi.py"
+    export MOCK_GIT_OCTOPUS="0123456789abcdef0123456789abcdef01234567"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"0123456789ab merges three or more branches"* ]]
+    assert_no_match "^make"
 }
 
 @test "scan: the fake helper refuses to run while a pinned gitleaks is in sight" {
