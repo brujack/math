@@ -7,6 +7,7 @@ pub mod pipeline;
 pub mod prime;
 pub mod record;
 pub mod rho;
+pub mod teach;
 pub mod trial;
 
 use rug::Integer;

@@ -1,0 +1,316 @@
+//! Teaching text of a factorization: factor tree, method trace and arithmetic facts.
+
+use crate::record::{Factorization, Param, Proof};
+use rug::Integer;
+use rug::ops::Pow;
+use std::cmp::Ordering;
+
+/// The factor tree of `f.n`, one line per node, each split being smallest prime and quotient.
+pub fn tree(f: &Factorization) -> String {
+    if !f.unfactored.is_empty() {
+        return "(tree omitted: factorization incomplete)\n".to_string();
+    }
+    let count: u64 = f.factors.iter().map(|x| u64::from(x.exponent)).sum();
+    if count > 64 {
+        return "(tree omitted: more than 64 prime factors)\n".to_string();
+    }
+    let primes: Vec<&Integer> =
+        f.factors.iter().flat_map(|x| (0..x.exponent).map(|_| &x.prime)).collect();
+    let mut rest = f.n.clone();
+    let mut text = format!("{rest}\n");
+    if let Some((_, splits)) = primes.split_last() {
+        for (depth, &prime) in splits.iter().enumerate() {
+            let indent = "    ".repeat(depth);
+            rest /= prime;
+            text.push_str(&format!("{indent}├── {prime}\n{indent}└── {rest}\n"));
+        }
+    }
+    text
+}
+
+/// One line per proved prime naming the method that found it.
+pub fn trace(f: &Factorization) -> String {
+    f.factors
+        .iter()
+        .map(|x| {
+            let method = match x.param {
+                Param::Rho { c } => format!("Pollard rho (c = {c})"),
+                Param::Ecm { sigma, b1 } => format!("ECM (σ = {sigma}, B1 = {b1})"),
+                Param::None => match x.proof {
+                    Proof::Divides => "trial division".to_string(),
+                    Proof::TrialBound => {
+                        format!("trial division (no divisor up to √{})", x.prime)
+                    }
+                    Proof::Bpsw => "Baillie–PSW".to_string(),
+                },
+            };
+            format!("  {}: found by {method}\n", x.prime)
+        })
+        .collect()
+}
+
+/// The divisor count, divisor sum, totient, class and (for small `n`) divisors of `f.n`.
+pub fn facts(f: &Factorization) -> String {
+    if !f.unfactored.is_empty() {
+        return "  facts omitted: factorization incomplete\n".to_string();
+    }
+    let mut tau = Integer::from(1);
+    let mut sigma = Integer::from(1);
+    let mut phi = Integer::from(1);
+    for x in &f.factors {
+        let below = Integer::from((&x.prime).pow(x.exponent - 1));
+        let less_one = Integer::from(&x.prime - 1);
+        tau *= Integer::from(x.exponent) + 1;
+        sigma *= (Integer::from(&below * &x.prime) * &x.prime - 1) / &less_one;
+        phi *= below * less_one;
+    }
+    let class = match f.factors.as_slice() {
+        [] => "unit",
+        [only] if only.exponent == 1 => "prime",
+        _ => match sigma.cmp(&Integer::from(&f.n * 2)) {
+            Ordering::Less => "deficient",
+            Ordering::Equal => "perfect",
+            Ordering::Greater => "abundant",
+        },
+    };
+    let mut text = format!("  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {class}\n");
+    if let Some(n) = f.n.to_u32().filter(|&n| n <= 1_000_000) {
+        let divisors: Vec<String> = (1..=n).filter(|d| n % d == 0).map(|d| d.to_string()).collect();
+        text.push_str(&format!("  divisors: {}\n", divisors.join(", ")));
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::record::{Factor, FoundBy};
+
+    fn int(s: &str) -> Integer {
+        s.parse().unwrap()
+    }
+
+    fn known(prime: &str, exponent: u32) -> Factor {
+        Factor {
+            prime: int(prime),
+            exponent,
+            found_by: FoundBy::Trial,
+            param: Param::None,
+            proof: Proof::Divides,
+        }
+    }
+
+    fn fact(n: &str, factors: &[(&str, u32)]) -> Factorization {
+        Factorization {
+            n: int(n),
+            factors: factors.iter().map(|&(p, e)| known(p, e)).collect(),
+            unfactored: Vec::new(),
+        }
+    }
+
+    fn partial(n: &str, factors: &[(&str, u32)], unfactored: &str) -> Factorization {
+        Factorization { unfactored: vec![int(unfactored)], ..fact(n, factors) }
+    }
+
+    fn traced(prime: &str, found_by: FoundBy, param: Param, proof: Proof) -> String {
+        let factor = Factor { found_by, param, proof, ..known(prime, 1) };
+        trace(&Factorization { n: int(prime), factors: vec![factor], unfactored: Vec::new() })
+    }
+
+    fn of_360() -> Factorization {
+        fact("360", &[("2", 3), ("3", 2), ("5", 1)])
+    }
+
+    #[test]
+    fn tree_of_360_is_a_ladder_of_smallest_primes() {
+        let expected = "360\n\
+            ├── 2\n\
+            └── 180\n    \
+            ├── 2\n    \
+            └── 90\n        \
+            ├── 2\n        \
+            └── 45\n            \
+            ├── 3\n            \
+            └── 15\n                \
+            ├── 3\n                \
+            └── 5\n";
+        assert_eq!(tree(&of_360()), expected);
+    }
+
+    #[test]
+    fn tree_of_one_prime_is_the_value_alone() {
+        assert_eq!(tree(&fact("1", &[])), "1\n");
+        assert_eq!(tree(&fact("97", &[("97", 1)])), "97\n");
+    }
+
+    #[test]
+    fn tree_of_a_square_splits_once() {
+        assert_eq!(tree(&fact("4", &[("2", 2)])), "4\n├── 2\n└── 2\n");
+    }
+
+    #[test]
+    fn tree_is_drawn_for_64_prime_factors() {
+        let text = tree(&fact("18446744073709551616", &[("2", 64)]));
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 127);
+        assert_eq!(lines[0], "18446744073709551616");
+        assert_eq!(lines[2], "└── 9223372036854775808");
+        assert_eq!(lines[126], format!("{}└── 2", " ".repeat(248)));
+    }
+
+    #[test]
+    fn tree_is_omitted_for_65_prime_factors() {
+        let f = fact("36893488147419103232", &[("2", 65)]);
+        assert_eq!(tree(&f), "(tree omitted: more than 64 prime factors)\n");
+    }
+
+    #[test]
+    fn tree_counts_prime_factors_across_distinct_primes() {
+        // 2^64 * 3: 65 prime factors from two primes.
+        let f = fact("55340232221128654848", &[("2", 64), ("3", 1)]);
+        assert_eq!(tree(&f), "(tree omitted: more than 64 prime factors)\n");
+    }
+
+    #[test]
+    fn tree_of_an_incomplete_factorization_is_omitted() {
+        let f = partial("20002", &[("2", 1)], "10001");
+        assert_eq!(tree(&f), "(tree omitted: factorization incomplete)\n");
+    }
+
+    #[test]
+    fn tree_incomplete_wins_over_more_than_64_factors() {
+        let f = partial("368971815322233", &[("2", 65)], "10001");
+        assert_eq!(tree(&f), "(tree omitted: factorization incomplete)\n");
+    }
+
+    #[test]
+    fn trace_of_trial_division_goes_by_proof() {
+        assert_eq!(
+            traced("2", FoundBy::Trial, Param::None, Proof::Divides),
+            "  2: found by trial division\n"
+        );
+        assert_eq!(
+            traced("5", FoundBy::Trial, Param::None, Proof::TrialBound),
+            "  5: found by trial division (no divisor up to √5)\n"
+        );
+    }
+
+    #[test]
+    fn trace_of_a_prime_test_goes_by_proof() {
+        assert_eq!(
+            traced("7", FoundBy::PrimeTest, Param::None, Proof::Divides),
+            "  7: found by trial division\n"
+        );
+        assert_eq!(
+            traced("9998200087", FoundBy::PrimeTest, Param::None, Proof::TrialBound),
+            "  9998200087: found by trial division (no divisor up to √9998200087)\n"
+        );
+        assert_eq!(
+            traced("10000000992523", FoundBy::PrimeTest, Param::None, Proof::Bpsw),
+            "  10000000992523: found by Baillie–PSW\n"
+        );
+    }
+
+    #[test]
+    fn trace_of_rho_names_c_whatever_the_proof() {
+        for proof in [Proof::TrialBound, Proof::Bpsw] {
+            assert_eq!(
+                traced("274177", FoundBy::Rho, Param::Rho { c: 1 }, proof),
+                "  274177: found by Pollard rho (c = 1)\n"
+            );
+        }
+    }
+
+    #[test]
+    fn trace_of_ecm_names_sigma_and_b1() {
+        let param = Param::Ecm { sigma: 6, b1: 2000 };
+        assert_eq!(
+            traced("10000000992523", FoundBy::Ecm, param, Proof::Bpsw),
+            "  10000000992523: found by ECM (σ = 6, B1 = 2000)\n"
+        );
+    }
+
+    #[test]
+    fn trace_prints_one_line_per_factor_in_order() {
+        let expected = "  2: found by trial division\n\
+            \x20 3: found by trial division\n\
+            \x20 5: found by trial division\n";
+        assert_eq!(trace(&of_360()), expected);
+    }
+
+    #[test]
+    fn trace_of_one_is_empty() {
+        assert_eq!(trace(&fact("1", &[])), "");
+    }
+
+    #[test]
+    fn trace_of_an_incomplete_factorization_keeps_the_known_primes() {
+        let f = partial("20002", &[("2", 1)], "10001");
+        assert_eq!(trace(&f), "  2: found by trial division\n");
+    }
+
+    #[test]
+    fn facts_of_360() {
+        let expected = "  τ(n) = 24\n\
+            \x20 σ(n) = 1170\n\
+            \x20 φ(n) = 96\n\
+            \x20 class: abundant\n\
+            \x20 divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, \
+            90, 120, 180, 360\n";
+        assert_eq!(facts(&of_360()), expected);
+    }
+
+    #[test]
+    fn facts_of_one_is_a_unit() {
+        let expected = "  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n  divisors: 1\n";
+        assert_eq!(facts(&fact("1", &[])), expected);
+    }
+
+    #[test]
+    fn facts_of_a_prime() {
+        let expected = "  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n";
+        assert_eq!(facts(&fact("97", &[("97", 1)])), expected);
+    }
+
+    #[test]
+    fn facts_of_a_prime_square_is_not_prime() {
+        let expected =
+            "  τ(n) = 3\n  σ(n) = 7\n  φ(n) = 2\n  class: deficient\n  divisors: 1, 2, 4\n";
+        assert_eq!(facts(&fact("4", &[("2", 2)])), expected);
+    }
+
+    #[test]
+    fn facts_classifies_perfect_deficient_and_abundant() {
+        let six = "  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n  \
+            divisors: 1, 2, 3, 6\n";
+        assert_eq!(facts(&fact("6", &[("2", 1), ("3", 1)])), six);
+        let eight = "  τ(n) = 4\n  σ(n) = 15\n  φ(n) = 4\n  class: deficient\n  \
+            divisors: 1, 2, 4, 8\n";
+        assert_eq!(facts(&fact("8", &[("2", 3)])), eight);
+        let twelve = "  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n  \
+            divisors: 1, 2, 3, 4, 6, 12\n";
+        assert_eq!(facts(&fact("12", &[("2", 2), ("3", 1)])), twelve);
+    }
+
+    #[test]
+    fn facts_lists_divisors_up_to_a_million() {
+        let expected = "  τ(n) = 49\n  σ(n) = 2480437\n  φ(n) = 400000\n  class: abundant\n  \
+            divisors: 1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, \
+            320, 400, 500, 625, 800, 1000, 1250, 1600, 2000, 2500, 3125, 4000, 5000, 6250, 8000, \
+            10000, 12500, 15625, 20000, 25000, 31250, 40000, 50000, 62500, 100000, 125000, \
+            200000, 250000, 500000, 1000000\n";
+        assert_eq!(facts(&fact("1000000", &[("2", 6), ("5", 6)])), expected);
+    }
+
+    #[test]
+    fn facts_omits_divisors_above_a_million() {
+        let expected = "  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n";
+        assert_eq!(facts(&fact("1000001", &[("101", 1), ("9901", 1)])), expected);
+    }
+
+    #[test]
+    fn facts_of_an_incomplete_factorization_are_omitted() {
+        let f = partial("20002", &[("2", 1)], "10001");
+        assert_eq!(facts(&f), "  facts omitted: factorization incomplete\n");
+    }
+}
