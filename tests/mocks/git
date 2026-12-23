@@ -42,6 +42,12 @@ if [[ "$*" == *"--show-toplevel"* ]]; then
     printf '%s\n' "${MOCK_GIT_SHOW_TOPLEVEL:-}"
 elif [[ "$*" == *"merge-base"* ]]; then
     printf '%s\n' "${MOCK_GIT_MERGE_BASE:-abc123}"
+elif [[ "$*" == *"rev-list --min-parents=3"* ]]; then
+    printf '%s\n' "${MOCK_GIT_OCTOPUS:-}"
+elif [[ "$*" == *"cat-file -t"* ]]; then
+    printf 'commit\n'
+elif [[ "$*" == *"log -s"* ]]; then
+    printf '%s\n' "${MOCK_GIT_MESSAGES:-feat: a commit message}"
 elif [[ "$*" == *"rev-list --count"* ]]; then
     printf '%s\n' "${MOCK_GIT_REV_LIST_COUNT:-1}"
 elif [[ "$*" == *"rev-list"* ]]; then
