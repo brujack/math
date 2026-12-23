@@ -9,9 +9,6 @@ exclude_re = [
     # parallel recursion compute the same merge; only scheduling differs.
     "^src/lib\\.rs:45:14: replace <= with > in bs$",
     "^src/lib\\.rs:45:10: replace - with \\+ in bs$",
-    # digits + 5 margin in pi_to_string: guard digits that are trimmed away;
-    # a different margin (digits * 5) only renders more digits before truncation.
-    "^src/lib\\.rs:106:50: replace \\+ with \\* in pi_to_string$",
     # WRITE_MIN_CHUNK default (4 * 1024 * 1024): reached only by the unsized
     # write_pi_file wrapper; tests use write_pi_file_sized with a small chunk,
     # and any mutated size still yields positive, non-overlapping, gap-free chunks.

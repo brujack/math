@@ -90,7 +90,7 @@ Let n be a positive integer. The _Collatz map_ T sends n to n/2 when n is even a
 ### Conjectured, and what is known
 
 - **Conjecture (Collatz, 1937).** L(n) is finite for every n ≥ 1. It is open. Lagarias's survey [1] gives the history and the partial results.
-- **Verified by computer** for every starting value up to 2^68 [2] (later work extends this further). The program only ever needs 10^12 or less. For Python at every N it accepts, and for Rust at N <= 10, the walk is therefore known to end at 1 and the program terminates. For Rust at N >= 11 this guarantee does not hold: the `u64` orbit values can wrap off the true Collatz orbit (see Algorithm), so the 2^68 verification no longer says anything about termination.
+- **Verified by computer** for every starting value up to 2^68 [2] (later work extends this further). The program only ever needs 10^12 or less. For every N the programs accept, the walk is therefore known to end at 1 and the program terminates.
 - **Proven in a weaker sense.** Tao showed that almost all orbits (in logarithmic density) reach values below any function that grows without bound [3]. That is not the conjecture.
 - **Heuristic, not a proof.** Treat parity as a fair coin. Combining an odd step with the halving that must follow (3n + 1 is always even), the orbit multiplies by 3/2 or 1/2 with equal probability, so its logarithm drifts by (1/2)·ln(3/4) ≈ −0.144 per combined step, downward. This suggests chain lengths of order ln n, and is why records grow slowly (the 20 records below 1000 reach a length of only 178).
 
@@ -126,13 +126,14 @@ Path values above the limit are walked and counted but never stored, because the
 
 - **Time:** one walk per n, with a short average length (empirical, see above); total time is roughly linear in 10^N.
 - **Memory:** 4 bytes per table entry, so about 4 × 10^N bytes. This is the practical limit on N (see Performance).
-- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0] * (limit + 1))`, which first creates a temporary list of 8-byte pointers, so its peak is about 12 bytes per entry (3 times the table itself), and its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow. Rust uses `u64` for orbit values, and that is safe only for N <= 10: the orbit of 8528817511 peaks at 18144594937356598024, just under 2^64 - 1, but the orbit of 12327829503 (below 10^11) peaks at 20722398914405051728, above it. `[profile.release]` has no `overflow-checks`, so at N = 11 or 12 the Rust program would wrap silently and could report wrong records. This is a code defect, not fixed here; do not trust Rust output for N >= 11 (N = 11 currently fails earlier, on allocation, see Performance).
+- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0] * (limit + 1))`, which first creates a temporary list of 8-byte pointers, so its peak is about 12 bytes per entry (3 times the table itself), and its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow. Rust walks in `u64` and checks every 3n + 1 for overflow, because orbits climb far above their start: 12327829503 (below 10^11) peaks at 20722398914405051728, above 2^64 − 1. `collatz_next` returns `None` there and `walk_above_u64` continues in `u128` until a value fits in `u64` again. Those values are counted but never stored, since they are above the limit. The check costs almost nothing, while a walk entirely in `u128` measured up to 1.3 times slower.
 
 ### From math to code
 
 | Step                                  | Mathematics               | Python                        | Rust                                     |
 | ------------------------------------- | ------------------------- | ----------------------------- | ---------------------------------------- |
 | Collatz map                           | T(n) = n/2 or 3n + 1      | `collatz.py:collatz_next`     | `collatz-rs/src/lib.rs:collatz_next`     |
+| Orbit values above 2^64 − 1           | the same map, in 128 bits | `collatz.py:collatz_next`     | `collatz-rs/src/lib.rs:walk_above_u64`   |
 | Chain-length recurrence | L(n) = 1 + L(T(n)) for n > 1 | `collatz.py:collatz_length` | `collatz-rs/src/lib.rs:chain_length` |
 | Base case, stored as L + 1 | L(1) = 0, seeded as cache[1] = 1 | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
 | Walk to a known value, then back-fill | L(a_j) = L(m) + (p − j)   | `collatz.py:collatz_length`   | `collatz-rs/src/lib.rs:chain_length`     |

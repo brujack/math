@@ -85,7 +85,7 @@ Module-level worker functions (must stay at module level for multiprocessing pic
 
 String conversion:
 
-- `_pi_to_str(pi_value, digits)`: unified dispatch — uses `_gmpy2_mpfr_to_str` for `gmpy2.mpfr`, otherwise `mpmath.nstr`.
+- `_pi_to_str(pi_value, digits)`: unified dispatch — uses `_gmpy2_mpfr_to_str` for `gmpy2.mpfr`, otherwise `mpmath.nstr` with `rnd=round_down`. Both truncate: `_gmpy2_mpfr_to_str` sets the context to `RoundToZero` for the conversion and restores it. Never convert with rounding to nearest: a run of nines after the last digit carries into it (d = 761 to 763).
 
 CLI:
 
@@ -199,6 +199,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestCliContractConstants`           | 2     | Pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`                             |
 | `TestRefuseLargeRun`                 | 1     | Threshold boundaries                                                    |
 | `TestParseArgs`                      | 7     | Flags, `--smoke`, non-TTY exit 2                                        |
+| `TestTruncation`                     | 6     | Last digits before the run of nines at 762, both backends, no gmpy2     |
 | `TestPiToStrNegativeSign`            | 1     | Negative-mpfr sign-strip branch in `_gmpy2_mpfr_to_str`                 |
 | `TestShowPiPreviewNoDecimal`         | 1     | Else branch when preview string lacks `.`                               |
 | `TestGetTargetDigitsInteractive`     | 5     | Interactive prompt: valid, retries, large-N decline + accept            |

@@ -84,6 +84,9 @@ _RealLike: TypeAlias = int | float | mpz | mpfr
 
 class context:
     precision: int
+    round: int
+
+RoundToZero: int
 
 def get_context() -> context: ...
 def gcd(*integers: _IntLike) -> mpz: ...

@@ -518,6 +518,21 @@ mod tests {
     }
 
     #[test]
+    fn test_pi_to_string_truncates_before_a_run_of_nines() {
+        // Decimals 762 to 767 of pi are 999999: rounding any later digit carries into them.
+        let pi = || Float::with_val(4000, rug::float::Constant::Pi);
+        for (digits, ending) in [(761, "721134"), (762, "211349"), (763, "113499"), (764, "134999")]
+        {
+            let s = pi_to_string(pi(), digits);
+            assert_eq!(&s[s.len() - 6..], ending, "{digits} digits");
+        }
+        let longest = pi_to_string(pi(), 800);
+        for digits in 1..800 {
+            assert_eq!(pi_to_string(pi(), digits), longest[..digits + 2], "{digits} digits");
+        }
+    }
+
+    #[test]
     fn test_pi_to_string_strips_exponent() {
         let v = Float::with_val(64, 0.01_f64);
         let s = pi_to_string(v, 5);

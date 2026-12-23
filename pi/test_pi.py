@@ -11,6 +11,7 @@ gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ from contextlib import redirect_stderr, redirect_stdout
 # Ensure the pi module is importable from this directory.
 sys.path.insert(0, os.path.dirname(__file__))
 
+import mpmath
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -460,6 +462,95 @@ class TestGmpy2Conversions(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# Truncation: the last decimal printed is pi's own, never a rounded one
+# ---------------------------------------------------------------------------
+
+
+class TestTruncation(unittest.TestCase):
+    """Decimals 762 to 767 of pi are 999999: rounding any later digit carries into them."""
+
+    # Decimal 32 is a 0, which must be printed.
+    ENDINGS = (
+        (32, "327950"),
+        (761, "721134"),
+        (762, "211349"),
+        (763, "113499"),
+        (764, "134999"),
+    )
+
+    def check(self, convert):
+        for digits, ending in self.ENDINGS:
+            with self.subTest(digits=digits):
+                text = convert(digits)
+                self.assertEqual(len(text), digits + 2)
+                self.assertTrue(text.endswith(ending), text[-8:])
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_series_conversion(self):
+        P, Q, T = pi_module._chudnovsky_bs(0, 80)
+        del P
+        self.check(lambda digits: _gmpy2_str_from_QT(int(Q), int(T), digits))
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_preview_conversion_leaves_the_context_alone(self):
+        import gmpy2
+
+        with mpmath.workdps(1000):
+            value = gmpy2.mpfr(mpmath.nstr(mpmath.pi, 900), 4000)
+        ctx = gmpy2.get_context()
+        before = (ctx.precision, ctx.round)
+        self.check(lambda digits: _gmpy2_mpfr_to_str(value, digits))
+        self.assertEqual((ctx.precision, ctx.round), before)
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_failed_conversion_restores_the_rounding_mode(self):
+        import gmpy2
+
+        before = gmpy2.get_context().round
+        value = unittest.mock.Mock()
+        value.digits.side_effect = ValueError("bad")
+        with self.assertRaisesRegex(ValueError, "bad"):
+            _gmpy2_mpfr_to_str(value, 5)
+        self.assertEqual(gmpy2.get_context().round, before)
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_converts_no_more_digits_than_it_prints(self):
+        # The 100-digit preview of a huge result must not convert the whole result.
+        value = unittest.mock.Mock()
+        value.digits.return_value = ("3141592", 1, 53)
+        self.assertEqual(_gmpy2_mpfr_to_str(value, 5), "3.14159")
+        value.digits.assert_called_once_with(10, 6)
+
+    def test_mpmath_conversion(self):
+        with mpmath.workdps(1000):
+            value = +mpmath.pi
+            prec = mpmath.mp.prec
+            self.check(lambda digits: _pi_to_str(value, digits))
+        self.check(lambda digits: _convert_mpmath_worker(value._mpf_, prec, digits))
+
+    def test_long_output_without_gmpy2(self):
+        # Python refuses to print an int of more than 4300 digits. gmpy2 has no such limit and
+        # backs mpmath when it is installed, so it is hidden in a process of its own.
+        code = (
+            "import sys; sys.modules['gmpy2'] = None; import mpmath, pi; "
+            "mpmath.mp.dps = 5050; value = +mpmath.pi; "
+            "print(pi._pi_to_str(value, 5000)); "
+            "print(pi._convert_mpmath_worker(value._mpf_, mpmath.mp.prec, 5000))"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.stderr, "")
+        with mpmath.workdps(5100):
+            expected = mpmath.nstr(+mpmath.pi, 5080)[:5002]
+        self.assertEqual(done.stdout.split(), [expected, expected])
+
+
+# ---------------------------------------------------------------------------
 # _convert_gmpy2_worker and _convert_mpmath_worker
 # ---------------------------------------------------------------------------
 
@@ -512,9 +603,7 @@ class TestConvertMpmathWorker(unittest.TestCase):
         result = _convert_mpmath_worker(
             self._pi_mpf._mpf_, self._pi_mpf.context.prec, 10
         )
-        # mpmath.nstr rounds to nearest — compare only the first 9 digits
-        # (digit 10 is ambiguous due to rounding of the trailing digits).
-        self.assertEqual(result[:10], PI_REF[:10])
+        self.assertEqual(result, PI_REF[:12])
 
 
 # ---------------------------------------------------------------------------

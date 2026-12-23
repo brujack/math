@@ -21,8 +21,9 @@ make test      # lint + cargo test
 ## Code Layout (`src/lib.rs`, `src/main.rs`)
 
 - `warns_large_n(v: u64) -> bool` — `v > 9`; `run` prints the large-N warning when true
-- `collatz_next(n: u64) -> u64` — single Collatz step; uses `n.is_multiple_of(2)` per clippy
-- `chain_length(n: u64, cache: &mut [u32], limit: u64) -> u32` — walk, back-fill, return
+- `collatz_next(n: u64) -> Option<u64>` — single Collatz step, `None` when 3n + 1 overflows `u64`; uses `n.is_multiple_of(2)` per clippy
+- `walk_above_u64(n) -> (u64, usize)` — continues in `u128` from such an n until a value fits again; returns it and the count of values above `u64::MAX` (reached from N = 11, e.g. start 12327829503)
+- `chain_length(n: u64, cache: &mut [u32], limit: u64) -> u32` — walk, back-fill, return; values above `u64::MAX` enter the path as `u64::MAX` placeholders, which are never cached; `n` may exceed `limit`
 - `generate_records<W, E>(limit, out, err) -> io::Result<Vec<(u64, u32)>>` — scans 1..=limit, yields records
 - `prompt_n<R, W, E>(reader, out, err) -> io::Result<Result<u64, i32>>` — interactive N prompt, loops until valid input; inner `Err(code)` is the exit code (1 at end of input)
 - `run<R, W, E>(cli, reader, out, err, dir) -> io::Result<i32>` — orchestration
@@ -43,8 +44,8 @@ Current coverage: 98.46% (64/65 lines covered, Linux tarpaulin, 2026-11-17).
 
 | Area               | Tests |
 |--------------------|-------|
-| `collatz_next`     | 2     |
-| `chain_length`     | 6     |
+| `collatz_next`     | 3     |
+| `chain_length`     | 8     |
 | `generate_records` | 3     |
 | `warns_large_n`    | 1     |
 | `run`              | 7     |

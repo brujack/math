@@ -23,6 +23,7 @@ import threading
 import time
 
 import mpmath
+import mpmath.libmp
 
 # ---------------------------------------------------------------------------
 # Optional fast backend: gmpy2 (GMP + MPFR)
@@ -330,22 +331,26 @@ def _gmpy2_str_from_QT(Q_int, T_int, digits):
         T = gm.mpz(T_int)
         sqrt_10005 = gm.sqrt(gm.mpfr(10005))
         pi_mpfr = gm.mpfr(426880) * sqrt_10005 * gm.mpfr(Q) / gm.mpfr(T)
-        mantissa, exp, _ = pi_mpfr.digits(10, digits + 5)
     finally:
         ctx.precision = saved_prec
 
-    return _format_mantissa(mantissa, exp, digits)
+    return _gmpy2_mpfr_to_str(pi_mpfr, digits)
 
 
 def _gmpy2_mpfr_to_str(pi_mpfr, digits):
     """
-    Convert a gmpy2.mpfr π value to a decimal string (preview / small counts).
+    Cut a gmpy2.mpfr value to *digits* decimal places: '3.14159...'
 
-    mpfr.digits(base, n) → (mantissa, exp, prec_bits)
-    where  value == 0.mantissa × base^exp.
-    For π ≈ 3.14159…: mantissa = '314159…', exp = 1.
+    Rounded toward zero, so the digits are the value's own. Rounding to nearest, even a few
+    places further on, carries into the last digit kept wherever a run of nines follows it.
     """
-    mantissa, exp, _ = pi_mpfr.digits(10, digits + 5)
+    ctx = _require_gmpy2().get_context()
+    saved_round = ctx.round
+    ctx.round = _require_gmpy2().RoundToZero
+    try:
+        mantissa, exp, _ = pi_mpfr.digits(10, digits + 1)
+    finally:
+        ctx.round = saved_round
     return _format_mantissa(mantissa, exp, digits)
 
 
@@ -354,11 +359,13 @@ def _pi_to_str(pi_value, digits):
     Convert a π value to a decimal string with *digits* decimal places.
 
     Dispatches to the fast gmpy2/MPFR path for gmpy2.mpfr values, otherwise
-    falls back to mpmath.nstr (pure Python).
+    falls back to mpmath.nstr (pure Python), rounding down so that both truncate.
     """
     if _gmpy2 is not None and isinstance(pi_value, _gmpy2.mpfr):
         return _gmpy2_mpfr_to_str(pi_value, digits)
-    return mpmath.nstr(pi_value, digits + 1, strip_zeros=False)
+    return mpmath.nstr(
+        pi_value, digits + 1, strip_zeros=False, rnd=mpmath.libmp.round_down
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -389,7 +396,7 @@ def _convert_mpmath_worker(mpf_tuple, prec, digits):
     serial in-process call leaves global mpmath state untouched).
     """
     with mpmath.workprec(prec):
-        return mpmath.nstr(mpmath.mpf(mpf_tuple), digits + 1, strip_zeros=False)
+        return _pi_to_str(mpmath.mpf(mpf_tuple), digits)
 
 
 def _pwrite_all(fd, data, offset):

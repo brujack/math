@@ -39,7 +39,7 @@ A `Makefile` is provided in `pi-rs/`:
 - `fn bs_merge(l, r)`: combines two adjacent ranges
 - `fn format_series_progress(completed, n)`: pure formatter for the compute progress line (testable in isolation)
 - `fn compute_pi(digits)`: resets `BS_LEAF_COUNT`, spawns a progress thread that prints series completion % every 200 ms (a `recv_timeout(200 ms)` loop on an `mpsc` channel, so it exits the moment `bs` finishes), runs `bs(0, n)`, joins the thread, then builds `rug::Float` and calls `pi_to_string`
-- `fn pi_to_string(pi, digits)`: uses `pi.to_string_radix(10, Some(digits+5))`, trims to exact decimal places
+- `fn pi_to_string(pi, digits)`: uses `pi.to_string_radix_round(10, Some(digits + 1), Round::Zero)`: exactly the digits printed, truncated. Never round to nearest here: a run of nines after the last digit carries into it (d = 761 to 763)
 - `fn format_write_progress(written, pi_total, elapsed)`: pure formatter for the write progress line (testable in isolation)
 - `fn format_write_done(total_bytes, elapsed)`: pure formatter for the final write summary line (caller prints the leading `\r`)
 - `fn warn_large_digits(d)` (`d > 1_000_000`), `fn shows_preview(d)` (`d <= 1_000_000`), `fn auto_saves(d)` (`d > 10_000`): pure thresholds used by `run` and `prompt_digits_with`
@@ -87,7 +87,7 @@ cargo install cargo-tarpaulin   # one-time install
 cargo tarpaulin --out Stdout
 ```
 
-#### Test coverage (92.39% line coverage, 80 tests: 74 unit + 6 integration)
+#### Test coverage (81 tests: 75 unit + 6 integration)
 
 | Area                                    | Tests | Notes                                                                                                 |
 | --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------- |
@@ -95,7 +95,7 @@ cargo tarpaulin --out Stdout
 | `bs_leaf`                               | 4     | base case, index-1 formulas, even/odd sign, counter delta                                             |
 | `bs_merge`                              | 1     | result matches manual merge of two leaves                                                             |
 | `bs` split consistency                  | 3     | n=4, n=8, and n=600 (exercises rayon::join branch above 512 threshold)                                |
-| `pi_to_string`                          | 7     | format, exact length, no exponent, known digits, single decimal place, exponent strip, no-dot path    |
+| `pi_to_string`                          | 8     | format, exact length, no exponent, known digits, single decimal place, truncation before the nines at 762, exponent strip, no-dot path |
 | `compute_pi`                            | 2     | end-to-end accuracy at 10 and 50 decimal places                                                       |
 | `format_series_progress`                | 4     | zero/partial/complete/zero-total                                                                      |
 | `format_write_progress`                 | 5     | normal speed, zero-elapsed, zero-total, complete, exact strings at elapsed 0.001 and 0.002            |
@@ -111,10 +111,9 @@ cargo tarpaulin --out Stdout
 | `run_returns_err_on_stderr_failure`     | 1     | `run()` propagates Err when stderr write fails (FailWriter injection)                                 |
 | `tests/cli.rs` (subprocess integration) | 6     | arg=0 exit 1, arg=10 + "y" displays, arg=10 + "n" saves, no-arg + "10\\ny\\n" prompts, unwritable dir, 10,000,000 digits exits within 60 s with a progress tick (stderr-lock deadlock regression) |
 
-Uncovered lines (~17/224):
+Uncovered lines:
 
 - Compute and write progress-thread loop bodies (timing-dependent — only fire after a 200 ms tick)
-- `pi_to_string` pad branch when raw is shorter than wanted (defensive; unreachable for normal MPFR floats)
 - Write speed `else 0.0` branch when `elapsed <= 0.001` (writes always take >1 ms)
 - `#[cfg(not(unix))]` fallback stubs in `run` (macOS/Linux tests only hit the unix path)
 
