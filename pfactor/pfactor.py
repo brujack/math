@@ -785,7 +785,9 @@ def format_line(f: Factorization) -> str:
     return line
 
 
+# Most prime factors, counted with multiplicity, that a tree is drawn for (spec R18).
 TREE_LIMIT = 64
+# Largest n whose divisors are listed (spec R20).
 DIVISOR_LIMIT = 1_000_000
 
 
@@ -841,6 +843,8 @@ def facts_text(f: Factorization) -> str:
     """τ, σ, φ, the class and, up to DIVISOR_LIMIT, the divisors of `f.n`."""
     if f.unfactored:
         return "  facts omitted: factorization incomplete\n"
+    # int() because the gmpy2 stub types mpz ** int as mpz | mpfr; the results go back to
+    # mpz because str() of an int fails past 4300 digits.
     powers = [(int(factor.prime), factor.exponent) for factor in f.factors]
     tau = mpz(math.prod(e + 1 for _, e in powers))
     sigma = mpz(math.prod((p ** (e + 1) - 1) // (p - 1) for p, e in powers))
