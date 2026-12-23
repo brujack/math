@@ -1,15 +1,79 @@
 //! Teaching text of a factorization: factor tree, method trace and arithmetic facts.
 
+use crate::format::term;
 use crate::record::{Factor, Factorization, Param, Proof};
 use rug::Integer;
 use rug::ops::Pow;
 use std::cmp::Ordering;
+use std::collections::BTreeSet;
 
 /// R18: a tree is drawn for at most this many prime factors, counted with multiplicity.
 const MAX_TREE_FACTORS: u64 = 64;
 
 /// R20: the divisors of `n` are listed only up to this `n`.
 const MAX_LISTED_N: u32 = 1_000_000;
+
+/// `gcd = <factored form> = <value>` of the numbers of `fs`, from their factorizations.
+pub fn gcd_line(fs: &[Factorization]) -> Result<String, String> {
+    let expected = fs.iter().fold(Integer::new(), |all, f| euclid(all, f.n.clone()));
+    summary_line("gcd", &combined(fs, u32::min), &expected)
+}
+
+/// `lcm = <factored form> = <value>` of the numbers of `fs`, from their factorizations.
+pub fn lcm_line(fs: &[Factorization]) -> Result<String, String> {
+    let expected = fs.iter().fold(Integer::from(1), |all, f| {
+        let shared = euclid(all.clone(), f.n.clone());
+        all / shared * &f.n
+    });
+    summary_line("lcm", &combined(fs, u32::max), &expected)
+}
+
+/// Euclid's algorithm, the check on the lines read off the factorizations (R21).
+fn euclid(mut a: Integer, mut b: Integer) -> Integer {
+    while b != 0 {
+        let rest = Integer::from(&a % &b);
+        a = std::mem::replace(&mut b, rest);
+    }
+    a
+}
+
+/// `<name> = <factored form> = <value>` for the prime powers `terms` (no term reads 1),
+/// refused unless the value is `expected`.
+fn summary_line(
+    name: &str,
+    terms: &[(&Integer, u32)],
+    expected: &Integer,
+) -> Result<String, String> {
+    let value = terms.iter().fold(Integer::from(1), |all, &(p, e)| all * Integer::from(p.pow(e)));
+    if value != *expected {
+        return Err(format!(
+            "{name} from the factorizations ({value}) disagrees with Euclid's algorithm ({expected})"
+        ));
+    }
+    let mut form: Vec<String> = terms.iter().map(|&(p, e)| term(p, e)).collect();
+    if form.is_empty() {
+        form.push("1".to_string());
+    }
+    Ok(format!("{name} = {} = {value}", form.join(" × ")))
+}
+
+/// Each prime of `fs` once, ascending, with the exponent `pick` leaves of its exponents in
+/// every number (0 where a number lacks it); a prime left with exponent 0 is dropped.
+fn combined(fs: &[Factorization], pick: fn(u32, u32) -> u32) -> Vec<(&Integer, u32)> {
+    let primes: BTreeSet<&Integer> = fs.iter().flat_map(|f| &f.factors).map(|x| &x.prime).collect();
+    primes
+        .into_iter()
+        .filter_map(|p| {
+            let exponent = fs.iter().map(|f| exponent_of(f, p)).reduce(pick)?;
+            (exponent > 0).then_some((p, exponent))
+        })
+        .collect()
+}
+
+/// The exponent of the prime `p` in `f`, 0 when it does not divide it.
+fn exponent_of(f: &Factorization, p: &Integer) -> u32 {
+    f.factors.iter().find(|x| x.prime == *p).map_or(0, |x| x.exponent)
+}
 
 /// The factor tree of `f.n`, one line per node, each split being smallest prime and quotient.
 pub fn tree(f: &Factorization) -> String {
@@ -139,6 +203,10 @@ mod tests {
 
     fn of_360() -> Factorization {
         fact("360", &[("2", 3), ("3", 2), ("5", 1)])
+    }
+
+    fn of_84() -> Factorization {
+        fact("84", &[("2", 2), ("3", 1), ("7", 1)])
     }
 
     #[test]
@@ -354,5 +422,79 @@ mod tests {
         let n = factors.iter().fold(Integer::from(1), |n, &(p, _)| n * int(p));
         let text = facts(&fact(&n.to_string(), &factors));
         assert_eq!(text.lines().next(), Some("  τ(n) = 18446744073709551616"));
+    }
+
+    #[test]
+    fn gcd_line_takes_the_smallest_shared_exponents() {
+        let fs = [of_360(), of_84()];
+        assert_eq!(gcd_line(&fs), Ok("gcd = 2^2 × 3 = 12".to_string()));
+    }
+
+    #[test]
+    fn gcd_line_of_coprime_numbers_is_one() {
+        let fs = [fact("8", &[("2", 3)]), fact("9", &[("3", 2)])];
+        assert_eq!(gcd_line(&fs), Ok("gcd = 1 = 1".to_string()));
+        let fs = [fact("1", &[]), fact("5", &[("5", 1)])];
+        assert_eq!(gcd_line(&fs), Ok("gcd = 1 = 1".to_string()));
+    }
+
+    #[test]
+    fn lcm_line_takes_the_largest_exponents() {
+        let fs = [of_360(), of_84()];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 2^3 × 3^2 × 5 × 7 = 2520".to_string()));
+        let fs = [fact("8", &[("2", 3)]), fact("9", &[("3", 2)])];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 2^3 × 3^2 = 72".to_string()));
+        let fs = [fact("1", &[]), fact("5", &[("5", 1)])];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 5 = 5".to_string()));
+        let fs = [fact("1", &[]), fact("1", &[])];
+        assert_eq!(lcm_line(&fs), Ok("lcm = 1 = 1".to_string()));
+    }
+
+    #[test]
+    fn gcd_and_lcm_of_a_repeated_prime_are_the_prime() {
+        let fs = [fact("7", &[("7", 1)]), fact("7", &[("7", 1)])];
+        assert_eq!(gcd_line(&fs), Ok("gcd = 7 = 7".to_string()));
+        assert_eq!(lcm_line(&fs), Ok("lcm = 7 = 7".to_string()));
+    }
+
+    #[test]
+    fn gcd_and_lcm_span_three_numbers() {
+        // 360, 84 and 90.
+        let third = fact("90", &[("2", 1), ("3", 2), ("5", 1)]);
+        let fs = [of_360(), of_84(), third];
+        assert_eq!(gcd_line(&fs), Ok("gcd = 2 × 3 = 6".to_string()));
+        assert_eq!(lcm_line(&fs), Ok("lcm = 2^3 × 3^2 × 5 × 7 = 2520".to_string()));
+    }
+
+    #[test]
+    fn gcd_and_lcm_are_exact_beyond_128_bits() {
+        // 2^130 and 2^129 * 3.
+        let a = fact("1361129467683753853853498429727072845824", &[("2", 130)]);
+        let b = fact("2041694201525630780780247644590609268736", &[("2", 129), ("3", 1)]);
+        let fs = [a, b];
+        assert_eq!(
+            gcd_line(&fs),
+            Ok("gcd = 2^129 = 680564733841876926926749214863536422912".to_string())
+        );
+        assert_eq!(
+            lcm_line(&fs),
+            Ok("lcm = 2^130 × 3 = 4083388403051261561560495289181218537472".to_string())
+        );
+    }
+
+    #[test]
+    fn gcd_line_refuses_factors_that_disagree_with_euclid() {
+        // The factors say 12 and 12, but the first number claims to be 10: gcd(10, 12) = 2.
+        let fs = [fact("10", &[("2", 2), ("3", 1)]), fact("12", &[("2", 2), ("3", 1)])];
+        let message = "gcd from the factorizations (12) disagrees with Euclid's algorithm (2)";
+        assert_eq!(gcd_line(&fs), Err(message.to_string()));
+    }
+
+    #[test]
+    fn lcm_line_refuses_factors_that_disagree_with_euclid() {
+        // The factors say 12 and 12, but the first number claims to be 10: lcm(10, 12) = 60.
+        let fs = [fact("10", &[("2", 2), ("3", 1)]), fact("12", &[("2", 2), ("3", 1)])];
+        let message = "lcm from the factorizations (12) disagrees with Euclid's algorithm (60)";
+        assert_eq!(lcm_line(&fs), Err(message.to_string()));
     }
 }
