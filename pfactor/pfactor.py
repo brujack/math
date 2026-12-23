@@ -68,17 +68,37 @@ class Factorization:
     unfactored: list[mpz]
 
 
+def _primes_upto(limit: int) -> list[int]:
+    """The primes up to and including `limit`."""
+    if limit < 2:
+        return []
+    sieve = [True] * (limit + 1)
+    sieve[0] = sieve[1] = False
+    for n in range(2, math.isqrt(limit) + 1):
+        if sieve[n]:
+            sieve[n * n :: n] = [False] * len(range(n * n, limit + 1, n))
+    return [n for n, is_prime in enumerate(sieve) if is_prime]
+
+
 @cache
 def small_primes() -> tuple[int, ...]:
     """Every prime up to B0, built once."""
-    composite = bytearray(B0 + 1)
-    out: list[int] = []
-    for i in range(2, len(composite)):
-        if composite[i]:
-            continue
-        out.append(i)
-        composite[2 * i :: i] = b"\x01" * len(composite[2 * i :: i])
-    return tuple(out)
+    return tuple(_primes_upto(B0))
+
+
+def _above_one(x: mpz | int) -> bool:
+    """True when x > 1: a gcd that exposes a factor, or a cofactor that is not yet 1."""
+    return x > 1
+
+
+def _below_square(m: mpz, p: int) -> bool:
+    """True when m < p^2."""
+    return m < p * p
+
+
+def _nontrivial(g: mpz, m: mpz) -> mpz | None:
+    """g only when 1 < g < m; g = m is a failed curve."""
+    return g if 1 < g < m else None
 
 
 def trial_divide(n: mpz | int) -> tuple[list[Factor], mpz]:
@@ -99,8 +119,8 @@ def trial_divide(n: mpz | int) -> tuple[list[Factor], mpz]:
             exponent += 1
         if exponent > 0:
             factors.append(Factor(mpz(p), exponent, "trial", PARAM_NONE, "divides"))
-        if m < p * p:
-            if m > 1:
+        if _below_square(m, p):
+            if _above_one(m):
                 factors.append(Factor(m, 1, "trial", PARAM_NONE, "trial_bound"))
                 m = mpz(1)
             break
@@ -139,46 +159,41 @@ class _BrentRun:
         self.q = mpz(1)
         self.g = mpz(1)
 
+    def _charge(self, evaluations: int) -> None:
+        """Spend `evaluations` of f from the budget before making any of them (R8); when fewer
+        than that are left the budget is left spent and _OutOfBudget is raised, so none is
+        ever made over budget."""
+        if self.budget - self.used < evaluations:
+            self.used = self.budget
+            raise _OutOfBudget
+        self.used += evaluations
+
     def _step(self, v: mpz) -> mpz:
         """One evaluation of f, charged against the budget before it is made."""
-        if self.used >= self.budget:
-            raise _OutOfBudget
-        self.used += 1
+        self._charge(1)
         return (v * v + self.c) % self.m
 
-    def _stretch(self, wanted: int) -> int:
-        """Charge up to `wanted` evaluations of f at once and return how many were granted
-        (R8: never more than the budget left, so none is made over budget)."""
-        granted = min(wanted, self.budget - self.used)
-        self.used += granted
-        return granted
-
     def _advance(self, r: int) -> None:
-        # A short stretch leaves the budget spent, so the first `_stretch` of `_batches` is
-        # granted nothing and raises: no evaluation is ever made over budget.
+        self._charge(r)
         y, c, m = self.y, self.c, self.m
-        for _ in range(self._stretch(r)):
+        for _ in range(r):
             y = (y * y + c) % m
         self.y = y
 
     def _batches(self, r: int) -> None:
         c, m, x = self.c, self.m, self.x
         y, q = self.y, self.q
-        try:
-            for k in range(0, r, RHO_BATCH):
-                self.ys = y
-                wanted = min(RHO_BATCH, r - k)
-                granted = self._stretch(wanted)
-                for _ in range(granted):
-                    y = (y * y + c) % m
-                    q = q * abs(x - y) % m
-                if granted < wanted:
-                    raise _OutOfBudget
-                self.g = gmpy2.gcd(q, m)
-                if self.g != 1:
-                    break
-        finally:
-            self.y, self.q = y, q
+        for k in range(0, r, RHO_BATCH):
+            self.ys = y
+            size = min(RHO_BATCH, r - k)
+            self._charge(size)
+            for _ in range(size):
+                y = (y * y + c) % m
+                q = q * abs(x - y) % m
+            self.g = gmpy2.gcd(q, m)
+            if _above_one(self.g):
+                break
+        self.y, self.q = y, q
 
     def _backtrack(self) -> mpz:
         """Re-walk the failed batch one step at a time from ys until the gcd exceeds 1."""
@@ -186,27 +201,25 @@ class _BrentRun:
         while True:
             ys = self._step(ys)
             g = gmpy2.gcd(abs(self.x - ys), self.m)
-            if g > 1:
+            if _above_one(g):
                 return g
 
     def _search(self) -> mpz:
         r = 1
-        while self.g == 1:
+        while not _above_one(self.g):
             self.x = self.y
             self._advance(r)
             self._batches(r)
             r *= 2
-        if self.g == self.m:
-            return self._backtrack()
-        return self.g
+        found = _nontrivial(self.g, self.m)
+        return self._backtrack() if found is None else found
 
     def run(self) -> mpz | None:
         try:
-            g = self._search()
+            # g is a divisor of m above 1, so only the failed g = m is not a split.
+            return _nontrivial(self._search(), self.m)
         except _OutOfBudget:
             return None
-        # g is a divisor of m, so g < m excludes only the failed g = m.
-        return g if g < self.m else None
 
 
 def rho_for_c(m: mpz | int, c: int, budget: int) -> mpz | None:
@@ -255,33 +268,19 @@ FALLBACK_MESSAGE = (
 _Point = tuple[mpz, mpz]
 
 
-def _primes_upto(limit: int) -> list[int]:
-    """The primes up to and including `limit`."""
-    if limit < 2:
-        return []
-    sieve = bytearray([1]) * (limit + 1)
-    sieve[0] = sieve[1] = 0
-    for n in range(2, math.isqrt(limit) + 1):
-        if sieve[n]:
-            sieve[n * n :: n] = bytes(len(range(n * n, limit + 1, n)))
-    return [n for n, flag in enumerate(sieve) if flag]
-
-
-def _nontrivial(g: mpz, m: mpz) -> mpz | None:
-    """g only when 1 < g < m; g = m is a failed curve."""
-    return g if 1 < g < m else None
-
-
 def _in_range(n: int, b1: int, b2: int) -> bool:
     """True when n lies in (B1, B2]."""
     return b1 < n <= b2
 
 
+def _coprime(a: int, b: int) -> bool:
+    """True when gcd(a, b) = 1."""
+    return math.gcd(a, b) == 1
+
+
 def _baby_js() -> tuple[int, ...]:
     """The baby-step values j: odd, at most D / 2, coprime to D, ascending."""
-    return tuple(
-        j for j in range(1, STAGE2_D // 2 + 1, 2) if math.gcd(j, STAGE2_D) == 1
-    )
+    return tuple(j for j in range(1, STAGE2_D // 2 + 1, 2) if _coprime(j, STAGE2_D))
 
 
 def _window_flags(lo: int, length: int, base: list[int]) -> bytearray:
@@ -368,7 +367,7 @@ def _start(m: mpz, sigma: int) -> tuple[_Point, mpz]:
     v3 = v * v * v % m
     den = 16 * u3 * v
     g = gmpy2.gcd(den, m)
-    if g != 1:
+    if _above_one(g):
         raise _NoInverse(g)
     diff = v - u
     a24 = diff * diff * diff * (3 * u + v) * gmpy2.invert(den, m) % m
@@ -453,7 +452,7 @@ class _Curve:
                 px, pz = baby[index]
                 acc = acc * (r[0] * pz - px * r[1]) % self.m
             g = gmpy2.gcd(acc, self.m)
-            if g != 1:
+            if _above_one(g):
                 return _nontrivial(g, self.m)
         return None
 
@@ -469,13 +468,42 @@ def curve(m: mpz | int, sigma: int, b1: int) -> mpz | None:
     c = _Curve(modulus, a24)
     q = c.stage1(point, b1)
     g = gmpy2.gcd(q[1], modulus)
-    if g != 1:
+    if _above_one(g):
         return _nontrivial(g, modulus)
     return c.stage2(q, _stage2_plan(b1))
 
 
 class PoolFailure(Exception):
     """The process pool refused work or broke; the batch has not been judged."""
+
+
+def _submit_all(
+    executor: Executor,
+    fn: Callable[[int], mpz | None],
+    sigmas: Sequence[int],
+    futures: list[Future[mpz | None]],
+) -> None:
+    """Submits `fn(sigma)` for every sigma, appending each future to `futures` as it is
+    made, so the caller can cancel the ones already submitted when a later submit fails.
+    Raises PoolFailure when the executor refuses work."""
+    try:
+        with _sigint_blocked():
+            for sigma in sigmas:
+                futures.append(executor.submit(fn, sigma))
+    except (RuntimeError, OSError) as exc:
+        raise PoolFailure(str(exc)) from exc
+
+
+def _lowest_success(
+    sigmas: Sequence[int], futures: Sequence[Future[mpz | None]]
+) -> tuple[int, mpz] | None:
+    """The first success reading `futures` in order, each paired with its sigma; a count
+    mismatch raises ValueError, since a sigma would be judged by another curve's result."""
+    for sigma, future in zip(sigmas, futures, strict=True):
+        g = future.result()
+        if g is not None:
+            return sigma, g
+    return None
 
 
 def run_batch(
@@ -496,25 +524,15 @@ def run_batch(
             if g is not None:
                 return sigma, g
         return None
-    futures: list[Future[mpz | None]] = []
+    futures = []
     try:
-        try:
-            with _sigint_blocked():
-                for sigma in sigmas:
-                    futures.append(executor.submit(fn, sigma))
-        except (RuntimeError, OSError) as exc:
-            raise PoolFailure(str(exc)) from exc
-        try:
-            for sigma, future in zip(sigmas, futures, strict=True):
-                g = future.result()
-                if g is not None:
-                    return sigma, g
-        except BrokenExecutor as exc:
-            raise PoolFailure(str(exc)) from exc
+        _submit_all(executor, fn, sigmas, futures)
+        return _lowest_success(sigmas, futures)
+    except BrokenExecutor as exc:
+        raise PoolFailure(str(exc)) from exc
     finally:
         for future in futures:
             future.cancel()
-    return None
 
 
 @contextlib.contextmanager
@@ -695,7 +713,7 @@ def _isolate(
         while gmpy2.is_divisible(other.value, part.value):
             other.value //= part.value
             exponent += 1
-    pending[:] = [other for other in pending if other.value != 1]
+    pending[:] = [other for other in pending if _above_one(other.value)]
     factors.append(Factor(part.value, exponent, part.found_by, part.param, proof))
 
 
@@ -719,7 +737,7 @@ def _settle(factors: list[Factor], parked: list[_Part]) -> list[mpz]:
             while gmpy2.is_divisible(part.value, factor.prime):
                 part.value //= factor.prime
                 factor.exponent += 1
-    parked[:] = [part for part in parked if part.value != 1]
+    parked[:] = [part for part in parked if _above_one(part.value)]
     while (found := _first_provable(parked)) is not None:
         index, proof = found
         _isolate(factors, parked, parked.pop(index), proof)
@@ -754,7 +772,7 @@ def factorize(
     factors, cofactor = trial_divide(n)
     pending: list[_Part] = []
     parked: list[_Part] = []
-    if cofactor > 1:
+    if _above_one(cofactor):
         pending.append(_Part(cofactor, "prime_test", PARAM_NONE))
     while pending:
         part = pending.pop()

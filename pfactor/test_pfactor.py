@@ -269,6 +269,24 @@ class TrialDivideTest(unittest.TestCase):
     def test_largest_prime_in_range_is_trial_bound(self):
         self.assertEqual(_summary(99_991), ([(99_991, 1, "trial", "trial_bound")], 1))
 
+    def test_stops_at_the_first_prime_whose_square_exceeds_the_cofactor(self):
+        consumed: list[int] = []
+
+        def primes() -> Iterator[int]:
+            for p in (2, 3, 5, 7, 11, 13):
+                consumed.append(p)
+                yield p
+
+        with mock.patch.object(pfactor, "small_primes", primes):
+            rows, cofactor = trial_divide(30)
+        # 30 / 2 = 15 is not below 4; 15 / 3 = 5 is below 9, so 5 is prime and 7.. are skipped.
+        self.assertEqual(consumed, [2, 3])
+        self.assertEqual(
+            [(f.prime, f.exponent, f.proof) for f in rows],
+            [(2, 1, "divides"), (3, 1, "divides"), (5, 1, "trial_bound")],
+        )
+        self.assertEqual(cofactor, 1)
+
     def test_prime_square_is_one_factor_with_exponent(self):
         self.assertEqual(_summary(25), ([(5, 2, "trial", "divides")], 1))
         self.assertEqual(_summary(99_991**2), ([(99_991, 2, "trial", "divides")], 1))
@@ -426,6 +444,37 @@ class RhoTest(unittest.TestCase):
         self.assertEqual(pfactor._BrentRun(mpz(39_664_327), 2, 486).run(), 6793)
         self.assertIsNone(pfactor._BrentRun(mpz(53_401_297), 1, 485).run())
         self.assertEqual(pfactor._BrentRun(mpz(53_401_297), 1, 486).run(), 7727)
+
+    def test_charge_spends_exactly_what_is_left(self):
+        run = pfactor._BrentRun(mpz(15), 1, 10)
+        run._charge(4)
+        self.assertEqual(run.used, 4)
+        run._charge(0)
+        run._charge(6)
+        self.assertEqual(run.used, 10)
+        with self.assertRaises(pfactor._OutOfBudget):
+            run._charge(1)
+        self.assertEqual(run.used, 10)
+
+    def test_charge_refusing_more_than_is_left_leaves_the_budget_spent(self):
+        run = pfactor._BrentRun(mpz(15), 1, 10)
+        run._charge(4)
+        with self.assertRaises(pfactor._OutOfBudget):
+            run._charge(7)
+        self.assertEqual(run.used, 10)
+
+    def test_nothing_is_charged_against_a_negative_budget(self):
+        run = pfactor._BrentRun(mpz(15), 1, -1)
+        with self.assertRaises(pfactor._OutOfBudget):
+            run._charge(0)
+
+    def test_a_step_is_one_charged_evaluation(self):
+        run = pfactor._BrentRun(mpz(15), 1, 2)
+        self.assertEqual(run._step(mpz(2)), 5)
+        self.assertEqual(run._step(mpz(5)), 11)
+        with self.assertRaises(pfactor._OutOfBudget):
+            run._step(mpz(11))
+        self.assertEqual(run.used, 2)
 
     def test_g_equal_m_after_backtracking_gives_up_on_that_c(self):
         self.assertIsNone(rho_for_c(mpz(25), 1, RHO_BUDGET))
@@ -889,6 +938,34 @@ class SieveHelperTest(_CheapListDiffs):
                 for i, flag in enumerate(flags):
                     self.assertEqual(flag, int(_naive_prime(lo + i)), f"n = {lo + i}")
 
+    def test_above_one_is_a_strict_comparison_with_one(self):
+        for x, expected in [(-1, False), (0, False), (1, False), (2, True), (3, True)]:
+            with self.subTest(x=x):
+                self.assertIs(pfactor._above_one(x), expected)
+                self.assertIs(pfactor._above_one(mpz(x)), expected)
+
+    def test_below_square_is_strict_at_the_square(self):
+        for p in (2, 7, 99_991):
+            with self.subTest(p=p):
+                self.assertTrue(pfactor._below_square(mpz(p * p - 1), p))
+                self.assertFalse(pfactor._below_square(mpz(p * p), p))
+                self.assertFalse(pfactor._below_square(mpz(p * p + 1), p))
+
+    def test_coprime_is_gcd_one(self):
+        for a, b, expected in [
+            (0, 0, False),
+            (0, 1, True),
+            (0, 2, False),
+            (1, 1, True),
+            (2, 4, False),
+            (3, 4, True),
+            (-3, 4, True),
+            (1155, 2310, False),
+            (1153, 2310, True),
+        ]:
+            with self.subTest(a=a, b=b):
+                self.assertIs(pfactor._coprime(a, b), expected)
+
     def test_in_range_is_open_below_and_closed_above(self):
         self.assertFalse(pfactor._in_range(100, 100, 10_000))
         self.assertTrue(pfactor._in_range(101, 100, 10_000))
@@ -1122,6 +1199,38 @@ class RunBatchTest(unittest.TestCase):
 
         self.assertEqual(pfactor.run_batch([6, 7, 8], lambda s: None, Hits()), (6, 6))
         self.assertEqual([f.cancelled() for f in futures], [False, True, True])
+
+    def test_lowest_success_pairs_every_sigma_with_a_future(self):
+        none: Future[mpz | None] = Future()
+        none.set_result(None)
+        hit: Future[mpz | None] = Future()
+        hit.set_result(mpz(77))
+        self.assertEqual(pfactor._lowest_success([6, 7], [none, hit]), (7, 77))
+        self.assertIsNone(pfactor._lowest_success([6, 7], [none, none]))
+        self.assertIsNone(pfactor._lowest_success([], []))
+
+    def test_lowest_success_rejects_a_count_mismatch(self):
+        none: Future[mpz | None] = Future()
+        none.set_result(None)
+        with self.assertRaises(ValueError):
+            pfactor._lowest_success([6, 7], [none])
+        with self.assertRaises(ValueError):
+            pfactor._lowest_success([6], [none, none])
+
+    def test_a_refused_submit_cancels_what_was_already_submitted(self):
+        submitted: list[Future[mpz | None]] = []
+
+        class RefusesTheSecond(Executor):
+            def submit(self, fn, /, *args, **kwargs):
+                if submitted:
+                    raise RuntimeError("cannot schedule new futures")
+                future: Future[mpz | None] = Future()
+                submitted.append(future)
+                return future
+
+        with self.assertRaises(pfactor.PoolFailure):
+            pfactor.run_batch([6, 7, 8], lambda s: None, RefusesTheSecond())
+        self.assertEqual([f.cancelled() for f in submitted], [True])
 
     def test_a_worker_exception_propagates_unchanged(self):
         def fn(sigma: int) -> mpz | None:
@@ -2957,6 +3066,19 @@ class AnnotationTest(unittest.TestCase):
             pfactor.rho: {"m": int_like, "return": tuple[mpz, int] | None},
             pfactor._BrentRun.run: {"return": mpz | None},
             pfactor._nontrivial: {"g": mpz, "m": mpz, "return": mpz | None},
+            pfactor._above_one: {"x": mpz | int, "return": bool},
+            pfactor._submit_all: {
+                "executor": Executor,
+                "fn": Callable[[int], mpz | None],
+                "sigmas": Sequence[int],
+                "futures": list[Future[mpz | None]],
+                "return": type(None),
+            },
+            pfactor._lowest_success: {
+                "sigmas": Sequence[int],
+                "futures": Sequence[Future[mpz | None]],
+                "return": tuple[int, mpz] | None,
+            },
             pfactor._Curve.stage2: {
                 "q": tuple[mpz, mpz],
                 "plan": pfactor._Stage2Plan,
