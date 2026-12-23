@@ -143,7 +143,7 @@ See [`perfect-numbers/README.md`](perfect-numbers/README.md) for full details.
 
 ### pfactor
 
-Prime factorization. Prints `N = p1^e1 × p2^e2 × …` for every positive integer argument using trial division to 100000, a strong Baillie-PSW primality test, Pollard-Brent rho and parallel elliptic-curve factoring; a number it cannot finish prints `c<digits> (composite, unfactored)` and exits 3.
+Prime factorization. Prints `N = p1^e1 × p2^e2 × …` for every positive integer argument using trial division to 100000, a strong Baillie-PSW primality test, Pollard-Brent rho and parallel elliptic-curve factoring; a number it cannot finish prints `c<digits> (composite, unfactored)` and exits 3. `--tree`, `--trace` and `--facts` add a factor tree, the method that found each prime, and τ, σ, φ and the divisors; `--gcd` and `--lcm` combine two or more numbers.
 
 - Python implementation (`pfactor/pfactor.py`) — `gmpy2`
 - Rust implementation (`pfactor/pfactor-rs/`) — `rug`/GMP, `rayon`
