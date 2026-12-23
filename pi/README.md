@@ -9,7 +9,7 @@ Computes π to a chosen number of decimal places with the Chudnovsky series, sum
 
 ## What it computes
 
-Given a digit count d, the programs print π as `3.` followed by d decimal places and save the same string, with a header and a footer, to `pi_<d>_digits.txt` in the current directory. For example, d = 50 gives `3.14159265358979323846264338327950288419716939937510`. The digits are the decimal expansion of π, [OEIS A000796](https://oeis.org/A000796). The last digit is truncated, not rounded, and for three digit counts below 1000 (d = 761, 762 and 763) the end of the string is wrong: one trailing digit at d = 761, two at d = 762 and three at d = 763 (see [Precision](#precision)).
+Given a digit count d, the programs print π as `3.` followed by d decimal places and save the same string, with a header and a footer, to `pi_<d>_digits.txt` in the current directory. For example, d = 50 gives `3.14159265358979323846264338327950288419716939937510`. The digits are the decimal expansion of π, [OEIS A000796](https://oeis.org/A000796). The last digit is truncated, not rounded: the string is always the first d decimals of π (see [Precision](#precision)).
 
 ## Quick start
 
@@ -165,9 +165,9 @@ S exceeds A − |a_1| > 13,591,408, so the relative error of S, which equals the
 
 **Working precision.** Both programs evaluate the final expression in binary floating point at p = ⌊d · 3.3219280948873626⌋ + 100 bits, where 3.3219280948873626 = log2(10); `prec = int(digits * 3.3219280948873626) + 100` in Python, `(digits as f64 * 3.321_928_094_887_362_6) as u32 + 100` in Rust. That is d decimal digits plus 100 bits of guard, about 30 extra decimal digits. The expression `426880 · √10005 · Q / T` costs six correctly rounded operations (the square root, two products, the two conversions of Q and T to floating point, and the division), each with relative error at most 2^(−p), so to first order the relative error is below 6 · 2^(−p) < 10^(−d−29). Together with the truncation bound the computed value differs from π by less than 10^(−d−27).
 
-**Conversion to a string.** The value is turned into d + 5 significant decimal digits, which is d + 4 decimals, rounded to nearest by MPFR, and the program then cuts the string at d decimals. The result is therefore the truncation of the rounded value, not of π. It equals the truncation of π (the first d decimals) unless the decimals d+1 through d+5 of π are at least 99995, because then rounding to d + 4 decimals carries into decimal d. This is a real fault, not a hypothetical one: π has the run 999999 at decimals 762 to 767 (the "Feynman point"; the positions of the first runs of nines are tabulated in [OEIS A048940](https://oeis.org/A048940)), so d = 761, 762 and 763 print a wrong ending in both programs: d = 761 ends `...721135` where the true truncation ends `...721134` (one digit wrong), d = 762 ends `...211350` where the truth is `...211349` (two trailing digits wrong), and d = 763 ends `...113500` where the truth is `...113499` (three trailing digits wrong). The other digit counts from 756 to 767 were compared against mpmath and are exact. Whether such runs occur "randomly" often is a statement about the digit statistics of π, which is unproven; if the digits behave like random digits, about 5 in 100,000 digit counts are affected.
+**Conversion to a string.** The value is turned into its first d + 1 significant decimal digits, that is d decimals, rounded toward zero (`_mpfr_digits_toward_zero` in Python, `Round::Zero` in Rust). The result is the truncation of the computed value. It equals the truncation of π unless the 27 or so guard digits after decimal d are all nines or all zeros, which is the only way an error below 10^(−d−27) can change an earlier digit. The rounding mode matters: rounding to nearest, even a few places after decimal d, carries into the last digits kept wherever a run of nines follows. π has 999999 at decimals 762 to 767 (the "Feynman point"; the positions of the first runs of nines are tabulated in [OEIS A048940](https://oeis.org/A048940)), and until 2026-12-23 both programs rounded at decimal d + 4 and printed a wrong ending for d = 761, 762 and 763 (`...721135` for `...721134` at d = 761).
 
-**Fallback backend.** Without `gmpy2`, `pi.py` does not run this algorithm: it sets `mpmath.mp.dps = d + 50` (50 guard digits), takes `mpmath.pi`, and prints it with `mpmath.nstr(value, d + 1, strip_zeros=False)`. That rounds to nearest at d decimals instead of truncating, so the two backends can differ in the last digit (d = 764: gmpy2 prints `...134999`, mpmath prints `...135000`).
+**Fallback backend.** Without `gmpy2`, `pi.py` does not run this algorithm: it sets `mpmath.mp.dps = d + 50` (50 guard digits), takes `mpmath.pi`, and cuts it at d decimals with integer arithmetic on the value's fraction bits (`_mpf_to_str`), so both backends print the same digits. `mpmath.nstr` is not used, because it rounds the last digit.
 
 ### Proven and conjectured
 
@@ -177,7 +177,7 @@ S exceeds A − |a_1| > 13,591,408, so the relative error of S, which equals the
 
 ## Algorithm
 
-Both programs compute N = ⌊d/14⌋ + 10, build (Q, T) for the range [0, N) by binary splitting with GMP integers, compute 426880 · √10005 · Q / T in MPFR at ⌊3.3219280948873626 d⌋ + 100 bits, and convert to d + 5 significant digits.
+Both programs compute N = ⌊d/14⌋ + 10, build (Q, T) for the range [0, N) by binary splitting with GMP integers, compute 426880 · √10005 · Q / T in MPFR at ⌊3.3219280948873626 d⌋ + 100 bits, and convert to d + 1 significant digits, rounded toward zero.
 
 Time is O((log d)^2 · M(d)): the recursion has about log2 N levels, and at each level the integers handled add up to O(d log d) bits (the top-level Q has about N · (3 log2 N + 49) bits), so each level costs O(M(d log d)). Memory is O(d log d) bits for the integers, plus the O(d)-bit floating-point value and decimal string. Measured peaks: Rust 12.09 GiB at d = 10^9 (see Performance); this README does not break that figure down into its components.
 
@@ -204,8 +204,9 @@ These are differences read from the source; the Performance table measures the s
 | Parallel decomposition of [0, N)           | independent sub-ranges, merged in tree order       | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:bs`                 |
 | Working precision                          | p = ⌊d log2 10⌋ + 100 bits                         | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:compute_pi`       |
 | Final value                                | π = 426880 √10005 · Q / T                          | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:compute_pi`       |
-| Decimal digits, d + 5 significant, rounded | MPFR string conversion                             | `pi.py:_gmpy2_str_from_QT`          | `pi-rs/src/lib.rs:pi_to_string`     |
-| Cut at d decimals (truncation)             | first d decimals of the rounded string             | `pi.py:_format_mantissa`            | `pi-rs/src/lib.rs:pi_to_string`     |
+| Decimal digits, d + 1 significant, cut     | MPFR string conversion                             | `pi.py:_mpfr_digits_toward_zero`    | `pi-rs/src/lib.rs:pi_to_string`     |
+| Place the decimal point                    | one integer digit, then d decimals                 | `pi.py:_format_mantissa`            | `pi-rs/src/lib.rs:pi_to_string`     |
+| Fallback digits without gmpy2              | ⌊value · 10^d⌋ in integers                         | `pi.py:_mpf_to_str`                 | —                                   |
 | Fallback value without gmpy2               | not Chudnovsky: mpmath's `pi` at d + 50 digits     | `pi.py:calculate_pi_high_precision` | —                                   |
 | Chudnovsky series (a theorem, no code) | 1/π = 12 Σ (−1)^k (6k)! (A + Bk) / ((3k)! (k!)^3 C^(3k + 3/2)) | — | — |
 | Truncation bound (analysis, no code) | abs(S − S_N) ≤ abs(a_N) < (A + B·N) / R^N, R = C^3 / 1728 | — | — |
@@ -216,7 +217,7 @@ Departures from the textbook form:
 
 - The textbook sum divides each term; the code keeps (P, Q, T) as exact integers and divides once, as derived above. P at the top is computed and discarded.
 - The term count has 10 guard terms, which is far more than the truncation bound needs (the bound is 10^(−d−100) at that count); it is a safety margin rather than a derived minimum.
-- The result string is a truncation of a value rounded at d + 4 decimals, so it is not the correctly rounded π and, for d = 761, 762 and 763, not even the truncation of π: the last one, two or three digits are wrong (see Precision).
+- The result string is the truncation of π at d decimals, not the correctly rounded value.
 - Python's chunk boundaries do not coincide with Rust's recursion; both compute the same exact (Q, T) because binary splitting is associative over adjacent ranges, so the integers are identical and only the order of multiplications differs.
 
 ## Usage
@@ -278,7 +279,7 @@ Practical limits on this host: below about 1,000,000 digits both programs finish
 
 - The digits are compared with the decimal expansion of π in [OEIS A000796](https://oeis.org/A000796). The unit tests use a 50-decimal reference string, `3.14159265358979323846264338327950288419716939937510`, and check prefixes of it: at 10, 20 and 50 decimals in `test_pi.py` (gmpy2 path), and at 10 and 50 decimals in the Rust tests (`pi-rs/src/main.rs`).
 - `test_pi.py` also checks the integer identities directly: leaf values, merge consistency of `_chudnovsky_bs` and `_tree_combine`, the identity with known values, the exact decimal count and the absence of exponent notation in `_pi_to_str`, argument parsing (`parse_args`, `get_target_digits`, the `--yes` refusal), the parallel file writer, and the mpmath fallback worker. The Rust tests cover `bs_leaf`, `bs_merge` and `bs` consistency across the 512-term parallel threshold, `pi_to_string`, the progress and write formatters, and the command line through `pi-rs/tests/cli.rs` (exit codes, the prompt, saving, an unwritable directory, and a regression test that the progress thread does not deadlock on a locked standard error).
-- What the tests do not cover: no test compares more than 50 decimals against an independent source, so the d = 761, 762 and 763 fault described under [Precision](#precision) is not caught by them. It was found by comparing the output against mpmath for d from 756 to 767.
+- The endings at d = 761 to 764, around the run of nines, are pinned in both languages, and the Rust suite checks that every d from 1 to 799 is a prefix of the 800-digit string. No test compares a longer output with an independent source.
 - Coverage and mutation results are tracked in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test

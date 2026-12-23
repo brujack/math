@@ -85,7 +85,7 @@ Module-level worker functions (must stay at module level for multiprocessing pic
 
 String conversion:
 
-- `_pi_to_str(pi_value, digits)`: unified dispatch — uses `_gmpy2_mpfr_to_str` for `gmpy2.mpfr`, otherwise `mpmath.nstr`.
+- `_pi_to_str(pi_value, digits)`: unified dispatch — uses `_gmpy2_mpfr_to_str` for `gmpy2.mpfr`, otherwise `_mpf_to_str`. Both truncate: `_mpfr_digits_toward_zero` sets the context to `RoundToZero` for the conversion and restores it, and `_mpf_to_str` uses integer arithmetic. Never convert with rounding to nearest: a run of nines after the last digit carries into it (d = 761 to 763).
 
 CLI:
 

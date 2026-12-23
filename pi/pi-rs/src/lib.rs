@@ -102,22 +102,15 @@ pub fn format_series_progress(completed: u64, n: u64) -> String {
     )
 }
 
+/// `pi` cut to `digits` decimals. Rounded toward zero: rounding to nearest, even a few places
+/// further on, carries into the last digit kept wherever a run of nines follows it.
 pub fn pi_to_string(pi: Float, digits: usize) -> String {
-    let raw = pi.to_string_radix(10, Some(digits + 5));
+    let raw = pi.to_string_radix_round(10, Some(digits + 1), rug::float::Round::Zero);
     let raw: &str = match raw.find(['e', 'E']) {
         Some(pos) => &raw[..pos],
         None => &raw,
     };
-    if let Some(dot) = raw.find('.') {
-        let want = dot + 1 + digits;
-        if raw.len() >= want {
-            raw[..want].to_string()
-        } else {
-            format!("{}{}", raw, "0".repeat(want - raw.len()))
-        }
-    } else {
-        format!("{}.{}", raw, "0".repeat(digits))
-    }
+    if raw.contains('.') { raw.to_string() } else { format!("{}.{}", raw, "0".repeat(digits)) }
 }
 
 // ---------------------------------------------------------------------------
