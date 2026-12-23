@@ -3066,3 +3066,10 @@ _weak_make() {
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE python3 -m unittest discover -s tests -p 'test_*.py'"* ]]
 }
+
+@test "lint-hooks examines the extensionless gitleaks fake" {
+    # Neither git ls-files pattern nor the tests/mocks wildcard reaches it.
+    run make -n -C "${BATS_TEST_DIRNAME}/../.." lint-hooks
+    [ "$status" -eq 0 ]
+    [[ "${output}" == *"tests/helpers/gitleaks-fake"* ]]
+}

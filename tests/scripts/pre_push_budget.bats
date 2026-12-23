@@ -254,7 +254,8 @@ run_hook() {
     big_claude_md 29000
     commit_all "grow"
     # Fails only a bare mktemp called from the repository root, which is the checker's: the
-    # secret scan runs first and needs `mktemp -d` here and a bare one in its own directory.
+    # secret scan runs first and needs `mktemp -d` here, and the gitleaks fake a bare one in the
+    # scan's own directory.
     printf '#!/usr/bin/env bash\n[[ "$#" -eq 0 && "${PWD}" -ef "%s" ]] && exit 1\nexec "%s" "$@"\n' "${FIX}" "$(command -v mktemp)" > "${STUBS}/mktemp"
     chmod +x "${STUBS}/mktemp"
     run_hook "refs/heads/feat $(head_sha) refs/heads/feat ${ZEROS}"

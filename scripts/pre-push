@@ -3,6 +3,8 @@
 # A push to master or main first loads the shared push-content gate from
 # ai-config (the wiring block below); it reads stdin once, into _pcg_refs, which
 # the ref loop then reads again. `bash -p` keeps BASH_ENV out of the hook.
+# Every push then has its new commits scanned for secrets by gitleaks 8.30.1 (the
+# push-gates block, ADR-0104), which blocks on a finding or a missing gitleaks.
 # Permanent: provides fast local feedback and conserves GitHub Actions minutes.
 # GitHub Actions is the final merge gate on PRs.
 set -e
