@@ -711,7 +711,7 @@ parallel_group: cli-rust
 
 Today `digits: u32` is required (clap exit 2 with no argument) and `run(digits, out, err, dir)` has no input. It gains the contract's optional `size`, the TTY prompt and the max-15 check inside `run` (`Error: N must be between 1 and 15.`). `twin-primes_1e<n>.txt` always written; `--show` prints each pair line before the `Found <k> twin prime pairs` summary.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(twin-primes-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(twin-primes-rs): adopt the CLI contract`).
 
 ### Task 24: clique on the contract
 

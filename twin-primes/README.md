@@ -21,14 +21,14 @@ head -3 twin-primes_1e6.txt
 tail -2 twin-primes_1e6.txt
 ```
 
-Output (the path on the `Saved to` line is the current directory):
+Output:
 
 ```text
 Twin Prime Sieve
 ========================================
 Finding twin prime pairs where both p and p+2 < 10^6 = 1,000,000
 Found 8,169 twin prime pairs up to 10^6
-Saved to .../twin-primes_1e6.txt
+Saved to twin-primes_1e6.txt
 3 | 5
 5 | 7
 11 | 13
@@ -117,7 +117,7 @@ Paths are relative to this directory.
 | Both below the limit     | p + 2 < L                                      | `twin-primes-rs/src/lib.rs:find_twin_primes_sized` |
 | Default block size       | The block length above                         | `twin-primes-rs/src/lib.rs:find_twin_primes`       |
 | Count formatting         | Thousands separators in the report             | `twin-primes-rs/src/lib.rs:fmt_int`                |
-| Limit and output file    | L = 10^N, N in 1..=15                          | `twin-primes-rs/src/main.rs:run`                   |
+| Limit and output file    | L = 10^N, N in 1..=15                          | `twin-primes-rs/src/main.rs:try_run`                 |
 | Hardy–Littlewood estimate (a conjecture, no code; it supplies only the README comparison table) | π₂(x) ~ 2 C₂ ∫₂ˣ dt / (ln t)², C₂ = ∏ (1 − 1/(p−1)²) over primes p ≥ 3 | — |
 | Brun's theorem (a theorem, no code) | the sum of 1/p + 1/(p+2) over twin pairs converges to B₂ | — |
 | Brun's upper bound (a theorem, no code) | π₂(x) = O(x / (ln x)²) | — |
@@ -135,31 +135,29 @@ Paths are relative to this directory.
 ## Usage
 
 ```text
-twin-primes <DIGITS>
+twin-primes [--show] [--yes] [--smoke] [SIZE]
 ```
 
-| Argument       | Meaning                                                            |
-| -------------- | ------------------------------------------------------------------ |
-| `DIGITS`       | N, an integer from 1 to 15: finds every pair with p and p+2 < 10^N |
-| `-h`, `--help` | Print help                                                         |
+| Argument          | Meaning |
+| ----------------- | ------- |
+| `SIZE`            | N, 1 to 15: find every pair with p and p+2 below 10^N. Optional at a terminal. |
+| `--show`          | Also print every line of the output file to standard output. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed from N = 11, ignored below that. |
+| `--smoke`         | Run at N = 3 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-There is no `--version` flag.
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (N, finds all twin prime pairs below 10^N, 1-15): `. With `--show` the pairs are printed before the `Found` line.
 
-**Output.** Standard output gets a title, a rule of 40 `=`, the range line, `Found <count> twin prime pairs up to 10^N` and `Saved to <path>`. The file `twin-primes_1e{N}.txt` is created (or truncated) in the current directory, one `p | p+2` per line in increasing order.
+From N = 11 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 11 is a large run; pass --yes to proceed.` N = 15 would write on the order of 40 TB; see Performance.
 
-**Exit codes.**
+Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 15.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
-| Code | Meaning                                                                                                      |
-| ---- | ------------------------------------------------------------------------------------------------------------ |
-| 0    | success                                                                                                      |
-| 1    | N outside 1..=15 (`Error: N must be between 1 and 15.`), the output file cannot be created, or a write fails |
-| 2    | argument error from the parser: missing or non-numeric N (for example `abc`)                                 |
-
-A write failure after the file is created (such as a full disk) exits 1 with no message. N = 15 would write on the order of 40 TB; see Performance.
+Output file: `twin-primes_1e<N>.txt` in the current directory, overwritten if it exists: one `p | p+2` per line in increasing order. It is written during the run, so a run that fails, for example on a full disk, can leave it incomplete.
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03 (UTC), with the 1-minute load average at the start of each run between 1.67 and 2.47. Command template: `twin-primes <N>`; single-threaded, the output file written to disk. Wall time is the elapsed time of one run. Memory is the anonymous-memory peak, sampled once per second starting at tick 0, so for any run under 1 s only one early sample exists and it is not a peak: those cells show `— (run < 1 s)`.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03 (UTC), with the 1-minute load average at the start of each run between 1.67 and 2.47. Command template: `twin-primes <N>` (N = 11 now also needs `--yes`); single-threaded, the output file written to disk. Wall time is the elapsed time of one run. Memory is the anonymous-memory peak, sampled once per second starting at tick 0, so for any run under 1 s only one early sample exists and it is not a peak: those cells show `— (run < 1 s)`.
 
 |   N |       Pairs | Output file |                    Time |   Peak memory |
 | --: | ----------: | ----------: | ----------------------: | ------------: |

@@ -143,3 +143,19 @@ pub fn find_twin_primes_sized<W: Write>(limit: u64, out: &mut W, seg: u64) -> io
 
     Ok(count)
 }
+
+/// The SIZE `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 3;
+/// The first SIZE that needs `--yes`: 10 takes about 16 seconds and 11 about three minutes.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(11);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smoke_size_and_large_run_threshold() {
+        assert_eq!(SMOKE_SIZE, 3);
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(11));
+    }
+}

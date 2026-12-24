@@ -115,7 +115,7 @@ Paths are relative to this directory.
 | Bit i is the odd number lo + 2i; stride p (Thm 2) | cross off odd multiples of each small prime p | `prime-rs/src/lib.rs:sieve_segment`     |
 | Segments are independent, so sieve in parallel    | exactness of segmentation                     | `prime-rs/src/lib.rs:find_primes_sized` |
 | Count: π(L) = small primes + primes in all blocks | sum of segment counts                         | `prime-rs/src/lib.rs:find_primes_sized` |
-| Valid range of N and the limit 10^N               | 1 ≤ N ≤ 18, L = 10^N fits in 64 bits          | `prime-rs/src/main.rs:run`              |
+| Valid range of N and the limit 10^N               | 1 ≤ N ≤ 18, L = 10^N fits in 64 bits          | `prime-rs/src/main.rs:try_run`            |
 | Prime number theorem (a theorem, no code) | π(x) / (x / ln x) → 1 as x → ∞ | — |
 
 Where the code departs from the textbook form:

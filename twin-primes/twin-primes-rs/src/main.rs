@@ -1,78 +1,170 @@
 use std::fs::File;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 
-use twin_primes::{find_twin_primes, fmt_int};
+use twin_primes::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, find_twin_primes, fmt_int};
 
-#[derive(Parser)]
+// ---------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------
+
+#[derive(Parser, Debug)]
 #[command(
-    name = "twin-primes",
+    version,
     about = "Find all twin prime pairs up to 10^N",
     long_about = "Find all twin prime pairs (p, p+2) where both primes are\n\
                   less than 10^N using a segmented Sieve of Eratosthenes.\n\n\
                   Output is written to twin-primes_1e{N}.txt, one pair per\n\
                   line in the format: p | p+2"
 )]
-struct Cli {
-    /// N: finds every twin prime pair where both p and p+2 < 10^N (max 15)
-    digits: u32,
+pub struct Cli {
+    /// N: finds every twin prime pair below 10^N (1-15; prompted for when omitted at a terminal)
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print every pair of the saved file to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (needed for SIZE >= 11)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at SIZE = 3
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
 }
 
 // ---------------------------------------------------------------------------
-// Orchestrator
+// Large runs
 // ---------------------------------------------------------------------------
 
-fn run<W: Write, E: Write>(digits: u32, out: &mut W, err: &mut E, dir: &Path) -> io::Result<i32> {
-    if !(1..=15).contains(&digits) {
-        writeln!(err, "Error: N must be between 1 and 15.")?;
-        return Ok(1);
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
     }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
 
-    let limit: u64 = 10u64.pow(digits);
-    let path = dir.join(format!("twin-primes_1e{}.txt", digits));
+// ---------------------------------------------------------------------------
+// Run / Entry point
+// ---------------------------------------------------------------------------
 
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (N, finds all twin prime pairs below 10^N, 1-15): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(
+            err,
+            "Error: no input; pass SIZE as an argument (e.g. twin-primes {SMOKE_SIZE})."
+        )?;
+        return Ok(None);
+    }
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
+        }
+    }
+}
+
+/// Streams the pairs below 10^n into a file in `dir`, reporting on out. The file is complete
+/// before any pair is shown, so a failing stdout there never costs it.
+fn calculate(n: u32, show: bool, out: &mut impl Write, dir: &Path) -> io::Result<()> {
+    let limit = 10u64.pow(n);
     writeln!(out, "Twin Prime Sieve")?;
     writeln!(out, "{}", "=".repeat(40))?;
-    writeln!(
-        out,
-        "Finding twin prime pairs where both p and p+2 < 10^{} = {}",
-        digits,
-        fmt_int(limit)
-    )?;
+    writeln!(out, "Finding twin prime pairs where both p and p+2 < 10^{n} = {}", fmt_int(limit))?;
 
-    let file = match File::create(&path) {
-        Ok(f) => f,
-        Err(e) => {
-            writeln!(err, "Error: cannot create {}: {}", path.display(), e)?;
-            return Ok(1);
-        }
-    };
-    let mut writer = BufWriter::new(file);
-
+    let name = format!("twin-primes_1e{n}.txt");
+    let path = dir.join(&name);
+    let mut writer = BufWriter::new(File::create(&path)?);
     let count = find_twin_primes(limit, &mut writer)?;
     writer.flush()?;
+    if show {
+        io::copy(&mut File::open(&path)?, out)?;
+        out.flush()?;
+    }
+    writeln!(out, "Found {} twin prime pairs up to 10^{n}", fmt_int(count))?;
+    writeln!(out, "Saved to {name}")
+}
 
-    writeln!(out, "Found {} twin prime pairs up to 10^{}", fmt_int(count), digits)?;
-    writeln!(out, "Saved to {}", path.display())?;
-
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
+    };
+    // 15 is the largest N the program supports.
+    let Some(size) = size.filter(|n| (1..=15).contains(n)) else {
+        writeln!(err, "Error: N must be between 1 and 15.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    calculate(size as u32, show, out, dir)?;
     Ok(0)
 }
 
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
+        }
+    }
+}
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let stdout = io::stdout();
-    let mut out = stdout.lock();
-    let stderr = io::stderr();
-    let mut err = stderr.lock();
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let code = run(cli.digits, &mut out, &mut err, &dir).unwrap_or(1);
+    // Never lock stdout or stderr.
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
 
@@ -84,6 +176,7 @@ fn main() {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+    use std::io::Cursor;
     use tempfile::tempdir;
     use twin_primes::{
         SEG_SIZE, find_twin_primes_sized, fmt_int, segment_start, sieve_segment, small_sieve,
@@ -392,106 +485,375 @@ mod tests {
 
     // --- run ---
 
-    #[test]
-    fn test_run_invalid_digits_zero_exits_one() {
-        let dir = tempdir().unwrap();
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(0, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("between 1 and 15"), "stderr: {stderr}");
+    const LIMIT: u64 = LARGE_RUN_THRESHOLD.unwrap();
+    const RANGE: &str = "Error: N must be between 1 and 15.\n";
+    const PROMPT: &str = "Enter SIZE (N, finds all twin prime pairs below 10^N, 1-15): ";
+    const N1: &str = "3 | 5\n5 | 7\n";
+
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
     }
 
-    #[test]
-    fn test_run_invalid_digits_16_exits_one() {
-        let dir = tempdir().unwrap();
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(16, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("between 1 and 15"), "stderr: {stderr}");
-    }
-
-    #[test]
-    fn test_run_valid_creates_file() {
-        let dir = tempdir().unwrap();
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(1, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let file = dir.path().join("twin-primes_1e1.txt");
-        assert!(file.exists(), "output file not created");
-        let content = std::fs::read_to_string(&file).unwrap();
-        assert_eq!(content, "3 | 5\n5 | 7\n");
-    }
-
-    #[test]
-    fn test_run_stdout_contains_header_and_count() {
-        let dir = tempdir().unwrap();
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        run(1, &mut out, &mut err, dir.path()).unwrap();
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Twin Prime Sieve"), "stdout: {stdout}");
-        assert!(stdout.contains("Found 2 twin prime pairs"), "stdout: {stdout}");
-    }
-
-    #[test]
-    fn test_run_idempotent() {
-        let dir = tempdir().unwrap();
-        for _ in 0..2 {
-            let mut out: Vec<u8> = Vec::new();
-            let mut err: Vec<u8> = Vec::new();
-            let code = run(1, &mut out, &mut err, dir.path()).unwrap();
-            assert_eq!(code, 0);
-        }
-        let file = dir.path().join("twin-primes_1e1.txt");
-        let content = std::fs::read_to_string(&file).unwrap();
-        assert_eq!(content, "3 | 5\n5 | 7\n");
-    }
-
-    #[test]
-    fn test_run_boundary_n1() {
-        // N=1 (minimum valid) → 2 pairs.
-        let dir = tempdir().unwrap();
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(1, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let file = dir.path().join("twin-primes_1e1.txt");
-        let content = std::fs::read_to_string(&file).unwrap();
-        assert_eq!(content.lines().count(), 2);
-    }
-
-    #[test]
-    fn test_run_boundary_n2() {
-        // N=2 → 8 pairs.
-        let dir = tempdir().unwrap();
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(2, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let file = dir.path().join("twin-primes_1e2.txt");
-        let content = std::fs::read_to_string(&file).unwrap();
-        assert_eq!(content.lines().count(), 8);
-    }
-
-    #[test]
-    fn run_returns_err_on_stdout_failure() {
-        let dir = tempdir().unwrap();
-        let mut err = Vec::new();
-        let result = run(1, &mut FailWriter, &mut err, dir.path());
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn run_returns_err_on_stderr_failure() {
-        // digits=0 is out of range; run() writes error to stderr
-        let dir = tempdir().unwrap();
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["twin-primes"], args].concat()).unwrap();
         let mut out = Vec::new();
-        let result = run(0, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
+        let mut err = Vec::new();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
+    }
+
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    fn saved(dir: &Path, n: u64) -> String {
+        std::fs::read_to_string(dir.join(format!("twin-primes_1e{n}.txt"))).unwrap()
+    }
+
+    fn header(n: u32) -> String {
+        format!(
+            "Twin Prime Sieve\n{}\nFinding twin prime pairs where both p and p+2 < 10^{n} = {}\n",
+            "=".repeat(40),
+            fmt_int(10u64.pow(n))
+        )
+    }
+
+    fn refusal(size: u64) -> String {
+        format!("Error: {size} is a large run; pass --yes to proceed.\n")
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Accepts exactly the expected bytes and fails on any other. It stops a large run at its
+    /// first write, should the refusal ever break.
+    struct AcceptOnly {
+        expected: String,
+        seen: Vec<u8>,
+    }
+
+    impl AcceptOnly {
+        fn new(expected: &str) -> Self {
+            AcceptOnly { expected: expected.to_string(), seen: Vec::new() }
+        }
+    }
+
+    impl Write for AcceptOnly {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(bytes) {
+                return Err(io::Error::other("unexpected bytes"));
+            }
+            self.seen.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Fails on the pairs that --show writes, and on nothing before them.
+    #[derive(Default)]
+    struct FailOnPairs(Vec<u8>);
+
+    impl Write for FailOnPairs {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if bytes.starts_with(b"3 | 5") {
+                return Err(io::Error::other("pipe gone"));
+            }
+            self.0.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct FailFlush;
+
+    impl Write for FailFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
+    }
+
+    #[test]
+    fn size_writes_the_file_and_reports_in_order() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        let summary = "Found 2 twin prime pairs up to 10^1\nSaved to twin-primes_1e1.txt\n";
+        assert_eq!(got.out, format!("{}{summary}", header(1)));
+        assert_eq!(saved(dir.path(), 1), N1);
+    }
+
+    #[test]
+    fn show_prints_every_pair_between_the_header_and_the_summary() {
+        for (n, count) in [(1, 2), (2, 8)] {
+            let dir = tempdir().unwrap();
+            let got = call(&[&n.to_string(), "--show"], false, "", dir.path());
+            assert_eq!(got.code, 0);
+            let pairs = saved(dir.path(), n);
+            assert_eq!(pairs.lines().count(), count);
+            let summary = format!(
+                "Found {count} twin prime pairs up to 10^{n}\nSaved to twin-primes_1e{n}.txt\n"
+            );
+            assert_eq!(got.out, format!("{}{pairs}{summary}", header(n as u32)));
+        }
+    }
+
+    #[test]
+    fn stdout_has_no_pair_line_without_show() {
+        let dir = tempdir().unwrap();
+        let got = call(&["2"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(!got.out.contains(" | "), "{}", got.out);
+    }
+
+    #[test]
+    fn every_size_streams_the_bytes_of_find_twin_primes() {
+        for n in [3, 6, 7] {
+            let dir = tempdir().unwrap();
+            assert_eq!(call(&[&n.to_string()], false, "", dir.path()).code, 0);
+            let mut expected = Vec::new();
+            find_twin_primes(10u64.pow(n as u32), &mut expected).unwrap();
+            assert!(saved(dir.path(), n).as_bytes() == expected, "N = {n}");
+        }
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let dir = tempdir().unwrap();
+        call(&["1"], false, "", dir.path());
+        call(&["1"], false, "", dir.path());
+        assert_eq!(saved(dir.path(), 1), N1);
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_and_shows_nothing() {
+        let dir = tempdir().unwrap();
+        let got = call(&["--smoke", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(saved(dir.path(), SMOKE_SIZE).lines().count(), 35);
+        assert!(!got.out.contains(" | "), "{}", got.out);
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["-9223372036854775808", "-1", "0", "16"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "{size}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        let error = Cli::try_parse_from(["twin-primes", "abc"]).unwrap_err();
+        assert_eq!(error.exit_code(), 2);
+    }
+
+    fn assert_refused(args: &[&str], tty: bool, input: &str, size: u64, stdout_text: &str) {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from([&["twin-primes"], args].concat()).unwrap();
+        let mut out = AcceptOnly::new(stdout_text);
+        let mut err = AcceptOnly::new(&refusal(size));
+        let code = run(cli, tty, Cursor::new(input), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err.seen).unwrap(), refusal(size));
+        assert_eq!(String::from_utf8(out.seen).unwrap(), stdout_text);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    // Never add --yes here: a run at these sizes takes minutes or more.
+    #[test]
+    fn large_run_without_yes_is_refused_with_no_file() {
+        for size in [LIMIT, 15] {
+            assert_refused(&[&size.to_string()], false, "", size, "");
+        }
+    }
+
+    #[test]
+    fn prompted_large_size_is_refused_the_same_way() {
+        assert_refused(&[], true, &format!("{LIMIT}\n"), LIMIT, PROMPT);
+    }
+
+    #[test]
+    fn refusal_starts_at_the_threshold() {
+        for (size, yes, refused) in [(4, false, false), (5, false, true), (5, true, false)] {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(5), &mut err), refused, "{size} {yes}");
+            let expected = if refused { refusal(size) } else { String::new() };
+            assert_eq!(String::from_utf8(err).unwrap(), expected);
+        }
+        assert!(!refuse_large_run(15, false, None, &mut Vec::new()));
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(10, false, Some(10), &mut BrokenPipe));
+    }
+
+    // Stdout fails on its first write, so the confirmed run stops before computing.
+    #[test]
+    fn confirmed_large_run_passes_the_gate_without_a_warning() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["twin-primes", &LIMIT.to_string(), "--yes"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn yes_is_accepted_below_the_threshold() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path(), 1), N1);
+    }
+
+    #[test]
+    fn prompted_size_runs() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, " 1 \n", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(got.out.starts_with(&format!("{PROMPT}Twin Prime Sieve")), "{}", got.out);
+        assert_eq!(saved(dir.path(), 1), N1);
+    }
+
+    #[test]
+    fn no_size_without_a_terminal_exits_2_with_usage() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], false, "1\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert!(got.err.starts_with("Usage: twin-primes"), "{}", got.err);
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn end_of_input_at_the_prompt_exits_1() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, "Error: no input; pass SIZE as an argument (e.g. twin-primes 3).\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn bad_answer_at_the_prompt_is_asked_once() {
+        for (answer, message) in [
+            (
+                "abc\n1\n",
+                "error: invalid value 'abc' for '[SIZE]': invalid digit found in string\n",
+            ),
+            (
+                "\n1\n",
+                "error: invalid value '' for '[SIZE]': cannot parse integer from empty string\n",
+            ),
+            ("16\n1\n", RANGE),
+            ("0\n1\n", RANGE),
+            ("-1\n1\n", RANGE),
+        ] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, message);
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1", "--show"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert_eq!(got.out, header(1));
+    }
+
+    // /dev/full accepts the open and fails every write, as a full disk does.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn failed_file_write_exits_1_with_the_error() {
+        let dir = tempdir().unwrap();
+        std::os::unix::fs::symlink("/dev/full", dir.path().join("twin-primes_1e1.txt")).unwrap();
+        let got = call(&["1", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert_eq!(got.out, header(1));
+    }
+
+    #[test]
+    fn failing_stdout_exits_1_before_computing() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["twin-primes", "1"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn stdout_failing_on_the_shown_pairs_leaves_the_file_complete() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["twin-primes", "1", "--show"]).unwrap();
+        let mut out = FailOnPairs::default();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(String::from_utf8(out.0).unwrap(), header(1));
+        assert_eq!(saved(dir.path(), 1), N1);
+    }
+
+    #[test]
+    fn pairs_that_cannot_be_delivered_exit_1() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["twin-primes", "1", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: flush failed\n");
+    }
+
+    #[test]
+    fn failing_stderr_exits_1() {
+        let limit = LIMIT.to_string();
+        for args in [&["0"][..], &[limit.as_str()][..], &[][..]] {
+            let dir = tempdir().unwrap();
+            let cli = Cli::try_parse_from([&["twin-primes"], args].concat()).unwrap();
+            let mut out = AcceptOnly::new("");
+            let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(file_count(dir.path()), 0);
+        }
     }
 }
