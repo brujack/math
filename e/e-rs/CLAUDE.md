@@ -18,8 +18,21 @@ Build (requires GMP + MPFR -- run `install_deps.sh` first):
 cd e-rs
 make e           # cargo build --release (binary in target/release/e)
 make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/e
-./target/release/e [digits]
+./target/release/e [SIZE] [--show] [--yes] [--smoke]
 ```
+
+## Usage
+
+`e [SIZE] [--show] [--yes] [--smoke]`
+
+- SIZE is the number of decimal places, 1 to 4294967295 (`u32::MAX`, because `pq_to_decimal` takes the count as `u32`). Any other signed 64-bit integer, negatives included, prints `Error: digits must be between 1 and 4294967295.` and exits 1. Anything else is clap's error, exit 2.
+- Without SIZE: at a terminal, one prompt `Enter SIZE (decimal places of e, 1-4294967295): ` (no retry; end of input or a bad answer exits 1). With stdin not a terminal, the usage line and exit 2.
+- `e_<SIZE>_digits.txt` is always written in the current directory, only after the calculation ends.
+- stdout: title, 40 `=`, `Calculating e to N decimal places...`, `Backend: ...`, blank, `Done in ...`; up to 1,000,000 places a blank line and the preview (first 100 places); blank, `Saving to <name>...`; blank, `Full precision e saved to <name>`.
+- `--show` prints the file's full digit line (`2.718...`) after `Saving to`, once the file is written. Without it, no full digit line reaches stdout for SIZE above 100.
+- `--yes` is needed from `LARGE_RUN_THRESHOLD` (200000000) up; without it the run is refused with exit 1 before anything is computed or written. With it, `Warning: very large numbers may take a long time.` goes to stderr before the header. 100,000,000 places take 28 s and 200,000,000 do not finish in 60 s. **Never run or test at or above 100,000,000 with `--yes`.**
+- `--smoke` runs `SMOKE_SIZE` (10000) without `--show`; it conflicts with SIZE.
+- Progress lines go to stderr. An I/O error prints `Error: <e>` and exits 1.
 
 ## rug Arithmetic Note
 
@@ -33,7 +46,9 @@ Integer::from(&l.q * &r.p) + &r.q
 &l.p * &r.p + &l.q * &r.q
 ```
 
-## Code Layout (`src/main.rs`)
+## Code Layout
+
+`src/lib.rs` holds the series, formatting and the CLI contract constants; `src/main.rs` holds the CLI and file output.
 
 - `BS_PAR_THRESHOLD`: switch from `rayon::join()` to serial recursion below this range size (512 terms); rayon work-stealing handles load-balancing
 - `BS_LEAF_COUNT` (`static AtomicU64`): counts completed leaf nodes during `bs()`; read every 200 ms by the series progress thread to display percentage
@@ -43,23 +58,25 @@ Integer::from(&l.q * &r.p) + &r.q
 - `fn bs_merge(l, r)`: combines two adjacent ranges
 - `fn compute_e(digits)`: resets `BS_LEAF_COUNT`, spawns a progress thread that prints series completion % every 200 ms, runs `bs(0, n)`, joins the thread, then calls `pq_to_decimal`
 - `fn pq_to_decimal(pq, digits)`: floor(Q * 10^digits / P) in GMP integers, zero-padded and split at the decimal point. Not MPFR: a `Float` of P or Q is inf past MPFR's default exponent range (2^30 - 1, about 3.2e8 digits), which made 1e9 runs write `NaN.000...`; padding avoids `{:0>w$}` because a format width is capped at u16::MAX
+- `SMOKE_SIZE`, `LARGE_RUN_THRESHOLD` -- CLI contract constants; `scripts/cli_contract.py` reads them from `src/lib.rs`
+- `struct Cli` -- clap `Parser`: optional `size: Option<i64>` (signed, so a negative reaches the range check), `--show`, `--yes`, `--smoke`; adds `--help` and `--version`
+- `fn refuse_large_run(size, yes, threshold, err) -> bool` -- prints the refusal and returns true when `size` reaches `threshold` without `--yes`
+- `fn warn_large_run(size, threshold, err)` -- writes the long-run warning when `size` reaches `threshold`
 - `fn write_e_file(dir, e_str, digits)`: `#[cfg(unix)]` -- delegates to `write_e_file_sized(dir, e_str, digits, min_chunk)` with `WRITE_MIN_CHUNK` (4 MiB); the sized form builds `dir/e_<digits>_digits.txt`, pre-allocates with `file.set_len()`, spawns a progress thread reporting write % and MB/s every 200 ms, parallel pwrite via rayon `par_chunks` (each chunk updates an `Arc<AtomicU64>` byte counter), joins thread and prints final MB/s; returns the written `PathBuf`
-- `fn warn_large_digits(d)` (`d > 1_000_000`), `fn shows_preview(d)` (`d <= 1_000_000`), `fn auto_saves(d)` (`d > 10_000`): pure thresholds used by `run` and `prompt_digits_with`
+- `fn shows_preview(d)` (`d <= 1_000_000`)
 - `fn format_write_done(total_bytes, elapsed)`: pure formatter for the final write summary line (caller prints the leading `\r`)
 - `fn save_e(dir, e_str, digits, out)`: `#[cfg(unix)]` -- announces the filename then delegates to `write_e_file`
 - `fn fmt_int(n)`: formats with thousands separators
 - `fn format_series_progress(completed, n)`: pure formatter for the compute progress line (testable in isolation)
 - `fn format_write_progress(written, e_total, elapsed)`: pure formatter for the write progress line (testable in isolation)
-- `fn read_line_from<R: BufRead>(reader)`: reads one trimmed line from any `BufRead`; returns `io::Result<Option<String>>`, `None` at end of input (distinct from a blank line)
-- `fn prompt_digits_with<R, W, E>(reader, out, err) -> io::Result<Result<usize, i32>>`: trait-injected interactive prompt (loops until valid; defers to `confirm_large_digits_with` for n > 1_000_000; inner `Err(code)` is the exit code)
-- `enum Confirm { Yes, No, Eof }`: result of `confirm_large_digits_with` (`Continue with N digits? (y/n)`); `No` returns to the number prompt, `Eof` exits 0 without computing (matches `e.py`)
-- `fn confirm_large_digits_with<R, W, E>(reader, out, err, n)`: y/n confirmation for large digit counts
-- `fn run<R, W, E>(cli, reader, out, err, dir)`: orchestration — returns process exit code; injects all I/O so tests can use pipes + temp dirs
-- `fn main()`: thin wrapper — locks stdin/stdout, passes unlocked `io::stderr()` (a held `StderrLock` deadlocks the progress thread's `eprint!`), calls `run`, exits with the returned code
+- `fn prompt_size(input, out, err) -> io::Result<Option<i64>>` -- asks once for SIZE; `None` means the problem was already reported
+- `fn calculate(digits, show, out, dir)` -- header, `compute_e`, preview, save, `--show` line, summary
+- `fn try_run(cli, stdin_is_tty, input, out, err, dir) -> io::Result<i32>` -- resolves SIZE, checks the range, refuses or warns about a large run, calls `calculate`
+- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` -- calls `try_run`; turns an `io::Error` into `Error: <e>` and exit 1
+- `fn main()` -- parses `Cli`, calls `run` with stdio and `current_dir`. Stdout and stderr are never locked (a held `StderrLock` deadlocks the progress thread's `eprint!`)
 
 ## Important Behavior
 
-- **End of input:** EOF at the number prompt prints a newline to stdout, then `Error: no input; pass SIZE as an argument (e.g. e 10000).` to stderr and exits 1 (it used to re-prompt forever on closed stdin). EOF at a post-computation display prompt reads as no.
 - `write_e_file` is `#[cfg(unix)]` only -- it uses POSIX `pwrite(2)` via `std::os::unix::fs::FileExt::write_at`
 - The progress thread pattern (spawn thread that loops on `mpsc::Receiver::recv_timeout(200 ms)`, ticking on timeout and exiting when the worker sends or drops the `Sender`, join after computation) is used for both series computation and file writing
 - Term count estimation: `N = digits / log10(digits + 1) + 50` -- enough terms so that `N!` exceeds `10^digits`
@@ -68,15 +85,15 @@ Integer::from(&l.q * &r.p) + &r.q
 
 - `make e` -- runs `cargo build --release`; the binary stays in `target/release/e`
 - `make install` -- builds, then copies the binary to `${XDG_BIN_HOME:-~/.local/bin}/e` (created if missing)
-- `make lint` -- runs `cargo clippy -- -D warnings`
-- `make test` -- runs lint then `cargo test`
+- `make lint` -- runs `cargo fmt --check`, then clippy with `-D warnings`
+- `make test` -- runs lint, then `cargo nextest`
 - `make clean` -- runs `cargo clean`
 
 ## Testing
 
 **TDD is required.** Write the failing test first, then write the minimum implementation to make it pass.
 
-Tests live in a `#[cfg(test)] mod tests` block at the bottom of `src/main.rs`.
+Unit tests live in a `#[cfg(test)] mod tests` block at the bottom of `src/main.rs` (algorithm and CLI) and `src/lib.rs` (contract constants); `tests/cli.rs` runs the binary. `../../scripts/rust-check.sh contract` checks the shared CLI contract.
 
 Any unit test that reaches `compute_e` (directly or through `run`) must hold `BS_COUNTER_LOCK` (`let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());`): each computation resets the global `BS_LEAF_COUNT`, and `cargo test`/tarpaulin run unit tests as threads in one process, so an unlocked computing test can zero the counter under `test_bs_leaf_increments_counter` (CI Coverage e-rs failure, math#229). Nothing enforces this; find the set by making the reset panic.
 
@@ -94,44 +111,13 @@ cargo install cargo-tarpaulin   # one-time install
 cargo tarpaulin --out Stdout
 ```
 
-### Test coverage (88 tests: 82 unit + 6 integration; the CI coverage job has the current line figure)
-
-| Area                                    | Tests | Notes                                                                                                 |
-| --------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------- |
-| `fmt_int`                               | 5     | zero, sub-thousand, thousands, millions, billions                                                     |
-| `bs_leaf`                               | 4     | base case, index-1, index-2, counter delta                                                            |
-| `bs_merge`                              | 1     | result matches manual merge of two leaves                                                             |
-| `bs` split consistency                  | 3     | n=4, n=8, and n=600 (exercises rayon::join branch above 512 threshold)                                |
-| `pq_to_decimal`                         | 8     | full series vs `E_REF`, exact length, one decimal, truncation, ratio below one, width past u16::MAX, P and Q above 2^30 bits, panic above u32::MAX |
-| `compute_e`                             | 4     | digits=1 (else branch), end-to-end accuracy at 10 / 50, long enough to fire compute progress thread   |
-| `format_series_progress`                | 4     | zero/partial/complete/zero-total                                                                      |
-| `format_write_progress`                 | 6     | normal speed, zero-elapsed, zero-total, complete, exact strings at 0.001 s and 0.002 s                |
-| thresholds                              | 3     | `warn_large_digits`, `shows_preview`, `auto_saves` at the bound and either side                       |
-| `format_write_done`                     | 1     | exact strings at elapsed 0.001, 0.002, 1.0                                                            |
-| `read_line_from`                        | 3     | trims newline, empty input, trims whitespace                                                          |
-| `prompt_digits_with`                    | 8     | valid, minimum=1, zero retry, non-numeric retry, large decline + accept, 1,000,000 skips confirm, 1,000,001 confirms |
-| `confirm_large_digits_with`             | 4     | "y", "yes", "n", other input                                                                          |
-| `write_e_file`                          | 7     | contents, filename format, idempotency, missing-dir error, multi-chunk byte-exact (`min_chunk = 7`), oversize chunk, default chunk with a 4-thread pool and 3-byte input |
-| `save_e`                                | 1     | writes file + announces                                                                               |
-| `run`                                   | 7     | digits=0 → exit 1, display=y, save=n, no-arg prompts, digits>10000 auto-saves, digits=1 exact preview, digits=10000 prompts |
-| `run_returns_err_on_stdout_failure`     | 1     | `run()` propagates Err when stdout write fails (FailWriter injection)                                 |
-| `run_returns_err_on_stderr_failure`     | 1     | `run()` propagates Err when stderr write fails (FailWriter injection)                                 |
-| `tests/cli.rs` (subprocess integration) | 6     | arg=0 exit 1, arg=10 + "y" displays, arg=10 + "n" saves, no-arg + "10\\nn\\n" prompts, unwritable dir, 20,000,000 digits exits within 60 s with a progress tick (stderr-lock deadlock regression) |
-
-Uncovered lines (CI coverage job has the current count):
-
-- Compute and write progress-thread loop bodies (timing-dependent — only fire after a 200 ms tick)
-- write speed `else 0.0` branch when `elapsed <= 0.001` (writes always take >1 ms)
-- `loop {` line in `prompt_digits_with` (tarpaulin reporting quirk)
-- `if d > 1_000_000` warning in `run` (would require running compute_e at million-digit scale)
-
 ### Adding new tests
 
 - Unit tests live in the `#[cfg(test)] mod tests` block in `src/main.rs`.
 - Subprocess integration tests live in `tests/cli.rs` and invoke the binary via `env!("CARGO_BIN_EXE_e")`.
 - Use `const E_REF: &str = "2.71828182845904523536028747135266249775724709369995"` for accuracy assertions.
 - `BS_LEAF_COUNT` is a global atomic -- check deltas, not absolute values, since tests run in parallel threads.
-- For interactive functions, inject `&[u8]` as `BufRead` and `Vec<u8>` as `Write` for in-memory I/O.
+- Call `run` with `Cli::try_parse_from`, `io::Cursor` and `Vec<u8>` writers. A test that reaches the threshold must use writers that fail on anything unexpected, so a broken refusal stops before computing.
 - For file output, use `tempfile::tempdir()` so each test has a clean directory.
 
 ## Keeping This File Up To Date
@@ -141,7 +127,7 @@ Uncovered lines (CI coverage job has the current count):
 - New or renamed function / constant -> update Code Layout
 - Makefile target added or removed -> update the Makefile targets list
 - Dependency added -> update `install_deps.sh` and parent `CLAUDE.md`
-- Test added or coverage changes -> update the Testing coverage table
+- Flag, range or threshold change -> update Usage
 - Behaviour or algorithm change -> update Important Behavior
 
 Also update the top-level `CLAUDE.md` and `e/CLAUDE.md` if the change affects the repository overview or quick-reference targets.

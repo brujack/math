@@ -177,3 +177,19 @@ pub fn compute_e(digits: usize) -> String {
 
     s
 }
+
+/// The SIZE `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 10_000;
+/// The first SIZE that needs `--yes`: 200000000 does not finish in 60 s.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(200_000_000);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 10_000);
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(200_000_000));
+    }
+}

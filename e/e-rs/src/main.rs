@@ -10,7 +10,7 @@ Uses the Taylor series with:
 
 Build (requires GMP + MPFR; run install_deps.sh first):
     cargo build --release
-    ./target/release/e [digits]
+    ./target/release/e [SIZE] [--show] [--yes] [--smoke]
 
 Algorithm:
   e = sum(1/n! for n=0..N) computed via binary splitting.
@@ -21,7 +21,7 @@ Algorithm:
 */
 
 use std::fs::File;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,45 +32,62 @@ use std::time::{Duration, Instant};
 #[cfg(unix)]
 use std::os::unix::fs::FileExt;
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use rayon::prelude::*;
 
-use e::{compute_e, fmt_int, format_write_progress};
+use e::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, compute_e, fmt_int, format_write_progress};
 
 // ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
-#[derive(Parser)]
-#[command(
-    name = "e",
-    about = "Calculate Euler's number e to a specified number of decimal places",
-    long_about = "Calculate Euler's number e to a specified number of decimal places using the \
-                  Taylor series with Rayon parallelism and GMP arithmetic.\n\n\
-                  Run without arguments to use interactive prompts."
-)]
+#[derive(Parser, Debug)]
+#[command(version, about = "Calculate Euler's number e to a specified number of decimal places")]
 struct Cli {
-    /// Number of decimal places to calculate
-    digits: Option<usize>,
+    /// Number of decimal places of e (1-4294967295; prompted for when omitted at a terminal)
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print the full digit line of the saved file to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (needed for SIZE >= 200000000)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at SIZE = 10000
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Large runs
+// ---------------------------------------------------------------------------
+
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
+
+/// Warns that a confirmed run at or above the threshold takes a long time.
+fn warn_large_run(size: u64, threshold: Option<u64>, err: &mut impl Write) -> io::Result<()> {
+    if threshold.is_none_or(|limit| size < limit) {
+        return Ok(());
+    }
+    writeln!(err, "Warning: very large numbers may take a long time.")
 }
 
 // ---------------------------------------------------------------------------
 // File output
 // ---------------------------------------------------------------------------
 
-/// Digit counts above this warn that the run may take a long time.
-fn warn_large_digits(digits: usize) -> bool {
-    digits > 1_000_000
-}
-
 /// Digit counts up to this show an on-screen preview of e.
 fn shows_preview(digits: usize) -> bool {
     digits <= 1_000_000
-}
-
-/// Digit counts above this are saved to a file without asking.
-fn auto_saves(digits: usize) -> bool {
-    digits > 10_000
 }
 
 /// Final write summary line (the caller prints the leading `\r`).
@@ -84,7 +101,8 @@ fn format_write_done(total_bytes: u64, elapsed: f64) -> String {
 }
 
 /// Default lower bound on the parallel write chunk size.
-const WRITE_MIN_CHUNK: usize = 4 * 1024 * 1024;
+#[cfg(unix)]
+const WRITE_MIN_CHUNK: usize = 4_194_304; // 4 MiB
 
 /// Write e to a file using parallel pwrite(2) chunks, reporting progress and
 /// write speed. Returns the absolute path written.
@@ -165,111 +183,39 @@ fn write_e_file_sized(
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Read one line; `None` means end of input, `Some("")` a blank line.
-fn read_line_from<R: BufRead>(reader: &mut R) -> io::Result<Option<String>> {
-    let mut line = String::new();
-    if reader.read_line(&mut line)? == 0 {
-        return Ok(None);
-    }
-    Ok(Some(line.trim().to_string()))
-}
-
-/// Answer to the large-size confirmation prompt.
-#[derive(Debug, PartialEq)]
-enum Confirm {
-    Yes,
-    No,
-    Eof,
-}
-
-/// Prompt for the digit count on `out`, reading from `reader`, with errors on `err`.
-/// Loops until a positive integer is supplied (and confirmed if > 1_000_000).
-/// Returns `Ok(Err(code))` when input ends: 1 at the number prompt, 0 at the confirmation.
-fn prompt_digits_with<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<Result<usize, i32>> {
-    loop {
-        write!(out, "Enter the number of decimal places to calculate e: ")?;
-        out.flush()?;
-        let Some(line) = read_line_from(reader)? else {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. e 10000).")?;
-            return Ok(Err(1));
-        };
-        match line.parse::<usize>() {
-            Ok(n) if n >= 1 => {
-                if warn_large_digits(n) {
-                    match confirm_large_digits_with(reader, out, err, n)? {
-                        Confirm::Yes => {}
-                        Confirm::No => continue,
-                        Confirm::Eof => return Ok(Err(0)),
-                    }
-                }
-                return Ok(Ok(n));
-            }
-            _ => writeln!(err, "Please enter a positive integer.")?,
-        }
-    }
-}
-
-/// Show a y/n confirmation for a large digit count: `Yes` for "y"/"yes", `Eof` at end of input.
-fn confirm_large_digits_with<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-    n: usize,
-) -> io::Result<Confirm> {
-    writeln!(err, "Warning: very large numbers may take a long time.")?;
-    write!(out, "Continue with {} digits? (y/n): ", fmt_int(n))?;
-    out.flush()?;
-    Ok(match read_line_from(reader)?.as_deref() {
-        None => Confirm::Eof,
-        Some("y" | "yes") => Confirm::Yes,
-        Some(_) => Confirm::No,
-    })
-}
-
-// ---------------------------------------------------------------------------
 // Run / Entry point
 // ---------------------------------------------------------------------------
 
-/// Orchestrates a single CLI invocation. Returns the process exit code:
-/// 0 on success or when input ends at the large-run confirmation (nothing
-/// computed), 1 on validation error or when input ends at the digit prompt.
-/// All I/O is parameterised so tests can inject pipes and a temp output
-/// directory.
-fn run<R: BufRead, W: Write, E: Write>(
-    cli: Cli,
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-    dir: &Path,
-) -> io::Result<i32> {
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (decimal places of e, 1-4294967295): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. e {SMOKE_SIZE}).")?;
+        return Ok(None);
+    }
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
+        }
+    }
+}
+
+/// Computes e, reports it on out and saves it to `dir`. The file is written before the digit
+/// line is shown, so a failing stdout there never costs it.
+fn calculate(digits: usize, show: bool, out: &mut impl Write, dir: &Path) -> io::Result<()> {
     writeln!(out, "High-Precision e Calculator (Rust/Rayon)")?;
     writeln!(out, "{}", "=".repeat(40))?;
-
-    let digits = match cli.digits {
-        Some(d) => {
-            if d < 1 {
-                writeln!(err, "Error: digits must be >= 1")?;
-                return Ok(1);
-            }
-            if warn_large_digits(d) {
-                writeln!(err, "Warning: very large numbers may take a long time.")?;
-            }
-            d
-        }
-        None => match prompt_digits_with(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
-    };
-
     writeln!(out, "Calculating e to {} decimal places...", fmt_int(digits))?;
     writeln!(
         out,
@@ -290,22 +236,70 @@ fn run<R: BufRead, W: Write, E: Write>(
         }
     }
 
-    if auto_saves(digits) {
-        let path = save_e(dir, &e_str, digits, out)?;
-        writeln!(out, "Full precision e saved to {}", path.display())?;
-    } else {
-        write!(out, "\nDisplay all {} digits? (y/n): ", fmt_int(digits))?;
+    let path = save_e(dir, &e_str, digits, out)?;
+    if show {
+        writeln!(out, "{e_str}")?;
         out.flush()?;
-        if matches!(read_line_from(reader)?.as_deref(), Some("y" | "yes")) {
-            writeln!(out, "\ne = {}", e_str)?;
-            writeln!(out, "\nTotal digits: {}", fmt_int(digits))?;
-        } else {
-            let path = save_e(dir, &e_str, digits, out)?;
-            writeln!(out, "\nFull precision e saved to {}", path.display())?;
+    }
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    writeln!(out, "\nFull precision e saved to {name}")
+}
+
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
+    };
+    // The upper bound is pq_to_decimal's: it takes the digit count as u32.
+    let Some(size) = size.filter(|n| (1..=u64::from(u32::MAX)).contains(n)) else {
+        writeln!(err, "Error: digits must be between 1 and 4294967295.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    warn_large_run(size, LARGE_RUN_THRESHOLD, err)?;
+    calculate(size as usize, show, out, dir)?;
+    Ok(0)
+}
+
+/// Runs one command line and returns the exit code.
+fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
         }
     }
-
-    Ok(0)
 }
 
 /// Save e to `dir` and announce the filename. Unix-only — `write_e_file`
@@ -320,14 +314,10 @@ fn save_e<W: Write>(dir: &Path, e_str: &str, digits: usize, out: &mut W) -> io::
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    // Unlocked: a held StderrLock would block the progress thread's eprint!.
-    let mut err = io::stderr();
-    let mut reader = stdin.lock();
-    let mut out = stdout.lock();
-    let cwd = std::env::current_dir().expect("cwd unavailable");
-    let code = run(cli, &mut reader, &mut out, &mut err, &cwd).expect("io error");
+    let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    // Never lock stdout or stderr: a held StderrLock would block the progress thread's eprint!.
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
 
@@ -344,12 +334,14 @@ mod tests {
     static BS_COUNTER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     use super::*;
+    use clap::error::ErrorKind;
     use e::{
         BS_LEAF_COUNT, Pq, bs, bs_leaf, bs_merge, compute_e, format_series_progress,
         format_write_progress, pq_to_decimal,
     };
     use proptest::prelude::*;
     use rug::Integer;
+    use std::io::Cursor;
     use tempfile::tempdir;
 
     /// First 50 decimal places of e — used as a reference for accuracy tests.
@@ -624,26 +616,11 @@ mod tests {
     // --- pure thresholds and summary line ---
 
     #[test]
-    fn test_warn_large_digits_bounds() {
-        assert!(!warn_large_digits(999_999));
-        assert!(!warn_large_digits(1_000_000));
-        assert!(warn_large_digits(1_000_001));
-    }
-
-    #[test]
     fn test_shows_preview_bounds() {
         assert!(shows_preview(1));
         assert!(shows_preview(999_999));
         assert!(shows_preview(1_000_000));
         assert!(!shows_preview(1_000_001));
-    }
-
-    #[test]
-    fn test_auto_saves_bounds() {
-        assert!(!auto_saves(1));
-        assert!(!auto_saves(9_999));
-        assert!(!auto_saves(10_000));
-        assert!(auto_saves(10_001));
     }
 
     #[test]
@@ -670,127 +647,6 @@ mod tests {
         let merged = bs_merge(bs(0, 300), bs(300, 600));
         assert_eq!(full.p, merged.p);
         assert_eq!(full.q, merged.q);
-    }
-
-    // --- read_line_from ---
-
-    #[test]
-    fn test_read_line_from_trims_newline() {
-        let mut input = &b"hello\n"[..];
-        assert_eq!(read_line_from(&mut input).unwrap(), Some("hello".to_string()));
-    }
-
-    #[test]
-    fn test_read_line_from_empty_input_returns_none() {
-        let mut input = &b""[..];
-        assert_eq!(read_line_from(&mut input).unwrap(), None);
-    }
-
-    #[test]
-    fn test_read_line_from_trims_whitespace() {
-        let mut input = &b"  spaced  \n"[..];
-        assert_eq!(read_line_from(&mut input).unwrap(), Some("spaced".to_string()));
-    }
-
-    // --- prompt_digits_with ---
-
-    #[test]
-    fn test_prompt_digits_with_valid_input() {
-        let mut input = &b"42\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let n = prompt_digits_with(&mut input, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 42);
-        assert!(String::from_utf8(out).unwrap().contains("Enter"));
-        assert!(err.is_empty());
-    }
-
-    #[test]
-    fn test_prompt_digits_with_minimum_value() {
-        let mut input = &b"1\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let n = prompt_digits_with(&mut input, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 1);
-    }
-
-    #[test]
-    fn test_prompt_digits_with_zero_then_valid() {
-        let mut input = &b"0\n5\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let n = prompt_digits_with(&mut input, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 5);
-        assert!(String::from_utf8(err).unwrap().contains("positive integer"));
-    }
-
-    #[test]
-    fn test_prompt_digits_with_non_numeric_then_valid() {
-        let mut input = &b"abc\n7\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let n = prompt_digits_with(&mut input, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 7);
-        assert!(String::from_utf8(err).unwrap().contains("positive integer"));
-    }
-
-    #[test]
-    fn test_prompt_digits_with_large_then_decline_then_small() {
-        let mut input = &b"2000000\nn\n10\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let n = prompt_digits_with(&mut input, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 10);
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(err_s.contains("very large"));
-    }
-
-    #[test]
-    fn test_prompt_digits_with_large_then_accept() {
-        let mut input = &b"2000000\ny\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let n = prompt_digits_with(&mut input, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 2_000_000);
-    }
-
-    // --- confirm_large_digits_with ---
-
-    #[test]
-    fn test_confirm_large_digits_with_yes() {
-        let mut input = &b"y\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let ok = confirm_large_digits_with(&mut input, &mut out, &mut err, 2_000_000).unwrap();
-        assert_eq!(ok, Confirm::Yes);
-        assert!(String::from_utf8(out).unwrap().contains("Continue"));
-    }
-
-    #[test]
-    fn test_confirm_large_digits_with_yes_word() {
-        let mut input = &b"yes\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let ok = confirm_large_digits_with(&mut input, &mut out, &mut err, 2_000_000).unwrap();
-        assert_eq!(ok, Confirm::Yes);
-    }
-
-    #[test]
-    fn test_confirm_large_digits_with_no() {
-        let mut input = &b"n\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let ok = confirm_large_digits_with(&mut input, &mut out, &mut err, 2_000_000).unwrap();
-        assert_eq!(ok, Confirm::No);
-    }
-
-    #[test]
-    fn test_confirm_large_digits_with_other_input() {
-        let mut input = &b"maybe\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let ok = confirm_large_digits_with(&mut input, &mut out, &mut err, 2_000_000).unwrap();
-        assert_eq!(ok, Confirm::No);
     }
 
     // --- write_e_file ---
@@ -893,149 +749,6 @@ mod tests {
         assert!(String::from_utf8(out).unwrap().contains("Saving to"));
     }
 
-    /// BufRead that panics instead of reporting EOF, so a mutant that makes
-    /// the code read past the scripted input fails fast instead of looping.
-    struct EofPanics<'a>(&'a [u8]);
-    impl std::io::Read for EofPanics<'_> {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-            std::io::Read::read(&mut self.0, buf)
-        }
-    }
-    impl BufRead for EofPanics<'_> {
-        fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
-            assert!(!self.0.is_empty(), "read past scripted input");
-            Ok(self.0)
-        }
-        fn consume(&mut self, amt: usize) {
-            self.0 = &self.0[amt..];
-        }
-    }
-
-    #[test]
-    fn test_prompt_digits_with_exactly_one_million_skips_confirmation() {
-        let mut reader = EofPanics(b"1000000\nsentinel\n");
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let n = prompt_digits_with(&mut reader, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 1_000_000);
-        assert_eq!(reader.0, b"sentinel\n");
-        assert!(err.is_empty());
-    }
-
-    #[test]
-    fn test_prompt_digits_with_just_over_one_million_confirms() {
-        let mut reader = EofPanics(b"1000001\ny\n");
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let n = prompt_digits_with(&mut reader, &mut out, &mut err).unwrap().unwrap();
-        assert_eq!(n, 1_000_001);
-        assert!(String::from_utf8(err).unwrap().contains("very large"));
-    }
-
-    #[test]
-    fn test_run_with_one_digit_returns_zero_and_previews() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(1) };
-        let mut reader = &b"n\n"[..];
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 0);
-        let text = String::from_utf8(out).unwrap();
-        assert!(text.contains("\ne = 2.7...\n"), "{text}");
-        assert!(text.contains("(Showing first 1 decimal places)"));
-        assert!(err.is_empty());
-    }
-
-    #[test]
-    fn test_run_with_exactly_10k_digits_prompts_instead_of_auto_saving() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(10_000) };
-        let mut reader = &b"n\n"[..];
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 0);
-        let text = String::from_utf8(out).unwrap();
-        assert!(text.contains("Display all 10,000 digits? (y/n): "), "{text}");
-    }
-
-    // --- run ---
-
-    #[test]
-    fn test_run_with_arg_zero_returns_one() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(0) };
-        let mut reader = &b""[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 1);
-        assert!(String::from_utf8(err).unwrap().contains("digits must be"));
-    }
-
-    #[test]
-    fn test_run_with_arg_displays_when_user_says_y() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(10) };
-        let mut reader = &b"y\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 0);
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(out_s.contains(&E_REF[..12]));
-        assert!(out_s.contains("Total digits"));
-    }
-
-    #[test]
-    fn test_run_with_arg_saves_when_user_says_n() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(10) };
-        let mut reader = &b"n\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 0);
-        let saved = dir.path().join("e_10_digits.txt");
-        assert!(saved.exists());
-        let body = std::fs::read_to_string(&saved).unwrap();
-        assert!(body.contains(&E_REF[..12]));
-    }
-
-    #[test]
-    fn test_run_with_arg_above_10k_auto_saves() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(10_001) };
-        let mut reader = &b""[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 0);
-        let saved = dir.path().join("e_10001_digits.txt");
-        assert!(saved.exists());
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(out_s.contains("Full precision e saved to"));
-        assert!(!out_s.contains("Display all"));
-    }
-
-    #[test]
-    fn test_run_no_arg_prompts_for_digits() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: None };
-        let mut reader = &b"10\nn\n"[..];
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let rc = run(cli, &mut reader, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(rc, 0);
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(out_s.contains("Enter the number"));
-        let saved = dir.path().join("e_10_digits.txt");
-        assert!(saved.exists());
-    }
-
     proptest! {
         #[test]
         fn prop_generate_succeeds(max_digits in 1usize..=5usize) {
@@ -1044,37 +757,6 @@ mod tests {
             prop_assert!(!result.is_empty());
             prop_assert!(result.starts_with("2."));
         }
-    }
-
-    struct FailWriter;
-
-    impl std::io::Write for FailWriter {
-        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("injected write failure"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn run_returns_err_on_stdout_failure() {
-        let dir = tempdir().unwrap();
-        let mut err = Vec::new();
-        let mut reader = std::io::Cursor::new("n\n");
-        let cli = Cli { digits: Some(10) };
-        let result = run(cli, &mut reader, &mut FailWriter, &mut err, dir.path());
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn run_returns_err_on_stderr_failure() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut reader = std::io::Cursor::new("");
-        let cli = Cli { digits: Some(0) };
-        let result = run(cli, &mut reader, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
     }
 
     // --- Progress threads must wake when work finishes, not after a 200 ms sleep ---
@@ -1101,109 +783,471 @@ mod tests {
         assert!(elapsed < TICK_BUDGET, "write_e_file took {elapsed:?}, progress thread delayed it");
     }
 
-    // --- end-of-input handling (spec R6, R18) ---
+    // --- the CLI contract ---
 
-    #[test]
-    fn prompt_eof_at_prompt_exits_1_with_no_input_message() {
-        let mut r = &b""[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(
-            err_s.contains("Error: no input; pass SIZE as an argument (e.g. e 10000)."),
-            "{err_s}"
-        );
-        assert!(String::from_utf8(out).unwrap().ends_with('\n'));
+    const EOF_MESSAGE: &str = "Error: no input; pass SIZE as an argument (e.g. e 10000).\n";
+    const PROMPT: &str = "Enter SIZE (decimal places of e, 1-4294967295): ";
+    const RANGE: &str = "Error: digits must be between 1 and 4294967295.\n";
+    const WARNING: &str = "Warning: very large numbers may take a long time.\n";
+    /// The first SIZE that needs --yes. Never compute at this size in a test.
+    const LIMIT: u64 = 200_000_000;
+
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
+    }
+
+    /// Runs a command line. A test that reaches compute_e through this holds BS_COUNTER_LOCK.
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["e"], args].concat()).unwrap();
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
+    }
+
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    fn saved(dir: &Path, digits: usize) -> String {
+        std::fs::read_to_string(dir.join(format!("e_{digits}_digits.txt"))).unwrap()
+    }
+
+    fn refusal(size: u64) -> String {
+        format!("Error: {size} is a large run; pass --yes to proceed.\n")
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Accepts exactly the expected bytes and fails on any other. It stops a large run at its
+    /// first write, should the refusal ever break.
+    struct AcceptOnly {
+        expected: String,
+        seen: Vec<u8>,
+    }
+
+    impl AcceptOnly {
+        fn new(expected: &str) -> Self {
+            AcceptOnly { expected: expected.to_string(), seen: Vec::new() }
+        }
+    }
+
+    impl Write for AcceptOnly {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(bytes) {
+                return Err(io::Error::other("unexpected bytes"));
+            }
+            self.seen.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Fails on the digit line that --show writes after "Saving to", and on nothing before it.
+    #[derive(Default)]
+    struct FailOnDigitLine(Vec<u8>);
+
+    impl Write for FailOnDigitLine {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let saving = String::from_utf8_lossy(&self.0).contains("Saving to");
+            if saving && bytes.starts_with(b"2.") {
+                return Err(io::Error::other("pipe gone"));
+            }
+            self.0.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct FailFlush;
+
+    impl Write for FailFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
+    }
+
+    /// The stdout lines of a run, with the timing and thread count checked and dropped.
+    fn stable_lines(out: &str) -> Vec<&str> {
+        let threads = rayon::current_num_threads();
+        let backend = format!("Backend: Taylor / rug+GMP+MPFR / rayon ({threads} threads)");
+        assert!(out.lines().any(|line| line == backend), "{out}");
+        assert!(out.lines().any(|l| l.starts_with("Done in ") && l.ends_with('s')), "{out}");
+        out.lines().filter(|l| !l.starts_with("Backend: ") && !l.starts_with("Done in ")).collect()
     }
 
     #[test]
-    fn prompt_eof_run_no_arg_exits_1() {
-        let dir = tempdir().unwrap();
-        let mut r = &b""[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let code = run(Cli { digits: None }, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(
-            err_s.contains("Error: no input; pass SIZE as an argument (e.g. e 10000)."),
-            "{err_s}"
-        );
-    }
-
-    #[test]
-    fn prompt_eof_after_a_rejected_answer_exits_1() {
-        let mut r = &b"abc\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(err_s.contains("Please enter a positive integer."), "{err_s}");
-        assert!(err_s.contains("no input"), "{err_s}");
-    }
-
-    #[test]
-    fn prompt_eof_read_line_from_eof_differs_from_blank_line() {
-        let mut eof = &b""[..];
-        assert_eq!(read_line_from(&mut eof).unwrap(), None);
-        let mut blank = &b"\n"[..];
-        assert_eq!(read_line_from(&mut blank).unwrap(), Some(String::new()));
-        let mut unterminated = &b" x "[..];
-        assert_eq!(read_line_from(&mut unterminated).unwrap(), Some("x".to_string()));
-    }
-
-    #[test]
-    fn prompt_eof_at_confirmation_exits_0_without_computing() {
-        let mut r = &b"2000000\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(0));
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(!out_s.contains("Calculating"), "{out_s}");
-        assert!(out_s.contains("(y/n): "), "{out_s}");
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            "Warning: very large numbers may take a long time.\n"
-        );
-
-        let cli = Cli { digits: None };
-        let mut r = &b"2000000\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(!String::from_utf8(out).unwrap().contains("Calculating"));
-    }
-
-    #[test]
-    fn prompt_eof_declined_confirmation_then_eof_reprompts_then_exits_1() {
-        let mut r = &b"2000000\nn\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let out_s = String::from_utf8(out).unwrap();
-        assert_eq!(out_s.matches("Enter the number of decimal places").count(), 2, "{out_s}");
-        assert!(String::from_utf8(err).unwrap().contains("no input"));
-    }
-
-    #[test]
-    fn prompt_eof_at_display_all_reads_as_no() {
+    fn size_writes_the_file_and_reports_in_order() {
         let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: None };
-        let mut r = &b"10\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
         let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(out_s.contains("Display all 10 digits? (y/n): "), "{out_s}");
-        assert!(!out_s.contains("Total digits"), "{out_s}");
+        let got = call(&["10"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(
+            stable_lines(&got.out),
+            [
+                "High-Precision e Calculator (Rust/Rayon)",
+                "========================================",
+                "Calculating e to 10 decimal places...",
+                "",
+                "",
+                "e = 2.7182818284...",
+                "(Showing first 10 decimal places)",
+                "",
+                "Saving to e_10_digits.txt...",
+                "",
+                "Full precision e saved to e_10_digits.txt",
+            ]
+        );
+        assert_eq!(saved(dir.path(), 10), expected_e_file("2.7182818284", 10));
+    }
+
+    #[test]
+    fn smallest_size_previews_one_place() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["1"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(got.out.contains("\ne = 2.7...\n(Showing first 1 decimal places)\n"));
+        assert_eq!(saved(dir.path(), 1), expected_e_file("2.7", 1));
+    }
+
+    #[test]
+    fn show_prints_the_digit_line_between_saving_and_the_summary() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["150", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        let line = pq_to_decimal(&bs(0, 200), 150);
+        assert!(
+            got.out.ends_with(&format!(
+                "\n\nSaving to e_150_digits.txt...\n{line}\n\n\
+                 Full precision e saved to e_150_digits.txt\n"
+            )),
+            "{}",
+            got.out
+        );
+        assert_eq!(saved(dir.path(), 150), expected_e_file(&line, 150));
+    }
+
+    #[test]
+    fn stdout_has_no_full_digit_line_without_show() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["150"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        let line = pq_to_decimal(&bs(0, 200), 150);
+        assert!(!got.out.contains(&line), "{}", got.out);
+        assert!(got.out.contains("(Showing first 100 decimal places)"), "{}", got.out);
+    }
+
+    #[test]
+    fn preview_stops_above_one_million() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for (size, previews) in [(1_000_000, true), (1_000_001, false)] {
+            let dir = tempdir().unwrap();
+            let got = call(&[&size.to_string()], false, "", dir.path());
+            assert_eq!(got.code, 0);
+            assert_eq!(got.err, "");
+            assert_eq!(got.out.contains("\ne = 2.7182818284"), previews, "{size}");
+            assert_eq!(got.out.contains("(Showing first"), previews, "{size}");
+            assert_eq!(file_count(dir.path()), 1);
+        }
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        call(&["3"], false, "", dir.path());
+        call(&["3"], false, "", dir.path());
+        assert_eq!(saved(dir.path(), 3), expected_e_file("2.718", 3));
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["-9223372036854775808", "-1", "0", "4294967296", "9223372036854775807"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "SIZE {size}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        for size in ["abc", "-x", "1.5", "9223372036854775808"] {
+            assert!(Cli::try_parse_from(["e", size]).is_err(), "{size}");
+        }
+    }
+
+    /// Runs args and checks that size is refused, with stdout_text on stdout and no file.
+    fn assert_refused(args: &[&str], tty: bool, input: &str, size: u64, stdout_text: &str) {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from([&["e"], args].concat()).unwrap();
+        let mut out = AcceptOnly::new(stdout_text);
+        let mut err = AcceptOnly::new(&refusal(size));
+        let code = run(cli, tty, Cursor::new(input), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err.seen).unwrap(), refusal(size));
+        assert_eq!(String::from_utf8(out.seen).unwrap(), stdout_text);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    // Never add --yes here: a run at these sizes does not finish in 60 s.
+    #[test]
+    fn large_run_without_yes_is_refused_with_no_progress_or_file() {
+        for size in [LIMIT, 4_294_967_295] {
+            assert_refused(&[&size.to_string()], false, "", size, "");
+        }
+    }
+
+    #[test]
+    fn prompted_large_size_is_refused_without_yes() {
+        assert_refused(&[], true, "200000000\n", LIMIT, PROMPT);
+    }
+
+    #[test]
+    fn large_run_is_refused_from_the_threshold_up_without_yes() {
+        for (size, yes, refused) in [
+            (LIMIT - 1, false, false),
+            (LIMIT, false, true),
+            (LIMIT + 1, false, true),
+            (LIMIT - 1, true, false),
+            (LIMIT, true, false),
+            (LIMIT + 1, true, false),
+        ] {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(LIMIT), &mut err), refused, "{size} {yes}");
+            let message = if refused { refusal(size) } else { String::new() };
+            assert_eq!(String::from_utf8(err).unwrap(), message);
+        }
+    }
+
+    #[test]
+    fn no_threshold_refuses_and_warns_about_nothing() {
+        let mut err = Vec::new();
+        assert!(!refuse_large_run(u64::MAX, false, None, &mut err));
+        warn_large_run(u64::MAX, None, &mut err).unwrap();
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(10, false, Some(10), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn warning_starts_at_the_threshold() {
+        for (size, warning) in [(4, ""), (5, WARNING), (6, WARNING)] {
+            let mut err = Vec::new();
+            warn_large_run(size, Some(5), &mut err).unwrap();
+            assert_eq!(String::from_utf8(err).unwrap(), warning, "{size}");
+        }
+        assert!(warn_large_run(5, Some(5), &mut BrokenPipe).is_err());
+    }
+
+    // Stdout fails on its first write, so the confirmed run stops before computing.
+    #[test]
+    fn confirmed_large_run_warns_before_the_header() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["e", "200000000", "--yes"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), format!("{WARNING}Error: pipe gone\n"));
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn yes_is_accepted_below_the_threshold_without_a_warning() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["5", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path(), 5), expected_e_file("2.71828", 5));
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["5", "--show"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert!(got.out.ends_with("Saving to e_5_digits.txt...\n"), "{}", got.out);
+    }
+
+    #[test]
+    fn failing_stdout_exits_1_before_computing() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["e", "10"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn stdout_failing_on_the_shown_digits_leaves_the_file_complete() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["e", "10", "--show"]).unwrap();
+        let mut out = FailOnDigitLine::default();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert!(String::from_utf8(out.0).unwrap().ends_with("Saving to e_10_digits.txt...\n"));
+        assert_eq!(saved(dir.path(), 10), expected_e_file("2.7182818284", 10));
+    }
+
+    #[test]
+    fn digits_that_cannot_be_delivered_exit_1() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["e", "10", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: flush failed\n");
+    }
+
+    #[test]
+    fn failing_stderr_exits_1() {
+        for args in [&["0"][..], &["200000000"][..], &[][..]] {
+            let dir = tempdir().unwrap();
+            let cli = Cli::try_parse_from([&["e"], args].concat()).unwrap();
+            let mut out = AcceptOnly::new("");
+            let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_without_show() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for args in [&["--smoke"][..], &["--smoke", "--show"][..]] {
+            let dir = tempdir().unwrap();
+            let got = call(args, false, "", dir.path());
+            assert_eq!(got.code, 0);
+            let digits = pq_to_decimal(&bs(0, 3_500), 10_000);
+            assert!(!got.out.contains(&digits));
+            assert_eq!(saved(dir.path(), 10_000), expected_e_file(&digits, 10_000));
+        }
+    }
+
+    #[test]
+    fn smoke_with_size_is_a_clap_error() {
+        let error = Cli::try_parse_from(["e", "--smoke", "3"]).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn no_size_with_piped_stdin_exits_2_with_usage() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], false, "3\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert_eq!(got.err, "Usage: e [OPTIONS] [SIZE]\n");
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_prompts_once_and_runs_the_answer() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for answer in ["3\n", " 3 \r\n", "3"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 0, "{answer:?}");
+            assert!(got.out.starts_with(&format!("{PROMPT}High-Precision e Calculator")));
+            assert_eq!(got.out.matches("Enter SIZE").count(), 1);
+            assert_eq!(saved(dir.path(), 3), expected_e_file("2.718", 3));
+        }
+    }
+
+    #[test]
+    fn show_applies_to_a_prompted_size() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["--show"], true, "3\n", dir.path());
+        assert!(got.out.contains("e_3_digits.txt...\n2.718\n\n"), "{}", got.out);
+    }
+
+    #[test]
+    fn terminal_end_of_input_exits_1() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, EOF_MESSAGE);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_non_integer_answer_exits_1_without_asking_again() {
+        for (answer, shown) in [("abc\r\n1\n", "abc"), ("\n", ""), ("1.5\n", "1.5")] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert!(
+                got.err.starts_with(&format!("error: invalid value '{shown}' for '[SIZE]': ")),
+                "{}",
+                got.err
+            );
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn terminal_out_of_range_answer_exits_1() {
+        for answer in ["-1", "0", "4294967296"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, &format!("{answer}\n1\n"), dir.path());
+            assert_eq!(got.code, 1, "answer {answer}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, RANGE);
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn failing_stdout_at_the_prompt_exits_1() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["e"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, true, Cursor::new("5\n"), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
     }
 }
