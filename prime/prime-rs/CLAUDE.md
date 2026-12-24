@@ -69,7 +69,7 @@ Driver:
 - `fn phase2_range(sqrt_limit, limit) -> (start, total)`: first odd number of phase 2 and how many numbers it covers.
 - `fn format_phase2_done(total, elapsed)`: pure formatter for the final phase-2 line (printed with `print_progress`).
 - `pub fn print_progress(text: Arguments)`: writes to stderr and drops a failed write. Use it, never `eprint!`/`eprintln!`: those panic when stderr cannot be written and lose a finished run.
-- `SMOKE_SIZE` (6) and `LARGE_RUN_THRESHOLD` (`Some(11)`), at the end of `src/lib.rs`: the SIZE `--smoke` runs and the first SIZE that needs `--yes`.
+- `SMOKE_SIZE` (3) and `LARGE_RUN_THRESHOLD` (`Some(11)`), at the end of `src/lib.rs`: the SIZE `--smoke` runs and the first SIZE that needs `--yes`.
 - `fn find_primes_sized<W: Write>(limit, out, block, seg) -> io::Result<(count, processed)>`: the driver with explicit even block and segment sizes; tests use `block = 64, seg = 16` to cross block and segment boundaries against a naive trial-division reference.
 - `fn find_primes<W: Write>(limit, out)`: delegates to `find_primes_sized(limit, out, BLOCK_SIZE, SEG_SIZE)` and returns the prime count.
 - `find_primes_sized` orchestrates both phases and spawns a progress thread:
@@ -111,9 +111,9 @@ Uses `\r` to overwrite in place; a final line is printed after the thread is joi
 ### Output Behaviour
 
 - SIZE is N, 1 to 18. Anything else, negatives included: `Error: N must be between 1 and 18.`, exit 1. A non-integer argument is a clap error, exit 2.
-- Without SIZE: at a terminal, one prompt (no retry); otherwise usage on stderr, exit 2. End of input at the prompt prints `Error: no input; pass SIZE as an argument (e.g. prime 6).` and exits 1; a bad answer exits 1.
+- Without SIZE: at a terminal, one prompt (no retry); otherwise usage on stderr, exit 2. End of input at the prompt prints `Error: no input; pass SIZE as an argument (e.g. prime 3).` and exits 1; a bad answer exits 1.
 - N ≥ 11 without `--yes`: `Error: 11 is a large run; pass --yes to proceed.`, exit 1, nothing written. With `--yes`, a two-line warning goes to stderr before the header.
-- `--smoke` runs N = 6 and ignores `--show`.
+- `--smoke` runs N = 3 and ignores `--show`.
 - `primes_1e<N>.txt` is always written to the current directory, one prime per line, streamed block by block. An error while writing it gives `Error: <e>` and exit 1; the file is then partial.
 - stdout order: title, 40 `=`, `Finding all primes up to ...`, `Backend: ...`, blank, `Saving to <name>…`, then with `--show` every prime (copied from the finished file, never held in memory), `Found ...`, `Saved to <name>`, `Total time: ...`.
 - A failed stderr progress write is ignored and the run completes.

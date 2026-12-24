@@ -68,7 +68,7 @@ fn cli_smoke_runs_smoke_size() {
     let dir = tempdir().unwrap();
     let out = run_in(dir.path(), &["--smoke"], "");
     assert_eq!(out.status.code(), Some(0));
-    assert_eq!(saved(dir.path(), 6).lines().count(), 78_498);
+    assert_eq!(saved(dir.path(), 3).lines().count(), 168);
 }
 
 #[test]

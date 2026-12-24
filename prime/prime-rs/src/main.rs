@@ -55,7 +55,7 @@ pub struct Cli {
     /// Confirm a large run (needed for SIZE >= 11)
     #[arg(long)]
     yes: bool,
-    /// Quick check at SIZE = 6
+    /// Quick check at SIZE = 3
     #[arg(long, conflicts_with = "size")]
     smoke: bool,
 }
@@ -786,7 +786,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let got = call(&["--smoke", "--show"], false, "", dir.path());
         assert_eq!(got.code, 0);
-        assert_eq!(saved(dir.path(), SMOKE_SIZE).lines().count(), 78_498);
+        assert_eq!(saved(dir.path(), SMOKE_SIZE).lines().count(), 168);
         assert!(!got.out.lines().any(|l| l.parse::<u64>().is_ok()));
     }
 
@@ -911,7 +911,7 @@ mod tests {
         let got = call(&[], true, "", dir.path());
         assert_eq!(got.code, 1);
         assert_eq!(got.out, format!("{PROMPT}\n"));
-        assert_eq!(got.err, "Error: no input; pass SIZE as an argument (e.g. prime 6).\n");
+        assert_eq!(got.err, "Error: no input; pass SIZE as an argument (e.g. prime 3).\n");
         assert_eq!(file_count(dir.path()), 0);
     }
 
