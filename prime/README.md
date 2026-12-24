@@ -9,7 +9,7 @@ Finds every prime number up to 10^N with a parallel segmented Sieve of Eratosthe
 
 A **prime** is an integer greater than 1 whose only positive divisors are 1 and itself: 2, 3, 5, 7, 11, and so on. Given N, the program lists every prime p with p ≤ 10^N in increasing order and prints how many it found. That count is the value of the prime-counting function π(10^N); for example π(10^6) = 78,498.
 
-Small N (1 to 6) is buffered in memory and you choose to print the primes or save them. N from 7 up is streamed to `primes_1eN.txt` in the current directory. The output file is the point: at N = 11 it is 45.5 GiB. N from 11 asks for confirmation first, and N must be between 1 and 18.
+The primes are streamed to `primes_1eN.txt` in the current directory; `--show` prints them as well. The output file is the point: at N = 11 it is 45.5 GiB. N from 11 needs `--yes`, and N must be between 1 and 18.
 
 ## Quick start
 
@@ -27,9 +27,9 @@ Prime Number Sieve (Rust/Rayon)
 Finding all primes up to 10^8 = 100,000,000
 Backend: segmented sieve / packed bitset / rayon (... threads)
 
-Saving to .../primes_1e8.txt…
+Saving to primes_1e8.txt…
 Found 5,761,455 primes up to 10^8
-Saved to .../primes_1e8.txt
+Saved to primes_1e8.txt
 Total time: ...s
 2
 3
@@ -128,41 +128,30 @@ Where the code departs from the textbook form:
 
 ## Usage
 
+```text
+prime [--show] [--yes] [--smoke] [SIZE]
 ```
-prime [DIGITS]
-```
 
-`DIGITS` is N. With no argument the program prompts for N. `-h` prints a short help and `--help` the full help; both exit 0.
+| Argument          | Meaning |
+| ----------------- | ------- |
+| `SIZE`            | N, 1 to 18: find every prime up to 10^N. Optional at a terminal. |
+| `--show`          | Also print every prime to standard output, one per line. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed from N = 11, ignored below that. |
+| `--smoke`         | Run at N = 6 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-| Argument / flag | Meaning                                                            |
-| --------------- | ------------------------------------------------------------------ |
-| `DIGITS`        | N, an integer from 1 to 18: find every prime up to 10^N (optional) |
-| `-h`            | Short help                                                         |
-| `--help`        | Full help                                                          |
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (N, finds all primes up to 10^N, 1-18): `. With `--show` the primes are printed before the `Found` line. Progress goes to standard error; a progress line that cannot be written there does not stop the run.
 
-**Output by N** (files are written to the current directory and are overwritten without warning):
+From N = 11 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 11 is a large run; pass --yes to proceed.` With `--yes` it prints a two-line warning, which starts `Warning: N=11 means sieving up to 100,000,000,000`, to standard error and proceeds.
 
-| N        | Behaviour                                                                                                                                                                               |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 to 6   | Primes are buffered, then `Display all <count> primes? (y/n):`. `y` or `yes` prints them to standard output; anything else, including end of input, saves them to `primes_1eN.txt`.     |
-| 7 to 10  | Streamed to `primes_1eN.txt`. No prompt.                                                                                                                                                |
-| 11 to 18 | A warning goes to standard error and `Continue? (y/n):` to standard output. `y` or `yes` proceeds; anything else, including end of input, exits 0 without computing and writes no file. |
+Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 18.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
-The output file holds one prime per line, in increasing order, newline-terminated. Standard output carries the banner, the phase summary and the result; the progress lines go to standard error.
-
-**Interactive mode** (no argument): `Enter N (finds all primes up to 10^N, max 18):` repeats until it gets an integer from 1 to 18, writing `Please enter a positive integer.` for non-numeric text or `N must be between 1 and 18.` for a number out of range. End of input prints `Error: no input; pass SIZE as an argument (e.g. prime 1).` and exits 1.
-
-**Exit codes**
-
-| Code | Meaning                                                                                                                                              |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Success; also help, and a declined or end-of-input `Continue?` at N ≥ 11                                                                             |
-| 1    | `DIGITS` outside 1 to 18 (`Error: N must be between 1 and 18.`), end of input at the N prompt, or an I/O error (for example an unwritable directory) |
-| 2    | The argument is not a non-negative integer (a clap parse error, such as `abc` or `-1`)                                                               |
+Output file: `primes_1e<N>.txt` in the current directory, one prime per line in increasing order, newline-terminated. It is written during the run and overwritten if it exists, so a run that fails, for example on a full disk, can leave it incomplete.
 
 ## Performance
 
-Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, with the 1-minute load average between 1.80 and 2.70 at the start of each run. Command: `prime/prime-rs/target/release/prime N` (N ≥ 11 fed `y` on standard input), release build, standard output and the output file left on disk. Time is wall-clock seconds. Memory is the peak anonymous memory, sampled once per second starting at the start of the run; a run shorter than 1 s has at most one early sample, not a peak, so it is shown as "— (run < 1 s)". The ladder stops when the next size would project past a 50 GB output cap.
+Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, with the 1-minute load average between 1.80 and 2.70 at the start of each run. Command: `prime/prime-rs/target/release/prime N` (N ≥ 11 was fed `y` on standard input; it now needs `--yes`), release build, standard output and the output file left on disk. Time is wall-clock seconds. Memory is the peak anonymous memory, sampled once per second starting at the start of the run; a run shorter than 1 s has at most one early sample, not a peak, so it is shown as "— (run < 1 s)". The ladder stops when the next size would project past a 50 GB output cap.
 
 | N   | Primes found (OEIS A006880) | Time (s) | Peak memory (anon) | Output file |
 | --- | --------------------------- | -------- | ------------------ | ----------- |

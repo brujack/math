@@ -110,7 +110,7 @@ pub fn phase2_range(sqrt_limit: u64, limit: u64) -> (u64, u64) {
     (start, limit - start + 1)
 }
 
-/// Pure formatter for the final phase-2 line (the caller prints it with `eprintln!`).
+/// Pure formatter for the final phase-2 line (the caller prints it with [`print_progress`]).
 pub fn format_phase2_done(total: u64, elapsed: f64) -> String {
     let rate = if elapsed > 0.001 { total as f64 / elapsed / 1e6 } else { 0.0 };
     format!("\r  Phase 2: 100%  ({} numbers sieved)  {:.1} M/s              ", fmt_int(total), rate)
@@ -157,15 +157,14 @@ pub fn find_primes_sized<W: Write>(
     let sqrt_limit = (limit as f64).sqrt() as u64 + 1;
 
     // ---- Phase 1 ----
-    eprint!("  Phase 1: sieve [2, {}] … ", fmt_int(sqrt_limit));
+    let root = fmt_int(sqrt_limit);
+    print_progress(format_args!("  Phase 1: sieve [2, {root}] … "));
     let _ = io::stderr().flush();
     let t1 = Instant::now();
     let small_primes = small_sieve(sqrt_limit);
-    eprintln!(
-        "{} primes  ({:.3}s)",
-        fmt_int(small_primes.len() as u64),
-        t1.elapsed().as_secs_f64()
-    );
+    let found = fmt_int(small_primes.len() as u64);
+    let secs = t1.elapsed().as_secs_f64();
+    print_progress(format_args!("{found} primes  ({secs:.3}s)\n"));
 
     let mut total = small_primes.len() as u64;
     for &p in &small_primes {
@@ -189,7 +188,8 @@ pub fn find_primes_sized<W: Write>(
         while let Err(RecvTimeoutError::Timeout) = done_c.recv_timeout(Duration::from_millis(200)) {
             let n = processed_c.load(Ordering::Relaxed);
             let elapsed = t2.elapsed().as_secs_f64();
-            eprint!("{}", format_phase2_progress(n, phase2_total, elapsed));
+            let line = format_phase2_progress(n, phase2_total, elapsed);
+            print_progress(format_args!("{line}"));
             let _ = io::stderr().flush();
         }
     });
@@ -227,7 +227,31 @@ pub fn find_primes_sized<W: Write>(
     progress_thread.join().unwrap();
 
     let elapsed2 = t2.elapsed().as_secs_f64();
-    eprintln!("{}", format_phase2_done(phase2_total, elapsed2));
+    let line = format_phase2_done(phase2_total, elapsed2);
+    print_progress(format_args!("{line}\n"));
 
     Ok((total, processed_total))
+}
+
+/// Writes a progress line to stderr. A line that cannot be written is dropped: eprint! would
+/// panic, and lose a calculation that is otherwise fine.
+pub fn print_progress(text: std::fmt::Arguments<'_>) {
+    let _ = io::stderr().write_fmt(text);
+}
+
+/// The SIZE `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 6;
+/// The first SIZE that needs `--yes`: 11 takes about two minutes, and each step up is about ten
+/// times the work.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(11);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smoke_size_and_large_run_threshold() {
+        assert_eq!(SMOKE_SIZE, 6);
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(11));
+    }
 }

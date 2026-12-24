@@ -654,7 +654,7 @@ parallel_group: cli-rust
 
 `digits: Option<u32>` becomes `size`; keep the max-18 check. The large-N `Warning:` plus `Continue? (y/n)` prompt is deleted: `refuse_large_run` is the only gate (Task 20 sets the threshold). `primes_1e<n>.txt` always written; `--show` prints each prime line. Keep the progress thread and its deadlock test. Docs go in `prime/prime-rs/CLAUDE.md` (Task 2).
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(prime-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(prime-rs): adopt the CLI contract`).
 
 ### Task 18: sq on the contract
 

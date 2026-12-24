@@ -163,7 +163,7 @@ See [`pi/README.md`](pi/README.md) for full details.
 
 Finds every prime number up to 10^N using a **parallel segmented Sieve of Eratosthenes**.
 
-- Rust implementation (`prime/prime-rs/`) — packed bitset segments (32 KB each, fits in L2 cache), rayon-parallelised across all cores, streams output to file to keep peak RAM ≤ ~50 MB
+- Rust implementation (`prime/prime-rs/`) — packed bitset segments (32 KB each, fits in L2 cache), rayon-parallelised across all cores, streams output to file to keep peak RAM ≤ ~50 MB; run as `prime N [--show] [--yes]` or `prime --smoke`
 
 See [`prime/README.md`](prime/README.md) for full details.
 
