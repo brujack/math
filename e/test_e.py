@@ -11,6 +11,7 @@ gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ from contextlib import redirect_stdout
 # Ensure the e module is importable from this directory.
 sys.path.insert(0, os.path.dirname(__file__))
 
+import mpmath
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -335,8 +337,7 @@ class TestMpmathFallback(unittest.TestCase):
         with unittest.mock.patch.object(e_module, "_gmpy2", None):
             e_val = _quiet_e(50)
             result = _e_to_str(e_val, 50)
-        # mpmath.nstr may round the last digit differently; verify first 48 digits
-        self.assertEqual(result[:50], E_REF[:50])
+        self.assertEqual(result, E_REF)
 
 
 # ---------------------------------------------------------------------------
@@ -731,6 +732,58 @@ class TestBugExponentOverflow(unittest.TestCase):
             e_mpfr, _, _ = e_module._calculate_e_gmpy2(10)
         self.assertTrue(gmpy2.is_finite(e_mpfr))
         self.assertAlmostEqual(float(e_mpfr), 8 / 3, places=12)
+
+
+def _e_truncated(digits):
+    """e cut to *digits* decimals: the series sum 1/k! in integers, with 20 guard digits."""
+    term = total = 10 ** (digits + 20)
+    k = 0
+    while term:
+        k += 1
+        term //= k
+        total += term
+    text = str(total // 10**20)
+    return f"{text[0]}.{text[1:]}"
+
+
+class TestFallbackTruncates(unittest.TestCase):
+    """Without gmpy2 the last decimal printed is e's own, as on the gmpy2 path."""
+
+    def test_reference_matches_the_known_digits(self):
+        self.assertEqual(_e_truncated(50), E_REF)
+
+    def test_every_length_to_400(self):
+        with mpmath.workdps(450):
+            value = +mpmath.e
+            prec = mpmath.mp.prec
+            for digits in range(1, 401):
+                expected = _e_truncated(digits)
+                self.assertEqual(_e_to_str(value, digits), expected, digits)
+                with mpmath.workprec(53):
+                    text = e_module._convert_mpmath_worker(value._mpf_, prec, digits)
+                self.assertEqual(text, expected, digits)
+
+    def test_long_output_without_gmpy2(self):
+        # Python refuses to print an int of more than 4300 digits. gmpy2 has no such limit and
+        # backs mpmath when it is installed, so it is hidden in a process of its own.
+        code = (
+            "import sys; sys.modules['gmpy2'] = None; import mpmath, e; "
+            "mpmath.mp.dps = 5050; value = +mpmath.e; "
+            "print(e._e_to_str(value, 5000)); "
+            "print(e._convert_mpmath_worker(value._mpf_, mpmath.mp.prec, 5000))"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.stderr, "")
+        with mpmath.workdps(5100):
+            expected = mpmath.nstr(+mpmath.e, 5080)[:5002]
+        self.assertEqual(done.stdout.split(), [expected, expected])
 
 
 class TestConvertMpmathWorker(unittest.TestCase):

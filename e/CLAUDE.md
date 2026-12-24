@@ -91,7 +91,7 @@ String conversion:
 
 - `_mpfr_shift(P, Q)`: bits to drop from both P and Q so neither exceeds `_MPFR_MAX_OPERAND_BITS`; its own function so the boundary is testable with plain ints.
 
-- `_e_to_str(e_value, digits)`: unified dispatch -- uses gmpy2 MPFR `digits()` for `gmpy2.mpfr`, otherwise `mpmath.nstr`.
+- `_e_to_str(e_value, digits)`: unified dispatch -- uses gmpy2 MPFR `digits()` for `gmpy2.mpfr`, otherwise `mpmath.nstr` with `rnd=round_down`, so both truncate; never drop `rnd`. `_convert_mpmath_worker` goes through it.
 - `_gmpy2_str_from_PQ(P_int, Q_int, digits)`: returns floor(Q * 10^digits / P) as `I.DDDD`, by integer division (used in subprocess). Not MPFR: gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context's emax, so `gm.mpfr(Q)` is inf once P and Q pass 2^30 bits (about 3.2e8 digits).
 
 Module-level worker functions (must stay at module level for multiprocessing pickling):
@@ -186,7 +186,7 @@ python3 -m pytest test_e.py -v   # if pytest is installed
 
 gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
-#### Test coverage (140 tests; the CI coverage job has the current line figure)
+#### Test coverage (the CI coverage job has the current line figure)
 
 | Class                                | Tests | Notes                                                                   |
 | ------------------------------------ | ----- | ----------------------------------------------------------------------- |
@@ -206,6 +206,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestShowEPreviewNoDecimal`          | 1     | Else branch when preview string lacks `.`                               |
 | `TestGmpy2WorkerFunctions`           | 2     | Direct dispatch of `_gmpy2_str_from_PQ` and `_convert_gmpy2_worker`     |
 | `TestBugExponentOverflow`            | 9     | P, Q above 2^30 bits (the 1e9-digit crash), the cap pinned to the largest width finite under rounding, `_mpfr_shift` at and over the cap, shift sized by the larger operand, truncation, ratio below 1, one decimal |
+| `TestFallbackTruncates`              | 3     | The mpmath fallback against an integer series at every length to 400, and at 5,000 digits without gmpy2 |
 | `TestConvertMpmathWorker`            | 1     | Direct dispatch of `_convert_mpmath_worker`                             |
 | `TestPwriteAllStall`                 | 1     | Stall path in `_pwrite_all` (returns 0)                                 |
 | `TestSaveEEstimateAndProgress`       | 2     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |

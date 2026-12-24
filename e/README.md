@@ -9,7 +9,7 @@ Calculates Euler's number e = 2.71828... to any number of decimal places by summ
 
 ## What it computes
 
-The first N decimal places of e, truncated (not rounded) at the last place. The Python and Rust programs agree digit for digit; the digits match OEIS [A001113](https://oeis.org/A001113). The Python fallback path (no gmpy2) rounds its last digit instead; see [Precision](#precision).
+The first N decimal places of e, truncated (not rounded) at the last place. The Python and Rust programs agree digit for digit; the digits match OEIS [A001113](https://oeis.org/A001113). The Python fallback path (no gmpy2) prints the same digits; see [Precision](#precision).
 
 ## Quick start
 
@@ -103,7 +103,7 @@ Theorems 1 to 3 are proven above (standard results; for binary splitting see Bre
 - **Why not MPFR.** MPFR's default exponent range stops at 2^30 − 1, and gmpy2 keeps that cap whatever its context says (gmpy2 2.3.2, MPFR 4.2.2: `mpfr(mpz(1) << 1073741823)` is inf even after `set_context(emax=get_emax_max())`). Past about 3.2 × 10^8 digits P and Q have more than 2^30 bits, so `mpfr(Q) / mpfr(P)` was inf / inf = NaN. Until 2026-12-03 both programs divided in MPFR: e.py exited 1 at 10^9 digits (`_format_mantissa: exp must be >= 1, got 0`), and e-rs exited 0 having written `NaN.000...`.
 - **Preview (Python).** The 100-digit preview still uses an MPFR value, built after shifting Q and P right by the same amount until neither exceeds 2^30 − 2 bits, so it carries about 2^30 bits at most; the file never uses it.
 - **Limit (Rust).** D must fit in a `u32` (4,294,967,295); a larger value panics with `digit count fits in u32`.
-- **mpmath fallback (Python only).** Without gmpy2 the program sets `mpmath.mp.dps = D + 50`, takes mpmath's own constant e, and prints `D + 1` significant digits with `nstr`, which rounds the last decimal place. This path does not use the series above.
+- **mpmath fallback (Python only).** Without gmpy2 the program sets `mpmath.mp.dps = D + 50`, takes mpmath's own constant e, and prints `D + 1` significant digits with `nstr(..., rnd=mpmath.libmp.round_down)`, so it truncates as the main path does. Without `rnd`, `nstr` rounds the last decimal place, which this path did until 2026-12-23. This path does not use the series above.
 
 ## Algorithm
 
@@ -127,7 +127,7 @@ Paths are relative to this directory.
 | e = Q / P to D decimals                    | Theorem 3, full range; floor(Q · 10^D / P) | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
 | Keep D decimals                           | Precision: truncation, exact             | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
 | Preview value (Python only)               | Q / P with both shifted to at most 2^30 − 2 bits | `e.py:_calculate_e_gmpy2` | — |
-| Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits (rounded to D places later, by `_e_to_str`) | `e.py:calculate_e` | — |
+| Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits (cut to D places later, by `_e_to_str`) | `e.py:calculate_e` | — |
 | Taylor series (Theorem 1, a theorem, no code) | e = Σ_{k≥0} 1/k! | — | — |
 | Truncation error (Theorem 2, a theorem, no code) | 0 < e − S_N < (N+1) / (N · N!) | — | — |
 

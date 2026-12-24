@@ -24,6 +24,7 @@ import threading
 import time
 
 import mpmath
+import mpmath.libmp
 
 # ---------------------------------------------------------------------------
 # Optional fast backend: gmpy2 (GMP + MPFR)
@@ -347,12 +348,14 @@ def _e_to_str(e_value, digits):
     Convert an e value to a decimal string with *digits* decimal places.
 
     Dispatches to the fast gmpy2/MPFR path for gmpy2.mpfr values, otherwise
-    falls back to mpmath.nstr (pure Python).
+    falls back to mpmath.nstr (pure Python), rounding down so that both truncate.
     """
     if _gmpy2 is not None and isinstance(e_value, _gmpy2.mpfr):
         mantissa, exp, _ = e_value.digits(10, digits + 5)
         return _format_mantissa(mantissa, exp, digits)
-    return mpmath.nstr(e_value, digits + 1, strip_zeros=False)
+    return mpmath.nstr(
+        e_value, digits + 1, strip_zeros=False, rnd=mpmath.libmp.round_down
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -421,7 +424,7 @@ def _convert_mpmath_worker(mpf_tuple, prec, digits):
     serial in-process call leaves global mpmath state untouched).
     """
     with mpmath.workprec(prec):
-        return mpmath.nstr(mpmath.mpf(mpf_tuple), digits + 1, strip_zeros=False)
+        return _e_to_str(mpmath.mpf(mpf_tuple), digits)
 
 
 def _pwrite_all(fd, data, offset):
