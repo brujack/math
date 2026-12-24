@@ -37,9 +37,9 @@ on:
       - "requirements-dev.txt"
       # The Python mutation-pr e2e test pins sq.py's mutant count and test_sq.py's kill set.
       - "sq/sq.py"
+      - "sq/test_sq.py"
       # tests/test_rust_smoke_sizes.py compares each Rust SMOKE_SIZE with its Python twin.
       - "*/*.py"
-      - "sq/test_sq.py"
       # tests/test_pfactor_corpus_sync.py compares CORPUS in test_pfactor.py with corpus.txt.
       - "pfactor/pfactor-rs/tests/corpus.txt"
       - "pfactor/test_pfactor.py"
