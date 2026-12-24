@@ -25,11 +25,11 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/factorial
 
 `factorial [SIZE] [--show] [--yes] [--smoke]`
 
-- SIZE is N, 0 to 4294967295 (`u32::MAX`, because `sieve` stores primes as `u32`). Anything else, negatives included, prints `Error: N must be between 0 and 4294967295.` and exits 1. A non-numeric SIZE is clap's error, exit 2.
+- SIZE is N, 0 to 4294967295 (`u32::MAX`, because `sieve` stores primes as `u32`). Any other 64-bit integer, negatives included, prints `Error: N must be between 0 and 4294967295.` and exits 1. Anything else is clap's error, exit 2.
 - Without SIZE: at a terminal, one prompt `Enter SIZE (computes SIZE!, 0-4294967295): ` (no retry; end of input or a bad answer exits 1). With stdin not a terminal, the usage line and exit 2.
 - `factorial_<n>.txt` is always written in the current directory, only after the calculation ends, with no trailing newline.
 - `--show` also prints the digits and one newline to stdout, after the file is written. Without it, stdout holds only the prompt.
-- `--yes` is needed from `LARGE_RUN_THRESHOLD` (40000000) up; without it the run is refused with exit 1 before anything is computed or written. At 20000000 a run takes 27.5 s, 444 MB and a 137 MB file; 40000000 does not finish in 60 s. **Never run or test at or above the threshold with `--yes`.**
+- `--yes` is needed from `LARGE_RUN_THRESHOLD` (37000000) up; without it the run is refused with exit 1 before anything is computed or written. At 20000000 a run takes 27.5 s, 444 MB and a 137 MB file; 37000000 does not finish in 60 s. **Never run or test at or above the threshold with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (1000) without `--show`; it conflicts with SIZE.
 - Progress lines go to stderr and name the file, not its path. An I/O error prints `Error: <e>` and exits 1.
 

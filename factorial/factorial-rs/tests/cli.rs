@@ -131,7 +131,7 @@ fn cli_smoke_with_size_exits_2() {
 fn cli_large_run_without_yes_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_factorial"))
-        .arg("40000000")
+        .arg("37000000")
         .current_dir(dir.path())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -140,7 +140,7 @@ fn cli_large_run_without_yes_is_refused() {
         .unwrap();
     let mut first = String::new();
     BufReader::new(child.stderr.take().unwrap()).read_line(&mut first).unwrap();
-    let refused = first == "Error: 40000000 is a large run; pass --yes to proceed.\n";
+    let refused = first == "Error: 37000000 is a large run; pass --yes to proceed.\n";
     if !refused {
         // The run started, so stop it instead of waiting for the result.
         child.kill().unwrap();

@@ -85,8 +85,8 @@ pub fn calculate_factorial(n: u64) -> Integer {
 
 /// The SIZE `--smoke` runs.
 pub const SMOKE_SIZE: u64 = 1000;
-/// The first SIZE that needs `--yes`: 40000000 does not finish in 60 s.
-pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(40_000_000);
+/// The first SIZE that needs `--yes`: 37000000 does not finish in 60 s.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(37_000_000);
 
 #[cfg(test)]
 mod tests {
@@ -96,7 +96,7 @@ mod tests {
     #[test]
     fn contract_constants_are_pinned() {
         assert_eq!(SMOKE_SIZE, 1000);
-        assert_eq!(LARGE_RUN_THRESHOLD, Some(40_000_000));
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(37_000_000));
     }
 
     // --- sieve ---

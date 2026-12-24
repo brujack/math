@@ -29,7 +29,7 @@ pub struct Cli {
     /// Also print the digits to stdout
     #[arg(long)]
     show: bool,
-    /// Confirm a large run (needed for N >= 40000000)
+    /// Confirm a large run (needed for N >= 37000000)
     #[arg(long)]
     yes: bool,
     /// Quick check at N = 1000
@@ -357,7 +357,7 @@ mod tests {
     // Never add --yes here: a run at these sizes does not finish in 60 s.
     #[test]
     fn large_run_without_yes_is_refused_with_no_progress_or_file() {
-        for size in [40_000_000, 4_294_967_295] {
+        for size in [37_000_000, 4_294_967_295] {
             assert_refused(&[&size.to_string()], false, "", size, "");
         }
     }
@@ -372,7 +372,7 @@ mod tests {
 
     #[test]
     fn large_run_is_refused_from_the_threshold_up_without_yes() {
-        let limit = 40_000_000;
+        let limit = 37_000_000;
         for (size, yes, refused) in [
             (limit - 1, false, false),
             (limit, false, true),
@@ -541,7 +541,7 @@ mod tests {
 
     #[test]
     fn prompted_large_size_is_refused_without_yes() {
-        assert_refused(&[], true, "40000000\n", 40_000_000, PROMPT);
+        assert_refused(&[], true, "37000000\n", 37_000_000, PROMPT);
     }
 
     #[test]

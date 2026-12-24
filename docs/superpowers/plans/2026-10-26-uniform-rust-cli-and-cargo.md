@@ -513,7 +513,7 @@ parallel_group: cli-rust
 
 Task 1's `n: Option<String>` becomes the contract's `size: Option<i64>`, with a negative n refused by the program's own message and exit 1; a non-numeric SIZE is now clap's exit 2 (`cli_invalid_arg_exits_one` asserts only non-zero). `factorial_<n>.txt` always written; `--show` prints the decimal string. `lib.rs` lines 1-41 stay byte-identical (anchors 13:13, 15:27, 41:16).
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(factorial-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(factorial-rs): adopt the CLI contract`).
 
 ### Task 13: fib on the contract
 

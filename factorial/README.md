@@ -178,7 +178,7 @@ Departures from the textbook form, all of them implementation choices that leave
 - Formula (2) is evaluated by the loop `q //= p; if q & 1: exp += 1`, not by the sum of floors. The values are the same: after the j-th division `q = ⌊m/p^j⌋`, and the loop stops once `q < p`, when every later quotient is 0.
 - The prime list is built once for N and filtered at each level to the primes ≤ m (a list comprehension in Python, `take_while` in Rust). The primes are sorted, which is also why `_compute_swing_chunk` and `compute_swing_chunk` can stop at the first prime above m.
 - Rust has no separate function for combining chunk products: rayon's `reduce` inside `compute_swing` does it, so that cell is `—`. Python combines the chunk products with the balanced pairwise product `_tree_combine_int`.
-- Where the table says "base cases and entry point", `calculate_factorial` returns 1 for n ≤ 1 without sieving, and `_factorial_rec` / `factorial_rec` also stop at n ≤ 1. The Python entry point raises `ValueError` for n < 0; in Rust the argument type is `u64`, so a negative value is rejected earlier, by the command-line parser in `run`.
+- Where the table says "base cases and entry point", `calculate_factorial` returns 1 for n ≤ 1 without sieving, and `_factorial_rec` / `factorial_rec` also stop at n ≤ 1. The Python entry point raises `ValueError` for n < 0; in Rust `calculate_factorial` takes a `u64`, and `try_run` has already rejected a negative SIZE with the range error.
 - The Python entry point returns a `gmpy2.mpz` when `gmpy2` is installed and a plain `int` otherwise, which does not change the value.
 
 ## Usage
@@ -211,7 +211,7 @@ factorial [--show] [--yes] [--smoke] [SIZE]
 | ----------------- | ----------------------- |
 | `SIZE`            | N, the integer whose factorial to compute, 0 to 4,294,967,295. Optional at a terminal. |
 | `--show`          | Also print the digits to standard output. Off with `--smoke`. |
-| `--yes`           | Confirm a large run. Needed for N ≥ 40,000,000, ignored below that. |
+| `--yes`           | Confirm a large run. Needed for N ≥ 37,000,000, ignored below that. |
 | `--smoke`         | Run at N = 1000 (the `SMOKE_SIZE`); takes no `SIZE`. |
 | `-h`, `--help`    | Print usage and exit 0. |
 | `-V`, `--version` | Print the version and exit 0. |
@@ -220,7 +220,7 @@ With `SIZE` or `--smoke` given the program never reads standard input. With neit
 
 Output: progress goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <file> ...` and `<d> digits written to <file> in <t>s`. Standard output is empty unless `--show` or the prompt is used. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run, and written only after the calculation ends.
 
-N ≥ 40,000,000 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 40000000 is a large run; pass --yes to proceed.` The Python program has no such refusal. The upper limit is 2³² − 1 because `sieve` stores primes as `u32`.
+N ≥ 37,000,000 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 37000000 is a large run; pass --yes to proceed.` The Python program has no such refusal. The upper limit is 2³² − 1 because `sieve` stores primes as `u32`.
 
 Exit codes: 0 success; 1 for N outside the range, negative included (`Error: N must be between 0 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
 
@@ -242,7 +242,7 @@ Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 
 
 The digit counts are the sizes of the output files in the evidence file. The Python 10⁹ run was not attempted because the ladder stops at the first failure.
 
-Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷ (4.5 minutes) and not N = 10⁸; Rust reaches N = 10⁸ (3.4 minutes, 2.33 GiB peak) and not N = 10⁹. Small and mid sizes are fast in both; below N = 10⁴ the Python figure is interpreter start-up. Rust now needs `--yes` for N ≥ 40,000,000 and refuses N ≥ 2³², because its `sieve` stores primes as `u32`.
+Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷ (4.5 minutes) and not N = 10⁸; Rust reaches N = 10⁸ (3.4 minutes, 2.33 GiB peak) and not N = 10⁹. Small and mid sizes are fast in both; below N = 10⁴ the Python figure is interpreter start-up. Rust now needs `--yes` for N ≥ 37,000,000 and refuses N ≥ 2³², because its `sieve` stores primes as `u32`.
 
 ## Correctness
 
