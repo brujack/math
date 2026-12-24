@@ -32,7 +32,7 @@ Generating preview of π (50 digits)...
 Full precision π saved to pi_50_digits.txt
 ```
 
-Rust (build first with `make pi` in `pi-rs/`; the program asks whether to print all digits when d ≤ 10,000, so answer `n` to save the file):
+Rust (build first with `make pi` in `pi-rs/`; `--show` also prints all the digits):
 
 ```console
 $ cd pi-rs
@@ -41,7 +41,7 @@ $ ./target/release/pi 50 2>/dev/null
 High-Precision π Calculator (Rust/Rayon)
 ========================================
 Calculating π to 50 decimal places…
-Backend: Chudnovsky / rug+GMP+MPFR / rayon (... threads)
+Backend: Chudnovsky / rug+GMP / rayon (... threads)
 
 Done in ...s
 
@@ -180,7 +180,7 @@ S exceeds A − |a_1| > 13,591,408, so the relative error of S, which equals the
 
 Both programs compute N = ⌊d/14⌋ + 10, build (Q, T) for the range [0, N) by binary splitting with GMP integers, compute 426880 · √10005 · Q / T at ⌊3.3219280948873626 d⌋ + 100 bits (MPFR in Python, integer fixed point in Rust), and convert to d + 1 significant digits, rounded toward zero. MPFR's exponent stops at 2^30 − 1, and Q and T pass 2^30 bits near 127,000,000 digits. From there `pi.py` stops with an error and writes no file (seen at 150,000,000 digits); until 2026-12-24 the Rust program also used MPFR, and wrote `NaN.000...` with exit code 0.
 
-Time is O((log d)^2 · M(d)): the recursion has about log2 N levels, and at each level the integers handled add up to O(d log d) bits (the top-level Q has about N · (3 log2 N + 49) bits), so each level costs O(M(d log d)). Memory is O(d log d) bits for the integers, plus the O(d)-bit floating-point value and decimal string. Measured peaks: Rust 12.09 GiB at d = 10^9 (see Performance); this README does not break that figure down into its components.
+Time is O((log d)^2 · M(d)): the recursion has about log2 N levels, and at each level the integers handled add up to O(d log d) bits (the top-level Q has about N · (3 log2 N + 49) bits), so each level costs O(M(d log d)). Memory is O(d log d) bits for the integers, plus the O(d)-bit value (floating point in Python, an integer in Rust) and the decimal string. Measured peaks: Rust 12.09 GiB at d = 10^9 (see Performance); this README does not break that figure down into its components.
 
 Why the two programs differ:
 
@@ -261,7 +261,7 @@ Output file: `pi_<SIZE>_digits.txt` in the current directory, with the same layo
 
 ## Performance
 
-Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.04 and 2.07 at the start of each run, each run under a 64 GB memory-limited scope and a 10-minute time limit. Commands: `python3 pi/pi.py DIGITS` (with `--yes` from 10,000,000 digits) and `pi/pi-rs/target/release/pi DIGITS` (which now also needs `--yes` from 120,000,000 digits). Runs shorter than 60 s were repeated three times and the median time is shown (Python at 10^7 digits, Rust at 10^7 and 10^8 digits, and every smaller size); longer runs ran once. Memory is the largest `anon_peak_bytes` sampled across the repeats. The sampler reads at the start of a run and then once per second, so a run under 1 s yields at most one early sample, not a peak; those rows show `— (run < 1 s)`.
+Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.04 and 2.07 at the start of each run, each run under a 64 GB memory-limited scope and a 10-minute time limit. Commands: `python3 pi/pi.py DIGITS` (with `--yes` from 10,000,000 digits) and `pi/pi-rs/target/release/pi DIGITS` (which now also needs `--yes` from 120,000,000 digits, and refuses more than 4,294,967,295). Runs shorter than 60 s were repeated three times and the median time is shown (Python at 10^7 digits, Rust at 10^7 and 10^8 digits, and every smaller size); longer runs ran once. Memory is the largest `anon_peak_bytes` sampled across the repeats. The sampler reads at the start of a run and then once per second, so a run under 1 s yields at most one early sample, not a peak; those rows show `— (run < 1 s)`.
 
 | Digits         | Python time | Python memory | Rust time | Rust memory  |
 | -------------- | ----------- | ------------- | --------- | ------------ |
@@ -283,7 +283,7 @@ Practical limits on this host: below about 1,000,000 digits both programs finish
 ## Correctness
 
 - The digits are compared with the decimal expansion of π in [OEIS A000796](https://oeis.org/A000796). The unit tests use a 50-decimal reference string, `3.14159265358979323846264338327950288419716939937510`, and check prefixes of it: at 10, 20 and 50 decimals in `test_pi.py` (gmpy2 path), and in the Rust tests, which also use the first 1,000 decimals.
-- `test_pi.py` also checks the integer identities directly: leaf values, merge consistency of `_chudnovsky_bs` and `_tree_combine`, the identity with known values, the exact decimal count and the absence of exponent notation in `_pi_to_str`, argument parsing (`parse_args`, `get_target_digits`, the `--yes` refusal), the parallel file writer, and the mpmath fallback worker. The Rust tests cover `bs_leaf`, `bs_merge` and `bs` consistency across the 512-term parallel threshold, `pi_from_qt` (with sums of more than 2^30 bits, which MPFR could not hold), the progress and write formatters, and the command line through `pi-rs/tests/cli.rs` (exit codes, the prompt, saving, an unwritable directory, and a regression test that the progress thread does not deadlock on a locked standard error).
+- `test_pi.py` also checks the integer identities directly: leaf values, merge consistency of `_chudnovsky_bs` and `_tree_combine`, the identity with known values, the exact decimal count and the absence of exponent notation in `_pi_to_str`, argument parsing (`parse_args`, `get_target_digits`, the `--yes` refusal), the parallel file writer, and the mpmath fallback worker. The Rust tests cover `bs_leaf`, `bs_merge` and `bs` consistency across the 512-term parallel threshold, `pi_from_qt` (with sums of more than 2^30 bits, which MPFR could not hold), the progress and write formatters, and the command line through `pi-rs/tests/cli.rs` (exit codes, saving, an unwritable directory, and a regression test that the progress thread does not deadlock on a locked standard error).
 - The endings at d = 761 to 764, around the run of nines, are pinned in both languages, and the Rust suite checks every d from 1 to 1,000 against the first 1,000 decimals. No test compares a longer output with an independent source. By hand on 2026-12-24, the Rust integer version matched the earlier MPFR version digit for digit at d = 120,000,000, and its first 120,000,000 decimals were the same at d = 150,000,000.
 - Coverage and mutation results are tracked in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 

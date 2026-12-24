@@ -10,7 +10,7 @@ Uses the Chudnovsky algorithm with:
 
 Build (requires GMP + MPFR; run install_deps.sh first):
     cargo build --release
-    ./target/release/pi [digits]
+    ./target/release/pi [SIZE]
 
 Key difference from the Python version:
   Python spawns one *process* per CPU, serialising each chunk's (P,Q,T)
@@ -235,7 +235,7 @@ fn calculate(digits: usize, show: bool, out: &mut impl Write, dir: &Path) -> io:
     writeln!(out, "Calculating π to {} decimal places…", fmt_int(digits))?;
     writeln!(
         out,
-        "Backend: Chudnovsky / rug+GMP+MPFR / rayon ({} threads)",
+        "Backend: Chudnovsky / rug+GMP / rayon ({} threads)",
         rayon::current_num_threads()
     )?;
 
@@ -837,7 +837,7 @@ mod tests {
     /// The stdout lines of a run, with the timing and thread count checked and dropped.
     fn stable_lines(out: &str) -> Vec<&str> {
         let threads = rayon::current_num_threads();
-        let backend = format!("Backend: Chudnovsky / rug+GMP+MPFR / rayon ({threads} threads)");
+        let backend = format!("Backend: Chudnovsky / rug+GMP / rayon ({threads} threads)");
         assert!(out.lines().any(|line| line == backend), "{out}");
         assert!(out.lines().any(|l| l.starts_with("Done in ") && l.ends_with('s')), "{out}");
         out.lines().filter(|l| !l.starts_with("Backend: ") && !l.starts_with("Done in ")).collect()

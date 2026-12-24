@@ -31,11 +31,11 @@ A `Makefile` is provided in `pi-rs/`:
 
 ### Usage
 
-- SIZE is the number of decimal places, 1 to 4294967295. Anything else, negatives included, prints `Error: digits must be between 1 and 4294967295.` and exits 1. The bound is `u32::MAX`: `fixed_to_decimal` takes the digit count as `u32`.
+- SIZE is the number of decimal places, 1 to 4294967295. Any other signed 64-bit integer, negatives included, prints `Error: digits must be between 1 and 4294967295.` and exits 1. Anything else is clap's error, exit 2. The bound is `u32::MAX`: `fixed_to_decimal` takes the digit count as `u32`.
 - Without SIZE at a terminal it asks once (`Enter SIZE (decimal places of π, 1-4294967295): `). Without SIZE and with stdin not a terminal it prints the usage line and exits 2. End of input or an unparsable answer is reported and exits 1.
 - `pi_<SIZE>_digits.txt` is always written to the current directory, after the calculation ends.
 - `--show` also prints the full digit line to stdout. `--smoke` runs SIZE 10000 (and ignores `--show`; it conflicts with SIZE).
-- A SIZE at or above `LARGE_RUN_THRESHOLD` (120000000, provisional) is refused without `--yes`; with it, a warning goes to stderr first.
+- A SIZE at or above `LARGE_RUN_THRESHOLD` (120000000) is refused without `--yes`; with it, a warning goes to stderr first.
 - A preview is printed for SIZE up to 1000000.
 - An I/O error prints `Error: <e>` and exits 1. A progress line that cannot be written to stderr is dropped.
 
