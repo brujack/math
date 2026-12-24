@@ -57,3 +57,80 @@ _write_fake_cargo() {
     [ "${rc}" -eq 101 ]
     grep -q "Environment/setup failure" "${stderr_file}"
 }
+
+# The contract mode runs python3, so the fake goes on PATH. It stands in for
+# scripts/cli_contract.py and never builds anything.
+_write_fake_harness() {
+    local body="$1"
+    mkdir -p "${BATS_TEST_TMPDIR}/bin"
+    printf '#!/usr/bin/env bash\n%s\n' "${body}" > "${BATS_TEST_TMPDIR}/bin/python3"
+    chmod +x "${BATS_TEST_TMPDIR}/bin/python3"
+}
+
+_run_contract() {
+    run env -u CARGO_HOME -u CARGO_NET_OFFLINE -u RUST_CHECK_OFFLINE \
+        PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" "$@" \
+        bash "${REPO_ROOT}/scripts/rust-check.sh" contract
+}
+
+@test "contract runs the harness on the current crate with the wrapper CARGO_HOME" {
+    _write_fake_harness 'printf "args=%s\n" "$*"; printf "pwd=%s\n" "${PWD}"
+printf "home=%s\n" "${CARGO_HOME}"; printf "offline=%s\n" "${CARGO_NET_OFFLINE:-unset}"'
+    cd "${BATS_TEST_TMPDIR}"
+    _run_contract
+    [ "$status" -eq 0 ]
+    [ "${lines[0]}" = "args=${REPO_ROOT}/scripts/cli_contract.py --rust ." ]
+    [ "${lines[1]}" = "pwd=${PWD}" ]
+    [ "${lines[2]}" = "home=${REPO_ROOT}/.cache/cargo-home" ]
+    [ "${lines[3]}" = "offline=unset" ]
+}
+
+@test "contract keeps a CARGO_HOME set by the caller" {
+    _write_fake_harness 'printf "home=%s\n" "${CARGO_HOME}"'
+    _run_contract CARGO_HOME="${BATS_TEST_TMPDIR}/home"
+    [ "$status" -eq 0 ]
+    [ "$output" = "home=${BATS_TEST_TMPDIR}/home" ]
+}
+
+@test "contract takes cargo offline when RUST_CHECK_OFFLINE=1" {
+    _write_fake_harness 'printf "offline=%s\n" "${CARGO_NET_OFFLINE:-unset}"'
+    _run_contract RUST_CHECK_OFFLINE=1
+    [ "$status" -eq 0 ]
+    [ "$output" = "offline=true" ]
+}
+
+@test "contract passes a case failure through without cache or network advice" {
+    _write_fake_harness 'printf "cli_contract: x: case 1 (size): timed out, Permission denied\n"; exit 1'
+    _run_contract
+    [ "$status" -eq 1 ]
+    [ "$output" = "cli_contract: x: case 1 (size): timed out, Permission denied" ]
+}
+
+@test "contract passes cannot-judge through without advice when cargo is not the cause" {
+    _write_fake_harness 'printf "cli_contract: /c/src/lib.rs: cannot read SMOKE_SIZE, failed to open\n" >&2; exit 2'
+    _run_contract
+    [ "$status" -eq 2 ]
+    [ "$output" = "cli_contract: /c/src/lib.rs: cannot read SMOKE_SIZE, failed to open" ]
+}
+
+@test "contract advises offline make test when the harness cargo build loses the network" {
+    _write_fake_harness 'printf "cli_contract: /c: cargo build failed:\nerror: failed to download\n" >&2; exit 2'
+    _run_contract
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"network access is unavailable"* ]]
+    [[ "$output" == *"RUST_CHECK_OFFLINE=1 make test"* ]]
+}
+
+@test "contract adds no advice to a harness build that fails on the code" {
+    _write_fake_harness 'printf "cli_contract: /c: cargo build failed:\nerror[E0308]: mismatched types\n" >&2; exit 2'
+    _run_contract
+    [ "$status" -eq 2 ]
+    [[ "$output" != *"Code failure"* ]]
+    [[ "$output" != *"Environment/setup"* ]]
+}
+
+@test "usage names the contract mode" {
+    run bash "${REPO_ROOT}/scripts/rust-check.sh"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"<lint|test|contract>"* ]]
+}

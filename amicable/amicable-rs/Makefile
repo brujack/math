@@ -15,6 +15,7 @@ lint:
 
 test: lint
 	../../scripts/rust-check.sh test
+	../../scripts/rust-check.sh contract
 
 bench:
 	cargo bench

@@ -8,6 +8,7 @@ on:
       - "zeta/zeta-rs/**"
       - "zeta/*.py"
       - ".github/workflows/zeta-rs.yml"
+      - "scripts/cli_contract.py"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

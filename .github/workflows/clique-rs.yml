@@ -8,6 +8,7 @@ on:
       - "clique/clique-rs/**"
       - "clique/*.py"
       - ".github/workflows/clique-rs.yml"
+      - "scripts/cli_contract.py"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

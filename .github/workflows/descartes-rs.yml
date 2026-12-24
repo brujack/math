@@ -8,6 +8,7 @@ on:
       - "descartes/descartes-rs/**"
       - "descartes/*.py"
       - ".github/workflows/descartes-rs.yml"
+      - "scripts/cli_contract.py"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

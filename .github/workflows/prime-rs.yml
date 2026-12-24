@@ -8,6 +8,7 @@ on:
       - "prime/prime-rs/**"
       - "prime/*.py"
       - ".github/workflows/prime-rs.yml"
+      - "scripts/cli_contract.py"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
