@@ -83,10 +83,21 @@ pub fn calculate_factorial(n: u64) -> Integer {
     factorial_rec(n, &primes)
 }
 
+/// The SIZE `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 1000;
+/// The first SIZE that needs `--yes`: 37000000 does not finish in 60 s.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(37_000_000);
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 1000);
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(37_000_000));
+    }
 
     // --- sieve ---
 
@@ -266,8 +277,7 @@ mod tests {
     proptest! {
         #[test]
         fn prop_generate_succeeds(n in 1u64..=20u64) {
-            let result = calculate_factorial(n);
-            prop_assert!(result > 0u64);
+            prop_assert_eq!(calculate_factorial(n), calculate_factorial(n - 1) * n);
         }
     }
 }
