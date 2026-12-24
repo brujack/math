@@ -17,15 +17,15 @@ No Python implementation — output volume makes Python impractical.
 
 ### `goldbach-rs/src/main.rs`
 
-- `main()` — thin CLI wrapper; sources Goldbach computation from `run()`
-- `run<W, E>(dir: &str, out: &mut W, err: &mut E)` — injectable I/O pattern; computes and streams Goldbach pairs via BufWriter
-- Sieve construction — packed bitset for primes up to sqrt(10^N)
+- `main()` — thin CLI wrapper around `run()`
+- `run(cli, stdin_is_tty, input, out, err, dir)` — the shared CLI contract with injected I/O; see `goldbach-rs/CLAUDE.md`
+- Sieve construction — `build_sieve` in `src/lib.rs`: packed bitset, one bit per odd number up to 10^N
 - Pair iteration — for each even k, walk primes p ≤ k/2, check if k-p is also prime
-- Output format — one pair per line: `k: p, q` where p + q = k
+- Output format — one pair per line: `n p q` where p + q = n
 
 ## Testing
 
-All tests in `src/main.rs` via `#[cfg(test)] mod tests`.
+Unit tests sit in `goldbach-rs/src/lib.rs` and `goldbach-rs/src/main.rs`, binary tests in `goldbach-rs/tests/cli.rs`.
 
 Test categories:
 
@@ -45,8 +45,8 @@ Run: `make test`
 
 ## Implementation Notes
 
-**Practical limits:** Output grows to ~20 GB at N=6. Tests use N≤3 for speed; release builds support N≤6.
+**Practical limits:** Output grows to about 32 GiB at N=6 and about 80 times more per step after that. Tests compute only N≤4; N≥6 needs `--yes`.
 
-**Bitset optimization:** Packed u64 bitset keeps memory footprint low and iteration fast (two bits per number).
+**Bitset optimization:** Packed u64 bitset keeps memory footprint low and iteration fast (one bit per odd number).
 
 **Prime marking:** Sieve of Eratosthenes; pairs found by checking both p and (k-p) in the bitset.

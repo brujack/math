@@ -1,4 +1,4 @@
-"""Each Rust crate on the CLI contract has the SMOKE_SIZE that the contract gives it.
+"""Each Rust crate on the CLI contract that takes a SIZE has the contract's SMOKE_SIZE.
 
 A crate with a Python twin uses the twin's value (ADR-0030). A Rust-only crate uses the value in
 docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md: its SMOKE_SIZE table, or for
@@ -18,7 +18,7 @@ RUST_ONLY = {"goldbach": 3, "prime": 3, "twin-primes": 3, "zeta": 2}
 # Crates whose program takes no SIZE declare CONTRACT_ARGS and CONTRACT_EXPECT (spec R22).
 CLOSED_FORM = {"clique", "pfactor"}
 # Crates without the contract's constants in lib.rs. The PR that converts one removes its name.
-NOT_YET = {"clique", "descartes", "goldbach", "pfactor", "twin-primes", "zeta"}
+NOT_YET = {"clique", "descartes", "pfactor", "twin-primes", "zeta"}
 
 
 def twin_size(project: str) -> int:
@@ -41,8 +41,12 @@ def twin_size(project: str) -> int:
 class TestRustSmokeSizes(unittest.TestCase):
     def setUp(self) -> None:
         # A name starting with a dot is not a project: .worktrees holds branch checkouts.
-        libs = ROOT.glob("[!.]*/*-rs/src/lib.rs")
-        self.crates = {lib.relative_to(ROOT).parts[0]: lib for lib in libs}
+        # Found by Cargo.toml, so that a crate with no lib.rs fails and is not passed over.
+        manifests = ROOT.glob("[!.]*/*-rs/Cargo.toml")
+        self.crates = {
+            path.relative_to(ROOT).parts[0]: path.parent / "src/lib.rs"
+            for path in manifests
+        }
 
     def test_each_crate_has_its_contract_value(self) -> None:
         for crate in sorted(set(self.crates) - NOT_YET):

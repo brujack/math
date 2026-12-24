@@ -571,9 +571,9 @@ depends_on: [6, 8]
 parallel_group: cli-rust
 ```
 
-`exponent` becomes `size`; keep the 1-8 check and the `Warning: N=<v> output may exceed 20 GB` line on stderr. Keep the prompt-guard artifact assertion style (root CLAUDE.md "Prompt-guard assertions") for the new TTY test: assert `goldbach_1e2.txt` exists. `lib.rs` lines 1-20 stay byte-identical (9 anchors on lines 14-20).
+`exponent` becomes `size`; keep the 1-8 check and a warning on stderr for a confirmed large run (its text was corrected: N = 6 writes more than 30 GB). Keep the prompt-guard artifact assertion style (root CLAUDE.md "Prompt-guard assertions") for the new TTY test: assert `goldbach_1e2.txt` exists. `lib.rs` lines 1-20 stay byte-identical (9 anchors on lines 14-20).
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(goldbach-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(goldbach-rs): adopt the CLI contract`).
 
 ### Task 15: perfect-numbers on the contract
 
