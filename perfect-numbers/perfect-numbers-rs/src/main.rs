@@ -304,6 +304,30 @@ mod tests {
         assert!(shown.out.contains("Found 4 perfect numbers up to 10^4\n"));
     }
 
+    // No Mersenne exponent up to the bound exceeds the limit at N = 4, so the bound alone ends
+    // the scan, and a wrong bound prints more lines.
+    #[test]
+    fn scan_ends_at_the_exponent_bound() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["4"], false, "", dir.path());
+        assert_eq!(
+            got.out,
+            concat!(
+                "Perfect Number Finder (Rust)\n",
+                "========================================\n",
+                "Finding perfect numbers up to 10^4\n",
+                "\n",
+                "p=2: M_2=3 [Mersenne prime] -> 6 (1 digit, verified)\n",
+                "p=3: M_3=7 [Mersenne prime] -> 28 (2 digits, verified)\n",
+                "p=5: M_5=31 [Mersenne prime] -> 496 (3 digits, verified)\n",
+                "p=7: M_7=127 [Mersenne prime] -> 8128 (4 digits, verified)\n",
+                "\n",
+                "Found 4 perfect numbers up to 10^4\n",
+                "Saved to perfect-numbers_1e4.txt\n",
+            )
+        );
+    }
+
     #[test]
     fn composite_mersenne_numbers_are_reported_not_prime() {
         let dir = tempfile::tempdir().unwrap();

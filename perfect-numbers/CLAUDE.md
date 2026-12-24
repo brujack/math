@@ -39,7 +39,7 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 
 ## Code Layout
 
-- `is_prime(n)` — trial division up to √n; only called for p ≤ 90
+- `is_prime(n)` — trial division up to √n; only called for p ≤ 93
 - `lucas_lehmer(p)` — Lucas-Lehmer test: s₀=4; sᵢ=sᵢ₋₁²−2 mod Mₚ; Mₚ prime iff s\_{p-2}=0
 - `verify_perfect(p)` — confirms σ(n) = (2^p−1)×2^p = 2n using multiplicative formula
 - `generate_perfect_numbers(limit)` — generator yielding (p, n) pairs for all perfect n ≤ limit
@@ -51,7 +51,7 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 
 ## Important Behavior
 
-- **Valid N range:** 1–54. N=54 covers all 10 known perfect numbers (up to ~1.91×10^53).
+- **Valid N range:** 1–54. N=54 covers the first 10 perfect numbers (up to ~1.91×10^53).
 - **Output file:** `perfect-numbers_1eN.txt` — one perfect number per line, decimal string.
 - **No external dependencies:** uses Python built-in arbitrary-precision integers throughout.
 - **Algorithm:** tests all primes p up to (N×log₂10+1)/2 ≈ N×1.66; Lucas-Lehmer for each.

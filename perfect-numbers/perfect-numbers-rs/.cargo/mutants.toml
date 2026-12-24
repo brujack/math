@@ -10,10 +10,12 @@ exclude_re = [
     "src/lib\\.rs:14:13: replace \\* with \\+",
 
     # lib.rs:36-37 — lucas_lehmer: if s < 0i32 { s += &mp; }
-    # rug's %= truncates, so s is negative only when the previous s was 0 or 1.
-    # From there the sequence never reaches 0 again, with or without the
-    # correction, so the final s == 0 test gives the same answer; adding mp to a
-    # positive s keeps its residue and leaves 0 at 0
+    # rug's %= truncates, so s is negative only when the previous s was 1 (then
+    # s is -1) or 0 (then s is -2). From there no later s is 0: += and -= keep
+    # the residue, so the sequence stays at -1, or goes to 2 and stays there;
+    # *= gives a nonzero multiple of mp, and the next s is -2 again. The final
+    # s == 0 test is false in every case. With >, mp is added to a positive s,
+    # which keeps its residue, and 0 is left at 0
     "src/lib\\.rs:36:14: replace < with >",
     "src/lib\\.rs:37:15: replace \\+= with -=",
     "src/lib\\.rs:37:15: replace \\+= with \\*=",
@@ -30,12 +32,6 @@ exclude_re = [
     # /→*: produces 2*sig+3; same argument — larger max_p, same break condition
     "src/lib\\.rs:62:55: replace \\+ with \\*",
     "src/lib\\.rs:62:50: replace / with \\*",
-
-    # main.rs:52 — max_p formula in scan() (mirrors lib.rs:62 logic)
-    # /→*: equivalent for the same reason as lib.rs:62:50
-    # +→*: equivalent for the same reason as lib.rs:62:55
-    "src/main\\.rs:52:50: replace / with \\*",
-    "src/main\\.rs:52:55: replace \\+ with \\*",
 
     # main.rs:72 — if pn > limit { ... break }
     # >→>=: limit is always 10^n and pn = 2^(p-1)*(2^p-1) is never a power of

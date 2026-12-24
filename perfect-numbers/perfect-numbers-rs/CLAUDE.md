@@ -7,7 +7,7 @@ This file provides guidance to Claude when working with code in this directory.
 This directory contains a Rust CLI for finding all perfect numbers up to 10^N.
 
 Uses the Lucas-Lehmer Mersenne primality test and the multiplicative sigma
-formula. Valid N range: 1–54 (covers all 10 known perfect numbers).
+formula. Valid N range: 1–54 (54 covers the first 10 perfect numbers).
 CLI contract: `perfect-numbers SIZE [--show] [--yes]` or `perfect-numbers --smoke`, SIZE being the exponent N.
 Injectable I/O pattern: `run(cli, stdin_is_tty, input, out, err, dir) -> exit code`.
 
@@ -25,7 +25,7 @@ make test             # lint + cargo nextest
 
 `src/lib.rs`:
 
-- `is_prime(n: u64)` — trial division; only called for p ≤ 90
+- `is_prime(n: u64)` — trial division; only called for p ≤ 93
 - `lucas_lehmer(p: u64)` — Lucas-Lehmer test using `rug::Integer` modular squaring
 - `verify_perfect(p: u64)` — σ formula: σ(n) = (2^p−1)×2^p = 2n
 - `generate_perfect_numbers(limit: &Integer)` — collects all (p, n) with n ≤ limit (used by tests and the bench)
@@ -47,7 +47,7 @@ make test             # lint + cargo nextest
 - **`--smoke`:** runs N = 6, ignores `--show`, conflicts with SIZE.
 - **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
 - **Never lock stdout or stderr** in `main.rs`.
-- `.cargo/mutants.toml` excludes mutants by `line:col`, including the `max_p` formula and `if pn > limit` in `scan`; the latter is equivalent only because the limit is a power of ten.
+- `.cargo/mutants.toml` excludes mutants by `line:col`, including `if pn > limit` in `scan`, which is equivalent only because the limit is a power of ten. The `max_p` formula in `scan` is not excluded: a larger bound prints more lines.
 
 ## Testing
 

@@ -148,7 +148,7 @@ For a limit 10^N the program computes the bit length b of 10^N, then loops over 
 | Exponent bound and Euclid number | p up to floor(b/2) + 3; n = 2^(p-1) * M_p; stop at the first n > limit (library form)      | `perfect_numbers.py:generate_perfect_numbers` | `perfect-numbers-rs/src/lib.rs:generate_perfect_numbers` |
 | Limit 10^N and report loop       | L = 10^N; the same loop, printing each p, used by the command line                         | `perfect_numbers.py:main`                     | `perfect-numbers-rs/src/main.rs:scan`                     |
 | Range of N, argument             | 1 <= N <= 54, command-line value                                                           | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:try_run`                     |
-| Range of N, prompt               | 1 <= N <= 54, value typed at the prompt                                                    | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:prompt_size`           |
+| Range of N, prompt               | 1 <= N <= 54, value typed at the prompt                                                    | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:try_run`           |
 | Euclid–Euler theorem (Theorem 1, a theorem, no code) | even n is perfect iff n = 2^(p-1) * (2^p - 1) with 2^p - 1 prime | — | — |
 | Odd perfect numbers (open, no code) | none known; one must exceed 10^1500 and have at least ten distinct prime factors | — | — |
 | Infinitely many even perfect numbers (open, no code) | equivalent to infinitely many Mersenne primes | — | — |
@@ -236,7 +236,7 @@ The ten numbers the programs print for N = 54 are compared with the first ten te
 The tests check:
 
 - **Python** (`test_perfect_numbers.py`, unittest with property tests by Hypothesis): `is_prime` at boundaries (0, 1, negatives, 2, 89, 91); `lucas_lehmer` on the known Mersenne exponents and on known failures (11, 23, 29, 37, 41); `verify_perfect` and the identity sigma = 2n; `generate_perfect_numbers` at the limits that separate counts (below 6, 6, 28, N = 4, 8 and 54 giving all ten) and in ascending order; the argument parser, the exit codes and the interactive prompt, including end of input; output-file contents and the permission-error path; the shared CLI contract constants.
-- **Rust** (`#[cfg(test)]` in `src/main.rs`, plus `tests/cli.rs`): the same functions at the same boundaries, a property test that even numbers above 2 are not prime, `run` at N = 0, 1, 4 and 55, the interactive prompt and its end-of-input exits, write-failure injection into the output and error streams, and four process-level tests of the real binary (N = 0, N = 1, prompting with no argument, an unwritable output directory).
+- **Rust** (`#[cfg(test)]` in `src/lib.rs` and `src/main.rs`, plus `tests/cli.rs`): the same functions at the same boundaries, a property test that even numbers above 2 are not prime, the command line at both ends of the range and just outside it, the exact output at N = 1 and 4, `--show` and `--smoke`, the prompt and its failure exits, write-failure injection into the output and error streams, and process-level tests of the real binary.
 
 Coverage and mutation results are kept in the repository root README, not copied here: see [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
