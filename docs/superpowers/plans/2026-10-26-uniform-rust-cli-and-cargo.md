@@ -681,7 +681,7 @@ parallel_group: cli-rust
 
 `exponent` becomes `size`; keep the `N must be 1.` check (SMOKE_SIZE 1 is the only valid SIZE). Delete `read_line_from`, `prompt_exponent_with` and the display prompt; `sq_1e1.txt` always written (the file-idempotency test stays); `--show` prints each square line.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(sq-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(sq-rs): adopt the CLI contract`).
 
 ### Task 19: twin-primes on the contract
 

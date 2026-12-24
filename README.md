@@ -172,7 +172,7 @@ See [`prime/README.md`](prime/README.md) for full details.
 Generates every perfect square with at most 10^N decimal digits. N=1 is the only valid value (produces 99,999 squares up to 10 digits).
 
 - Python implementation (`sq/sq.py`) — Python stdlib only, no external dependencies
-- Rust implementation (`sq/sq-rs/`) — plain u64 arithmetic, no GMP required
+- Rust implementation (`sq/sq-rs/`) — plain u64 arithmetic, no GMP required; run as `sq 1 [--show]` or `sq --smoke`
 
 See [`sq/README.md`](sq/README.md) for full details.
 
