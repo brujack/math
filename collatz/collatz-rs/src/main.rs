@@ -15,7 +15,7 @@ pub struct Cli {
     /// Also print each result line to stdout
     #[arg(long)]
     show: bool,
-    /// Confirm a large run (ignored when this program has none)
+    /// Confirm a large run (needed for N >= 10)
     #[arg(long)]
     yes: bool,
     /// Quick check at N = 5
@@ -319,7 +319,7 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
     }
 
-    // Refusal comes before any computing. Never add --yes at these sizes: they need 40 GB or more.
+    // Refusal comes before any computing. With --yes and a working stdout these sizes would need 40 GB or more.
     #[test]
     fn large_run_without_yes_is_refused_with_no_warning_header_or_file() {
         for size in ["10", "12"] {
