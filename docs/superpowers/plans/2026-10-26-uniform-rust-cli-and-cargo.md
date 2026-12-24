@@ -288,6 +288,8 @@ Every crate task also does this, besides its own acceptance commands:
 - A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run` and at the end of `run`, and nowhere else.
 - Keep the calculation in a helper that takes the raw limit. Some boundary mutants can only be killed with a limit that is not a power of ten.
 - Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.
+- A crate whose threshold is not `None` also tests the refusal through `run`: exit 1, `--yes` named, no file written. amicable cannot, because it never refuses.
+- When a check moves from clap into `run`, search the READMEs and `CLAUDE.md` files for prose that credits clap with it, and `docs/superpowers/README.md` for Backlog rows the PR closes. The row "Rust CLIs differ from the Python CLI contract" has a clause per crate.
 - `make mutants` exits non-zero when any mutant times out. Judge it by 0 missed; CI counts a timeout as green.
 
 Rechecked against the source on 2026-12-23. The notes in Tasks 9-19 hold except:
