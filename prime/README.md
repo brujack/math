@@ -145,7 +145,7 @@ With `SIZE` or `--smoke` given the program never reads standard input. With neit
 
 From N = 11 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 11 is a large run; pass --yes to proceed.` With `--yes` it prints a two-line warning, which starts `Warning: N=11 means sieving up to 100,000,000,000`, to standard error and proceeds.
 
-Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 18.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
+Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 18.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
 Output file: `primes_1e<N>.txt` in the current directory, one prime per line in increasing order, newline-terminated. It is written during the run and overwritten if it exists, so a run that fails, for example on a full disk, can leave it incomplete.
 

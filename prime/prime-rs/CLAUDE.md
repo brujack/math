@@ -142,7 +142,7 @@ Tests live in three places:
 - `src/lib.rs` `mod tests`: pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`.
 - `tests/cli.rs`: the binary, including the stderr-lock deadlock regression (N = 8) and a `/dev/full` stderr run.
 
-Run with `make test`; `../../scripts/rust-check.sh contract` checks the shared CLI contract. No test goes above N = 8, and a test at or above the threshold must never pass `--yes` to a run that can compute.
+Run with `make test`; `../../scripts/rust-check.sh contract` checks the shared CLI contract. No test computes above N = 8, and a test at or above the threshold must never pass `--yes` to a run that can compute.
 
 ### Mutation exclusions
 

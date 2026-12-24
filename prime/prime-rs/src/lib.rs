@@ -241,7 +241,8 @@ pub fn print_progress(text: std::fmt::Arguments<'_>) {
 
 /// The SIZE `--smoke` runs.
 pub const SMOKE_SIZE: u64 = 6;
-/// The first SIZE that needs `--yes`: 10 takes 14 s, and each step up is about ten times the work.
+/// The first SIZE that needs `--yes`: 11 takes about two minutes, and each step up is about ten
+/// times the work.
 pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(11);
 
 #[cfg(test)]
