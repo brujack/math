@@ -46,7 +46,7 @@ collatz                         # at a terminal, prompts once for SIZE
 - **Cache:** `Vec<u32>` of size limit+1. At N=9 (1B entries) = 4GB.
 - **Path values > limit:** counted toward chain length but not stored in cache.
 - **N range:** 1–12 (out of range exits 1).
-- **Large runs:** N ≥ 10 is refused (exit 1) without `--yes`. With it, `Warning: N=<v> may require significant time and memory.` goes to stderr and the run proceeds. N=10–12 need 40 GB or more for the cache; a test may pass `--yes` at these sizes only if stdout fails, which stops the run before the cache is allocated.
+- **Large runs:** N ≥ 10 is refused (exit 1) without `--yes`. With it, `Warning: N=<v> may require significant time and memory.` goes to stderr and the run proceeds. N=10–12 need 40 GB or more for the cache; a test may pass `--yes` at these sizes only through `run` with a writer that returns an error, which stops the run before the cache is allocated. A closed stdout (`>&-`) does not stop it: Rust reports those writes as successful.
 - **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
 - **Output:** records go to `collatz_1e{N}.txt` in the current directory, one `<n> <chain_length>` per line, and to stdout only with `--show`. The file is created after the scan, so an interrupted scan leaves an earlier result alone.
 - **Never lock stdout or stderr** in `main.rs`.
