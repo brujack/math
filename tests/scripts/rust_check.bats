@@ -121,6 +121,18 @@ printf "home=%s\n" "${CARGO_HOME}"; printf "offline=%s\n" "${CARGO_NET_OFFLINE:-
     [[ "$output" == *"RUST_CHECK_OFFLINE=1 make test"* ]]
 }
 
+# A cold build compiles GMP, so a timeout is slowness, not a lost network.
+@test "contract adds no network advice when the harness cargo build times out or cannot start" {
+    local message
+    for message in "cargo build timed out: timed out after 1200 seconds" \
+        "cargo build could not run: Permission denied"; do
+        _write_fake_harness "printf 'cli_contract: /c: ${message}\n' >&2; exit 2"
+        _run_contract
+        [ "$status" -eq 2 ]
+        [ "$output" = "cli_contract: /c: ${message}" ]
+    done
+}
+
 @test "contract adds no advice to a harness build that fails on the code" {
     _write_fake_harness 'printf "cli_contract: /c: cargo build failed:\nerror[E0308]: mismatched types\n" >&2; exit 2'
     _run_contract

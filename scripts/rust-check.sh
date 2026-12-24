@@ -71,7 +71,7 @@ MAKE_TARGET="${MODE}"
 if [[ "${MODE}" == "contract" ]]; then
     # Harness messages quote the program under test, so the words matched below
     # point at cargo only when the harness reports that its own build failed.
-    HARNESS_BUILD_FAILURE='cli_contract: [^:]*: cargo build (failed|timed out|could not run)'
+    HARNESS_BUILD_FAILURE='cli_contract: [^:]*: cargo build failed'
     if [[ "${EXIT_CODE}" -ne 2 || ! "${OUTPUT_CONTENT}" =~ ${HARNESS_BUILD_FAILURE} ]]; then
         exit "${EXIT_CODE}"
     fi

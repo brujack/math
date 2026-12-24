@@ -360,7 +360,7 @@ depends_on: [7]
 
 `test: lint` recipe: `../../scripts/rust-check.sh test`, `../../scripts/rust-check.sh contract`. The new `contract` mode runs `python3 ../../scripts/cli_contract.py --rust .` with the wrapper's `CARGO_HOME`, and with `CARGO_NET_OFFLINE=true` when `RUST_CHECK_OFFLINE=1`; the harness does the build (R10). A different `CARGO_HOME` would rebuild pi-rs every call (4.7-8.0 s, measured). rust_check.bats: `contract` runs the harness, honours both variables, propagates failure. `ci.yml` `paths:` gains `"scripts/cli_contract.py"` (asserted in `test_rust_ci_jobs.py`). `TestCrateCliTests`: `tests/cli.rs` in every crate. Every crate's `make test` stays red until its wave task. Root `CLAUDE.md`: one line.
 
-- [ ] Failing tests, implement, render, run acceptance, commit (`feat(rust): run the CLI harness in every crate test`).
+- [x] Failing tests, implement, render, run acceptance, commit (`feat(rust): run the CLI harness in every crate test`). Done: `173582e` and its review fix.
 
 ### Wave: Tasks 9-19 and 24-27, one crate each (`parallel_group: cli-rust`)
 

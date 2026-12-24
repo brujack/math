@@ -314,7 +314,7 @@ cd <project>/<project>-rs
 make <project>  # cargo build --release
 make install    # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/<project>
 make lint       # cargo fmt --check, then cargo clippy --all-targets -- -D warnings
-make test       # lint, then cargo nextest
+make test       # lint, cargo nextest, CLI contract
 make bench      # Criterion benchmarks
 make mutants    # cargo-mutants run
 ```
