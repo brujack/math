@@ -485,7 +485,7 @@ parallel_group: cli-rust
 
 `digits: Option<usize>` becomes the contract's signed `size: Option<i64>`; convert it with `usize::try_from`, so a negative or oversized value gets the `digits must be >= 1` style of error and exit 1. Delete `read_line_from`, `prompt_digits_with` and the display prompts; the `e_<digits>_digits.txt` file is always written; `--show` prints its digit line (the file's longest line) before the summary. Keep the progress thread, its shutdown signal and the deadlock regression test; progress stays on stderr via `eprint!`, which is safe because `main` holds no lock.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(e-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(e-rs): adopt the CLI contract`).
 
 ### Task 12: factorial on the contract
 

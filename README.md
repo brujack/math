@@ -102,7 +102,7 @@ See [`descartes/README.md`](descartes/README.md) for full details.
 Calculates Euler's number _e_ to an arbitrary number of decimal places using the **Taylor series** with binary splitting.
 
 - Python implementation (`e/e.py`) — gmpy2/GMP fast path with mpmath fallback
-- Rust implementation (`e/e-rs/`) — shared-memory rayon parallelism with zero IPC overhead
+- Rust implementation (`e/e-rs/`) — shared-memory rayon parallelism with zero IPC overhead; run as `e SIZE [--show] [--yes]` or `e --smoke`
 
 See [`e/README.md`](e/README.md) for full details.
 

@@ -143,12 +143,10 @@ pub fn compute_e(digits: usize) -> String {
     };
     let threads = rayon::current_num_threads();
 
-    eprintln!(
-        "  Series: {} terms, {} threads, threshold {}",
-        fmt_int(n as usize),
-        threads,
-        BS_PAR_THRESHOLD
-    );
+    let terms = fmt_int(n as usize);
+    print_progress(format_args!(
+        "  Series: {terms} terms, {threads} threads, threshold {BS_PAR_THRESHOLD}\n"
+    ));
 
     BS_LEAF_COUNT.store(0, Ordering::Relaxed);
     let (series_done, series_done_c) = mpsc::channel::<()>();
@@ -158,7 +156,7 @@ pub fn compute_e(digits: usize) -> String {
             series_done_c.recv_timeout(Duration::from_millis(200))
         {
             let completed = BS_LEAF_COUNT.load(Ordering::Relaxed);
-            eprint!("\r{}", format_series_progress(completed, n));
+            print_progress(format_args!("\r{}", format_series_progress(completed, n)));
             let _ = io::stderr().flush();
         }
     });
@@ -167,13 +165,35 @@ pub fn compute_e(digits: usize) -> String {
     let pq = bs(0, n);
     let _ = series_done.send(());
     series_thread.join().unwrap();
-    eprintln!("\r  Computing series:  100%  ({} terms)   ", fmt_int(n as usize));
-    eprintln!("  Series done in {:.2}s", t0.elapsed().as_secs_f64());
+    print_progress(format_args!("\r  Computing series:  100%  ({terms} terms)   \n"));
+    print_progress(format_args!("  Series done in {:.2}s\n", t0.elapsed().as_secs_f64()));
 
-    eprintln!("  Converting to decimal string...");
+    print_progress(format_args!("  Converting to decimal string...\n"));
     let t2 = Instant::now();
     let s = pq_to_decimal(&pq, digits);
-    eprintln!("  Conversion done in {:.2}s", t2.elapsed().as_secs_f64());
+    print_progress(format_args!("  Conversion done in {:.2}s\n", t2.elapsed().as_secs_f64()));
 
     s
+}
+
+/// Writes a progress line to stderr. A line that cannot be written is dropped: eprint! would
+/// panic, and lose a calculation that is otherwise fine.
+pub fn print_progress(text: std::fmt::Arguments<'_>) {
+    let _ = io::stderr().write_fmt(text);
+}
+
+/// The SIZE `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 10_000;
+/// The first SIZE that needs `--yes`: 200000000 does not finish in 60 s.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(200_000_000);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 10_000);
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(200_000_000));
+    }
 }

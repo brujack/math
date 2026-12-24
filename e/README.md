@@ -29,10 +29,10 @@ e = 2.71828182845904523536028747135266249775724709369995...
 Full precision e saved to e_50_digits.txt
 ```
 
-Rust, from `e/e-rs/` (after `make e`; the program asks `Display all 50 digits? (y/n)` below 10,001 digits, so feed it `n` to save to the file):
+Rust, from `e/e-rs/` (after `make e`):
 
 ```console
-$ echo n | ./target/release/e 50
+$ ./target/release/e 50
 High-Precision e Calculator (Rust/Rayon)
 ========================================
 Calculating e to 50 decimal places...
@@ -41,10 +41,9 @@ Backend: Taylor / rug+GMP+MPFR / rayon (... threads)
 e = 2.71828182845904523536028747135266249775724709369995...
 (Showing first 50 decimal places)
 
-Display all 50 digits? (y/n):
 Saving to e_50_digits.txt...
 
-Full precision e saved to .../e_50_digits.txt
+Full precision e saved to e_50_digits.txt
 ```
 
 ## The mathematics
@@ -102,7 +101,7 @@ Theorems 1 to 3 are proven above (standard results; for binary splitting see Bre
 - **Digits from an integer division.** Both programs write floor(Q · 10^D / P), computed in GMP integers and printed in base 10, so the D decimals are the exact truncation of Q / P. Q / P is within 10^−(log10(N!)) of e (Terms above), so only a run of zeros or nines straddling place D could make that differ from truncating e itself. No float is involved, so there is no working precision to choose.
 - **Why not MPFR.** MPFR's default exponent range stops at 2^30 − 1, and gmpy2 keeps that cap whatever its context says (gmpy2 2.3.2, MPFR 4.2.2: `mpfr(mpz(1) << 1073741823)` is inf even after `set_context(emax=get_emax_max())`). Past about 3.2 × 10^8 digits P and Q have more than 2^30 bits, so `mpfr(Q) / mpfr(P)` was inf / inf = NaN. Until 2026-12-03 both programs divided in MPFR: e.py exited 1 at 10^9 digits (`_format_mantissa: exp must be >= 1, got 0`), and e-rs exited 0 having written `NaN.000...`.
 - **Preview (Python).** The 100-digit preview still uses an MPFR value, built after shifting Q and P right by the same amount until neither exceeds 2^30 − 2 bits, so it carries about 2^30 bits at most; the file never uses it.
-- **Limit (Rust).** D must fit in a `u32` (4,294,967,295); a larger value panics with `digit count fits in u32`.
+- **Limit (Rust).** D must fit in a `u32` (4,294,967,295); the program refuses a larger SIZE.
 - **mpmath fallback (Python only).** Without gmpy2 the program sets `mpmath.mp.dps = D + 50`, takes mpmath's own constant e, and prints `D + 1` significant digits with `nstr(..., rnd=mpmath.libmp.round_down)`, so it truncates as the main path does. Without `rnd`, `nstr` rounds the last decimal place, which this path did until 2026-12-23. This path does not use the series above.
 
 ## Algorithm
@@ -155,22 +154,32 @@ Exit codes: 0 success (also EOF at the large-run `Continue with N digits? (y/n)`
 
 Output file: `e_<DIGITS>_digits.txt` in the current directory, always written: a header line, a rule, a blank line, the digits `2.718...`, a blank line and `Total decimal places: <DIGITS>` (no trailing newline).
 
-### Rust: `./target/release/e [DIGITS]`
+### Rust
 
-| Argument | Meaning                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `DIGITS` | Decimal places, at least 1. Omit it to be prompted (the prompt confirms sizes above 1,000,000 with `Continue with N digits? (y/n)`). |
-| `-h`     | Short help; `--help` gives the long help.                                                                                            |
+```text
+e [--show] [--yes] [--smoke] [SIZE]
+```
 
-There is no `--yes` or `--show`. Above 1,000,000 digits it warns on stderr that the run may take a long time. Up to 1,000,000 digits it prints a preview of min(100, DIGITS) digits. Above 10,000 digits it saves without asking; at 10,000 or fewer it asks `Display all N digits? (y/n)`, printing all digits on `y` or `yes` and saving to the file otherwise (including EOF).
+| Argument          | Meaning                 |
+| ----------------- | ----------------------- |
+| `SIZE`            | Decimal places, 1 to 4,294,967,295. Optional at a terminal. |
+| `--show`          | Also print the full digit line to standard output. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed from 200,000,000 digits, ignored below that. |
+| `--smoke`         | Run at 10,000 digits (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-Exit codes: 0 success; 1 `DIGITS` of 0, or EOF at the number prompt; 2 clap errors (for example a non-numeric `DIGITS`).
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (decimal places of e, 1-4294967295): `; unlike the Python program it does not ask again after a bad answer. Up to 1,000,000 digits it prints a preview of min(100, SIZE) digits. With `--show` the digits are printed before the last line. Progress goes to standard error; a progress line that cannot be written there does not stop the run.
 
-Output file: `e_<DIGITS>_digits.txt` in the current directory, with the same layout as Python's but a different header line (`... using Taylor/Rayon`). It is overwritten if it exists.
+From 200,000,000 digits (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 200000000 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: very large numbers may take a long time.` to standard error and proceeds. The Python program asks for `--yes` from 1,000,001 digits.
+
+Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: digits must be between 1 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
+
+Output file: `e_<SIZE>_digits.txt` in the current directory, with the same layout as Python's but a different header line (`... using Taylor/Rayon`). It is written after the calculation ends and overwritten if it exists.
 
 ## Performance
 
-Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; the 1-minute load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root; `elapsed` is wall time, memory is the maximum anonymous sample (`anon_peak`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
+Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; the 1-minute load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root (the Rust program now also needs `--yes` from 200,000,000 digits); `elapsed` is wall time, memory is the maximum anonymous sample (`anon_peak`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
 
 | Digits         | Python time (s)                 | Python memory | Rust time (s) | Rust memory |
 | -------------- | ------------------------------- | ------------- | ------------- | ----------- |
@@ -193,7 +202,7 @@ The 10^9 row comes from one run of each program after the exponent-range fix (20
 
 - Known values: the first 50 decimals, `2.71828182845904523536028747135266249775724709369995`, are checked in both test suites (the Python `E_REF` constant and the Rust `E_REF`); the sequence is OEIS [A001113](https://oeis.org/A001113). Larger sizes are checked for the right length and digit prefix.
 - Python tests (`test_e.py`) cover the merge and leaf rules, `_tree_combine` (including an empty list), end-to-end accuracy against the reference digits, the mpmath fallback, the process-pool failure fallbacks, the CLI contract (`scripts/cli_contract.py`) and file output. gmpy2-only tests skip without gmpy2.
-- Rust tests (unit tests in `e-rs/src/main.rs`, `e-rs/tests/cli.rs`) cover `bs`/`bs_leaf`/`bs_merge` consistency (including a range above the rayon threshold), `pq_to_decimal` (including P and Q above 2^30 bits), the prompts, file writing and exit codes.
+- Rust tests (unit tests in `e-rs/src/lib.rs` and `e-rs/src/main.rs`, and `e-rs/tests/cli.rs`) cover `bs`/`bs_leaf`/`bs_merge` consistency (including a range above the rayon threshold), `pq_to_decimal` (including P and Q above 2^30 bits), the number of series terms, the prompt, the `--yes` refusal and warning, `--show`, file writing and exit codes.
 - Coverage and mutation results for this project are in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test
