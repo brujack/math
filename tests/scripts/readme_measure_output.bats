@@ -2,6 +2,8 @@
 
 # docs/superpowers/evidence/readme-performance/measure.sh must judge what a run wrote, not
 # only its exit status. The script is sourced, so no measurement runs.
+#
+# shellcheck disable=SC2034  # the R_*, FAKE_* and OUTPUT_FILE globals are read by the sourced script
 
 setup() {
     REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
@@ -183,4 +185,35 @@ fake_ladder() {
     FAKE_NOTE="output unchecked"
     run_ladder collatz rs
     [ "$(command grep -c 'ok (output unchecked) elapsed_s=' "${MEASURE_EVIDENCE_DIR}/collatz.txt")" -eq 3 ]
+}
+
+# The real run_one with a fake program; systemd-run is a stub that runs the measured command.
+run_fake_program() {
+    local bin="${BATS_TEST_TMPDIR}/bin"
+    mkdir -p "${bin}"
+    printf '#!/usr/bin/env bash\nwhile [[ "$1" != "-o" ]]; do shift; done\nshift 2\nexec "$@"\n' > "${bin}/systemd-run"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "${bin}/systemctl"
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s" > "e_$1_digits.txt"\n' "${1}" > "${bin}/fake-e"
+    chmod +x "${bin}/systemd-run" "${bin}/systemctl" "${bin}/fake-e"
+    PATH="${bin}:${PATH}"
+    wait_for_load() { R_LOAD=0; }
+    monitor_run() { :; }
+    watch_once() { :; }
+    read_scope_result() { printf 'success\n'; }
+    reset_scope() { :; }
+    program_path() { printf '%s' "${BATS_TEST_TMPDIR}/bin/fake-e"; }
+    run_one e rs 10 digits=10 || return 1
+}
+
+@test "run_one: a program that exits 0 with NaN is a failed run, and the evidence says why" {
+    run_fake_program "NaN.0000000000"
+    [ "${R_RC}" -eq 0 ]
+    [ "${R_OUTCOME}" = "fail" ]
+    command grep -q '^outcome: fail (wrong output: ' "${MEASURE_EVIDENCE_DIR}/e.txt"
+}
+
+@test "run_one: a program that exits 0 with the right digits is ok" {
+    run_fake_program "2.${E60:0:10}"
+    [ "${R_OUTCOME}" = "ok" ]
+    command grep -qx 'outcome: ok' "${MEASURE_EVIDENCE_DIR}/e.txt"
 }
