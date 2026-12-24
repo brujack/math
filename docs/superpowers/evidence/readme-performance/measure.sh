@@ -71,6 +71,15 @@
 # The stdin "y" is given only at the sizes above: at smaller sizes the same stdin
 # would answer "Display all? (y/n)" with yes and print to stdout instead of the file.
 # A program that exits 0 without its expected output file is "fail (no output file)".
+#
+# Exit 0 is not a result: e-rs once wrote "NaN.000..." for 10^9 digits and exited 0.
+# check_output compares each run's output with facts that do not come from the program:
+#   e, pi        the first 50 decimals and the exact number of decimals
+#   factorial    trailing zeros (Legendre) and, from Stirling, the number of digits
+#   prime        the number of lines is pi(10^N)
+#   twin-primes  the number of lines is the count of twin pairs below 10^N
+# A mismatch is "fail (wrong output: ...)" and stops the ladder. Every other project, and
+# a size past the end of a table, is recorded as "ok (output unchecked)", never plain "ok".
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 readonly SCRIPT_DIR
@@ -574,15 +583,111 @@ run_one() {
     R_OUT_BYTES="$(stat -c %s "${meta}/stdout.txt")" || return 1
   fi
 
-  if [[ "${R_OUTCOME}" == "ok" && -n "${OUTPUT_FILE}" && ! -e "${run_dir}/${OUTPUT_FILE}" ]]; then
-    R_OUTCOME="fail"
-    R_NOTE="no output file"
+  if [[ -n "${OUTPUT_FILE}" ]]; then
+    judge_output "${project}" "${size}" "${run_dir}/${OUTPUT_FILE}"
+  else
+    judge_output "${project}" "${size}" "${meta}/stdout.txt"
   fi
 
   append_evidence "${project}" "${impl}" "${label}" "${unit}" "${meta}" "${t_script}" || return 1
   clean_dirs "${project}" || return 1
   CURRENT_UNIT=""
   return 0
+}
+
+# Known values, from OEIS A001113, A000796, A006880 and A007508 (index N = 10^N).
+readonly E_DECIMALS="71828182845904523536028747135266249775724709369995"
+readonly PI_DECIMALS="14159265358979323846264338327950288419716939937510"
+readonly PRIME_COUNTS=(0 4 25 168 1229 9592 78498 664579 5761455 50847534 455052511 4118054813 37607912018 346065536839)
+readonly TWIN_COUNTS=(0 2 8 35 205 1224 8169 58980 440312 3424506 27412679 224376048 1870585220 15834664872)
+
+# The digits line is "<integer part>.<decimals>"; the other lines are a banner.
+check_constant() {
+  local file="$1" whole="$2" known="$3" digits="$4"
+  LC_ALL=C awk -v whole="${whole}" -v known="${known}" -v digits="${digits}" '
+    substr($0, 1, 2) == whole "." {
+      found++
+      n = (digits < length(known)) ? digits : length(known)
+      if (substr($0, 3, n) != substr(known, 1, n)) bad = "wrong leading decimals"
+      else if (length($0) != digits + 2) bad = "has " length($0) - 2 " decimals, wanted " digits
+      else if (substr($0, 3) ~ /[^0-9]/) bad = "non-digit in the decimals"
+    }
+    END {
+      if (found != 1) bad = "no single line starting with " whole "."
+      if (bad != "") { print bad; exit 1 }
+    }' "${file}"
+}
+
+# Trailing zeros of n! = sum of n/5^k. Digit count = floor(log10(n!)) + 1 by Stirling;
+# the count is skipped when log10(n!) is too close to an integer for a double to decide.
+check_factorial() {
+  local file="$1" n="$2"
+  LC_ALL=C awk -v n="${n}" '
+    NR == 1 { line = $0 }
+    END {
+      if (NR != 1 || line !~ /^[1-9][0-9]*$/) { print "not one line of digits"; exit 1 }
+      for (q = int(n / 5); q > 0; q = int(q / 5)) zeros += q
+      if (substr(line, length(line) - zeros) !~ /^[1-9]0*$/) {
+        print "wants exactly " zeros " trailing zeros"; exit 1
+      }
+      pi = atan2(0, -1)
+      lg = (n * log(n) - n + log(2 * pi * n) / 2 + 1 / (12 * n) - 1 / (360 * n * n * n)) / log(10)
+      if (int(lg - lg * 1e-14 - 1e-6) == int(lg + lg * 1e-14 + 1e-6) && length(line) != int(lg) + 1) {
+        print "has " length(line) " digits, wanted " int(lg) + 1; exit 1
+      }
+    }' "${file}"
+}
+
+check_line_count() {
+  local file="$1" wanted="$2" lines
+  lines="$(wc -l <"${file}")" || return 1
+  if ((lines != wanted)); then
+    printf 'has %s lines, wanted %s\n' "${lines}" "${wanted}"
+    return 1
+  fi
+}
+
+# Prints why the output is wrong and returns 1; returns 0 when it is right and 2 when
+# nothing here can judge it.
+check_output() {
+  local project="$1" size="$2" file="$3" wanted=""
+  case "${project}" in
+    e) check_constant "${file}" 2 "${E_DECIMALS}" "${size}" || return 1 ;;
+    pi) check_constant "${file}" 3 "${PI_DECIMALS}" "${size}" || return 1 ;;
+    factorial) check_factorial "${file}" "${size}" || return 1 ;;
+    prime | twin-primes)
+      if [[ "${project}" == "prime" ]]; then
+        wanted="${PRIME_COUNTS[size]:-}"
+      else
+        wanted="${TWIN_COUNTS[size]:-}"
+      fi
+      [[ -n "${wanted}" ]] || return 2
+      check_line_count "${file}" "${wanted}" || return 1
+      ;;
+    *) return 2 ;;
+  esac
+  return 0
+}
+
+# Turns an "ok" that only means exit 0 into a judgement of the output: sets R_OUTCOME and
+# R_NOTE. Every other outcome is left alone.
+judge_output() {
+  local project="$1" size="$2" file="$3" reason judged=0
+  [[ "${R_OUTCOME}" == "ok" ]] || return 0
+  if [[ -n "${OUTPUT_FILE}" && ! -e "${file}" ]]; then
+    R_OUTCOME="fail"
+    R_NOTE="no output file"
+    return 0
+  fi
+  reason="$(check_output "${project}" "${size}" "${file}")" || judged=$?
+  case "${judged}" in
+    0) ;;
+    2) R_NOTE="output unchecked" ;;
+    *)
+      R_OUTCOME="fail"
+      R_NOTE="wrong output: ${reason:-check failed}"
+      ;;
+  esac
 }
 
 median() {
@@ -621,6 +726,7 @@ measure_size() {
     times+=("${R_ELAPSED}")
     ((R_ANON > M_ANON)) && M_ANON="${R_ANON}"
     M_BYTES="${R_OUT_BYTES}"
+    M_NOTE="${R_NOTE}"
     if ((got == 1)) && awk -v e="${R_ELAPSED}" -v m="${SHORT_RUN_SECONDS}" 'BEGIN { exit !(e < m) }'; then
       wanted=3
     fi
@@ -662,7 +768,7 @@ run_ladder() {
     case "${M_OUTCOME}" in
       ok)
         record_result "${project}" "${impl}" "${label}" \
-          "ok elapsed_s=${M_ELAPSED} anon_peak=$(anon_text_for "${M_ANON}" short) output_bytes=${M_BYTES}" || return 1
+          "ok${M_NOTE:+ (${M_NOTE})} elapsed_s=${M_ELAPSED} anon_peak=$(anon_text_for "${M_ANON}" short) output_bytes=${M_BYTES}" || return 1
         prev_bytes="${last_bytes}"
         last_bytes="${M_BYTES}"
         ;;
