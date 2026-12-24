@@ -13,7 +13,7 @@ exclude_re = [
     # rug's %= truncates, so s is negative only when the previous s was 1 (then
     # s is -1) or 0 (then s is -2). From there no later s is 0: += and -= keep
     # the residue, so the sequence stays at -1, or goes to 2 and stays there;
-    # *= gives a nonzero multiple of mp, and the next s is -2 again. The final
+    # *= gives a nonzero multiple of mp, then mp - 2, then 2. The final
     # s == 0 test is false in every case. With >, mp is added to a positive s,
     # which keeps its residue, and 0 is left at 0
     "src/lib\\.rs:36:14: replace < with >",
@@ -24,7 +24,7 @@ exclude_re = [
     # Algebraic proof: sigma(n) = (2^p-1)*2^p = mp*(mp+1) = 2n always holds
     # for any Mersenne prime p, so verify_perfect always returns true.
     # The →true mutation is indistinguishable.
-    "src/lib\\.rs:44:5: replace verify_perfect",
+    "src/lib\\.rs:44:5: replace verify_perfect -> bool with true",
 
     # lib.rs:62 — max_p = (limit.significant_bits() as u64 / 2) + 3
     # +→*: produces 3*sig/2 instead of sig/2+3; for all valid inputs the
