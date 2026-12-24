@@ -52,6 +52,8 @@ WRAP
 
 # pg_gitleaks_fake <repo_root> -- puts tests/helpers/gitleaks-fake first on PATH as `gitleaks`,
 # so a test that runs the full hook passes the secret scan (ADR-0104) without the real binary.
+# The scan also asks the remote what it holds, and fixtures name a GitHub URL nothing serves,
+# so tests/helpers/git-fake goes beside it as `git`.
 # The hook prefers the binary dotfiles pins under HOME, so HOME moves into BATS_TEST_TMPDIR
 # unless it is already there, and a pinned binary still in sight is refused.
 pg_gitleaks_fake() {
@@ -68,6 +70,7 @@ pg_gitleaks_fake() {
   done
   mkdir -p "${bin}" || return 1
   ln -sf "${1}/tests/helpers/gitleaks-fake" "${bin}/gitleaks" || return 1
+  ln -sf "${1}/tests/helpers/git-fake" "${bin}/git" || return 1
   export PATH="${bin}:${PATH}"
 }
 

@@ -237,9 +237,12 @@ teardown() {
     export MOCK_GIT_DIFF_NAMES="pi/pi.py"
     # A new branch has no remote sha, so the secret scan needs a remote whose URL matches.
     export MOCK_GIT_REMOTE_URL="${PUSH_URL}"
+    export MOCK_GIT_REMOTE_HEAD="${REMOTE_SHA}"
     run bash "${PG_HOOK}" origin "${PUSH_URL}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${ZEROS}"
     [ "$status" -eq 0 ]
+    # The scan leaves out what the remote says it holds.
+    grep -q -- "--not ${REMOTE_SHA}" "${MOCK_CALLS_FILE}"
     grep -q "merge-base" "${MOCK_CALLS_FILE}"
     # The sub-project selection must diff the merge-base..local range. Matching
     # only "merge-base" passes even when the range is built from something else,
@@ -1140,7 +1143,7 @@ assert_log_lacks() { # <file> <fixed string>
 }
 
 @test "gates: the push-gates block is the template, pinned to ai-config docs/templates/pre-push-gates" {
-    local hash expected="af792af1bcfd10e3df2345eab908afed915d57448ac15677651da0f76ddf9987"
+    local hash expected="58707a4e1495381277662a3bb06cb5a0eca6a79911c7b2d580b54d03530626bb"
     hash="$(sed -n '/^# >>> push-gates wiring$/,/^# <<< push-gates wiring$/p' "${REPO_ROOT}/scripts/pre-push" | sha256sum | cut -d' ' -f1)"
     if [ "${hash}" != "${expected}" ]; then
         printf 'the push-gates block in scripts/pre-push (sha256 %s) is not the ai-config docs/templates/pre-push-gates block (sha256 %s); paste the template byte for byte\n' \
@@ -1153,6 +1156,13 @@ assert_log_lacks() { # <file> <fixed string>
     local fake="${REPO_ROOT}/tests/helpers/gitleaks-fake" hash
     hash="$(sha256sum "${fake}" | cut -d' ' -f1)"
     [ "${hash}" = "fe09388857b4be97ccd4cd6f3cbe472cfa31ecabd2423df8a9668854d8b6c682" ]
+    [ -x "${fake}" ]
+}
+
+@test "gates: the git fake is the template, pinned to ai-config docs/templates/git-fake" {
+    local fake="${REPO_ROOT}/tests/helpers/git-fake" hash
+    hash="$(sha256sum "${fake}" | cut -d' ' -f1)"
+    [ "${hash}" = "e514889d65bbdd02f7e6ba133f07ee27bb3dd47694e92d8b440f8c5c8687ba6b" ]
     [ -x "${fake}" ]
 }
 

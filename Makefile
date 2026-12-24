@@ -129,8 +129,8 @@ endif
 # BATS_SOURCES run at --severity=warning, unlike SHELL_SOURCES which run at
 # shellcheck's default: bats' run/@test model emits SC2030/SC2031 subshell
 # notices structurally, which say nothing about correctness. tests/helpers/gitleaks-fake
-# joins them: it has no extension, and its bytes are pinned to ai-config's copy, which
-# has info-level notices.
+# and git-fake join them: they have no extension, and their bytes are pinned to
+# ai-config's copies, which have info-level notices.
 lint-hooks:
 	@if [ -z "$(SHELL_TRACKED)" ]; then \
 	  printf 'lint-hooks: derived shell file list is EMPTY — refusing to report a pass having linted only the literal hook paths.\n' >&2; \
@@ -138,7 +138,7 @@ lint-hooks:
 	fi
 	@if [ -n "$(SHELLCHECK)" ]; then \
 	  shellcheck $(SHELL_SOURCES) && printf "shellcheck OK\n" || exit 1; \
-	  shellcheck --severity=warning $(BATS_SOURCES) tests/helpers/gitleaks-fake && printf "shellcheck bats OK\n" || exit 1; \
+	  shellcheck --severity=warning $(BATS_SOURCES) tests/helpers/gitleaks-fake tests/helpers/git-fake && printf "shellcheck bats OK\n" || exit 1; \
 	else \
 	  printf "shellcheck not found, skipping (install: brew install shellcheck)\n"; \
 	fi

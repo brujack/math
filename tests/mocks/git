@@ -44,6 +44,13 @@ elif [[ "$*" == *"merge-base"* ]]; then
     printf '%s\n' "${MOCK_GIT_MERGE_BASE:-abc123}"
 elif [[ "$*" == *"rev-list --min-parents=3"* ]]; then
     printf '%s\n' "${MOCK_GIT_OCTOPUS:-}"
+elif [[ "$*" == *"rev-parse --verify"*"refs/remotes/"* ]]; then
+    # tests/helpers/git-fake asks this for the remote's HEAD. Real git fails on a missing
+    # ref; an empty success would read as a remote that holds an unusable commit.
+    [[ -n "${MOCK_GIT_REMOTE_HEAD:-}" ]] || exit 1
+    printf '%s\n' "${MOCK_GIT_REMOTE_HEAD}"
+elif [[ "$*" == *"cat-file --batch-check"* ]]; then
+    sed 's/$/ commit/'
 elif [[ "$*" == *"cat-file -t"* ]]; then
     printf 'commit\n'
 elif [[ "$*" == *"log -s"* ]]; then
