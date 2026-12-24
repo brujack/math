@@ -484,6 +484,50 @@ edit runs only the crate suite, and `scripts.yml` does not install cargo-mutants
 - finding R22 (2026-12-24, reviewer both): NOT-BUILT — No clique or pfactor source is in the diff; CONTRACT_ARGS and CONTRACT_EXPECT are not declared.
 - R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R5 reviewed: collatz measured 2026-12-24 on `claude`, release build of the rewritten binary, 1 thread: LARGE_RUN_THRESHOLD is `Some(10)`. SIZE, wall-clock, max RSS, CPU time: 5, 0.00 s, 2.8 MB, 0.00 s; 6, 0.03 s, 6.3 MB, 0.02 s; 7, 0.37 s, 42 MB, 0.36 s; 8, 4.21 s, 393 MB, 4.20 s; 9, 42.95 s, 3.9 GB, 42.94 s; 10, 66.96 s including the stop at 61 s, 39.0 GB, 66.95 s, so it exceeds both limits. Each probe ran alone under `timeout 61` and `/usr/bin/time -v` with no `ulimit -v`; for SIZE 10 `time` wrapped `timeout`, because a killed `time` prints nothing. Machine load was about 6 of 48 threads
+- finding R1 (2026-12-24, reviewer A): NOT-BUILT — Looked for tests/test_crate_uniformity.py checks on Cargo.toml; the file is not in the diff.
+- R1 reviewed: already on master: built by math#180
+- finding R2 (2026-12-24, reviewer both): NOT-BUILT — Looked for Cargo.toml changes, including sq's release profile and factorial's clap entry; no Cargo.toml is in the diff.
+- R2 reviewed: already on master: built by math#180
+- finding R3 (2026-12-24, reviewer both): NOT-BUILT — Looked for the pi-rs and prime-rs CLAUDE.md moves and a test requiring the file in all 11 crates; only an edit to the existing collatz-rs/CLAUDE.md is present.
+- R3 reviewed: already on master: built by math#180
+- finding R4 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz, src/lib.rs declares SMOKE_SIZE = 5 and LARGE_RUN_THRESHOLD = Some(10) and contract_constants_are_pinned asserts both; the Design table value for collatz is not in my inputs, so 5 is not checked against it.
+- R4 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; the Design table gives collatz the smoke size 5
+- finding R5 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz, the spec amendment records SIZE, wall-clock, max RSS and CPU time and Some(10) (9 took 43.12 s and 3.9 GB, 10 timed out at 39.0 GB with 66.93 s CPU). It says the probes ran under `/usr/bin/time`, not `/usr/bin/time -v`, and gives no wall-clock figure for SIZE 10 beyond the 61 s timeout.
+- R5 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R6 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: main.rs Cli takes SIZE, --show, --yes and --smoke, try_run reads input only when neither SIZE nor --smoke is given, and refuse_large_run returns exit 1 with 'pass --yes to proceed' before any file is created.
+- R6 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R7 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: no SIZE without a terminal prints clap's usage and exits 2, and EOF at the prompt prints an empty line, then the exact 'Error: no input; pass SIZE as an argument (e.g. collatz 5).' and exits 1.
+- R7 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R8 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: write_records sends records to io::sink() without --show and to out with it, before the 'Saved' summary.
+- R8 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R9 (2026-12-24, reviewer both): NOT-BUILT — Looked for a factorial source change using clap; no factorial file is in the diff.
+- R9 reviewed: already on master: built by math#180
+- finding R10 (2026-12-24, reviewer both): NOT-BUILT — Looked for a --rust mode in scripts/cli_contract.py; the file is not in the diff.
+- R10 reviewed: already on master: built by math#323
+- finding R11 (2026-12-24, reviewer A): NOT-BUILT — Looked for Rust-mode tests in tests/test_cli_contract_harness.py; the file is not in the diff.
+- R11 reviewed: already on master: built by math#323
+- finding R12 (2026-12-24, reviewer both): NOT-BUILT — Looked for the contract step in scripts/crate_templates/Makefile, rust-check.sh and a test requiring tests/cli.rs in every crate; none is in the diff (only collatz-rs/tests/cli.rs is changed).
+- R12 reviewed: the `contract` mode and the `tests/cli.rs` requirement are on master (math#323); the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R13 (2026-12-24, reviewer both): NOT-BUILT — Looked for pre-push behaviour and tests/scripts/pre_push.bats coverage of a cli_contract.py push; neither is in the diff.
+- R13 reviewed: already on master: built by math#323
+- finding R14 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: the re-prompt loop prompt_n and its Cursor-driven tests are removed, and the single prompt_size path has new tests.
+- R14 reviewed: collatz's `prompt_n` loop and its tests are gone, one `read_line` is left; done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R15 (2026-12-24, reviewer both): DIFFERS — Only collatz's documentation is updated (collatz-rs/CLAUDE.md, collatz/README.md, the collatz bullet in root README.md); the diff has no ADR-0058, no root CLAUDE.md change and no other crate's CLAUDE.md, and the root README.md edit is to a prose bullet, not a CLI table.
+- R15 reviewed: collatz's own docs are updated here; ADR-0058, root CLAUDE.md and the README CLI table are Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R16 (2026-12-24, reviewer both): DIFFERS — Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz, pub fn run has the required parameters and i32 return, and the coverage-excluded main passes unlocked io::stdout() and io::stderr(); its unit tests cover the R6-R8 paths, but a_failed_flush_is_reported passes /dev/full to write_records, which is outside a temp dir.
+- R16 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; one test writes to `/dev/full`, which is the only way to reach the error of the final flush, and it creates no file
+- finding R17 (2026-12-24, reviewer both): NOT-BUILT — Looked for re-anchored exclude_re entries in collatz-rs/.cargo/mutants.toml and for tests/test_mutants_exclusions.py; neither is in the diff, although collatz's src files shift lines.
+- R17 reviewed: collatz-rs has no `.cargo/mutants.toml`, so there is nothing to re-anchor; the other crates follow, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R18 (2026-12-24, reviewer both): NOT-BUILT — Looked for the concurrent scripts/pre-push and its bats tests; neither is in the diff.
+- R18 reviewed: already on master: built by math#180
+- finding R19 (2026-12-24, reviewer both): NOT-BUILT — Looked for a root make test-rust target and its makefile.bats tests; neither is in the diff.
+- R19 reviewed: already on master: built by math#180
+- finding R20 (2026-12-24, reviewer both): NOT-BUILT — Looked for the nextest slow-timeout, the coverage timeout-minutes and a test for both; none is in the diff.
+- R20 reviewed: already on master: built by math#180
+- finding R21 (2026-12-24, reviewer both): NOT-BUILT — Looked for the math-new-cli SKILL.md change; it is not in the diff.
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- finding R22 (2026-12-24, reviewer both): NOT-BUILT — Looked for CONTRACT_ARGS and CONTRACT_EXPECT in clique and pfactor; no clique or pfactor source is in the diff.
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 
 ## Multi-Lens Review
 
@@ -829,6 +873,133 @@ Reviewed at commit: `94c6f94`
 - R15 reviewed: amicable's own docs are updated here; ADR-0058, root CLAUDE.md and the README CLI table are Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R16 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; amicable never refuses a size, so its refusal is tested through `refuse_large_run` with a threshold passed in, and a crate with a real threshold tests it through `run`
 - R17 reviewed: amicable has one exclusion, on a `lib.rs` line that did not move, so nothing needed re-anchoring; `tests/test_mutants_exclusions.py` passes; the other crates follow, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R18 reviewed: already on master: built by math#180
+- R19 reviewed: already on master: built by math#180
+- R20 reviewed: already on master: built by math#180
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+
+## Spec alignment (2026-12-24, collatz)
+
+- spec: docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md
+- anchor: a28049369036b19c836c4e375c4de574574fd883
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R1 | A | NOT-BUILT | Looked for tests/test_crate_uniformity.py checks on Cargo.toml; the file is not in the diff. | - R1 reviewed: already on master: built by math#180 |
+| R2 | both | NOT-BUILT | Looked for Cargo.toml changes, including sq's release profile and factorial's clap entry; no Cargo.toml is in the diff. | - R2 reviewed: already on master: built by math#180 |
+| R3 | both | NOT-BUILT | Looked for the pi-rs and prime-rs CLAUDE.md moves and a test requiring the file in all 11 crates; only an edit to the existing collatz-rs/CLAUDE.md is present. | - R3 reviewed: already on master: built by math#180 |
+| R4 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz, src/lib.rs declares SMOKE_SIZE = 5 and LARGE_RUN_THRESHOLD = Some(10) and contract_constants_are_pinned asserts both; the Design table value for collatz is not in my inputs, so 5 is not checked against it. | - R4 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; the Design table gives collatz the smoke size 5 |
+| R5 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz, the spec amendment records SIZE, wall-clock, max RSS and CPU time and Some(10) (9 took 43.12 s and 3.9 GB, 10 timed out at 39.0 GB with 66.93 s CPU). It says the probes ran under `/usr/bin/time`, not `/usr/bin/time -v`, and gives no wall-clock figure for SIZE 10 beyond the 61 s timeout. | - R5 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R6 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: main.rs Cli takes SIZE, --show, --yes and --smoke, try_run reads input only when neither SIZE nor --smoke is given, and refuse_large_run returns exit 1 with 'pass --yes to proceed' before any file is created. | - R6 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R7 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: no SIZE without a terminal prints clap's usage and exits 2, and EOF at the prompt prints an empty line, then the exact 'Error: no input; pass SIZE as an argument (e.g. collatz 5).' and exits 1. | - R7 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R8 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: write_records sends records to io::sink() without --show and to out with it, before the 'Saved' summary. | - R8 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R9 | both | NOT-BUILT | Looked for a factorial source change using clap; no factorial file is in the diff. | - R9 reviewed: already on master: built by math#180 |
+| R10 | both | NOT-BUILT | Looked for a --rust mode in scripts/cli_contract.py; the file is not in the diff. | - R10 reviewed: already on master: built by math#323 |
+| R11 | A | NOT-BUILT | Looked for Rust-mode tests in tests/test_cli_contract_harness.py; the file is not in the diff. | - R11 reviewed: already on master: built by math#323 |
+| R12 | both | NOT-BUILT | Looked for the contract step in scripts/crate_templates/Makefile, rust-check.sh and a test requiring tests/cli.rs in every crate; none is in the diff (only collatz-rs/tests/cli.rs is changed). | - R12 reviewed: the `contract` mode and the `tests/cli.rs` requirement are on master (math#323); the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R13 | both | NOT-BUILT | Looked for pre-push behaviour and tests/scripts/pre_push.bats coverage of a cli_contract.py push; neither is in the diff. | - R13 reviewed: already on master: built by math#323 |
+| R14 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz the behaviour matches: the re-prompt loop prompt_n and its Cursor-driven tests are removed, and the single prompt_size path has new tests. | - R14 reviewed: collatz's `prompt_n` loop and its tests are gone, one `read_line` is left; done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R15 | both | DIFFERS | Only collatz's documentation is updated (collatz-rs/CLAUDE.md, collatz/README.md, the collatz bullet in root README.md); the diff has no ADR-0058, no root CLAUDE.md change and no other crate's CLAUDE.md, and the root README.md edit is to a prose bullet, not a CLI table. | - R15 reviewed: collatz's own docs are updated here; ADR-0058, root CLAUDE.md and the README CLI table are Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R16 | both | DIFFERS | Only collatz-rs is changed in this diff, so the all-crates scope is not met. For collatz, pub fn run has the required parameters and i32 return, and the coverage-excluded main passes unlocked io::stdout() and io::stderr(); its unit tests cover the R6-R8 paths, but a_failed_flush_is_reported passes /dev/full to write_records, which is outside a temp dir. | - R16 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; one test writes to `/dev/full`, which is the only way to reach the error of the final flush, and it creates no file |
+| R17 | both | NOT-BUILT | Looked for re-anchored exclude_re entries in collatz-rs/.cargo/mutants.toml and for tests/test_mutants_exclusions.py; neither is in the diff, although collatz's src files shift lines. | - R17 reviewed: collatz-rs has no `.cargo/mutants.toml`, so there is nothing to re-anchor; the other crates follow, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R18 | both | NOT-BUILT | Looked for the concurrent scripts/pre-push and its bats tests; neither is in the diff. | - R18 reviewed: already on master: built by math#180 |
+| R19 | both | NOT-BUILT | Looked for a root make test-rust target and its makefile.bats tests; neither is in the diff. | - R19 reviewed: already on master: built by math#180 |
+| R20 | both | NOT-BUILT | Looked for the nextest slow-timeout, the coverage timeout-minutes and a test for both; none is in the diff. | - R20 reviewed: already on master: built by math#180 |
+| R21 | both | NOT-BUILT | Looked for the math-new-cli SKILL.md change; it is not in the diff. | - R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR |
+| R22 | both | NOT-BUILT | Looked for CONTRACT_ARGS and CONTRACT_EXPECT in clique and pfactor; no clique or pfactor source is in the diff. | - R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+
+### Reviewed
+
+- R4 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 (constants) and 20 (threshold pins) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 20 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R10 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 6 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R11 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 6 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R12 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 8 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R13 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 7 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R14 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R17 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 21 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R21 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 23 (its own ai-config PR) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: operator decision 2026-12-23: each crate's threshold is measured and recorded in that crate's own PR, because it replaces the confirmation prompt the same PR removes
+- R11 reviewed: fixed by "fix(review): name the right rerun command and cover every Rust-mode case"; audit of all nine cases, size 1-6 and closed-form 1-3: each now has a Rust-mode test that fails on a defective stub
+- R1 reviewed: already on master: built by P1 (math#180)
+- R2 reviewed: already on master: built by P1 (math#180)
+- R3 reviewed: already on master: built by P1 (math#180)
+- R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R9 reviewed: already on master: built by P1 (math#180)
+- R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23)
+- R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R18 reviewed: already on master: built by P1 (math#180)
+- R19 reviewed: already on master: built by P1 (math#180)
+- R20 reviewed: already on master: built by P1 (math#180)
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: amicable measured 2026-12-23 on `claude`, release build, 1 thread: LARGE_RUN_THRESHOLD is `None`. SIZE, wall-clock, max RSS, CPU time: 5, 0.00 s, 2.8 MB, 0.00 s; 6, 0.01 s, 6.3 MB, 0.01 s; 7, 0.76 s, 42 MB, 0.75 s; 8 (the range maximum), 10.85 s, 393 MB, 10.83 s. Each probe ran alone under `timeout 61` and `/usr/bin/time -v` with no `ulimit -v`, and none timed out. Machine load was about 9, which can only lengthen a run
+- R1 reviewed: already on master: built by math#180
+- R2 reviewed: already on master: built by math#180
+- R3 reviewed: already on master: built by math#180
+- R4 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; the measurement record now gives CPU time for every SIZE and the probe method
+- R6 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; `--smoke` ignores `--show`, as the Python CLIs do (ADR-0030)
+- R9 reviewed: already on master: built by math#180
+- R10 reviewed: already on master: built by math#323
+- R11 reviewed: already on master: built by math#323
+- R12 reviewed: the `contract` mode and the `tests/cli.rs` requirement are on master (math#323); the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R13 reviewed: already on master: built by math#323
+- R14 reviewed: amicable had no `read_line` prompt to remove; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: amicable's own docs are updated here; ADR-0058, root CLAUDE.md and the README CLI table are Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: done for amicable in this PR; the other crates follow, one PR each, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; amicable never refuses a size, so its refusal is tested through `refuse_large_run` with a threshold passed in, and a crate with a real threshold tests it through `run`
+- R17 reviewed: amicable has one exclusion, on a `lib.rs` line that did not move, so nothing needed re-anchoring; `tests/test_mutants_exclusions.py` passes; the other crates follow, Tasks 10-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R18 reviewed: already on master: built by math#180
+- R19 reviewed: already on master: built by math#180
+- R20 reviewed: already on master: built by math#180
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: collatz measured 2026-12-24 on `claude`, release build of the rewritten binary, 1 thread: LARGE_RUN_THRESHOLD is `Some(10)`. SIZE, wall-clock, max RSS, CPU time: 5, 0.00 s, 2.8 MB, 0.00 s; 6, 0.03 s, 6.3 MB, 0.02 s; 7, 0.37 s, 42 MB, 0.36 s; 8, 4.21 s, 393 MB, 4.20 s; 9, 42.95 s, 3.9 GB, 42.94 s; 10, 66.96 s including the stop at 61 s, 39.0 GB, 66.95 s, so it exceeds both limits. Each probe ran alone under `timeout 61` and `/usr/bin/time -v` with no `ulimit -v`; for SIZE 10 `time` wrapped `timeout`, because a killed `time` prints nothing. Machine load was about 6 of 48 threads
+- R1 reviewed: already on master: built by math#180
+- R2 reviewed: already on master: built by math#180
+- R3 reviewed: already on master: built by math#180
+- R4 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; the Design table gives collatz the smoke size 5
+- R5 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R9 reviewed: already on master: built by math#180
+- R10 reviewed: already on master: built by math#323
+- R11 reviewed: already on master: built by math#323
+- R12 reviewed: the `contract` mode and the `tests/cli.rs` requirement are on master (math#323); the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R13 reviewed: already on master: built by math#323
+- R14 reviewed: collatz's `prompt_n` loop and its tests are gone, one `read_line` is left; done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: collatz's own docs are updated here; ADR-0058, root CLAUDE.md and the README CLI table are Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: done for collatz in this PR (amicable: math#324); the other crates follow, one PR each, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md; one test writes to `/dev/full`, which is the only way to reach the error of the final flush, and it creates no file
+- R17 reviewed: collatz-rs has no `.cargo/mutants.toml`, so there is nothing to re-anchor; the other crates follow, Tasks 11-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R18 reviewed: already on master: built by math#180
 - R19 reviewed: already on master: built by math#180
 - R20 reviewed: already on master: built by math#180
