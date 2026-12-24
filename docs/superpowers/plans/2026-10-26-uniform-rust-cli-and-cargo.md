@@ -12,6 +12,13 @@ spec: docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md
 
 ## Global Constraints
 
+- **Re-checked 2026-12-23, before Task 6.** Where this list disagrees with the text below, this list wins.
+  - Scope is all 15 crates (spec amendments R4-R22 of that date). Tasks 24-27 bring in clique, descartes, pfactor and zeta, in the same wave as 9-19. "11" below means the original crates.
+  - The next free ADR number is 0058, not 0033.
+  - Root `CLAUDE.md` is 29,971 of 30,000 bytes: every line Tasks 8, 21 and 22 add needs an equal cut in the same commit.
+  - 11 crates carry a `.cargo/mutants.toml` (amicable, descartes, e, factorial, goldbach, perfect-numbers, pfactor, pi, prime, twin-primes, zeta). The anchor counts below are from October: re-derive them in Task 21.
+  - `mutation-pr` now mutates every changed crate whole and needs 0 missed (ADR-0046), so each wave task also runs `make mutants` in its crate before it reports green. Editing a `mutants.toml` is a red `mutation-gate-items` item: only the operator can merge P2.
+  - The "Today" notes in Tasks 9-19 describe `a280493`. Re-check each against the crate before the wave.
 - Crates (dir: lib name, SIZE meaning, current range): amicable (10^N, 1-8), collatz (10^N, 1-12), e (digits), factorial (n), fib (10^X digits, 1-5), goldbach (10^N, 1-8), perfect-numbers / `perfect_numbers` (10^N, 1-54), pi (digits), prime (10^N, max 18), sq (10^N digits, 1 only), twin-primes / `twin_primes` (10^N, 1-15). Existing range checks and their messages stay (N2).
 - `SMOKE_SIZE`: amicable 5, collatz 5, e 10000, pi 10000, factorial 1000, fib 3, perfect-numbers 6, sq 1, prime 3, goldbach 3, twin-primes 3.
 - `LARGE_RUN_THRESHOLD`: written `None` by the wave (Tasks 9-19); Task 20 sets each measured value (R5 definition: smallest SIZE whose release run exceeds 60 s wall-clock or 8 GiB max RSS; `timeout 61`, `/usr/bin/time -v`, no `ulimit -v`; or `None` when the range check rejects every such SIZE).
@@ -265,11 +272,11 @@ Orchestrator before Task 6: `git worktree add .worktrees/uniform-rust-p2 -b feat
 
 ```yaml-task
 id: 6
-description: Add cli_contract.py --rust <crate-dir> (constants from lib.rs, target dir from cargo metadata) sharing the six-case matrix, with fake-crate tests for every case and config error
+description: Add cli_contract.py --rust <crate-dir> (size or closed-form constants from lib.rs, target dir from cargo metadata) sharing the Python matrices, with fake-crate tests for every case and config error
 role: executor
 model: sonnet
 tdd: required
-requirements: [R10, R11]
+requirements: [R10, R11, R22]
 acceptance:
   - cmd: python3 -m unittest tests.test_cli_contract_harness -v
     exit_code: 0
@@ -278,6 +285,8 @@ acceptance:
     stderr_match: 'SMOKE_SIZE'   # base: exit 2 with "usage: cli_contract.py <module.py>"
   - cmd: python3 scripts/cli_contract.py fib/fib.py
     exit_code: 0
+  - cmd: python3 scripts/cli_contract.py pfactor/pfactor.py
+    exit_code: 0
   - cmd: make test
     exit_code: 0
 max_retries: 3
@@ -285,7 +294,18 @@ files_touched: [scripts/cli_contract.py, tests/test_cli_contract_harness.py]
 depends_on: [5]
 ```
 
-New: `load_rust_constants(lib_rs: Path) -> tuple[int, int | None]`, patterns `^pub const SMOKE_SIZE: u64 = ([0-9_]+);$` and `^pub const LARGE_RUN_THRESHOLD: Option<u64> = (None|Some\(([0-9_]+)\));$` (multiline, exactly one match each, else `ContractConfigError`); `rust_binary(crate_dir: Path) -> Path` from `cargo metadata --format-version 1 --no-deps` (module-level `CARGO = "cargo"`) as `<target_directory>/debug/<dir without -rs>`, `ContractConfigError` on a metadata failure or a missing file (naming `cargo build`); `run_case` takes an argv prefix; `run_matrix(path)` unchanged; `run_rust_matrix(crate_dir) -> list[str]`; `main` takes `<module.py>` or `--rust <crate-dir>`. Tests build a fake crate in a temp dir (Cargo.toml with `[[bin]]`, `src/main.rs`, a written `src/lib.rs`) and install an existing stub (conforming, prompts, silent_reader, writes_nothing, no_refusal, rejects_yes) as `target/debug/<name>` with a `#!<sys.executable>` line, mode 0o755: conforming passes, each bad stub fails its case; config errors: missing, duplicated, unparsable (`= 1e4;`) SMOKE_SIZE, missing threshold, missing binary, failing metadata; `CARGO_TARGET_DIR` honoured; `main` exits 0/1/2. (`cargo metadata` there: 0.07 s, no `Cargo.lock`.)
+New: `load_rust_contract(lib_rs: Path) -> SizeContract | ClosedFormContract`, reusing the two existing dataclasses. Patterns (multiline, exactly one match each, else `ContractConfigError` naming the file and the constant):
+
+- `^pub const SMOKE_SIZE: u64 = ([0-9_]+);$`
+- `^pub const LARGE_RUN_THRESHOLD: Option<u64> = (None|Some\(([0-9_]+)\));$`
+- `^pub const CONTRACT_ARGS: &\[&str\] = &(\[.*\]);$`, the group parsed with `json.loads` as a non-empty list of str
+- `^pub const CONTRACT_EXPECT: &str = (".*");$`, parsed with `json.loads` as a non-empty str
+
+A constant counts as declared when a line starts `pub const <NAME>:`, so a declaration rustfmt wrapped over two lines is "unparsable", not "missing". Both kinds, neither, or half of one is a `ContractConfigError`, as in `load_contract`; a crate with neither names `SMOKE_SIZE` in the message. A `#[cfg(test)]` module cannot match, because its lines are indented.
+
+`rust_binary(crate_dir: Path) -> Path` from `cargo metadata --format-version 1 --no-deps` (module-level `CARGO = "cargo"`) as `<target_directory>/debug/<dir name without -rs>`; `ContractConfigError` on a metadata failure or a missing file (naming `cargo build`). `<crate-dir>` may be `.`, so resolve it before taking its name. `run_case` takes an argv prefix instead of a module path; `run_matrix(path)` keeps its signature and result; `run_rust_matrix(crate_dir) -> list[str]` shares the case building, execution and reporting with it rather than copying them. `main` takes `<module.py>` or `--rust <crate-dir>`; the pass line names the binary (`cli_contract: collatz: all cases pass`). The module docstring covers both modes.
+
+Tests build a fake crate in a temp dir (`Cargo.toml` with `[[bin]]`, `src/main.rs`, a written `src/lib.rs`) and install an existing stub as `target/debug/<name>` with a `#!<sys.executable>` line, mode 0o755. Size kind: the conforming stub passes; prompts, silent_reader, writes_nothing, no_refusal and rejects_yes each fail their case. Closed-form kind: a conforming stub passes; wrong answer, writes a file and missing `--smoke` each fail. Config errors: each constant missing, duplicated and unparsable (`= 1e4;`, a wrapped declaration, a non-list, an empty list, an empty string), both kinds, neither kind, missing binary, failing metadata. Also: `CARGO_TARGET_DIR` honoured, `.` accepted as the crate dir, `main` exits 0, 1 and 2.
 
 - [ ] Failing tests, implement, run acceptance, commit (`feat(cli): add the harness Rust mode`).
 
@@ -318,7 +338,7 @@ In the arm, before the 8-project loop: `(cd "${REPO_ROOT}" && python3 -m unittes
 
 ```yaml-task
 id: 8
-description: Template test target runs rust-check test, rust-check build, then the harness --rust; render 11; require tests/cli.rs in all 11; harness changes trigger crate CI
+description: Template test target runs rust-check test, rust-check build, then the harness --rust; render all 15; require tests/cli.rs in every crate; harness changes trigger crate CI
 role: executor
 model: sonnet
 tdd: required
@@ -334,15 +354,15 @@ acceptance:
   - cmd: make test
     exit_code: 0
 max_retries: 3
-files_touched: [scripts/crate_templates/Makefile, scripts/crate_templates/ci.yml, scripts/rust-check.sh, tests/scripts/rust_check.bats, tests/test_crate_uniformity.py, tests/test_rust_ci_jobs.py, CLAUDE.md, amicable/amicable-rs/Makefile, collatz/collatz-rs/Makefile, e/e-rs/Makefile, factorial/factorial-rs/Makefile, fib/fib-rs/Makefile, goldbach/goldbach-rs/Makefile, perfect-numbers/perfect-numbers-rs/Makefile, pi/pi-rs/Makefile, prime/prime-rs/Makefile, sq/sq-rs/Makefile, twin-primes/twin-primes-rs/Makefile, .github/workflows/amicable-rs.yml, .github/workflows/collatz-rs.yml, .github/workflows/e-rs.yml, .github/workflows/factorial-rs.yml, .github/workflows/fib-rs.yml, .github/workflows/goldbach-rs.yml, .github/workflows/perfect-numbers-rs.yml, .github/workflows/pi-rs.yml, .github/workflows/prime-rs.yml, .github/workflows/sq-rs.yml, .github/workflows/twin-primes-rs.yml]
+files_touched: [scripts/crate_templates/Makefile, scripts/crate_templates/ci.yml, scripts/rust-check.sh, tests/scripts/rust_check.bats, tests/test_crate_uniformity.py, tests/test_rust_ci_jobs.py, CLAUDE.md, amicable/amicable-rs/Makefile, collatz/collatz-rs/Makefile, e/e-rs/Makefile, factorial/factorial-rs/Makefile, fib/fib-rs/Makefile, goldbach/goldbach-rs/Makefile, perfect-numbers/perfect-numbers-rs/Makefile, pi/pi-rs/Makefile, prime/prime-rs/Makefile, sq/sq-rs/Makefile, twin-primes/twin-primes-rs/Makefile, .github/workflows/amicable-rs.yml, .github/workflows/collatz-rs.yml, .github/workflows/e-rs.yml, .github/workflows/factorial-rs.yml, .github/workflows/fib-rs.yml, .github/workflows/goldbach-rs.yml, .github/workflows/perfect-numbers-rs.yml, .github/workflows/pi-rs.yml, .github/workflows/prime-rs.yml, .github/workflows/sq-rs.yml, .github/workflows/twin-primes-rs.yml, clique/clique-rs/Makefile, descartes/descartes-rs/Makefile, pfactor/pfactor-rs/Makefile, zeta/zeta-rs/Makefile, .github/workflows/clique-rs.yml, .github/workflows/descartes-rs.yml, .github/workflows/pfactor-rs.yml, .github/workflows/zeta-rs.yml]
 depends_on: [7]
 ```
 
-`test: lint` recipe: `../../scripts/rust-check.sh test`, `../../scripts/rust-check.sh build`, `python3 ../../scripts/cli_contract.py --rust .`. The new `build` mode (`cargo build` plus the offline args) keeps `rust-check.sh`'s `CARGO_HOME`; alternating CARGO_HOME rebuilt pi-rs every call (4.7-8.0 s, measured). rust_check.bats: `build` runs `cargo build`, honours `RUST_CHECK_OFFLINE`, propagates failure. `ci.yml` `paths:` gains `"scripts/cli_contract.py"` (asserted in `test_rust_ci_jobs.py`). `TestCrateCliTests`: `tests/cli.rs` in all 11. Every crate's `make test` stays red until its wave task. Root `CLAUDE.md`: one line.
+`test: lint` recipe: `../../scripts/rust-check.sh test`, `../../scripts/rust-check.sh build`, `python3 ../../scripts/cli_contract.py --rust .`. The new `build` mode (`cargo build` plus the offline args) keeps `rust-check.sh`'s `CARGO_HOME`; alternating CARGO_HOME rebuilt pi-rs every call (4.7-8.0 s, measured). rust_check.bats: `build` runs `cargo build`, honours `RUST_CHECK_OFFLINE`, propagates failure. `ci.yml` `paths:` gains `"scripts/cli_contract.py"` (asserted in `test_rust_ci_jobs.py`). `TestCrateCliTests`: `tests/cli.rs` in every crate. Every crate's `make test` stays red until its wave task. Root `CLAUDE.md`: one line.
 
 - [ ] Failing tests, implement, render, run acceptance, commit (`feat(rust): run the CLI harness in every crate test`).
 
-### Wave: Tasks 9-19, one crate each (`parallel_group: cli-rust`)
+### Wave: Tasks 9-19 and 24-27, one crate each (`parallel_group: cli-rust`)
 
 Each wave task implements the Global Constraints shape in its own crate only and depends on Tasks 6 and 8 (harness Rust mode and the rendered harness line). Its gates are crate-scoped and valid under the wave rule: `make -C <crate>-rs test` reads only that crate's directory plus `scripts/rust-check.sh` and `scripts/cli_contract.py`, which no wave member touches, and each crate has its own `target/` (the shared `.cache/cargo-home` is serialised by cargo's package-cache lock). The orchestrator runs root `make test` and `make test-rust` once at wave close. Each gate is its own Bash call with `timeout: 600000`; uncontended figures are in Global Constraints. Before the wave each crate's `make test` exits 2 naming `SMOKE_SIZE` (Task 8). Every member deletes the old prompt functions (`prompt_*`, `read_line_from`, confirm prompts) and their `io::Cursor` tests (R14), rewrites `tests/cli.rs` cases that piped answers into prompts (now: no-arg with piped stdin exits 2; SIZE runs), updates its crate `CLAUDE.md` usage, and leaves `LARGE_RUN_THRESHOLD = None` for Task 20.
 
@@ -652,13 +672,115 @@ Today `digits: u32` is required (clap exit 2 with no argument) and `run(digits, 
 
 - [ ] Failing tests, implement, run acceptance, commit (`feat(twin-primes-rs): adopt the CLI contract`).
 
+### Task 24: clique on the contract
+
+```yaml-task
+id: 24
+description: clique-rs declares the closed-form contract and gains --smoke
+role: executor
+model: sonnet
+tdd: required
+requirements: [R14, R16, R22]
+acceptance:
+  - cmd: make -C clique/clique-rs test
+    exit_code: 0
+  - cmd: 'cd clique/clique-rs && cargo tarpaulin --out Stdout --fail-under 90'
+    exit_code: 0
+  - cmd: bats tests/scripts/clique.bats
+    exit_code: 0
+max_retries: 3
+files_touched: [clique/clique-rs/src/lib.rs, clique/clique-rs/src/cli.rs, clique/clique-rs/tests/cli.rs, clique/clique-rs/CLAUDE.md, tests/scripts/clique.bats]
+depends_on: [6, 8]
+parallel_group: cli-rust
+```
+
+`CONTRACT_ARGS` is a small seeded `--random` search and `CONTRACT_EXPECT` its `Size: <n> (proven optimal)` line; take the value from a run, then confirm the size with a second method (`src/check.rs`). `--smoke` joins the `source` argument group and conflicts with every other option. No argument already exits 2.
+
+- [ ] Failing tests, implement, run acceptance, commit (`feat(clique-rs): adopt the CLI contract`).
+
+### Task 25: descartes on the contract
+
+```yaml-task
+id: 25
+description: descartes-rs declares SMOKE_SIZE and LARGE_RUN_THRESHOLD in lib.rs and passes the harness
+role: executor
+model: sonnet
+tdd: required
+requirements: [R4, R6, R7, R8, R14, R16]
+acceptance:
+  - cmd: make -C descartes/descartes-rs test
+    exit_code: 0
+  - cmd: 'cd descartes/descartes-rs && cargo tarpaulin --out Stdout --fail-under 90'
+    exit_code: 0
+  - cmd: bats tests/scripts/descartes.bats
+    exit_code: 0
+max_retries: 3
+files_touched: [descartes/descartes-rs/src/lib.rs, descartes/descartes-rs/src/main.rs, descartes/descartes-rs/tests/cli.rs, descartes/descartes-rs/CLAUDE.md, tests/scripts/descartes.bats]
+depends_on: [6, 8]
+parallel_group: cli-rust
+```
+
+It already has `--show`, `--yes` and `--smoke` at K = 2 (ADR-0030 shape), so this moves its private smoke constant to `lib.rs`, adds the threshold and closes whatever the harness reports. Keep `--solve`, `--root`, `--svg` and the flag-clash messages: `tests/parity.rs` compares them with `descartes.py`.
+
+- [ ] Failing tests, implement, run acceptance, commit (`feat(descartes-rs): adopt the CLI contract`).
+
+### Task 26: pfactor on the contract
+
+```yaml-task
+id: 26
+description: pfactor-rs declares the closed-form contract and gains --smoke
+role: executor
+model: sonnet
+tdd: required
+requirements: [R14, R16, R22]
+acceptance:
+  - cmd: make -C pfactor/pfactor-rs test
+    exit_code: 0
+  - cmd: 'cd pfactor/pfactor-rs && cargo tarpaulin --out Stdout --fail-under 90'
+    exit_code: 0
+max_retries: 3
+files_touched: [pfactor/pfactor-rs/src/lib.rs, pfactor/pfactor-rs/src/main.rs, pfactor/pfactor-rs/tests/cli.rs, pfactor/pfactor-rs/CLAUDE.md]
+depends_on: [6, 8]
+parallel_group: cli-rust
+```
+
+Use the values `pfactor.py` declares: args `["360"]`, expect `360 = 2^3 × 3^2 × 5`. Check that the Rust output format matches before pinning it.
+
+- [ ] Failing tests, implement, run acceptance, commit (`feat(pfactor-rs): adopt the CLI contract`).
+
+### Task 27: zeta on the contract
+
+```yaml-task
+id: 27
+description: zeta-rs adopts the size contract with SMOKE_SIZE 2
+role: executor
+model: sonnet
+tdd: required
+requirements: [R4, R6, R7, R8, R14, R16]
+acceptance:
+  - cmd: make -C zeta/zeta-rs test
+    exit_code: 0
+  - cmd: 'cd zeta/zeta-rs && cargo tarpaulin --out Stdout --fail-under 90'
+    exit_code: 0
+  - cmd: bats tests/scripts/zeta.bats
+    exit_code: 0
+max_retries: 3
+files_touched: [zeta/zeta-rs/src/lib.rs, zeta/zeta-rs/src/main.rs, zeta/zeta-rs/tests/cli.rs, zeta/zeta-rs/CLAUDE.md, tests/scripts/zeta.bats]
+depends_on: [6, 8]
+parallel_group: cli-rust
+```
+
+N stays an `Option<String>`, so an invalid N still exits 1 (zeta spec R1). Add `--show`, `--yes` and `--smoke`; keep `--refine`. The prompt becomes the single terminal prompt, and no N without a terminal exits 2.
+
+- [ ] Failing tests, implement, run acceptance, commit (`feat(zeta-rs): adopt the CLI contract`).
+
 Orchestrator at wave close: uncontended `make test`, `make test-rust` (every log shows `cli_contract: <crate>: all cases pass`), `python3 scripts/render_crate_files.py --check`. A red result is a wave defect: re-dispatch the owning task with the log.
 
 ### Task 20: Measure and pin LARGE_RUN_THRESHOLD (serial, uncontended)
 
 ```yaml-task
 id: 20
-description: Measure each rewritten binary's LARGE_RUN_THRESHOLD on claude one probe at a time, set the 11 constants and pin tests, and report the evidence table
+description: Measure each rewritten binary's LARGE_RUN_THRESHOLD on claude one probe at a time, set the 13 size-kind constants and pin tests, and report the evidence table
 role: executor
 model: sonnet
 tdd: required
@@ -669,8 +791,8 @@ acceptance:
   - cmd: bats tests/scripts/amicable.bats
     exit_code: 0   # release binary now built, so the rust cases run instead of skipping
 max_retries: 2
-files_touched: [amicable/amicable-rs/src/lib.rs, collatz/collatz-rs/src/lib.rs, e/e-rs/src/lib.rs, factorial/factorial-rs/src/lib.rs, fib/fib-rs/src/lib.rs, goldbach/goldbach-rs/src/lib.rs, perfect-numbers/perfect-numbers-rs/src/lib.rs, pi/pi-rs/src/lib.rs, prime/prime-rs/src/lib.rs, sq/sq-rs/src/lib.rs, twin-primes/twin-primes-rs/src/lib.rs]
-depends_on: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+files_touched: [amicable/amicable-rs/src/lib.rs, collatz/collatz-rs/src/lib.rs, e/e-rs/src/lib.rs, factorial/factorial-rs/src/lib.rs, fib/fib-rs/src/lib.rs, goldbach/goldbach-rs/src/lib.rs, perfect-numbers/perfect-numbers-rs/src/lib.rs, pi/pi-rs/src/lib.rs, prime/prime-rs/src/lib.rs, sq/sq-rs/src/lib.rs, twin-primes/twin-primes-rs/src/lib.rs, descartes/descartes-rs/src/lib.rs, zeta/zeta-rs/src/lib.rs]
+depends_on: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 27]
 ```
 
 Serial, not in the wave: the wave runs 11 builds at once and the rayon crates (e, factorial, pi, prime) use 48 threads each, so a wave probe measures the wave. Each probe needs `uptime` load below 4. Per crate `make -C <c>/<c>-rs <c>`, then one Bash call per probe: `t=$(mktemp -d) && cd "$t" && timeout 61 /usr/bin/time -v <repo>/<c>/<c>-rs/target/release/<c> <SIZE> --yes </dev/null >/dev/null 2>time.txt; echo rc=$?; command grep -E 'Elapsed|Maximum resident|User time|System time' time.txt; cd / && rm -rf -- "$t"`. Exponent crates: ascend from SMOKE_SIZE to the range maximum; the first SIZE over 60 s or 8 GiB is the threshold, else `None`. pi, e, factorial: double until a probe exceeds, then bisect to within 10%; the threshold is the smallest failing SIZE probed. A timeout (rc 124) counts only with user+system CPU of at least 61 s; record threads (48 rayon, else 1). Pin test first (RED), then the constant. Report crate, SIZE, wall, max RSS, CPU, threads, rc.
@@ -683,13 +805,13 @@ Orchestrator after Task 20: append one R5 amendment per crate to the spec's `## 
 
 ```yaml-task
 id: 21
-description: Add scripts/mutants_anchor_check.py, call it first in the rendered mutants recipe, re-anchor the 4 mutants.toml files, and cover stale/matching patterns in makefile.bats
+description: Add scripts/mutants_anchor_check.py, call it first in the rendered mutants recipe, re-anchor every stale mutants.toml pattern, and cover stale/matching patterns in makefile.bats
 role: executor
 model: sonnet
 tdd: required
 requirements: [R17]
 acceptance:
-  - cmd: 'for c in amicable factorial goldbach perfect-numbers; do python3 scripts/mutants_anchor_check.py "$c/$c-rs" || exit 1; done'
+  - cmd: 'for c in amicable descartes e factorial goldbach perfect-numbers pfactor pi prime twin-primes zeta; do python3 scripts/mutants_anchor_check.py "$c/$c-rs" || exit 1; done'
     exit_code: 0
   - cmd: 'command grep -q "mutants_anchor_check.py" scripts/crate_templates/Makefile'
     exit_code: 0   # base: 1
@@ -700,7 +822,7 @@ acceptance:
   - cmd: make test
     exit_code: 0
 max_retries: 3
-files_touched: [scripts/mutants_anchor_check.py, scripts/crate_templates/Makefile, tests/scripts/makefile.bats, CLAUDE.md, amicable/amicable-rs/.cargo/mutants.toml, factorial/factorial-rs/.cargo/mutants.toml, goldbach/goldbach-rs/.cargo/mutants.toml, perfect-numbers/perfect-numbers-rs/.cargo/mutants.toml, amicable/amicable-rs/Makefile, collatz/collatz-rs/Makefile, e/e-rs/Makefile, factorial/factorial-rs/Makefile, fib/fib-rs/Makefile, goldbach/goldbach-rs/Makefile, perfect-numbers/perfect-numbers-rs/Makefile, pi/pi-rs/Makefile, prime/prime-rs/Makefile, sq/sq-rs/Makefile, twin-primes/twin-primes-rs/Makefile]
+files_touched: [scripts/mutants_anchor_check.py, scripts/crate_templates/Makefile, tests/scripts/makefile.bats, CLAUDE.md, amicable/amicable-rs/.cargo/mutants.toml, factorial/factorial-rs/.cargo/mutants.toml, goldbach/goldbach-rs/.cargo/mutants.toml, perfect-numbers/perfect-numbers-rs/.cargo/mutants.toml, amicable/amicable-rs/Makefile, collatz/collatz-rs/Makefile, e/e-rs/Makefile, factorial/factorial-rs/Makefile, fib/fib-rs/Makefile, goldbach/goldbach-rs/Makefile, perfect-numbers/perfect-numbers-rs/Makefile, pi/pi-rs/Makefile, prime/prime-rs/Makefile, sq/sq-rs/Makefile, twin-primes/twin-primes-rs/Makefile, clique/clique-rs/Makefile, descartes/descartes-rs/Makefile, pfactor/pfactor-rs/Makefile, zeta/zeta-rs/Makefile, descartes/descartes-rs/.cargo/mutants.toml, e/e-rs/.cargo/mutants.toml, pfactor/pfactor-rs/.cargo/mutants.toml, pi/pi-rs/.cargo/mutants.toml, prime/prime-rs/.cargo/mutants.toml, twin-primes/twin-primes-rs/.cargo/mutants.toml, zeta/zeta-rs/.cargo/mutants.toml]
 depends_on: [20]
 ```
 
@@ -708,21 +830,21 @@ depends_on: [20]
 
 - [ ] Failing bats, implement, re-anchor, run acceptance, commit (`feat(mutants): fail on stale exclude_re anchors`).
 
-### Task 22: ADR-0033 and docs
+### Task 22: ADR-0058 and docs
 
 ```yaml-task
 id: 22
-description: Write ADR-0033 (Rust contract extends ADR-0030), index it, and document the Rust usage in root CLAUDE.md and the README CLI section (docs-only, no behaviour)
+description: Write ADR-0058 (Rust contract extends ADR-0030), index it, and document the Rust usage in root CLAUDE.md and the README CLI section (docs-only, no behaviour)
 role: executor
 model: sonnet
 tdd: not-applicable
 requirements: [R15]
 acceptance:
-  - cmd: 'test -n "$(ls docs/adr/0033-*.md 2>/dev/null)"'
+  - cmd: 'test -n "$(ls docs/adr/0058-*.md 2>/dev/null)"'
     exit_code: 0   # base: 1
-  - cmd: 'command grep -q "0030" docs/adr/0033-*.md'
+  - cmd: 'command grep -q "0030" docs/adr/0058-*.md'
     exit_code: 0
-  - cmd: 'command grep -q "0033" docs/adr/README.md'
+  - cmd: 'command grep -q "0058" docs/adr/README.md'
     exit_code: 0   # base: 1
   - cmd: 'command grep -qE "^#+ .*Rust CLI contract" README.md'
     exit_code: 0   # base: 1
@@ -731,13 +853,13 @@ acceptance:
   - cmd: 'test "$(wc -c < CLAUDE.md)" -le 30000'
     exit_code: 0
 max_retries: 2
-files_touched: [docs/adr/0033-one-cli-contract-for-the-rust-programs.md, docs/adr/README.md, CLAUDE.md, README.md]
+files_touched: [docs/adr/0058-one-cli-contract-for-the-rust-programs.md, docs/adr/README.md, CLAUDE.md, README.md]
 depends_on: [21]
 ```
 
-ADR-0033 (Context, Decision, Consequences, Related, as ADR-0030): the shape in Global Constraints, the harness `--rust` mode run by every crate `make test`, serial threshold measurement, the anchor pre-flight. README: a `### Rust CLI contract` section after the Python one with the three usage lines and the measured thresholds. Root `CLAUDE.md`: one line for the contract and `cli_contract.py --rust`. No suite reads these files, so no `make test` gate.
+ADR-0058 (Context, Decision, Consequences, Related, as ADR-0030): the shape in Global Constraints, the harness `--rust` mode run by every crate `make test`, serial threshold measurement, the anchor pre-flight. README: a `### Rust CLI contract` section after the Python one with the three usage lines and the measured thresholds. Root `CLAUDE.md`: one line for the contract and `cli_contract.py --rust`. No suite reads these files, so no `make test` gate.
 
-- [ ] Write, run acceptance, commit (`docs: ADR-0033 Rust CLI contract`).
+- [ ] Write, run acceptance, commit (`docs: ADR-0058 Rust CLI contract`).
 
 ### Task 23: math-new-cli skill (ai-config, own PR)
 
