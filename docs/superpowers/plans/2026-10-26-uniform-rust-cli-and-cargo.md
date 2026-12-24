@@ -272,7 +272,7 @@ Orchestrator before Task 6: `git worktree add .worktrees/uniform-rust-p2 -b feat
 
 ```yaml-task
 id: 6
-description: Add cli_contract.py --rust <crate-dir> (size or closed-form constants from lib.rs, target dir from cargo metadata) sharing the Python matrices, with fake-crate tests for every case and config error
+description: Add cli_contract.py --rust <crate-dir> (size or closed-form constants from lib.rs, binary from cargo build) sharing the Python matrices, with fake-crate tests for every case and config error
 role: executor
 model: sonnet
 tdd: required
@@ -303,9 +303,9 @@ New: `load_rust_contract(lib_rs: Path) -> SizeContract | ClosedFormContract`, re
 
 A constant counts as declared when a line starts `pub const <NAME>:`, so a declaration rustfmt wrapped over two lines is "unparsable", not "missing". Both kinds, neither, or half of one is a `ContractConfigError`, as in `load_contract`; a crate with neither names `SMOKE_SIZE` in the message. A `#[cfg(test)]` module cannot match, because its lines are indented.
 
-`rust_binary(crate_dir: Path) -> Path` from `cargo metadata --format-version 1 --no-deps` (module-level `CARGO = "cargo"`) as `<target_directory>/debug/<dir name without -rs>`; `ContractConfigError` on a metadata failure or a missing file (naming `cargo build`). `<crate-dir>` may be `.`, so resolve it before taking its name. `run_case` takes an argv prefix instead of a module path; `run_matrix(path)` keeps its signature and result; `run_rust_matrix(crate_dir) -> list[str]` shares the case building, execution and reporting with it rather than copying them. `main` takes `<module.py>` or `--rust <crate-dir>`; the pass line names the binary (`cli_contract: collatz: all cases pass`). The module docstring covers both modes.
+`build_rust_binary(crate_dir: Path) -> Path` runs `cargo build --message-format=json` in the crate (module-level `CARGO = "cargo"`) and returns the `executable` of the `compiler-artifact` message whose target kind is `bin` and whose name is the crate directory without `-rs`; `ContractConfigError` when cargo cannot run, times out or fails (with the last lines of its stderr), or reports no such executable. Never guess a path under `target/`: a set build target moves the output and leaves a stale binary behind. The inherited `CARGO_HOME` and `CARGO_NET_OFFLINE` apply. `<crate-dir>` may be `.`, so resolve it before taking its name. `run_case` takes an argv prefix instead of a module path; `run_matrix(path)` keeps its signature and result; `run_rust_matrix(crate_dir) -> list[str]` shares the case building, execution and reporting with it rather than copying them. `main` takes `<module.py>` or `--rust <crate-dir>`; the pass line names the binary (`cli_contract: collatz: all cases pass`). The module docstring covers both modes.
 
-Tests build a fake crate in a temp dir (`Cargo.toml` with `[[bin]]`, `src/main.rs`, a written `src/lib.rs`) and install an existing stub as `target/debug/<name>` with a `#!<sys.executable>` line, mode 0o755. Size kind: the conforming stub passes; prompts, silent_reader, writes_nothing, no_refusal and rejects_yes each fail their case. Closed-form kind: a conforming stub passes; wrong answer, writes a file and missing `--smoke` each fail. Config errors: each constant missing, duplicated and unparsable (`= 1e4;`, a wrapped declaration, a non-list, an empty list, an empty string), both kinds, neither kind, missing binary, failing metadata. Also: `CARGO_TARGET_DIR` honoured, `.` accepted as the crate dir, `main` exits 0, 1 and 2.
+Tests build a fake crate in a temp dir (`Cargo.toml` with `[[bin]]`, `src/main.rs`, a written `src/lib.rs`) and point `CARGO` at a fake cargo that reports an existing stub (`#!<sys.executable>` line, mode 0o755) as the executable; one test builds a real dependency-free crate with the real cargo, including after a source change and with `CARGO_BUILD_TARGET` set beside a stale `target/debug` binary. Size kind: the conforming stub passes; prompts, silent_reader, writes_nothing, no_refusal and rejects_yes each fail their case. Closed-form kind: a conforming stub passes; wrong answer, writes a file and missing `--smoke` each fail. Config errors: each constant missing, duplicated and unparsable (`= 1e4;`, a wrapped declaration, a non-list, an empty list, an empty string), both kinds, neither kind, failing, hanging and malformed build, no executable reported, a program that cannot be started. Also: `.` accepted as the crate dir, `main` exits 0, 1 and 2.
 
 - [ ] Failing tests, implement, run acceptance, commit (`feat(cli): add the harness Rust mode`).
 
@@ -338,7 +338,7 @@ In the arm, before the 8-project loop: `(cd "${REPO_ROOT}" && python3 -m unittes
 
 ```yaml-task
 id: 8
-description: Template test target runs rust-check test, rust-check build, then the harness --rust; render all 15; require tests/cli.rs in every crate; harness changes trigger crate CI
+description: Template test target runs rust-check test, then rust-check contract (the harness --rust); render all 15; require tests/cli.rs in every crate; harness changes trigger crate CI
 role: executor
 model: sonnet
 tdd: required
@@ -358,7 +358,7 @@ files_touched: [scripts/crate_templates/Makefile, scripts/crate_templates/ci.yml
 depends_on: [7]
 ```
 
-`test: lint` recipe: `../../scripts/rust-check.sh test`, `../../scripts/rust-check.sh build`, `python3 ../../scripts/cli_contract.py --rust .`. The new `build` mode (`cargo build` plus the offline args) keeps `rust-check.sh`'s `CARGO_HOME`; alternating CARGO_HOME rebuilt pi-rs every call (4.7-8.0 s, measured). rust_check.bats: `build` runs `cargo build`, honours `RUST_CHECK_OFFLINE`, propagates failure. `ci.yml` `paths:` gains `"scripts/cli_contract.py"` (asserted in `test_rust_ci_jobs.py`). `TestCrateCliTests`: `tests/cli.rs` in every crate. Every crate's `make test` stays red until its wave task. Root `CLAUDE.md`: one line.
+`test: lint` recipe: `../../scripts/rust-check.sh test`, `../../scripts/rust-check.sh contract`. The new `contract` mode runs `python3 ../../scripts/cli_contract.py --rust .` with the wrapper's `CARGO_HOME`, and with `CARGO_NET_OFFLINE=true` when `RUST_CHECK_OFFLINE=1`; the harness does the build (R10). A different `CARGO_HOME` would rebuild pi-rs every call (4.7-8.0 s, measured). rust_check.bats: `contract` runs the harness, honours both variables, propagates failure. `ci.yml` `paths:` gains `"scripts/cli_contract.py"` (asserted in `test_rust_ci_jobs.py`). `TestCrateCliTests`: `tests/cli.rs` in every crate. Every crate's `make test` stays red until its wave task. Root `CLAUDE.md`: one line.
 
 - [ ] Failing tests, implement, render, run acceptance, commit (`feat(rust): run the CLI harness in every crate test`).
 
