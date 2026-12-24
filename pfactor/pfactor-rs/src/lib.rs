@@ -775,7 +775,7 @@ mod tests {
     }
 
     #[test]
-    fn contract_constants_match_the_python_program() {
+    fn contract_constants_are_pinned() {
         assert_eq!(CONTRACT_ARGS, ["360"]);
         assert_eq!(CONTRACT_EXPECT, "360 = 2^3 × 3^2 × 5");
     }
