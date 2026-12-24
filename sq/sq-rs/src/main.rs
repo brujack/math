@@ -1,587 +1,517 @@
-use std::io::{self, BufRead, Write};
+/*!
+Generate all perfect squares with up to 10^N digits.
+*/
+
+use clap::{CommandFactory, Parser};
+use std::fs::File;
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use clap::Parser;
+use sq::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, fmt_int, generate_squares};
 
-use sq::generate_squares;
-
-#[derive(Parser)]
-#[command(
-    name = "sq",
-    about = "Generate all perfect squares with up to 10^N digits",
-    long_about = "Generate all perfect squares whose decimal digit count is at most 10^N.\n\n\
-                  Run without arguments for interactive prompts."
-)]
-struct Cli {
-    /// N: generates perfect squares with up to 10^N digits (max 1)
-    exponent: Option<u32>,
+#[derive(Parser, Debug)]
+#[command(version, about = "Generate all perfect squares with up to 10^N digits")]
+pub struct Cli {
+    /// N: generates perfect squares with up to 10^N digits (only 1)
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print each result line to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (ignored when this program has none)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at N = 1
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
 }
 
-fn fmt_int(n: u64) -> String {
-    let s = n.to_string();
-    let mut out = String::with_capacity(s.len() + s.len() / 3);
-    for (i, ch) in s.chars().rev().enumerate() {
-        if i > 0 && i % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
     }
-    out.chars().rev().collect()
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
 }
 
-/// Reads one trimmed line; `None` means end of input (distinct from a blank line).
-fn read_line_from<R: BufRead>(reader: &mut R) -> io::Result<Option<String>> {
+/// Writes every perfect square with at most max_digits digits to path, copies the
+/// finished file to out when show is set, and returns how many there were.
+fn write_squares(
+    max_digits: u32,
+    path: &Path,
+    show: bool,
+    out: &mut impl Write,
+) -> io::Result<u64> {
+    let mut file = BufWriter::new(File::create(path)?);
+    let count = generate_squares(max_digits, &mut file)?;
+    file.flush()?;
+    if show {
+        // Copied from disk, so a failing stdout leaves the file complete.
+        io::copy(&mut File::open(path)?, out)?;
+    }
+    Ok(count)
+}
+
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (all perfect squares with up to 10^SIZE digits, only 1): ")?;
+    out.flush()?;
     let mut line = String::new();
-    if reader.read_line(&mut line)? == 0 {
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. sq {SMOKE_SIZE}).")?;
         return Ok(None);
     }
-    Ok(Some(line.trim().to_string()))
-}
-
-/// Outer `Err(code)` is the exit code to return when input ended before a valid answer.
-fn prompt_exponent_with<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<Result<u32, i32>> {
-    loop {
-        write!(out, "Enter N (finds all perfect squares with up to 10^N digits, max 1): ")?;
-        out.flush()?;
-        let Some(line) = read_line_from(reader)? else {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. sq 1).")?;
-            return Ok(Err(1));
-        };
-        match line.parse::<u32>() {
-            Ok(1) => return Ok(Ok(1)),
-            Ok(_) => writeln!(err, "N must be 1.")?,
-            _ => writeln!(err, "Please enter a positive integer.")?,
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
         }
     }
 }
 
-fn write_squares_file(dir: &Path, exponent: u32, buf: &[u8]) -> io::Result<PathBuf> {
-    let path = dir.join(format!("sq_1e{}.txt", exponent));
-    std::fs::write(&path, buf)?;
-    Ok(path)
-}
-
-fn run<R: BufRead, W: Write, E: Write>(
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
     cli: Cli,
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
     dir: &Path,
 ) -> io::Result<i32> {
-    let exponent = match cli.exponent {
-        Some(n) => {
-            if n != 1 {
-                writeln!(err, "Error: N must be 1.")?;
-                return Ok(1);
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
             }
-            n
-        }
-        None => match prompt_exponent_with(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
     };
-
-    let max_digits: u32 = 10u32.pow(exponent);
-
+    let Some(size) = size.filter(|&n| n == 1) else {
+        writeln!(err, "Error: N must be 1.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    let max_digits = 10u32.pow(size as u32);
     writeln!(out, "Perfect Square Generator (Rust)")?;
     writeln!(out, "{}", "=".repeat(40))?;
     writeln!(
         out,
-        "Generating all perfect squares with up to 10^{} = {} digits",
-        exponent,
+        "Generating all perfect squares with up to 10^{size} = {} digits",
         fmt_int(u64::from(max_digits))
     )?;
-
-    let mut buf: Vec<u8> = Vec::new();
-    let count = generate_squares(max_digits, &mut buf)?;
-
-    let path = write_squares_file(dir, exponent, &buf)?;
-
-    writeln!(out, "\nFound {} perfect squares with up to 10^{} digits", fmt_int(count), exponent)?;
-    writeln!(out, "Saved to {}", path.display())?;
-    write!(out, "Also display all {} perfect squares? (y/n): ", fmt_int(count))?;
-    out.flush()?;
-    if matches!(read_line_from(reader)?.as_deref(), Some("y" | "yes")) {
-        out.write_all(&buf)?;
-    }
+    let name = format!("sq_1e{size}.txt");
+    let count = write_squares(max_digits, &dir.join(&name), show, out)?;
+    writeln!(out)?;
+    writeln!(out, "Found {} perfect squares with up to 10^{size} digits", fmt_int(count))?;
+    writeln!(out, "Saved to {name}")?;
     Ok(0)
+}
+
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
+        }
+    }
 }
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    let stderr = io::stderr();
-    let mut reader = stdin.lock();
-    let mut out = stdout.lock();
-    let mut err = stderr.lock();
-    let cwd = std::env::current_dir().expect("cwd unavailable");
-    let code = run(cli, &mut reader, &mut out, &mut err, &cwd).expect("io error");
+    let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use proptest::prelude::*;
-    use sq::generate_squares;
-    use std::io::Cursor;
-    use tempfile::tempdir;
+    use super::{Cli, refuse_large_run, run, write_squares};
+    use clap::Parser;
+    use clap::error::ErrorKind;
+    use std::io::{self, Cursor, Write};
+    use std::path::Path;
 
-    // --- fmt_int ---
+    const EOF_MESSAGE: &str = "Error: no input; pass SIZE as an argument (e.g. sq 1).\n";
+    const PROMPT: &str = "Enter SIZE (all perfect squares with up to 10^SIZE digits, only 1): ";
+    const RANGE_MESSAGE: &str = "Error: N must be 1.\n";
+    const HEADER: &str = concat!(
+        "Perfect Square Generator (Rust)\n",
+        "========================================\n",
+        "Generating all perfect squares with up to 10^1 = 10 digits\n",
+    );
+    const SUMMARY: &str = concat!(
+        "\n",
+        "Found 99,999 perfect squares with up to 10^1 digits\n",
+        "Saved to sq_1e1.txt\n",
+    );
 
-    #[test]
-    fn test_fmt_int_zero() {
-        assert_eq!(fmt_int(0), "0");
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
     }
 
-    #[test]
-    fn test_fmt_int_below_thousand() {
-        assert_eq!(fmt_int(999), "999");
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["sq"], args].concat()).unwrap();
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
     }
 
-    #[test]
-    fn test_fmt_int_thousands() {
-        assert_eq!(fmt_int(1_000), "1,000");
+    fn quiet_output() -> String {
+        format!("{HEADER}{SUMMARY}")
     }
 
-    #[test]
-    fn test_fmt_int_millions() {
-        assert_eq!(fmt_int(1_234_567), "1,234,567");
+    /// The file content, built independently of the code under test.
+    fn all_squares() -> String {
+        (1u64..=99_999).map(|k| format!("{} | {k}\n", k * k)).collect()
     }
 
-    // --- FailWriter helper ---
+    fn saved(dir: &Path) -> String {
+        std::fs::read_to_string(dir.join("sq_1e1.txt")).unwrap()
+    }
 
-    struct FailWriter;
-    impl Write for FailWriter {
-        fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
-            Err(io::Error::other("write failed"))
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
         }
+
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
-    // --- generate_squares ---
-
-    #[test]
-    fn test_zero_max_digits_empty() {
-        let mut buf: Vec<u8> = Vec::new();
-        let count = generate_squares(0, &mut buf).unwrap();
-        assert_eq!(count, 0);
-        assert!(buf.is_empty());
+    /// Accepts exactly the expected bytes and fails on any other.
+    struct AcceptOnly {
+        expected: &'static str,
+        seen: Vec<u8>,
     }
 
-    #[test]
-    fn test_one_digit_squares() {
-        let mut buf: Vec<u8> = Vec::new();
-        let count = generate_squares(1, &mut buf).unwrap();
-        assert_eq!(count, 3);
-        assert_eq!(String::from_utf8(buf).unwrap(), "1 | 1\n4 | 2\n9 | 3\n");
+    impl AcceptOnly {
+        fn new(expected: &'static str) -> Self {
+            AcceptOnly { expected, seen: Vec::new() }
+        }
     }
 
-    #[test]
-    fn test_two_digit_count() {
-        let mut buf: Vec<u8> = Vec::new();
-        let count = generate_squares(2, &mut buf).unwrap();
-        assert_eq!(count, 9);
-    }
+    impl Write for AcceptOnly {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(buf) {
+                return Err(io::Error::new(io::ErrorKind::BrokenPipe, "broken pipe"));
+            }
+            self.seen.extend_from_slice(buf);
+            Ok(buf.len())
+        }
 
-    #[test]
-    fn test_two_digit_last_value() {
-        let mut buf: Vec<u8> = Vec::new();
-        generate_squares(2, &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-        assert_eq!(output.lines().last().unwrap(), "81 | 9");
-    }
-
-    #[test]
-    fn test_two_digit_excludes_100() {
-        let mut buf: Vec<u8> = Vec::new();
-        generate_squares(2, &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-        assert!(!output.lines().any(|l| l.starts_with("100 |")));
-    }
-
-    #[test]
-    fn test_each_is_perfect_square() {
-        let mut buf: Vec<u8> = Vec::new();
-        generate_squares(3, &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-        for line in output.lines() {
-            let mut parts = line.split(" | ");
-            let sq: u64 = parts.next().unwrap().parse().unwrap();
-            let root: u64 = parts.next().unwrap().parse().unwrap();
-            assert_eq!(root * root, sq, "{sq} is not a perfect square");
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
         }
     }
 
     #[test]
-    fn test_strictly_increasing() {
-        let mut buf: Vec<u8> = Vec::new();
-        generate_squares(3, &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-        let nums: Vec<u64> =
-            output.lines().map(|l| l.split(" | ").next().unwrap().parse().unwrap()).collect();
-        for i in 1..nums.len() {
-            assert!(nums[i] > nums[i - 1]);
+    fn accept_only_fails_on_the_first_unexpected_byte() {
+        let mut out = AcceptOnly::new("ab");
+        assert!(out.write_all(b"a").is_ok());
+        assert_eq!(out.write_all(b"x").unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+        assert_eq!(out.seen, b"a");
+    }
+
+    #[test]
+    fn size_writes_the_file_and_no_squares_to_stdout() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["1"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.out, quiet_output());
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path()), all_squares());
+    }
+
+    #[test]
+    fn show_adds_exactly_the_saved_file_before_the_summary() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["1", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path()), all_squares());
+        assert_eq!(got.out, format!("{HEADER}{}{SUMMARY}", all_squares()));
+    }
+
+    #[test]
+    fn yes_changes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["1", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.out, quiet_output());
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path()), all_squares());
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let dir = tempfile::tempdir().unwrap();
+        call(&["1"], false, "", dir.path());
+        call(&["1"], false, "", dir.path());
+        assert_eq!(saved(dir.path()), all_squares());
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["-9223372036854775808", "-1", "0", "2", "9223372036854775807"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "SIZE {size}");
+            assert_eq!(got.err, RANGE_MESSAGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
         }
     }
 
     #[test]
-    fn test_ten_digit_count() {
-        let mut buf: Vec<u8> = Vec::new();
-        let count = generate_squares(10, &mut buf).unwrap();
-        assert_eq!(count, 99_999);
+    fn non_integer_size_is_a_clap_error() {
+        for size in ["abc", "-x", "1.5", "9223372036854775808"] {
+            assert!(Cli::try_parse_from(["sq", size]).is_err(), "{size}");
+        }
     }
 
     #[test]
-    fn test_ten_digit_last_value() {
-        let mut buf: Vec<u8> = Vec::new();
-        generate_squares(10, &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-        assert_eq!(output.lines().last().unwrap(), "9999800001 | 99999");
+    fn unwritable_dir_exits_1_with_the_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["1"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert_eq!(got.out, HEADER);
     }
 
     #[test]
-    fn test_ten_digit_excludes_100000_squared() {
-        let mut buf: Vec<u8> = Vec::new();
-        generate_squares(10, &mut buf).unwrap();
-        let output = String::from_utf8(buf).unwrap();
-        assert!(!output.lines().any(|l| l.starts_with("10000000000 |")));
-    }
-
-    #[test]
-    fn test_write_error_propagates() {
-        let result = generate_squares(1, &mut FailWriter);
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_idempotent_same_input() {
-        let mut buf1: Vec<u8> = Vec::new();
-        generate_squares(2, &mut buf1).unwrap();
-        let mut buf2: Vec<u8> = Vec::new();
-        generate_squares(2, &mut buf2).unwrap();
-        assert_eq!(buf1, buf2);
-    }
-
-    // --- read_line_from ---
-
-    #[test]
-    fn test_read_line_from_trims_newline() {
-        let mut input = Cursor::new(b"hello\n");
-        let line = read_line_from(&mut input).unwrap();
-        assert_eq!(line, Some("hello".to_string()));
-    }
-
-    #[test]
-    fn test_read_line_from_trims_whitespace() {
-        let mut input = Cursor::new(b"  spaced  \n");
-        let line = read_line_from(&mut input).unwrap();
-        assert_eq!(line, Some("spaced".to_string()));
-    }
-
-    #[test]
-    fn test_read_line_from_empty_eof() {
-        let mut input = Cursor::new(b"");
-        let line = read_line_from(&mut input).unwrap();
-        assert_eq!(line, None);
-    }
-
-    #[test]
-    fn test_read_line_from_only_first_line() {
-        let mut input = Cursor::new(b"first\nsecond\n");
-        let line = read_line_from(&mut input).unwrap();
-        assert_eq!(line, Some("first".to_string()));
-    }
-
-    // --- prompt_exponent_with ---
-
-    #[test]
-    fn test_prompt_exponent_accepts_one() {
-        let mut input = Cursor::new(b"1\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let n = prompt_exponent_with(&mut input, &mut out, &mut err).unwrap();
-        assert_eq!(n, Ok(1));
-        assert!(err.is_empty());
-        assert!(String::from_utf8(out).unwrap().contains("Enter N"));
-    }
-
-    #[test]
-    fn test_prompt_exponent_retries_on_zero() {
-        let mut input = Cursor::new(b"0\n1\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let n = prompt_exponent_with(&mut input, &mut out, &mut err).unwrap();
-        assert_eq!(n, Ok(1));
-        assert!(String::from_utf8(err).unwrap().contains("N must be 1."));
-    }
-
-    #[test]
-    fn test_prompt_exponent_retries_on_too_high() {
-        let mut input = Cursor::new(b"5\n1\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let n = prompt_exponent_with(&mut input, &mut out, &mut err).unwrap();
-        assert_eq!(n, Ok(1));
-        assert!(String::from_utf8(err).unwrap().contains("N must be 1."));
-    }
-
-    #[test]
-    fn test_prompt_exponent_retries_on_non_integer() {
-        let mut input = Cursor::new(b"abc\n1\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let n = prompt_exponent_with(&mut input, &mut out, &mut err).unwrap();
-        assert_eq!(n, Ok(1));
-        assert!(String::from_utf8(err).unwrap().contains("Please enter a positive integer."));
-    }
-
-    #[test]
-    fn test_prompt_exponent_retries_on_negative() {
-        let mut input = Cursor::new(b"-1\n1\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let n = prompt_exponent_with(&mut input, &mut out, &mut err).unwrap();
-        assert_eq!(n, Ok(1));
-        assert!(String::from_utf8(err).unwrap().contains("Please enter a positive integer."));
-    }
-
-    // --- end of input at the prompts ---
-
-    const SQ_PROMPT: &str = "Enter N (finds all perfect squares with up to 10^N digits, max 1): ";
-    const NO_INPUT_LINE: &str = "Error: no input; pass SIZE as an argument (e.g. sq 1).\n";
-
-    #[test]
-    fn prompt_eof_at_prompt_exits_1_with_no_input_message() {
-        let dir = tempdir().unwrap();
-        let mut input = Cursor::new(b"");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(Cli { exponent: None }, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        assert_eq!(String::from_utf8(out).unwrap(), format!("{SQ_PROMPT}\n"));
-        assert_eq!(String::from_utf8(err).unwrap(), NO_INPUT_LINE);
-    }
-
-    #[test]
-    fn prompt_eof_after_a_rejected_answer_exits_1() {
-        let dir = tempdir().unwrap();
-        let mut input = Cursor::new(b"abc\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(Cli { exponent: None }, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            format!("Please enter a positive integer.\n{NO_INPUT_LINE}")
-        );
-    }
-
-    #[test]
-    fn prompt_eof_read_line_from_eof_differs_from_blank_line() {
-        assert_eq!(read_line_from(&mut Cursor::new(b"")).unwrap(), None);
-        assert_eq!(read_line_from(&mut Cursor::new(b"\n")).unwrap(), Some(String::new()));
-    }
-
-    #[test]
-    fn prompt_eof_at_display_all_reads_as_no() {
-        let dir = tempdir().unwrap();
-        let mut input = Cursor::new(b"1\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(Cli { exponent: None }, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Saved to"));
-        assert!(!stdout.contains("9999800001 | 99999"));
-        assert!(err.is_empty());
-    }
-
-    // --- write_squares_file ---
-
-    #[test]
-    fn test_write_squares_file_creates_file() {
-        let dir = tempdir().unwrap();
-        let path = write_squares_file(dir.path(), 1, b"hello").unwrap();
-        assert!(path.exists());
-        assert_eq!(path.file_name().unwrap(), "sq_1e1.txt");
-        assert_eq!(std::fs::read(&path).unwrap(), b"hello");
-    }
-
-    #[test]
-    fn test_write_squares_file_overwrites() {
-        let dir = tempdir().unwrap();
-        write_squares_file(dir.path(), 1, b"first").unwrap();
-        let path = write_squares_file(dir.path(), 1, b"second").unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"second");
-    }
-
-    #[test]
-    fn test_write_squares_file_uses_exponent_in_name() {
-        let dir = tempdir().unwrap();
-        let path = write_squares_file(dir.path(), 2, b"x").unwrap();
-        assert_eq!(path.file_name().unwrap(), "sq_1e2.txt");
-    }
-
-    #[test]
-    fn test_write_squares_file_returns_err_on_bad_dir() {
-        let dir = tempdir().unwrap();
-        let bad = dir.path().join("does/not/exist");
-        let result = write_squares_file(&bad, 1, b"x");
-        assert!(result.is_err());
-    }
-
-    // --- run ---
-
-    #[test]
-    fn test_run_with_arg_one_succeeds_and_writes_file() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: Some(1) };
-        let mut input = Cursor::new(b"n\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let path = dir.path().join("sq_1e1.txt");
-        assert!(path.exists());
-        let contents = std::fs::read_to_string(&path).unwrap();
-        assert!(contents.contains("9999800001 | 99999"));
-        assert!(err.is_empty());
-    }
-
-    #[test]
-    fn test_run_with_arg_zero_returns_one() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: Some(0) };
-        let mut input = Cursor::new(b"");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        assert!(String::from_utf8(err).unwrap().contains("Error: N must be 1."));
-        assert!(!dir.path().join("sq_1e0.txt").exists());
-    }
-
-    #[test]
-    fn test_run_with_arg_two_returns_one() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: Some(2) };
-        let mut input = Cursor::new(b"");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        assert!(String::from_utf8(err).unwrap().contains("Error: N must be 1."));
-    }
-
-    #[test]
-    fn test_run_no_arg_prompts_then_succeeds() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: None };
-        let mut input = Cursor::new(b"1\nn\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        let code = run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let path = dir.path().join("sq_1e1.txt");
-        assert!(path.exists());
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Enter N"));
-        assert!(stdout.contains("Saved to"));
-    }
-
-    #[test]
-    fn test_run_yes_displays_buffer() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: Some(1) };
-        let mut input = Cursor::new(b"y\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("9999800001 | 99999"));
-    }
-
-    #[test]
-    fn test_run_yes_alias() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: Some(1) };
-        let mut input = Cursor::new(b"yes\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("9999800001 | 99999"));
-    }
-
-    #[test]
-    fn test_run_no_does_not_display_buffer() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { exponent: Some(1) };
-        let mut input = Cursor::new(b"n\n");
-        let mut out: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        run(cli, &mut input, &mut out, &mut err, dir.path()).unwrap();
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(!stdout.contains("9999800001 | 99999"));
-        assert!(stdout.contains("Saved to"));
-    }
-
-    #[test]
-    fn test_run_idempotent() {
-        let dir = tempdir().unwrap();
-        let cli1 = Cli { exponent: Some(1) };
-        let cli2 = Cli { exponent: Some(1) };
-        let mut input1 = Cursor::new(b"n\n");
-        let mut input2 = Cursor::new(b"n\n");
-        let mut out1: Vec<u8> = Vec::new();
-        let mut out2: Vec<u8> = Vec::new();
-        let mut err: Vec<u8> = Vec::new();
-        run(cli1, &mut input1, &mut out1, &mut err, dir.path()).unwrap();
-        let first = std::fs::read(dir.path().join("sq_1e1.txt")).unwrap();
-        run(cli2, &mut input2, &mut out2, &mut err, dir.path()).unwrap();
-        let second = std::fs::read(dir.path().join("sq_1e1.txt")).unwrap();
-        assert_eq!(first, second);
-    }
-
-    #[test]
-    fn run_returns_err_on_stdout_failure() {
-        let dir = tempdir().unwrap();
+    fn failing_stdout_exits_1_and_leaves_an_existing_file_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("sq_1e1.txt"), "earlier\n").unwrap();
+        let cli = Cli::try_parse_from(["sq", "1"]).unwrap();
         let mut err = Vec::new();
-        let mut reader = std::io::Cursor::new("n\n");
-        let cli = Cli { exponent: Some(1) };
-        let result = run(cli, &mut reader, &mut FailWriter, &mut err, dir.path());
-        assert!(result.is_err());
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(saved(dir.path()), "earlier\n");
     }
 
     #[test]
-    fn run_returns_err_on_stderr_failure() {
-        // exponent=2 is invalid for sq (only 1 is valid)
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut reader = std::io::Cursor::new("");
-        let cli = Cli { exponent: Some(2) };
-        let result = run(cli, &mut reader, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
+    fn stdout_failure_during_show_leaves_the_complete_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["sq", "1", "--show"]).unwrap();
+        let mut out = AcceptOnly::new(HEADER);
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(out.seen, HEADER.as_bytes());
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: broken pipe\n");
+        assert_eq!(saved(dir.path()), all_squares());
     }
 
-    proptest! {
-        #[test]
-        fn prop_generate_succeeds(max_digits in 1u32..=5u32) {
-            let mut out = Vec::new();
-            let result = generate_squares(max_digits, &mut out);
-            prop_assert!(result.is_ok());
-            prop_assert!(!out.is_empty());
+    #[test]
+    fn failing_stderr_still_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["sq", "2"]).unwrap();
+        let code = run(cli, false, Cursor::new(""), Vec::new(), BrokenPipe, dir.path());
+        assert_eq!(code, 1);
+    }
+
+    #[test]
+    fn write_squares_takes_a_raw_digit_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        assert_eq!(write_squares(2, &path, false, &mut Vec::new()).unwrap(), 9);
+        assert!(std::fs::read_to_string(&path).unwrap().ends_with("\n81 | 9\n"));
+        assert_eq!(write_squares(1, &path, false, &mut Vec::new()).unwrap(), 3);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "1 | 1\n4 | 2\n9 | 3\n");
+        assert_eq!(write_squares(0, &path, false, &mut Vec::new()).unwrap(), 0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+    }
+
+    #[test]
+    fn write_squares_echoes_only_when_show_is_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        let mut quiet = Vec::new();
+        write_squares(1, &path, false, &mut quiet).unwrap();
+        assert!(quiet.is_empty());
+        let mut shown = Vec::new();
+        write_squares(1, &path, true, &mut shown).unwrap();
+        assert_eq!(shown, b"1 | 1\n4 | 2\n9 | 3\n");
+    }
+
+    #[test]
+    fn write_squares_reports_a_bad_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("missing/out.txt");
+        let error = write_squares(1, &path, false, &mut Vec::new()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+
+    /// /dev/full accepts the open and fails the write, which a buffered file only meets at flush.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn full_disk_is_reported_and_not_swallowed_at_drop() {
+        let error = write_squares(1, Path::new("/dev/full"), false, &mut Vec::new()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_quietly() {
+        for args in [&["--smoke"][..], &["--smoke", "--show"][..]] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(args, false, "", dir.path());
+            assert_eq!(got.code, 0);
+            assert_eq!(got.out, quiet_output());
+            assert_eq!(saved(dir.path()), all_squares());
+        }
+    }
+
+    #[test]
+    fn smoke_with_size_is_a_clap_error() {
+        let error = Cli::try_parse_from(["sq", "--smoke", "1"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn large_run_is_refused_from_the_threshold_up_without_yes() {
+        for (size, yes, refused) in [
+            (5, false, false),
+            (6, false, true),
+            (7, false, true),
+            (5, true, false),
+            (6, true, false),
+            (7, true, false),
+        ] {
+            let mut err = Vec::new();
+            assert_eq!(
+                refuse_large_run(size, yes, Some(6), &mut err),
+                refused,
+                "size {size}, yes {yes}"
+            );
+            let message = if refused {
+                format!("Error: {size} is a large run; pass --yes to proceed.\n")
+            } else {
+                String::new()
+            };
+            assert_eq!(String::from_utf8(err).unwrap(), message);
+        }
+    }
+
+    #[test]
+    fn no_threshold_refuses_nothing() {
+        let mut err = Vec::new();
+        assert!(!refuse_large_run(u64::MAX, false, None, &mut err));
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(6, false, Some(6), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn no_size_without_a_terminal_exits_2_with_usage() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], false, "1\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert_eq!(got.err, "Usage: sq [OPTIONS] [SIZE]\n");
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_prompts_once_and_runs_the_answer() {
+        for answer in ["1\n", " 1 \r\n", "1"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 0, "{answer:?}");
+            assert_eq!(got.out, format!("{PROMPT}{}", quiet_output()));
+            assert_eq!(got.err, "");
+        }
+    }
+
+    #[test]
+    fn show_applies_to_a_prompted_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["--show"], true, "1\n", dir.path());
+        assert_eq!(got.out, format!("{PROMPT}{HEADER}{}{SUMMARY}", all_squares()));
+    }
+
+    #[test]
+    fn terminal_end_of_input_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, EOF_MESSAGE);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_non_integer_answer_exits_1_without_asking_again() {
+        for (answer, shown) in [("abc\r\n1\n", "abc"), ("\n", ""), ("1.5\n", "1.5")] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert!(
+                got.err.starts_with(&format!("error: invalid value '{shown}' for '[SIZE]': ")),
+                "{}",
+                got.err
+            );
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn terminal_out_of_range_answer_exits_1() {
+        for answer in ["-1", "0", "2"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, &format!("{answer}\n1\n"), dir.path());
+            assert_eq!(got.code, 1, "answer {answer}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, RANGE_MESSAGE);
+            assert_eq!(file_count(dir.path()), 0);
         }
     }
 }
