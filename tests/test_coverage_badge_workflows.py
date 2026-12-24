@@ -268,7 +268,8 @@ class TestPublishAfterAnyMerge(unittest.TestCase):
         script = (REPO_ROOT / "scripts" / "publish-coverage-badges.sh").read_text()
         polls = re.search(r"PUBLISH_WAIT_POLLS:-(\d+)", script)
         pause = re.search(r"PUBLISH_WAIT_SLEEP:-(\d+)", script)
-        assert polls is not None and pause is not None
+        if polls is None or pause is None:
+            self.fail("the script no longer declares its default wait")
         wait_minutes = int(polls[1]) * int(pause[1]) / 60
         self.assertGreater(self.job["timeout-minutes"], wait_minutes)
 

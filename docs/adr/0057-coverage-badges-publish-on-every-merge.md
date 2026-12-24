@@ -27,4 +27,5 @@ No single event covers both kinds of merge. `auto-merge.yml` merges with `GITHUB
 
 ## Related
 
+- [ADR-0038](0038-actionlint-gate-and-full-sweep-close.md): recorded "a manual merge publishes nothing" as a limit; this ADR removes it.
 - [ADR-0053](0053-mutation-badges-publish-from-a-separate-write-job.md): the same `coverage-data` branch, written by the mutation badges.
