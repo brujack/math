@@ -201,20 +201,24 @@ fn mid_run_ticks(log: &str, marker: &str) -> usize {
     log.split(['\r', '\n']).filter(|seg| seg.contains(marker) && seg.contains(" / ")).count()
 }
 
+// 20000000 digits run long enough for the progress thread to write; 10 digits do not.
 #[cfg(target_os = "linux")]
 #[test]
 fn cli_unwritable_stderr_does_not_stop_the_calculation() {
-    let dir = tempdir().unwrap();
-    let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
-    let status = Command::new(bin())
-        .arg("10")
-        .current_dir(dir.path())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::from(full))
-        .status()
-        .unwrap();
-    assert_eq!(status.code(), Some(0));
-    let saved = std::fs::read_to_string(dir.path().join("e_10_digits.txt")).unwrap();
-    assert!(saved.contains("\n2.7182818284\n"), "{saved}");
+    for size in ["10", "20000000"] {
+        let dir = tempdir().unwrap();
+        let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
+        let status = Command::new(bin())
+            .arg(size)
+            .current_dir(dir.path())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::from(full))
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(0), "SIZE {size}");
+        let name = format!("e_{size}_digits.txt");
+        let saved = std::fs::read_to_string(dir.path().join(name)).unwrap();
+        assert!(saved.contains("\n2.7182818284"), "SIZE {size}");
+    }
 }

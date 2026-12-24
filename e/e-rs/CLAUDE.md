@@ -27,10 +27,10 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/e
 
 - SIZE is the number of decimal places, 1 to 4294967295 (`u32::MAX`, because `pq_to_decimal` takes the count as `u32`). Any other signed 64-bit integer, negatives included, prints `Error: digits must be between 1 and 4294967295.` and exits 1. Anything else is clap's error, exit 2.
 - Without SIZE: at a terminal, one prompt `Enter SIZE (decimal places of e, 1-4294967295): ` (no retry; end of input or a bad answer exits 1). With stdin not a terminal, the usage line and exit 2.
-- `e_<SIZE>_digits.txt` is always written in the current directory, only after the calculation ends.
+- `e_<SIZE>_digits.txt` is written in the current directory, with or without `--show`, after the calculation ends. A stdout that fails before then stops the run with no file; one that fails at the `--show` line leaves the file complete.
 - stdout: title, 40 `=`, `Calculating e to N decimal places...`, `Backend: ...`, blank, `Done in ...`; up to 1,000,000 places a blank line and the preview (first 100 places); blank, `Saving to <name>...`; blank, `Full precision e saved to <name>`.
 - `--show` prints the file's full digit line (`2.718...`) after `Saving to`, once the file is written. Without it, no full digit line reaches stdout for SIZE above 100.
-- `--yes` is needed from `LARGE_RUN_THRESHOLD` (200000000) up; without it the run is refused with exit 1 before anything is computed or written. With it, `Warning: very large numbers may take a long time.` goes to stderr before the header. 100,000,000 places take 28 s and 200,000,000 do not finish in 60 s. **Never run or test at or above 100,000,000 with `--yes`.**
+- `--yes` is needed from `LARGE_RUN_THRESHOLD` (200000000) up; without it the run is refused with exit 1 before anything is computed or written. With it, `Warning: very large numbers may take a long time.` goes to stderr before the header. 100,000,000 places take 27 s and 200,000,000 do not finish in 60 s. **Never run or test at or above 100,000,000 with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (10000) without `--show`; it conflicts with SIZE.
 - Progress lines go to stderr through `print_progress`; one that cannot be written is dropped and the run goes on. Any other I/O error prints `Error: <e>` and exits 1.
 
@@ -80,7 +80,7 @@ Integer::from(&l.q * &r.p) + &r.q
 
 - `write_e_file` is `#[cfg(unix)]` only -- it uses POSIX `pwrite(2)` via `std::os::unix::fs::FileExt::write_at`
 - The progress thread pattern (spawn thread that loops on `mpsc::Receiver::recv_timeout(200 ms)`, ticking on timeout and exiting when the worker sends or drops the `Sender`, join after computation) is used for both series computation and file writing
-- Term count: `n0 = digits / log10(digits + 1)`, then `N = n0 + deficit / log10(n0) + 50`, where `deficit = digits - n0 * (log10(n0) - log10(e))` is what Stirling's formula says `n0` terms still miss; 20 terms for one digit. `N!` exceeds `10^digits`. `tests/cli.rs` pins the printed count, which also catches the mutants of this formula
+- Term count, for more than one digit: `n0 = digits / log10(digits + 1)`, `L = max(log10(n0), 1)`, `deficit = max(0, digits - n0 * (L - log10(e)))`, `N = floor(n0 + deficit / L) + 50`; 20 terms for one digit. `N!` exceeds `10^digits`. `tests/cli.rs` pins the printed count, which also catches the mutants of this formula
 
 ## Makefile Targets
 

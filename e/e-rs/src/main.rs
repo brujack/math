@@ -45,7 +45,7 @@ use e::{
 
 #[derive(Parser, Debug)]
 #[command(version, about = "Calculate Euler's number e to a specified number of decimal places")]
-struct Cli {
+pub struct Cli {
     /// Number of decimal places of e (1-4294967295; prompted for when omitted at a terminal)
     // Signed, so that a negative SIZE gets the range error and is not read as an option.
     #[arg(value_name = "SIZE", allow_negative_numbers = true)]
@@ -286,7 +286,7 @@ fn try_run(
 }
 
 /// Runs one command line and returns the exit code.
-fn run(
+pub fn run(
     cli: Cli,
     stdin_is_tty: bool,
     input: impl BufRead,
