@@ -307,7 +307,7 @@ A constant counts as declared when a line starts `pub const <NAME>:`, so a decla
 
 Tests build a fake crate in a temp dir (`Cargo.toml` with `[[bin]]`, `src/main.rs`, a written `src/lib.rs`) and point `CARGO` at a fake cargo that reports an existing stub (`#!<sys.executable>` line, mode 0o755) as the executable; one test builds a real dependency-free crate with the real cargo, including after a source change and with `CARGO_BUILD_TARGET` set beside a stale `target/debug` binary. Size kind: the conforming stub passes; prompts, silent_reader, writes_nothing, no_refusal and rejects_yes each fail their case. Closed-form kind: a conforming stub passes; wrong answer, writes a file and missing `--smoke` each fail. Config errors: each constant missing, duplicated and unparsable (`= 1e4;`, a wrapped declaration, a non-list, an empty list, an empty string), both kinds, neither kind, failing, hanging and malformed build, no executable reported, a program that cannot be started. Also: `.` accepted as the crate dir, `main` exits 0, 1 and 2.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(cli): add the harness Rust mode`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(cli): add the harness Rust mode`). Done: `432cd18`, `33aa6fa`.
 
 ### Task 7: Pre-push harness arm runs the harness tests, never a binary
 
