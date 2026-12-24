@@ -51,7 +51,7 @@ $ cat factorial_20.txt
 2432902008176640000
 ```
 
-The Rust program prints its progress on standard error, and nothing on standard output unless `--show` is given. The thread count is the machine's.
+The Rust program prints its progress on standard error, and nothing on standard output unless `--show` or the prompt is used. The thread count is the machine's.
 
 ## The mathematics
 
@@ -218,11 +218,11 @@ factorial [--show] [--yes] [--smoke] [SIZE]
 
 With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (computes SIZE!, 0-4294967295): `; unlike the Python program it does not ask again after a bad answer.
 
-Output: progress goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <file> ...` and `<d> digits written to <file> in <t>s`. Standard output is empty unless `--show` or the prompt is used. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run, and written only after the calculation ends.
+Output: progress goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <file> ...` and `<d> digits written to <file> in <t>s`. With `--show` the digits are printed before that last line. Standard output is empty unless `--show` or the prompt is used. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run, and written only after the calculation ends.
 
 N ≥ 37,000,000 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 37000000 is a large run; pass --yes to proceed.` The Python program has no such refusal. The upper limit is 2³² − 1 because `sieve` stores primes as `u32`.
 
-Exit codes: 0 success; 1 for N outside the range, negative included (`Error: N must be between 0 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
+Exit codes: 0 success; 1 for N outside the range, negative included (`Error: N must be between 0 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
 ## Performance
 

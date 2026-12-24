@@ -62,12 +62,11 @@ fn write_digits(
     let start = Instant::now();
     std::fs::write(path, digits)?;
     let seconds = start.elapsed().as_secs_f64();
-    writeln!(err, "{count} digits written to {name} in {seconds:.2}s")?;
     if show {
         writeln!(out, "{digits}")?;
         out.flush()?;
     }
-    Ok(())
+    writeln!(err, "{count} digits written to {name} in {seconds:.2}s")
 }
 
 /// Computes n! and returns its decimal digits, reporting progress on err.
@@ -410,15 +409,19 @@ mod tests {
         assert_eq!(got.out, "");
     }
 
+    // A stdout that fails on the digits shows what came before them: the file, not the summary.
     #[test]
-    fn failing_stdout_during_show_leaves_the_complete_file() {
+    fn digits_are_shown_after_the_file_and_before_the_summary() {
         let dir = tempfile::tempdir().unwrap();
         let cli = Cli::try_parse_from(["factorial", "10", "--show"]).unwrap();
         let mut err = Vec::new();
         let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
         assert_eq!(code, 1);
         let err = String::from_utf8(err).unwrap();
-        assert!(err.ends_with("Error: pipe gone\n"), "{err}");
+        assert!(
+            err.ends_with("Writing 7 digits to factorial_10.txt ...\nError: pipe gone\n"),
+            "{err}"
+        );
         assert_eq!(saved(dir.path(), 10), "3628800");
     }
 
