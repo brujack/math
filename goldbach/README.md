@@ -27,9 +27,9 @@ Goldbach Pair Finder (Rust)
 Finding all Goldbach pairs for even n in 4..10^1 = 10
 
 Building sieve...
-Writing pairs to .../goldbach_1e1.txt...
+Writing pairs to goldbach_1e1.txt...
 
-Found 5 pairs. Saved to .../goldbach_1e1.txt
+Found 5 pairs. Saved to goldbach_1e1.txt
 4 2 2
 6 3 3
 8 3 5
@@ -96,7 +96,7 @@ Sieve example for L = 30: the odd numbers 3, 5, ..., 29 are tracked; p = 3 marks
 | The pair 2 + (n − 2) | p = 2 forces q = 2, so n = 4 only (fact 1) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
 | Pair scan | odd p from 3 to n/2 with p and n − p prime (fact 2) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
 | Limit | L = 10^N, N in 1..8 | `goldbach-rs/src/main.rs:run` |
-| Choosing N | N read from standard input when not given | `goldbach-rs/src/main.rs:prompt_n` |
+| Choosing N | N read from standard input when not given | `goldbach-rs/src/main.rs:prompt_size` |
 | Goldbach's conjecture (a conjecture, no code) | g(n) ≥ 1 for every even n ≥ 4, checked to 4 × 10^18 | — |
 | Ternary Goldbach (a theorem, no code) | every odd integer greater than 5 is a sum of three primes | — |
 | Hardy–Littlewood estimate (a conjecture, no code) | g(n) ~ C₂ · Π (p − 1)/(p − 2) · n / (ln n)² | — |
@@ -112,28 +112,29 @@ Sieve example for L = 30: the odd numbers 3, 5, ..., 29 are tracked; p = 3 marks
 ## Usage
 
 ```text
-goldbach [EXPONENT]
+goldbach [--show] [--yes] [--smoke] [SIZE]
 ```
 
-| Argument       | Meaning                                                                                                                    |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `EXPONENT`     | Optional N, an integer 1 to 8: list pairs for even n in 4..10^N. If omitted, the program prompts for it on standard input. |
-| `-h`, `--help` | Print help.                                                                                                                |
+| Argument          | Meaning |
+| ----------------- | ------- |
+| `SIZE`            | N, 1 to 8: list the pairs for every even n from 4 to 10^N. Optional at a terminal. |
+| `--show`          | Also print every line of the output file to standard output. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed from N = 6, ignored below that. |
+| `--smoke`         | Run at N = 3 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-- **Output file:** `goldbach_1eN.txt` in the current directory, overwritten if present. One line per pair, `n p q`, ordered by n then p, with p ≤ q and p + q = n. Progress and the final `Found <count> pairs. Saved to <path>` go to standard output.
-- **Interactive mode:** prompts `Enter N (finds all Goldbach pairs up to 10^N, max 8): `; an invalid or out-of-range answer prints `N must be between 1 and 8.` on standard output and asks again.
-- **N above 6, as an argument:** prints `Warning: N=<N> output may exceed 20 GB and take hours or days.` on standard error and continues; the interactive prompt accepts 7 and 8 without printing it. The measured N=6 output is already about 32 GiB (see Performance), so the warning understates the size.
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (N, finds all Goldbach pairs up to 10^N, 1-8): `. With `--show` the pairs are printed before the `Found` line.
 
-| Exit code | When                                                                                                                                                                                                                                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0         | Pairs written.                                                                                                                                                                                                                          |
-| 1         | `EXPONENT` outside 1..8 (`Error: N must be between 1 and 8.` on standard error), or end of input in interactive mode (`Error: no input; pass SIZE as an argument (e.g. goldbach 1).`; the message says SIZE, the argument is EXPONENT). |
-| 2         | Argument rejected by the parser, such as `abc` or `-1`.                                                                                                                                                                                 |
-| 101       | An I/O error, such as an unwritable directory; the program panics with `io error: ...` instead of printing a clean message.                                                                                                             |
+From N = 6 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 6 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: N=6 writes more than 30 GB, and each step up in N writes about 80 times more.` to standard error and proceeds.
+
+Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 8.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
+
+Output file: `goldbach_1e<N>.txt` in the current directory, overwritten if it exists: one line per pair, `n p q`, ordered by n then p, with p ≤ q and p + q = n. It is written during the run, so a run that fails, for example on a full disk, can leave it incomplete.
 
 ## Performance
 
-Host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 247 GiB), measured 2026-12-03 with 1-minute load at the start of each run between 1.06 and 1.07 for N ≤ 5 and 1.21 for N=6. Command template: `goldbach-rs/target/release/goldbach N`, run alone, under `systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0 timeout 600`, output to local disk. Time is the wall clock: the median of three runs when the first run took under a threshold, otherwise one run. Memory is the peak anonymous memory of the run, sampled once a second. The sampler takes its first sample at the start of the run, so a run under 1 s records at most one early sample, not a peak; those cells show `— (run < 1 s)`.
+Host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 247 GiB), measured 2026-12-03 with 1-minute load at the start of each run between 1.06 and 1.07 for N ≤ 5 and 1.21 for N=6. Command template: `goldbach-rs/target/release/goldbach N` (N = 6 now also needs `--yes`), run alone, under `systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0 timeout 600`, output to local disk. Time is the wall clock: the median of three runs when the first run took under a threshold, otherwise one run. Memory is the peak anonymous memory of the run, sampled once a second. The sampler takes its first sample at the start of the run, so a run under 1 s records at most one early sample, not a peak; those cells show `— (run < 1 s)`.
 
 | N   | Limit      | Output file            | Time (s)               | Memory (anon peak)     |
 | --- | ---------- | ---------------------- | ---------------------- | ---------------------- |
@@ -154,7 +155,7 @@ The N=7 row is the measurement ladder's own stop: it projects the next output si
 - **Known values.** The count g(2k) for 2k = 4, 6, 8, 10 is 1, 1, 1, 2, the first terms of OEIS [A045917](https://oeis.org/A045917); `cargo test` asserts the exact output for limit 10 (`4 2 2`, `6 3 3`, `8 3 5`, `10 3 7`, `10 5 5`) and for limit 4. Over all even n up to 10^N the totals measured in this README are 5, 188 and 8222 pairs for N=1, 2, 3.
 - **Sieve.** Tests check the prime count in [3, 100] (24 odd primes, 25 with 2), `is_prime` on 0, 1, 2 and small values, and 97 prime / 91 composite.
 - **Properties.** one `proptest` property, `prop_even_composites_not_prime`, checks that even composites are not reported prime; no property test covers the pair output, which is checked by the fixed-limit examples above.
-- **CLI.** Integration tests in `goldbach-rs/tests/cli.rs` cover an invalid argument (nonzero exit), out-of-range N (exit 1), creating the output file, overwriting it on a second run (idempotent), and the interactive prompt.
+- **CLI.** Integration tests in `goldbach-rs/tests/cli.rs` cover an invalid argument (nonzero exit), out-of-range N (exit 1), creating the output file, overwriting it on a second run (idempotent), `--show`, `--smoke`, and the refusal of a large run without `--yes`; unit tests in `goldbach-rs/src/main.rs` cover the prompt.
 - **Not checked.** No test or run verifies the conjecture itself; see The mathematics for what is established.
 
 Coverage and mutation-testing results are kept in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
