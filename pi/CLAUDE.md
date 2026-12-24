@@ -9,7 +9,7 @@ This repository contains a small Python CLI for calculating π to high precision
 Current structure:
 
 - `pi.py`: interactive calculator script (Python, gmpy2/GMP + mpmath fallback)
-- `pi-rs/`: Rust implementation — Chudnovsky + Rayon + rug/GMP/MPFR (best for >50M digits)
+- `pi-rs/`: Rust implementation — Chudnovsky + Rayon + rug/GMP (best for >50M digits)
 - `install_deps.sh`: rendered from `scripts/crate_templates/python/install_deps.sh`: GMP + MPFR (Homebrew, apt or dnf/yum) and every pinned Python package
 - `pi_1000000_digits.txt`: sample/generated output file
 - `pi_10000000_digits.txt`: sample/generated output file

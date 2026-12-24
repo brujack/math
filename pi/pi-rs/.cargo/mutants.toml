@@ -9,21 +9,15 @@ exclude_re = [
     # parallel recursion compute the same merge; only scheduling differs.
     "^src/lib\\.rs:45:14: replace <= with > in bs$",
     "^src/lib\\.rs:45:10: replace - with \\+ in bs$",
-    # WRITE_MIN_CHUNK default (4 * 1024 * 1024): reached only by the unsized
-    # write_pi_file wrapper; tests use write_pi_file_sized with a small chunk,
-    # and any mutated size still yields positive, non-overlapping, gap-free chunks.
-    "^src/main\\.rs:105:34: replace \\* with \\+$",
-    "^src/main\\.rs:105:41: replace \\* with \\+$",
-    "^src/main\\.rs:105:41: replace \\* with /$",
     # Preallocation: set_len(total) only sizes the file up front; the footer
     # write_at extends it to the same final length, so the output is identical.
-    "^src/main\\.rs:135:39: replace \\+ with - in write_pi_file_sized$",
+    "^src/main\\.rs:152:39: replace \\+ with - in write_pi_file_sized$",
     # Partition arithmetic pi.len() / n_threads: every mutated chunk size stays
     # positive (max with min_chunk) and the chunks stay non-overlapping and
     # gap-free, so the file content cannot differ.
-    "^src/main\\.rs:146:45: replace / with % in write_pi_file_sized$",
-    "^src/main\\.rs:146:45: replace / with \\* in write_pi_file_sized$",
+    "^src/main\\.rs:163:45: replace / with % in write_pi_file_sized$",
+    "^src/main\\.rs:163:45: replace / with \\* in write_pi_file_sized$",
     # Short-write retry offset (base + written): differs only after a partial
     # write_at, which is unreachable without fault injection.
-    "^src/main\\.rs:169:62: replace \\+ with - in write_pi_file_sized$",
+    "^src/main\\.rs:186:62: replace \\+ with - in write_pi_file_sized$",
 ]
