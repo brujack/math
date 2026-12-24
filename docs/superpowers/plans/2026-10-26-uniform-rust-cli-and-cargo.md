@@ -480,7 +480,7 @@ description: factorial-rs adopts the Rust contract shape on clap (SIZE u64); pro
 role: executor
 model: sonnet
 tdd: required
-requirements: [R4, R6, R7, R8, R9, R14, R16]
+requirements: [R4, R5, R6, R7, R8, R9, R14, R16, R17]
 acceptance:
   - cmd: make -C factorial/factorial-rs test
     exit_code: 0
