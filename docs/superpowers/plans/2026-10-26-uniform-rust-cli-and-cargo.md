@@ -45,15 +45,16 @@ pub const LARGE_RUN_THRESHOLD: Option<u64> = None;
 #[command(version, about = "<existing about>")]
 pub struct Cli {
     /// <existing help text, meaning unchanged>
-    #[arg(value_name = "SIZE")]
-    size: Option<u64>,
-    /// also print each result line to stdout
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print each result line to stdout
     #[arg(long)]
     show: bool,
-    /// confirm a run at or above LARGE_RUN_THRESHOLD
+    /// Confirm a large run (ignored when this program has none)
     #[arg(long)]
     yes: bool,
-    /// quick check at SMOKE_SIZE
+    /// Quick check at <unit> = <SMOKE_SIZE value>
     #[arg(long, conflicts_with = "size")]
     smoke: bool,
 }
@@ -281,6 +282,19 @@ Every crate task also does this, besides its own acceptance commands:
 - **Mutants:** `make mutants` in the crate reports 0 missed. Re-anchor the crate's own `exclude_re` entries by editing only line:col (N4); `tests/test_mutants_exclusions.py` fails on a stale one. A PR that edits a `mutants.toml` needs the operator's admin merge.
 - The crate's `CLAUDE.md` and `README.md` describe the new usage.
 
+**Copy `amicable/amicable-rs/src/main.rs`** (Task 9), the pattern for the rest:
+
+- `run` is thin: it calls `try_run(..) -> io::Result<i32>`, which holds the logic and uses `?`, and turns an `io::Error` into `Error: <e>` and exit 1.
+- SIZE is read as `i64` on the command line and at the prompt, then `u64::try_from(size).ok()` joins the range check, so `-1` gets the range message and exit 1, as in Python. With `u64`, clap called it an unexpected argument and suggested `-- -1`.
+- `prompt_size` asks once and returns `io::Result<Option<i64>>`; `None` means the problem was already reported.
+- A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run` and at the end of `run`, and nowhere else.
+- Keep the calculation in a helper that takes the raw limit. Some boundary mutants can only be killed with a limit that is not a power of ten.
+- Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.
+- A crate whose threshold is not `None` also tests the refusal through `run`: exit 1, `--yes` named, no file written. amicable cannot, because it never refuses.
+- Run the root Python tests before reporting green: some use a crate's real source as a fixture. amicable's new `+=` broke `tests/test_mutation_gate_items_rust.py`, which the crate's own checks cannot show.
+- When a check moves from clap into `run`, search the READMEs and `CLAUDE.md` files for prose that credits clap with it, and `docs/superpowers/README.md` for Backlog rows the PR closes. The row "Rust CLIs differ from the Python CLI contract" has a clause per crate.
+- `make mutants` exits non-zero when any mutant times out. Judge it by 0 missed; CI counts a timeout as green.
+
 Rechecked against the source on 2026-12-23. The notes in Tasks 9-19 hold except:
 
 - **e, pi:** `main.rs` has excluded mutants inside the progress and file-writing code (e 87, 118, 129, 152; pi 105, 135, 146, 169). Keep those expressions. `write_e_file_sized`, `write_pi_file_sized`, `save_e` and `save_pi` are newer than the notes; `shows_preview` and `auto_saves` serve only the deleted prompts.
@@ -414,7 +428,7 @@ parallel_group: cli-rust
 
 Today `n: u32` is required with a clap `range(1..=8)` and `run` prints every `a b` pair to stdout and takes an output path. Move the range check into `run` (`Error: N must be between 1 and 8.`, exit 1), pass `dir`, print `Found <k> amicable pairs up to 10^<n>` and `Saved to amicable_1e<n>.txt`, echo pairs only with `--show`. `lib.rs` lines 1-11 stay byte-identical (mutants anchor `src/lib.rs:3:25`). `amicable.bats` "rust: N=3 produces exactly one pair" becomes `3 --show` asserting a line equal to `220 284`, plus a no-`--show` case asserting none.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(amicable-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(amicable-rs): adopt the CLI contract`).
 
 ### Task 10: collatz on the contract
 
@@ -468,7 +482,7 @@ depends_on: [6, 8]
 parallel_group: cli-rust
 ```
 
-`digits: Option<usize>` becomes `size: u64` converted with `usize::try_from` (error → exit 1). Delete `read_line_from`, `prompt_digits_with` and the display prompts; the `e_<digits>_digits.txt` file is always written; `--show` prints its digit line (the file's longest line) before the summary. Keep the progress thread, its shutdown signal and the deadlock regression test; progress stays on stderr via `eprint!`, which is safe because `main` holds no lock.
+`digits: Option<usize>` becomes the contract's signed `size: Option<i64>`; convert it with `usize::try_from`, so a negative or oversized value gets the `digits must be >= 1` style of error and exit 1. Delete `read_line_from`, `prompt_digits_with` and the display prompts; the `e_<digits>_digits.txt` file is always written; `--show` prints its digit line (the file's longest line) before the summary. Keep the progress thread, its shutdown signal and the deadlock regression test; progress stays on stderr via `eprint!`, which is safe because `main` holds no lock.
 
 - [ ] Failing tests, implement, run acceptance, commit (`feat(e-rs): adopt the CLI contract`).
 
@@ -496,7 +510,7 @@ depends_on: [6, 8]
 parallel_group: cli-rust
 ```
 
-Task 1's `n: Option<String>` becomes the contract's `size: Option<u64>`; a non-numeric SIZE is now clap's exit 2 (`cli_invalid_arg_exits_one` asserts only non-zero). `factorial_<n>.txt` always written; `--show` prints the decimal string. `lib.rs` lines 1-41 stay byte-identical (anchors 13:13, 15:27, 41:16).
+Task 1's `n: Option<String>` becomes the contract's `size: Option<i64>`, with a negative n refused by the program's own message and exit 1; a non-numeric SIZE is now clap's exit 2 (`cli_invalid_arg_exits_one` asserts only non-zero). `factorial_<n>.txt` always written; `--show` prints the decimal string. `lib.rs` lines 1-41 stay byte-identical (anchors 13:13, 15:27, 41:16).
 
 - [ ] Failing tests, implement, run acceptance, commit (`feat(factorial-rs): adopt the CLI contract`).
 
@@ -608,7 +622,7 @@ depends_on: [6, 8]
 parallel_group: cli-rust
 ```
 
-Same as Task 11 for pi: `digits: Option<usize>` becomes `size: u64` with `usize::try_from`; today's `run` returns `io::Result<i32>` and takes `&mut` readers/writers, which the contract signature replaces. Delete `read_line_from`, `prompt_digits_with` and the display prompts; `pi_<digits>_digits.txt` always written via `write_pi_file`; `--show` prints the digit line. Keep the progress thread and the `TICK_BUDGET` deadlock test. Docs go in `pi/pi-rs/CLAUDE.md` (Task 2).
+Same as Task 11 for pi: `digits: Option<usize>` becomes `size: Option<i64>` with `usize::try_from`; today's `run` returns `io::Result<i32>` and takes `&mut` readers/writers, which the contract signature replaces. Delete `read_line_from`, `prompt_digits_with` and the display prompts; `pi_<digits>_digits.txt` always written via `write_pi_file`; `--show` prints the digit line. Keep the progress thread and the `TICK_BUDGET` deadlock test. Docs go in `pi/pi-rs/CLAUDE.md` (Task 2).
 
 - [ ] Failing tests, implement, run acceptance, commit (`feat(pi-rs): adopt the CLI contract`).
 

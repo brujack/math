@@ -46,10 +46,11 @@ teardown() {
 # Rust tests require the release binary. Skip gracefully when not built
 # (scripts.yml runs BATS without building Rust crates).
 
-@test "rust: missing argument exits non-zero" {
+@test "rust: no SIZE without a terminal exits 2 with usage" {
     [[ -x "${RUST_BIN}" ]] || skip "Rust binary not built"
-    run "${RUST_BIN}"
-    [ "${status}" -ne 0 ]
+    run bash -c "cd '${TMP_DIR}' && '${RUST_BIN}' </dev/null"
+    [ "${status}" -eq 2 ]
+    [[ "${output}" =~ "Usage: amicable" ]]
 }
 
 @test "rust: N=0 exits non-zero" {
@@ -70,9 +71,17 @@ teardown() {
     [ "${status}" -ne 0 ]
 }
 
-@test "rust: N=3 produces exactly one pair" {
+@test "rust: N=3 --show produces exactly one pair" {
     [[ -x "${RUST_BIN}" ]] || skip "Rust binary not built"
-    run bash -c "cd '${TMP_DIR}' && '${RUST_BIN}' 3"
+    run bash -c "cd '${TMP_DIR}' && '${RUST_BIN}' 3 --show </dev/null"
     [ "${status}" -eq 0 ]
-    [ "${output}" = "220 284" ]
+    [ "$(printf '%s\n' "${output}" | command grep -cx '220 284')" -eq 1 ]
+}
+
+@test "rust: N=3 without --show does not echo the pair" {
+    [[ -x "${RUST_BIN}" ]] || skip "Rust binary not built"
+    run bash -c "cd '${TMP_DIR}' && '${RUST_BIN}' 3 </dev/null"
+    [ "${status}" -eq 0 ]
+    [ "$(printf '%s\n' "${output}" | command grep -cx '220 284')" -eq 0 ]
+    [ "$(cat "${TMP_DIR}/amicable_1e3.txt")" = "220 284" ]
 }

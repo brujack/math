@@ -134,7 +134,10 @@ class ExclusionItemsTest(RustCase):
         self.assertIn(pattern, config)
         self.edit(
             ".cargo/mutants.toml",
-            config.replace(pattern, '"replace \\\\+= with \\\\*="'),
+            config.replace(
+                pattern,
+                '"replace \\\\+= with \\\\*= in proper_divisor_sum_sieve"',
+            ),
         )
         found = self.items()
         self.assertEqual(

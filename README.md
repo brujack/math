@@ -58,7 +58,7 @@ High-performance mathematical computation tools: sixteen command-line programs, 
 Finds all amicable pairs (a, b) where a < b ≤ 10^N using a **proper-divisor sum sieve** (sigma function over all numbers up to the limit, then cross-checking pairs).
 
 - Python implementation (`amicable/amicable.py`) — stdlib only, no external dependencies
-- Rust implementation (`amicable/amicable-rs/`) — plain u64 arithmetic with a pre-computed sigma sieve
+- Rust implementation (`amicable/amicable-rs/`) — plain u64 arithmetic with a pre-computed sigma sieve; run as `amicable SIZE [--show] [--yes]` or `amicable --smoke`
 
 See [`amicable/README.md`](amicable/README.md) for full details.
 

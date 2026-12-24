@@ -3,7 +3,8 @@
 ## Repository Overview
 
 Rust CLI that finds all amicable pairs (a, b) with a < b and b ≤ 10^N.
-Injectable I/O pattern: `run<W,E>(stdout, stderr, out_path, limit)`.
+CLI contract: `amicable SIZE [--show] [--yes]` or `amicable --smoke`, SIZE being the exponent N.
+Injectable I/O pattern: `run(cli, stdin_is_tty, input, out, err, dir) -> exit code`.
 `fn main()` is a thin clap wrapper excluded from tarpaulin.
 
 ## Running
@@ -12,19 +13,25 @@ Injectable I/O pattern: `run<W,E>(stdout, stderr, out_path, limit)`.
 make amicable  # cargo build --release (binary in target/release/amicable)
 make install   # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/amicable
 make lint      # cargo fmt --check + clippy -D warnings
-make test      # lint + cargo test
+make test      # lint + cargo nextest
 ```
 
 ## Code Layout
 
 - `proper_divisor_sum_sieve(limit)` — returns Vec<u32>, length limit+1
-- `run<W,E>(stdout, stderr, out_path, limit)` — builds sieve, scans pairs, writes to stdout + file
+- `SMOKE_SIZE` (5) / `LARGE_RUN_THRESHOLD` (None: no large-run confirmation) — contract constants in `lib.rs`, pinned by a test there
+- `write_pairs(limit, path, show, out)` — builds sieve, writes pairs to the file (and to out with `--show`), returns the count
+- `prompt_size(input, out, err)` — the one terminal prompt
+- `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold (inert here)
+- `run(...)` — resolves SIZE, checks the range, writes the file and summary; I/O errors print `Error: <e>` and return 1
 - `main()` — clap arg parse; excluded from tarpaulin via #[cfg(not(tarpaulin_include))]
 
 ## Important Behavior
 
-- **Valid N range:** 1–8 (clap enforces via `.range(1..=8)`). Python CLI caps at 7 due to memory; Rust uses Vec<u32> so N=8 (400MB) is fine.
-- **Output file:** `amicable_1eN.txt` written to current directory.
+- **Valid N range:** 1–8 (`run` checks it; out of range exits 1). Python CLI caps at 7 due to memory; Rust uses Vec<u32> so N=8 (400MB) is fine.
+- **Output file:** `amicable_1eN.txt` written to current directory, one `a b` pair per line. Pairs reach stdout only with `--show`.
+- **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
+- **Never lock stdout or stderr** in `main.rs`.
 
 ## Coverage
 
