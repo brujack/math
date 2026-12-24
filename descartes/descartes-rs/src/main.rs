@@ -1460,6 +1460,30 @@ solution  2  6          0.16666666666666666  0.5   0.6666666666666666
     }
 
     #[test]
+    fn an_unwritable_fallback_message_does_not_fail_the_run() {
+        let refuse = || {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(2)
+                .spawn_handler(|_| Err(io::Error::other("refused")))
+                .build()
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let args = Args::try_parse_from(argv(&["5", "--no-draw"])).unwrap();
+        let mut out = Vec::<u8>::new();
+        run_packing_with_pool(
+            &args,
+            &mut "".as_bytes(),
+            &PIPED,
+            dir.path(),
+            &mut out,
+            &mut Full,
+            refuse,
+        )
+        .unwrap();
+        assert!(String::from_utf8(out).unwrap().contains("Saved to descartes_1e5.txt"));
+    }
+
+    #[test]
     fn a_failing_stdout_cannot_hide_a_help_or_usage_error() {
         assert_eq!(with_full_stdout(&["--help"]), (1, "Error: full\n".to_string()));
         assert_eq!(with_full_stderr(&["--bogus"]), 1);
