@@ -19,6 +19,33 @@ segments. Each segment is a packed bitset (1 bit per odd number, 32 KB).
 `last_prime` is carried across segment boundaries to detect twin pairs that
 span the boundary.
 
+Memory is not constant in N: it grows as √(10^N). `small_sieve` holds one
+byte per integer up to √(10^N) + 1: at N = 15 that is 31,622,778 bytes (about
+32 MB). The prime list it returns has 1,951,958 `u64` entries (about 16 MB), and
+both are alive while the list is built. The byte array is freed afterwards; the
+list stays for the whole run, beside the fixed 32 KB segment bitset and each
+segment's prime list.
+
+## Usage
+
+```bash
+twin-primes [SIZE] [--show] [--yes] [--smoke]
+```
+
+- `SIZE` is the exponent N, 1 to 15. Anything else, negatives included, prints
+  `Error: N must be between 1 and 15.` and exits 1.
+- With no `SIZE` at a terminal it is asked for once
+  (`Enter SIZE (N, finds all twin prime pairs below 10^N, 1-15): `). Without a
+  terminal the usage is printed and the exit code is 2.
+- `--show` also copies every line of the finished file to stdout, before the
+  `Found` line.
+- `--yes` is needed for `SIZE >= 11` (`LARGE_RUN_THRESHOLD`; 10 takes about 16 s,
+  11 about three minutes). There is no large-run warning.
+- `--smoke` runs `SIZE = 3` (`SMOKE_SIZE`), ignores `--show` and conflicts with `SIZE`.
+- The pairs are always written to `twin-primes_1e<N>.txt` in the current directory.
+- An I/O error prints `Error: <e>` and exits 1. If it happens while the file is
+  being written, the file left behind is partial.
+
 ## Build
 
 ```bash
@@ -28,22 +55,29 @@ make install       # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/twin-prim
 make test          # lint + cargo test
 ```
 
-## Code Layout (`src/main.rs`)
+## Code Layout
 
-Constants:
+`src/lib.rs`:
 
 - `SEG_SIZE` (`u64`, 2^19): segment size; keeps packed bitset in L2 cache.
-
-Functions:
-
+- `SMOKE_SIZE` (`u64`, 3) and `LARGE_RUN_THRESHOLD` (`Option<u64>`, 11). They sit
+  below the functions: `.cargo/mutants.toml` anchors exclusions to line numbers above.
 - `fn small_sieve(limit)` → `Vec<u64>`: simple Eratosthenes sieve of [2, limit].
 - `fn sieve_segment(lo, limit, small_primes, seg)` → `Vec<u64>`: sieves one segment [lo, lo+seg) ∩ [lo, limit]. `lo` must be odd, `seg` even (`debug_assert!`).
 - `fn segment_start(sqrt_limit)` → `u64`: first odd number above `sqrt_limit`, where phase 2 begins.
 - `fn find_twin_primes<W: Write>(limit, out)` → `io::Result<u64>`: calls `find_twin_primes_sized` with `SEG_SIZE`.
 - `fn find_twin_primes_sized<W: Write>(limit, out, seg)` → `io::Result<u64>`: orchestrates both phases with segment size `seg`; writes `p | p+2\n` pairs; returns count. Tests use a small `seg` to cross segment boundaries.
 - `fn fmt_int(n)` → `String`: formats u64 with thousands separators.
-- `fn run<W: Write, E: Write>(digits, out, err, dir)` → `io::Result<i32>`: validates digits (1–15), creates output file in `dir`, calls `find_twin_primes`, reports to `out`. Returns exit code.
-- `fn main()`: parses CLI via clap, calls `run` with locked stdio and `current_dir`.
+
+`src/main.rs`:
+
+- `struct Cli`: `size: Option<i64>`, `--show`, `--yes`, `--smoke`.
+- `fn refuse_large_run(size, yes, threshold, err)` → `bool`: the only large-run gate.
+- `fn prompt_size(input, out, err)` → `io::Result<Option<i64>>`: asks once.
+- `fn calculate(n, show, out, dir)` → `io::Result<()>`: header, writes and flushes the file, echoes it for `--show` by streaming it back, summary.
+- `fn try_run(cli, stdin_is_tty, input, out, err, dir)` → `io::Result<i32>`: resolves SIZE, range check, `refuse_large_run`, `calculate`.
+- `fn run(cli, stdin_is_tty, input, out, err, dir)` → `i32`: calls `try_run` and reports an I/O error.
+- `fn main()`: parses the CLI and calls `run`. Never lock stdout or stderr.
 
 ## Important Implementation Details
 
@@ -54,22 +88,13 @@ Functions:
 
 ## Testing
 
-Tests in `#[cfg(test)] mod tests`. Run with `make test`.
+Library and `run` tests are in `#[cfg(test)] mod tests` in `src/main.rs`, the size
+constants are pinned in `src/lib.rs`, and binary tests are in `tests/cli.rs`. Run with
+`make test`.
 
-### Test coverage (49 tests)
-
-| Area                                | Tests | Notes                                                                                         |
-| ----------------------------------- | ----- | --------------------------------------------------------------------------------------------- |
-| `fmt_int`                           | 4     | zero, sub-thousand, thousands, millions                                                       |
-| `small_sieve`                       | 6     | empty, n=2, n=10, n=30, π(100)=25, π(1000)=168                                                |
-| `sieve_segment`                     | 6     | known range, lo>limit, single prime, all-odd, small known, `idx == n` panic witness (seg 64) |
-| `segment_start`                     | 2     | odd and even input                                                                            |
-| `find_twin_primes_sized`            | 4     | seg 64 vs naive list: limits 13/1000/1001, boundary 2999-3002, spanning pair, limit 7 exact    |
-| `find_twin_primes`                  | 9     | limit<5, limit=5, limit=6, N=1, N=2, N=3, N=4, line-count, FailWriter, idempotent             |
-| `run` (unit)                        | 7     | invalid 0, invalid 16, valid N=1, stdout header+count, idempotent, boundary N=1, boundary N=2 |
-| `run_returns_err_on_stdout_failure` | 1     | `run()` propagates Err when stdout write fails (FailWriter injection)                         |
-| `run_returns_err_on_stderr_failure` | 1     | `run()` propagates Err when stderr write fails (FailWriter injection)                         |
-| `run` (integration)                 | 7     | invalid 0, invalid 16, N=1 file, N=2 file, stdout header, idempotent, unwritable dir          |
+Never run N = 9 or above in a test. A refused large run is tested with writers that
+accept only the expected bytes (the binary test kills the child if its first stderr
+line is not the refusal), and a confirmed one only with a stdout whose writes fail.
 
 Known twin prime counts:
 
@@ -93,4 +118,4 @@ Update when:
 - Function renamed or signature changed → update Code Layout
 - Makefile target added/removed → update Build section + top-level CLAUDE.md
 - Dependency added → update install_deps.sh + this file
-- Test counts change → update Testing section
+- Test approach changes → update Testing section

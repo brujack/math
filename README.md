@@ -188,7 +188,7 @@ See [`triangle/README.md`](triangle/README.md) for full details.
 
 Finds every twin prime pair (p, p+2) where both primes are less than 10^N.
 
-- Rust implementation (`twin-primes/twin-primes-rs/`) — packed bitset segments (32 KB each, fits in L2 cache), constant memory usage regardless of N
+- Rust implementation (`twin-primes/twin-primes-rs/`) — packed bitset segments (32 KB each, fits in L2 cache), about 2 MiB of memory up to N = 11; run as `twin-primes N [--show] [--yes]` or `twin-primes --smoke`
 
 See [`twin-primes/README.md`](twin-primes/README.md) for full details.
 
