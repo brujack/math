@@ -47,13 +47,13 @@ pub struct Cli {
     /// <existing help text, meaning unchanged>
     #[arg(value_name = "SIZE")]
     size: Option<u64>,
-    /// also print each result line to stdout
+    /// Also print each result line to stdout
     #[arg(long)]
     show: bool,
-    /// confirm a run at or above LARGE_RUN_THRESHOLD
+    /// Confirm a large run (ignored when this program has none)
     #[arg(long)]
     yes: bool,
-    /// quick check at SMOKE_SIZE
+    /// Quick check at <unit> = <SMOKE_SIZE value>
     #[arg(long, conflicts_with = "size")]
     smoke: bool,
 }
@@ -281,6 +281,15 @@ Every crate task also does this, besides its own acceptance commands:
 - **Mutants:** `make mutants` in the crate reports 0 missed. Re-anchor the crate's own `exclude_re` entries by editing only line:col (N4); `tests/test_mutants_exclusions.py` fails on a stale one. A PR that edits a `mutants.toml` needs the operator's admin merge.
 - The crate's `CLAUDE.md` and `README.md` describe the new usage.
 
+**Copy `amicable/amicable-rs/src/main.rs`** (Task 9), the pattern for the rest:
+
+- `run` is thin: it calls `try_run(..) -> io::Result<i32>`, which holds the logic and uses `?`, and turns an `io::Error` into `Error: <e>` and exit 1.
+- `prompt_size` asks once and returns `io::Result<Option<u64>>`; `None` means the problem was already reported.
+- A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run` and at the end of `run`, and nowhere else.
+- Keep the calculation in a helper that takes the raw limit. Some boundary mutants can only be killed with a limit that is not a power of ten.
+- Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.
+- `make mutants` exits non-zero when any mutant times out. Judge it by 0 missed; CI counts a timeout as green.
+
 Rechecked against the source on 2026-12-23. The notes in Tasks 9-19 hold except:
 
 - **e, pi:** `main.rs` has excluded mutants inside the progress and file-writing code (e 87, 118, 129, 152; pi 105, 135, 146, 169). Keep those expressions. `write_e_file_sized`, `write_pi_file_sized`, `save_e` and `save_pi` are newer than the notes; `shows_preview` and `auto_saves` serve only the deleted prompts.
@@ -414,7 +423,7 @@ parallel_group: cli-rust
 
 Today `n: u32` is required with a clap `range(1..=8)` and `run` prints every `a b` pair to stdout and takes an output path. Move the range check into `run` (`Error: N must be between 1 and 8.`, exit 1), pass `dir`, print `Found <k> amicable pairs up to 10^<n>` and `Saved to amicable_1e<n>.txt`, echo pairs only with `--show`. `lib.rs` lines 1-11 stay byte-identical (mutants anchor `src/lib.rs:3:25`). `amicable.bats` "rust: N=3 produces exactly one pair" becomes `3 --show` asserting a line equal to `220 284`, plus a no-`--show` case asserting none.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(amicable-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(amicable-rs): adopt the CLI contract`).
 
 ### Task 10: collatz on the contract
 

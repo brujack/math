@@ -11,13 +11,13 @@ pub struct Cli {
     /// Exponent N: find pairs up to 10^N (1-8)
     #[arg(value_name = "SIZE")]
     size: Option<u64>,
-    /// also print each result line to stdout
+    /// Also print each result line to stdout
     #[arg(long)]
     show: bool,
-    /// confirm a run at or above LARGE_RUN_THRESHOLD
+    /// Confirm a large run (ignored when this program has none)
     #[arg(long)]
     yes: bool,
-    /// quick check at SMOKE_SIZE
+    /// Quick check at N = 5
     #[arg(long, conflicts_with = "size")]
     smoke: bool,
 }
@@ -28,9 +28,8 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
         return false;
     }
     // The run is refused whether or not the message can be written.
-    match writeln!(err, "Error: {size} is a large run; pass --yes to proceed.") {
-        Ok(()) | Err(_) => true,
-    }
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
 }
 
 /// Writes every pair with b <= limit to path, echoes each to out when show is
@@ -128,10 +127,11 @@ pub fn run(
 ) -> i32 {
     match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
         Ok(code) => code,
-        // Exit 1 still reports the failure when stderr cannot be written either.
-        Err(e) => match writeln!(err, "Error: {e}") {
-            Ok(()) | Err(_) => 1,
-        },
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
+        }
     }
 }
 
