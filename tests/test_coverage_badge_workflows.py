@@ -219,5 +219,63 @@ class TestAutoMergePublishes(unittest.TestCase):
         self.assertEqual(perms.get("contents"), "write")
 
 
+class TestPublishAfterAnyMerge(unittest.TestCase):
+    """A merge by a person must publish too, not only the auto-merge job's own merge.
+
+    A merge made with GITHUB_TOKEN starts no workflow run, so `auto-merge.yml` keeps its
+    own call; every other merge fires `pull_request: closed`.
+    """
+
+    def setUp(self):
+        text = (WORKFLOWS / "publish-coverage-badges.yml").read_text()
+        # yaml.safe_load reads the bare key `on` as the boolean True.
+        self.data = yaml.safe_load(text)
+        self.trigger = self.data[True]
+        self.job = self.data["jobs"]["publish"]
+
+    def test_triggers_only_on_closed_prs_to_master_without_a_paths_filter(self):
+        self.assertEqual(
+            self.trigger,
+            {"pull_request": {"types": ["closed"], "branches": ["master"]}},
+        )
+
+    def test_unmerged_close_is_skipped(self):
+        self.assertEqual(self.job["if"], "github.event.pull_request.merged == true")
+
+    def test_checks_out_master_and_publishes_the_pr_head(self):
+        checkout = self.job["steps"][0]
+        self.assertTrue(checkout["uses"].startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"]["ref"], "master")
+        step = self.job["steps"][-1]
+        self.assertEqual(
+            step["env"]["HEAD_SHA"], "${{ github.event.pull_request.head.sha }}"
+        )
+        self.assertEqual(
+            step["run"].strip(), './scripts/publish-coverage-badges.sh "${HEAD_SHA}"'
+        )
+
+    def test_permissions_are_the_two_it_needs(self):
+        self.assertEqual(self.data["permissions"], {})
+        self.assertEqual(
+            self.job["permissions"], {"actions": "read", "contents": "write"}
+        )
+
+    def test_no_concurrency_group_can_drop_a_pending_publish(self):
+        self.assertNotIn("concurrency", self.data)
+        self.assertNotIn("concurrency", self.job)
+
+    def test_job_outlives_the_scripts_longest_wait(self):
+        script = (REPO_ROOT / "scripts" / "publish-coverage-badges.sh").read_text()
+        polls = re.search(r"PUBLISH_WAIT_POLLS:-(\d+)", script)
+        pause = re.search(r"PUBLISH_WAIT_SLEEP:-(\d+)", script)
+        assert polls is not None and pause is not None
+        wait_minutes = int(polls[1]) * int(pause[1]) / 60
+        self.assertGreater(self.job["timeout-minutes"], wait_minutes)
+
+    def test_auto_merge_still_publishes_its_own_merges(self):
+        text = (WORKFLOWS / "auto-merge.yml").read_text()
+        self.assertIn('./scripts/publish-coverage-badges.sh "${head_sha}"', text)
+
+
 if __name__ == "__main__":
     unittest.main()

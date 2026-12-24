@@ -168,7 +168,7 @@ Every `softprops/action-gh-release` call sets `fail_on_unmatched_files: true`; `
 Release jobs run only from master (`if: github.ref == 'refs/heads/master'`, `tests/test_release_workflows.py`); every remote `uses:` pins a 40-hex SHA (`tests/test_workflow_actions_pinned.py`).
 Releases attach `THIRD-PARTY-NOTICES.txt` (`scripts/third-party-notices.sh`; fails before the tag). → ai-config/docs/knowledge/math-ci.md § Atomic release publication
 Release workflows use `workflow_dispatch` with a `version` input (no `v`) and create tag `{subproject}-v{version}` themselves. `Validate version` after checkout runs `scripts/check-release-version.sh <crate-dir> "${VERSION}"` (`MAJOR.MINOR.PATCH`, equal to `Cargo.toml`); later steps read `steps.version.outputs.version`, never `inputs.version` (`tests/test_release_workflows.py` pins both).
-Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml` publishes them post-merge (`scripts/publish-coverage-badges.sh`).
+Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml`, or `publish-coverage-badges.yml` on a human merge, publishes them (ADR-0057).
 
 Pre-commit: `scripts/pre-commit` (`make install-hooks`) runs `make lint` on staged sub-projects and root `.py`, and ggshield (absent or exit 3 warns `SECRET SCAN DID NOT RUN`; other failures block). → ai-config/docs/knowledge/math-ci.md § Pre-commit hook
 
@@ -249,7 +249,6 @@ Sub-project `CLAUDE.md` files hold implementation detail; this file is the entry
 Verify rust-check wrapper changes with unit tests (`python3 scripts/test_rust_check.py`) plus a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
 
 - Generated output files (`pi_*_digits.txt`, `e_*_digits.txt`, `factorial_*.txt`, `<name>_1e*.txt` from primes, twin-primes, fib, sq, amicable, collatz, perfect-numbers, descartes) are artifacts covered by `.gitignore`; never commit them.
-- See each project's `CLAUDE.md` for guidance, layout and editing rules.
 
 ## Definition of Done
 

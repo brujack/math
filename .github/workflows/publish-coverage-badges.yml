@@ -1,0 +1,37 @@
+name: publish-coverage-badges
+
+# Publishes a PR's coverage badges when a person merges it. The auto-merge job publishes
+# after its own merge instead: it merges with GITHUB_TOKEN, and GitHub starts no workflow
+# run for that, so neither caller covers the other (ADR-0057).
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - master
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions: {}
+
+# No concurrency group: GitHub keeps one pending run per group and cancels the rest, which
+# would silently drop a publish. The script retries a lost push race itself.
+jobs:
+  publish:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    # Longer than the script's own wait for unfinished coverage runs (120 x 30 s).
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: master
+
+      - name: Publish coverage badges
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/publish-coverage-badges.sh "${HEAD_SHA}"
