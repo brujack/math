@@ -137,7 +137,7 @@ prime [--show] [--yes] [--smoke] [SIZE]
 | `SIZE`            | N, 1 to 18: find every prime up to 10^N. Optional at a terminal. |
 | `--show`          | Also print every prime to standard output, one per line. Off with `--smoke`. |
 | `--yes`           | Confirm a large run. Needed from N = 11, ignored below that. |
-| `--smoke`         | Run at N = 6 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `--smoke`         | Run at N = 3 (the `SMOKE_SIZE`); takes no `SIZE`. |
 | `-h`, `--help`    | Print usage and exit 0. |
 | `-V`, `--version` | Print the version and exit 0. |
 
