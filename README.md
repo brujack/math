@@ -356,9 +356,12 @@ Pushes to master or main are also judged by ai-config's shared push-content gate
 `scripts/pre-push` loads it from GitHub and refuses the push when it cannot load.
 
 Every push that adds commits is also scanned for secrets with gitleaks 8.30.1 (ai-config
-ADR-0104) before any test runs: the changes, and the commit and tag messages. The scan is offline and uses the `.gitleaks.toml` on the
-remote's default branch as last fetched, or gitleaks' default rules when it cannot find that
-one, so an allowlist entry takes effect once it is merged and fetched. A finding blocks the
+ADR-0104) before any test runs: the changes, and the commit and tag messages. The hook asks
+the remote which commits it already holds (`git ls-remote`) and scans the rest, so it needs the
+remote to be reachable. It uses the `.gitleaks.toml` on the remote's default branch, so an
+allowlist entry takes effect once it is merged. When the remote cannot be asked, a push of a
+new branch is blocked, and a push to an existing branch is scanned from the commit the remote
+last had, with gitleaks' default rules (also used when the remote has no `.gitleaks.toml`). A finding blocks the
 push, and so does a new merge of three or more branches (unreadable to the scan), a missing gitleaks, another version of it, or git older than 2.36.
 dotfiles' `setup_env.sh` installs the pinned gitleaks.
 
