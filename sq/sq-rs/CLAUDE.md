@@ -62,7 +62,7 @@ Options: `SIZE` (N, only 1), `--show`, `--yes` (accepted, no effect: there is no
 - **Valid SIZE:** 1 only. Any other 64-bit integer, negatives included, prints `Error: N must be 1.` and exits 1. Anything else is a clap error (exit 2).
 - **No SIZE:** at a terminal, one prompt, no retry: `Enter SIZE (all perfect squares with up to 10^SIZE digits, only 1): `. An unparsable answer exits 1. Without a terminal, prints the usage line to stderr and exits 2.
 - **End of input:** EOF at the prompt prints a newline to stdout, then `Error: no input; pass SIZE as an argument (e.g. sq 1).` to stderr and exits 1.
-- **Output:** always written to `sq_1eN.txt` in the current directory, overwriting. Squares reach stdout only with `--show`, copied from the finished file, so a failing stdout leaves the file complete.
+- **Output:** written to `sq_1eN.txt` in the current directory, overwriting, with or without `--show`. Squares reach stdout only with `--show`, copied from the finished file, so a stdout that fails during the copy leaves the file complete. One that fails at the header stops the run before the file is written.
 - **Stopping criterion:** `k.checked_mul(k)` where `limit = 10u64.pow(max_digits)`.
 - **No GMP/rug:** all values fit in u64 for N=1 (max square = 99,999² = 9,999,800,001 << u64::MAX).
 
