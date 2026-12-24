@@ -5,16 +5,22 @@
 #
 # Each crate/py workflow's coverage job uploads a `coverage-badge-<project>-<lang>`
 # artifact (shields endpoint JSON at `<project>/<lang>.json`) from the pull_request run.
-# auto-merge.yml calls this after the PR merges, so the README badges show merged code
-# only, from the PR's own coverage results. Artifact content is produced by the PR, so
-# every file is path- and shape-checked before anything is copied into the branch.
+# This runs after the PR merges, so the README badges show merged code only, from the PR's
+# own coverage results. Artifact content is produced by the PR, so every file is path- and
+# shape-checked before anything is copied into the branch.
+#
+# Two callers, one per kind of merge (ADR-0057): auto-merge.yml after its own merge, which
+# starts no workflow run because it uses GITHUB_TOKEN, and publish-coverage-badges.yml on
+# `pull_request: closed` for every other merge. Publishing twice is harmless.
+#
+# A person can merge while coverage still runs, so unfinished coverage runs are waited for.
 #
 # Exit 0: published, or the PR ran no coverage (docs-only). Exit 1: any failure, loudly,
-# including badge artifacts that exist but have expired (7-day retention).
+# including badge artifacts that exist but have expired (7-day retention) and a coverage
+# run that did not succeed (its badge keeps the old value; the others are still published).
 #
-# Only merges made by the auto-merge job call this: a manual or GitHub-native merge
-# publishes nothing. Publish order is not merge order: a PR that merged earlier but
-# publishes later overwrites the badge of a PR that merged after it.
+# Publish order is not merge order: a PR that merged earlier but publishes later
+# overwrites the badge of a PR that merged after it.
 
 readonly BADGE_BRANCH="coverage-data"
 readonly BADGE_PREFIX="coverage-badge-"
@@ -42,6 +48,41 @@ valid_badge_json() {
         and (.message | type == "string" and test("^[0-9]{1,3}%$"))
         and (.color | type == "string" and IN($colors[]))
     ' "${file}" > /dev/null 2>&1
+}
+
+# Prints "<status>\t<conclusion>\t<workflow file>" for the newest pull_request run of each
+# coverage workflow (<project>-rs.yml, <project>-py.yml) on a SHA.
+coverage_run_states() {
+    local repo="${1}" sha="${2}" listing
+    listing=$(gh api --paginate \
+        "repos/${repo}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100" \
+        --jq '.workflow_runs[]
+              | select(.event == "pull_request")
+              | select(.path | test("^\\.github/workflows/[a-z0-9-]+-(rs|py)\\.yml$"))
+              | select(.path | startswith(".github/workflows/release-") | not)
+              | [.workflow_id, .id, .status, (.conclusion // "none"), (.path | ltrimstr(".github/workflows/"))]
+              | @tsv') || return 1
+    [[ -n "${listing}" ]] || return 0
+    printf '%s\n' "${listing}" | sort -t $'\t' -k1,1n -k2,2nr \
+        | awk -F'\t' '!seen[$1]++ { print $3 "\t" $4 "\t" $5 }'
+}
+
+# Waits until every coverage run on a SHA has completed, then prints the workflow files
+# whose newest run did not succeed. Returns 1 when the listing fails, 2 (printing the
+# unfinished workflow files) when the wait runs out.
+wait_for_coverage_runs() {
+    local repo="${1}" sha="${2}" polls="${PUBLISH_WAIT_POLLS:-120}" poll states pending
+    for ((poll = 1; poll <= polls; poll++)); do
+        ((poll == 1)) || sleep "${PUBLISH_WAIT_SLEEP:-30}"
+        states=$(coverage_run_states "${repo}" "${sha}") || return 1
+        pending=$(awk -F'\t' '$1 != "" && $1 != "completed" { printf "%s%s", sep, $3; sep = ", " }' <<< "${states}")
+        if [[ -z "${pending}" ]]; then
+            awk -F'\t' '$1 != "" && $2 != "success" { printf "%s%s", sep, $3; sep = ", " }' <<< "${states}"
+            return 0
+        fi
+    done
+    printf '%s' "${pending}"
+    return 2
 }
 
 # Prints the id of the newest successful pull_request run of each workflow on a SHA.
@@ -150,8 +191,28 @@ add_badge_worktree() {
 }
 
 run_publish() {
-    local sha="${1}" tmp="${2}" repo run rc found=0 runs
+    local sha="${1}" tmp="${2}" repo unsuccessful rc
     repo="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq '.nameWithOwner')}"
+
+    unsuccessful=$(wait_for_coverage_runs "${repo}" "${sha}")
+    rc=$?
+    if ((rc == 2)); then
+        badge_error "coverage runs for ${sha} did not finish in time: ${unsuccessful}"
+        return 1
+    elif ((rc != 0)); then
+        badge_error "could not list the coverage runs of ${sha}"
+        return 1
+    fi
+
+    publish_successful_runs "${repo}" "${sha}" "${tmp}" || return 1
+    if [[ -n "${unsuccessful}" ]]; then
+        badge_error "coverage did not succeed for ${sha}, so these badges keep their old value: ${unsuccessful}"
+        return 1
+    fi
+}
+
+publish_successful_runs() {
+    local repo="${1}" sha="${2}" tmp="${3}" run rc found=0 runs
     mkdir -p "${tmp}/dl" "${tmp}/stage" || return 1
 
     if ! runs=$(latest_runs "${repo}" "${sha}"); then
@@ -159,7 +220,7 @@ run_publish() {
         return 1
     fi
     if [[ -z "${runs}" ]]; then
-        printf 'no coverage runs for %s (docs-only PR?); no badges to publish\n' "${sha}"
+        printf 'no coverage runs succeeded for %s (docs-only PR?); no badges to publish\n' "${sha}"
         return 0
     fi
 

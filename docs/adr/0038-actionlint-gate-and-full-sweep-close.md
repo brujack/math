@@ -71,6 +71,8 @@ Spec: `docs/superpowers/specs/2026-11-03-worldclass-slice1-ci-monitors-design.md
   publish: a manual or GitHub-native merge publishes nothing. Publish order is not merge
   order: a PR that merged earlier but publishes later overwrites the badge of a PR that
   merged after it.
+  Superseded (2026-12-23, ADR-0057): the first limit is gone. A manual or GitHub-native
+  merge now publishes through `publish-coverage-badges.yml`. The second limit remains.
 
 ## Related
 

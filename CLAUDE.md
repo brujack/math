@@ -156,7 +156,7 @@ Exclude equivalent mutants via the crate's `.cargo/mutants.toml` `exclude_re` re
 ## CI
 
 Project workflows run on PRs to `master` only; the pre-push hook gates branch pushes locally; a build job depends on its test job (`needs: [test]`). → ai-config/docs/knowledge/math-ci.md § Workflow table
-Workflows are `<project>-py.yml` (job `test`) and `<project>-rs.yml` (`test` → build + artifact), `release-<project>-rs.yml` (manual dispatch), plus `auto-merge.yml`, `mutation-pr.yml`, `mutation-gate-items.yml`, `mutation-testing.yml`, `mutation-testing-python.yml`, `gmp-cache.yml`, `cargo-deny.yml`, `scripts.yml` (`git ls-files .github/workflows/`). → ai-config/docs/knowledge/math-ci.md § Workflow table
+Workflows are `<project>-py.yml` (job `test`) and `<project>-rs.yml` (`test` → build + artifact), `release-<project>-rs.yml` (manual dispatch), plus `auto-merge.yml`, `publish-coverage-badges.yml`, `mutation-pr.yml`, `mutation-gate-items.yml`, `mutation-testing.yml`, `mutation-testing-python.yml`, `gmp-cache.yml`, `cargo-deny.yml`, `scripts.yml` (`git ls-files .github/workflows/`). → ai-config/docs/knowledge/math-ci.md § Workflow table
 `auto-merge.yml` runs secret-scan (`.gitleaks.toml` extends defaults, `tests/test_gitleaks_config.py`), bash-coverage and claude-md-budget (gated), then ci-gate (polls required checks, merges on pass; a draft PR is held green and the `ready_for_review` run merges); `scripts.yml` runs `bats --jobs 8 --recursive tests/`. → ai-config/docs/knowledge/math-ci.md § Workflow table
 
 Crate jobs restore the GMP/MPFR build (`gmp-mpfr-sys`) read-only from `actions/cache`, failing open to a cold build via `scripts/gmp-cache-key.sh`; only `gmp-cache.yml` saves it (weekly on master), so dispatch it after a `gmp-mpfr-sys` bump on master (ADR-0034).
@@ -168,7 +168,7 @@ Every `softprops/action-gh-release` call sets `fail_on_unmatched_files: true`; `
 Release jobs run only from master (`if: github.ref == 'refs/heads/master'`, `tests/test_release_workflows.py`); every remote `uses:` pins a 40-hex SHA (`tests/test_workflow_actions_pinned.py`).
 Releases attach `THIRD-PARTY-NOTICES.txt` (`scripts/third-party-notices.sh`; fails before the tag). → ai-config/docs/knowledge/math-ci.md § Atomic release publication
 Release workflows use `workflow_dispatch` with a `version` input (no `v`) and create tag `{subproject}-v{version}` themselves. `Validate version` after checkout runs `scripts/check-release-version.sh <crate-dir> "${VERSION}"` (`MAJOR.MINOR.PATCH`, equal to `Cargo.toml`); later steps read `steps.version.outputs.version`, never `inputs.version` (`tests/test_release_workflows.py` pins both).
-Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml` publishes them post-merge (`scripts/publish-coverage-badges.sh`).
+Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml`, or `publish-coverage-badges.yml` on a human merge, publishes them (ADR-0057).
 
 Pre-commit: `scripts/pre-commit` (`make install-hooks`) runs `make lint` on staged sub-projects and root `.py`, and ggshield (absent or exit 3 warns `SECRET SCAN DID NOT RUN`; other failures block). → ai-config/docs/knowledge/math-ci.md § Pre-commit hook
 
@@ -208,7 +208,7 @@ Every `<crate>-rs.yml` runs `make test` with `NEXTEST_PROFILE: ci` (JUnit in `ta
 `renovate.json`'s `packageRules` must begin with the five canonical rules of ai-config `renovate-presets/default.json` (`renovate_preset_sync.py` tests prefix equality and reports DRIFT; appended rules are deviations); rules 3-4 hold Python interpreter updates. → ai-config/docs/knowledge/math-ci.md § Renovate auto-merge policy
 Each of the ten `updateType`s must be auto-merged or declared in `_DELIBERATELY_HELD` in `tests/test_renovate_automerge_policy.py`; do not name held types in `renovate.json`. → ai-config/docs/knowledge/math-ci.md § Renovate auto-merge policy
 
-Project workflows are paths-filtered (`scripts.yml`: root `Makefile`, any workflow); release and `auto-merge.yml` are not. → ai-config/docs/knowledge/math-ci.md § Paths-filtered workflows
+Project workflows are paths-filtered (`scripts.yml`: root `Makefile`, any workflow); release, merge and badge ones are not. → ai-config/docs/knowledge/math-ci.md § Paths-filtered workflows
 
 `continue-on-error` is allowed only on the allow-list in `tests/test_workflow_continue_on_error.py`, each entry with its reason; pip-audit stays advisory (ADR-0016) through `scripts/pip_audit_advisory.py`, which warns on findings and fails when no audit ran.
 
@@ -249,7 +249,6 @@ Sub-project `CLAUDE.md` files hold implementation detail; this file is the entry
 Verify rust-check wrapper changes with unit tests (`python3 scripts/test_rust_check.py`) plus a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
 
 - Generated output files (`pi_*_digits.txt`, `e_*_digits.txt`, `factorial_*.txt`, `<name>_1e*.txt` from primes, twin-primes, fib, sq, amicable, collatz, perfect-numbers, descartes) are artifacts covered by `.gitignore`; never commit them.
-- See each project's `CLAUDE.md` for guidance, layout and editing rules.
 
 ## Definition of Done
 

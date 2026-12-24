@@ -47,6 +47,27 @@ elif [[ "$1" == "run" && "$2" == "download" && -n "${MOCK_GH_ARTIFACT_ROOT:-}" ]
     done
     mkdir -p "${_dest}"
     cp -R "${MOCK_GH_ARTIFACT_ROOT}/$3/." "${_dest}/"
+elif [[ "$*" == *"actions/runs?"* && "$*" != *"status=success"* && -n "${MOCK_GH_ARTIFACT_ROOT:-}" ]]; then
+    # The coverage-workflow state listing of publish-coverage-badges.sh. Raw JSON per call
+    # (MOCK_GH_COVERAGE_RUNS_RAW_<n>, else MOCK_GH_COVERAGE_RUNS_RAW, else no runs), run
+    # through the caller's real --jq filter.
+    if [[ "${MOCK_GH_EXIT_COVERAGE_RUNS:-0}" -ne 0 ]]; then
+        exit "${MOCK_GH_EXIT_COVERAGE_RUNS}"
+    fi
+    _counter_file="${MOCK_GH_ARTIFACT_ROOT}.coverage-runs-count"
+    _count=$(($(cat "${_counter_file}" 2>/dev/null || printf "0") + 1))
+    printf "%d\n" "${_count}" > "${_counter_file}"
+    _var="MOCK_GH_COVERAGE_RUNS_RAW_${_count}"
+    _raw="${!_var:-${MOCK_GH_COVERAGE_RUNS_RAW:-}}"
+    [[ -n "${_raw}" ]] || _raw='{"workflow_runs":[]}'
+    _filter=""
+    for ((_i = 1; _i <= $#; _i++)); do
+        if [[ "${!_i}" == "--jq" ]]; then
+            _j=$((_i + 1))
+            _filter="${!_j}"
+        fi
+    done
+    printf '%s\n' "${_raw}" | jq -r "${_filter}"
 elif [[ "$*" == *"check-runs"* ]]; then
     _counter_file="${MOCK_GH_COUNTER_FILE:-/tmp/gh_counter}"
     _count=$(cat "${_counter_file}" 2>/dev/null || printf "0")
