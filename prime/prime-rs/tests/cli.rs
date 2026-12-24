@@ -1,101 +1,177 @@
-use std::io::Write;
-use std::process::{Command, Stdio};
+use prime::LARGE_RUN_THRESHOLD;
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
 use tempfile::tempdir;
 
-#[test]
-fn cli_arg_zero_exits_one() {
-    let out =
-        Command::new(env!("CARGO_BIN_EXE_prime")).arg("0").output().expect("failed to run binary");
-    assert_ne!(out.status.code().unwrap_or(0), 0, "exit code should be non-zero");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("between 1 and 18"), "stderr: {}", stderr);
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_prime")
 }
 
-#[test]
-fn cli_arg_one_displays_when_y() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_prime"))
-        .arg("1")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("failed to spawn binary");
-    child.stdin.as_mut().unwrap().write_all(b"y\n").unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert_eq!(out.status.code().unwrap_or(1), 0);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    // Primes up to 10: 2, 3, 5, 7
-    assert!(stdout.contains("2\n"), "stdout: {}", stdout);
-    assert!(stdout.contains("7\n"), "stdout: {}", stdout);
-}
-
-#[test]
-fn cli_arg_one_saves_when_n() {
-    let dir = tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_prime"))
-        .arg("1")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .current_dir(dir.path())
-        .spawn()
-        .expect("failed to spawn binary");
-    child.stdin.as_mut().unwrap().write_all(b"n\n").unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert_eq!(out.status.code().unwrap_or(1), 0);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("Saved to"), "stdout: {}", stdout);
-    assert!(dir.path().join("primes_1e1.txt").exists());
-}
-
-#[test]
-fn cli_no_arg_prompts_then_displays() {
-    let dir = tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_prime"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .current_dir(dir.path())
-        .spawn()
-        .expect("failed to spawn binary");
-    // Enter N=1, then choose to display
-    child.stdin.as_mut().unwrap().write_all(b"1\ny\n").unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert_eq!(out.status.code().unwrap_or(1), 0);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("Enter N"), "stdout: {}", stdout);
-    assert!(stdout.contains("2\n"), "stdout: {}", stdout);
-}
-
-#[cfg(unix)]
-#[test]
-fn cli_unwritable_output_dir() {
-    use std::os::unix::fs::PermissionsExt;
-    let dir = tempdir().unwrap();
-    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
-
-    let mut child = Command::new(env!("CARGO_BIN_EXE_prime"))
-        .arg("1")
-        .current_dir(dir.path())
+/// Runs the binary in dir with input piped to stdin, so it is not a terminal.
+fn run_in(dir: &Path, args: &[&str], input: &str) -> Output {
+    let mut child = Command::new(bin())
+        .args(args)
+        .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(b"n\n");
+    let mut stdin = child.stdin.take().unwrap();
+    // A run that never reads stdin may exit before the write lands.
+    match stdin.write_all(input.as_bytes()) {
+        Ok(()) => {}
+        Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe),
     }
+    drop(stdin);
+    child.wait_with_output().unwrap()
+}
 
-    let output = child.wait_with_output().unwrap();
+fn text(bytes: &[u8]) -> &str {
+    std::str::from_utf8(bytes).unwrap()
+}
+
+fn file_count(dir: &Path) -> usize {
+    std::fs::read_dir(dir).unwrap().count()
+}
+
+fn saved(dir: &Path, n: u64) -> String {
+    std::fs::read_to_string(dir.join(format!("primes_1e{n}.txt"))).unwrap()
+}
+
+#[test]
+fn cli_size_writes_the_file_and_prints_no_prime() {
+    let dir = tempdir().unwrap();
+    let out = run_in(dir.path(), &["1"], "y\n");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(saved(dir.path(), 1), "2\n3\n5\n7\n");
+    let stdout = text(&out.stdout);
+    assert!(!stdout.lines().any(|line| line.parse::<u64>().is_ok()), "{stdout}");
+    assert!(stdout.contains("\nSaved to primes_1e1.txt\n"), "{stdout}");
+}
+
+#[test]
+fn cli_show_prints_the_primes_of_the_file() {
+    let dir = tempdir().unwrap();
+    let out = run_in(dir.path(), &["2", "--show"], "");
+    assert_eq!(out.status.code(), Some(0));
+    let primes = saved(dir.path(), 2);
+    assert_eq!(primes.lines().count(), 25);
+    let stdout = text(&out.stdout);
+    let expected = format!("Saving to primes_1e2.txt…\n{primes}Found 25 primes up to 10^2\n");
+    assert!(stdout.contains(&expected), "{stdout}");
+}
+
+#[test]
+fn cli_smoke_runs_smoke_size() {
+    let dir = tempdir().unwrap();
+    let out = run_in(dir.path(), &["--smoke"], "");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(saved(dir.path(), 6).lines().count(), 78_498);
+}
+
+#[test]
+fn cli_no_size_with_piped_stdin_exits_2_with_usage() {
+    let dir = tempdir().unwrap();
+    let out = run_in(dir.path(), &[], "1\n");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("Usage: prime"));
+    assert!(out.stdout.is_empty());
+    assert_eq!(file_count(dir.path()), 0);
+}
+
+#[test]
+fn cli_size_out_of_range_exits_1() {
+    for size in ["-1", "0", "19"] {
+        let dir = tempdir().unwrap();
+        let out = run_in(dir.path(), &[size], "");
+        assert_eq!(out.status.code(), Some(1), "SIZE {size}");
+        assert_eq!(text(&out.stderr), "Error: N must be between 1 and 18.\n");
+        assert!(out.stdout.is_empty());
+        assert_eq!(file_count(dir.path()), 0);
+    }
+}
+
+#[test]
+fn cli_non_integer_size_and_smoke_with_size_exit_2() {
+    for args in [&["abc"][..], &["--smoke", "1"][..]] {
+        let dir = tempdir().unwrap();
+        let out = run_in(dir.path(), args, "");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+}
+
+#[test]
+fn cli_version_and_help_name_the_options() {
+    let dir = tempdir().unwrap();
+    let version = run_in(dir.path(), &["--version"], "");
+    assert_eq!(text(&version.stdout), format!("prime {}\n", env!("CARGO_PKG_VERSION")));
+    let help = run_in(dir.path(), &["--help"], "");
+    let help = text(&help.stdout);
+    let yes = format!("needed for SIZE >= {}", LARGE_RUN_THRESHOLD.unwrap());
+    for wanted in ["[SIZE]", "--show", "--yes", "--smoke", yes.as_str()] {
+        assert!(help.contains(wanted), "{wanted}: {help}");
+    }
+}
+
+// Never add --yes here: a run at this size does not finish in 60 s.
+#[test]
+fn cli_large_run_without_yes_is_refused() {
+    let size = LARGE_RUN_THRESHOLD.unwrap().to_string();
+    let dir = tempdir().unwrap();
+    let mut child = Command::new(bin())
+        .arg(&size)
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut first = String::new();
+    BufReader::new(child.stderr.take().unwrap()).read_line(&mut first).unwrap();
+    let refused = first == format!("Error: {size} is a large run; pass --yes to proceed.\n");
+    if !refused {
+        // The run started, so stop it instead of waiting for the result.
+        child.kill().unwrap();
+    }
+    let status = child.wait().unwrap();
+    assert!(refused, "{first}");
+    assert_eq!(status.code(), Some(1));
+    assert_eq!(file_count(dir.path()), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_unwritable_output_dir_exits_1_with_the_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempdir().unwrap();
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+    let out = run_in(dir.path(), &["1", "--show"], "");
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).starts_with("Error: "), "{}", text(&out.stderr));
+}
 
-    assert_ne!(
-        output.status.code().unwrap_or(0),
-        0,
-        "expected non-zero exit for unwritable directory, stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+// 10^8 runs long enough for the progress thread to write; 10 does not.
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_unwritable_stderr_does_not_stop_the_calculation() {
+    for (size, last) in [(1, "\n7\n"), (8, "\n99999989\n")] {
+        let dir = tempdir().unwrap();
+        let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
+        let status = Command::new(bin())
+            .arg(size.to_string())
+            .current_dir(dir.path())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::from(full))
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(0), "SIZE {size}");
+        assert!(saved(dir.path(), size).ends_with(last), "SIZE {size}");
+    }
 }
 
 /// Regression: `main()` once held the `StderrLock` across `run()`, so the
