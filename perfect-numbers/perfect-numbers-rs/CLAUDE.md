@@ -8,6 +8,8 @@ This directory contains a Rust CLI for finding all perfect numbers up to 10^N.
 
 Uses the Lucas-Lehmer Mersenne primality test and the multiplicative sigma
 formula. Valid N range: 1–54 (covers all 10 known perfect numbers).
+CLI contract: `perfect-numbers SIZE [--show] [--yes]` or `perfect-numbers --smoke`, SIZE being the exponent N.
+Injectable I/O pattern: `run(cli, stdin_is_tty, input, out, err, dir) -> exit code`.
 
 ## Build
 
@@ -15,37 +17,43 @@ formula. Valid N range: 1–54 (covers all 10 known perfect numbers).
 cd perfect-numbers-rs
 make perfect-numbers  # cargo build --release (binary in target/release/perfect-numbers)
 make install          # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/perfect-numbers
-make lint             # cargo fmt --check + clippy
-make test             # lint + cargo test
+make lint             # cargo fmt --check + clippy -D warnings
+make test             # lint + cargo nextest
 ```
 
-## Code Layout (`src/main.rs`)
+## Code Layout
+
+`src/lib.rs`:
 
 - `is_prime(n: u64)` — trial division; only called for p ≤ 90
 - `lucas_lehmer(p: u64)` — Lucas-Lehmer test using `rug::Integer` modular squaring
 - `verify_perfect(p: u64)` — σ formula: σ(n) = (2^p−1)×2^p = 2n
-- `generate_perfect_numbers(limit: &Integer)` — collects all (p, n) with n ≤ limit (test-only)
-- `read_line_from<R: BufRead>` — reads one trimmed line; returns `io::Result<Option<String>>`, `None` at end of input (distinct from a blank line)
-- `prompt_n_with<R, W, E>` — interactive N prompt, loops until valid; returns `io::Result<Result<u64, i32>>` (inner `Err(code)` is the exit code)
-- End of input at the N prompt prints a newline to stdout, then `Error: no input; pass SIZE as an argument (e.g. perfect-numbers 6).` to stderr and exits 1 (it used to re-prompt forever on closed stdin)
-- `run<R, W, E>(cli, reader, out, err, dir)` — orchestration; returns `io::Result<i32>`
-- `main()` — thin stdio wrapper; excluded from tarpaulin with `#[cfg(not(tarpaulin_include))]`
+- `generate_perfect_numbers(limit: &Integer)` — collects all (p, n) with n ≤ limit (used by tests and the bench)
+- `SMOKE_SIZE` (6) / `LARGE_RUN_THRESHOLD` (None: no large-run confirmation) — contract constants, pinned by a test there
+
+`src/main.rs`:
+
+- `scan(n, out)` — takes the exponent, writes one line per prime p tested, returns the perfect numbers up to 10^n
+- `write_numbers(n, path, show, out)` — scans, then creates the file and writes the numbers (and to out with `--show`), returns the count
+- `prompt_size(input, out, err)` — the one terminal prompt
+- `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold (inert here)
+- `run(...)` — resolves SIZE, checks the range, writes the header, file and summary; I/O errors print `Error: <e>` and return 1
+- `main()` — clap arg parse; excluded from tarpaulin via `#[cfg(not(tarpaulin_include))]`
+
+## Important Behavior
+
+- **Valid N range:** 1–54 (`run` checks it; out of range, negatives included, exits 1).
+- **Output file:** `perfect-numbers_1eN.txt` in the current directory, one number per line, created only after the scan finishes. The bare numbers reach stdout only with `--show`; the per-p lines always do.
+- **`--smoke`:** runs N = 6, ignores `--show`, conflicts with SIZE.
+- **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
+- **Never lock stdout or stderr** in `main.rs`.
+- `.cargo/mutants.toml` excludes mutants by `line:col`, including the `max_p` formula and `if pn > limit` in `scan`; the latter is equivalent only because the limit is a power of ten.
 
 ## Testing
 
 Coverage floor: ≥90% (enforced via `cargo tarpaulin --fail-under 90` in CI).
-
-| Area                       | Tests | Notes                                                                                        |
-| -------------------------- | ----- | -------------------------------------------------------------------------------------------- |
-| `is_prime`                 | 6     | 0, 1, 2, 4, small primes, composites                                                         |
-| `lucas_lehmer`             | 2     | known Mersenne primes; known failures                                                        |
-| `verify_perfect`           | 1     | p=2..19                                                                                      |
-| `generate_perfect_numbers` | 5     | empty, N=1, N=4, N=6 boundary, N=54 (all 10)                                                 |
-| `run`                      | 6     | N=0 exit 1, N=55 exit 1, N=1 creates file, no-arg prompts, reject-0-then-accept, N=4 finds 4 |
-| injection                  | 2     | stdout failure, stderr failure                                                               |
-| prompt end of input        | 3     | EOF at prompt exits 1, EOF after a rejected answer exits 1, `read_line_from` EOF vs blank line |
-| `tests/cli.rs`             | 4     | arg=0 exit 1, arg=1 creates file, no-arg prompts, unwritable dir                             |
+Unit tests sit beside the code in `lib.rs` and `main.rs`; `tests/cli.rs` drives the binary.
 
 ## Keeping This File Up To Date
 
-Update whenever you change a function signature, add tests, or change coverage %.
+Update whenever you change a function signature, behaviour or the CLI.

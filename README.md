@@ -137,7 +137,7 @@ See [`goldbach/README.md`](goldbach/README.md) for full details.
 Finds all perfect numbers up to 10^N using the **Lucas-Lehmer primality test** (even perfect numbers via Mersenne primes) and a **sigma divisor-sum sieve** (odd perfect numbers, none known but checked for completeness).
 
 - Python implementation (`perfect-numbers/perfect_numbers.py`) — pure Python stdlib, no external dependencies
-- Rust implementation (`perfect-numbers/perfect-numbers-rs/`) — `rug`/GMP for arbitrary-precision sigma computation
+- Rust implementation (`perfect-numbers/perfect-numbers-rs/`) — `rug`/GMP for arbitrary-precision sigma computation; run as `perfect-numbers SIZE [--show] [--yes]` or `perfect-numbers --smoke`
 
 See [`perfect-numbers/README.md`](perfect-numbers/README.md) for full details.
 
