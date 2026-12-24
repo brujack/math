@@ -143,11 +143,9 @@ pub fn compute_e(digits: usize) -> String {
     };
     let threads = rayon::current_num_threads();
 
+    let terms = fmt_int(n as usize);
     print_progress(format_args!(
-        "  Series: {} terms, {} threads, threshold {}\n",
-        fmt_int(n as usize),
-        threads,
-        BS_PAR_THRESHOLD
+        "  Series: {terms} terms, {threads} threads, threshold {BS_PAR_THRESHOLD}\n"
     ));
 
     BS_LEAF_COUNT.store(0, Ordering::Relaxed);
@@ -167,10 +165,7 @@ pub fn compute_e(digits: usize) -> String {
     let pq = bs(0, n);
     let _ = series_done.send(());
     series_thread.join().unwrap();
-    print_progress(format_args!(
-        "\r  Computing series:  100%  ({} terms)   \n",
-        fmt_int(n as usize)
-    ));
+    print_progress(format_args!("\r  Computing series:  100%  ({terms} terms)   \n"));
     print_progress(format_args!("  Series done in {:.2}s\n", t0.elapsed().as_secs_f64()));
 
     print_progress(format_args!("  Converting to decimal string...\n"));
