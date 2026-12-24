@@ -18,7 +18,7 @@ RUST_ONLY = {"goldbach": 3, "prime": 3, "twin-primes": 3, "zeta": 2}
 # Crates whose program takes no SIZE declare CONTRACT_ARGS and CONTRACT_EXPECT (spec R22).
 CLOSED_FORM = {"clique", "pfactor"}
 # Crates without the contract's constants in lib.rs. The PR that converts one removes its name.
-NOT_YET = {"clique", "descartes", "pfactor", "zeta"}
+NOT_YET = {"clique", "pfactor", "zeta"}
 
 
 def twin_size(project: str) -> int:

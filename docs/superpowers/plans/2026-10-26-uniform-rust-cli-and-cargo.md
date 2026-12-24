@@ -292,7 +292,7 @@ Every crate task also does this, besides its own acceptance commands:
 - Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.
 - A test that passes `--yes` at or above the threshold needs a stdout that accepts only the expected bytes (`AcceptOnly` in fib-rs), or fails on every write. A stdout that starts to fail after a marker text lets the whole run through once that text changes.
 - Take `SMOKE_SIZE` from the spec's table (zeta and descartes: its R4 amendment; clique and pfactor have none, R22), and remove the crate from `NOT_YET` in `tests/test_rust_smoke_sizes.py`, which then checks its constants.
-- `eprint!` and `eprintln!` panic when stderr cannot be written, which loses a finished calculation with exit 101. Progress output goes through e-rs's `print_progress`, with a `tests/cli.rs` case that sends stderr to `/dev/full` at a size long enough for the progress thread to print. pfactor and descartes still use the macros. Format values before `format_args!`: `mutation-gate-items` rejects an expression inside a macro, as math#333's first CI run did.
+- `eprint!` and `eprintln!` panic when stderr cannot be written, which loses a finished calculation with exit 101. Progress output goes through e-rs's `print_progress`, with a `tests/cli.rs` case that sends stderr to `/dev/full` at a size long enough for the progress thread to print. No crate uses the macros for progress any more. Format values before `format_args!`: `mutation-gate-items` rejects an expression inside a macro, as math#333's first CI run did.
 - Before a PR states a crate's SIZE range, run the program once at a size near the README's largest and look at the result itself, not only the exit code: pi wrote `NaN.000...` and exited 0 from about 127,000,000 digits, and its README timed such a run (math#335).
 - When `claude` is busy, time on `workstation` (operator, 2026-12-24): compare old and new there, and scale to `claude` by the old program's time on both. The factor is per program: 1.30 for pi. Write large output to `/var/tmp`, never `/tmp`, which is memory-backed on `claude` and has a per-user quota.
 - The binary's refusal test must be able to stop a run that starts: watch the stream on which the program writes first (stderr where a warning or progress comes first, stdout otherwise, as in twin-primes-rs), and prove it once by breaking the refusal.
@@ -764,7 +764,7 @@ parallel_group: cli-rust
 
 It already has `--show`, `--yes` and `--smoke` at K = 2 (ADR-0030 shape), so this moves its private smoke constant to `lib.rs`, adds the threshold and closes whatever the harness reports. Keep `--solve`, `--root`, `--svg` and the flag-clash messages: `tests/parity.rs` compares them with `descartes.py`.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(descartes-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(descartes-rs): adopt the CLI contract`).
 
 ### Task 26: pfactor on the contract
 
