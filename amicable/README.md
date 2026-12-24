@@ -159,7 +159,7 @@ amicable [--show] [--yes] [--smoke] [SIZE]
 
 With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (exponent N, limit = 10^N, 1-8): `; unlike the Python program it does not ask again after a bad answer. Output is the same as the Python program's: the file `amicable_1eN.txt`, then the `Found` and `Saved to` lines.
 
-Exit codes: 0 success; 1 for N outside 1 to 8 (`Error: N must be between 1 and 8.`), an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a non-integer `SIZE`).
+Exit codes: 0 success; 1 for N outside 1 to 8, negative included (`Error: N must be between 1 and 8.`), an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
 
 ## Performance
 

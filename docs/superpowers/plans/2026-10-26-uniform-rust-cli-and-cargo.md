@@ -45,8 +45,9 @@ pub const LARGE_RUN_THRESHOLD: Option<u64> = None;
 #[command(version, about = "<existing about>")]
 pub struct Cli {
     /// <existing help text, meaning unchanged>
-    #[arg(value_name = "SIZE")]
-    size: Option<u64>,
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
     /// Also print each result line to stdout
     #[arg(long)]
     show: bool,
@@ -284,7 +285,8 @@ Every crate task also does this, besides its own acceptance commands:
 **Copy `amicable/amicable-rs/src/main.rs`** (Task 9), the pattern for the rest:
 
 - `run` is thin: it calls `try_run(..) -> io::Result<i32>`, which holds the logic and uses `?`, and turns an `io::Error` into `Error: <e>` and exit 1.
-- `prompt_size` asks once and returns `io::Result<Option<u64>>`; `None` means the problem was already reported.
+- SIZE is read as `i64` on the command line and at the prompt, then `u64::try_from(size).ok()` joins the range check, so `-1` gets the range message and exit 1, as in Python. With `u64`, clap called it an unexpected argument and suggested `-- -1`.
+- `prompt_size` asks once and returns `io::Result<Option<i64>>`; `None` means the problem was already reported.
 - A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run` and at the end of `run`, and nowhere else.
 - Keep the calculation in a helper that takes the raw limit. Some boundary mutants can only be killed with a limit that is not a power of ten.
 - Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.

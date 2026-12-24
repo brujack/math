@@ -9,8 +9,9 @@ use amicable::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, proper_divisor_sum_sieve};
 #[command(version, about = "Find all amicable pairs (a,b) with b <= 10^N")]
 pub struct Cli {
     /// Exponent N: find pairs up to 10^N (1-8)
-    #[arg(value_name = "SIZE")]
-    size: Option<u64>,
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
     /// Also print each result line to stdout
     #[arg(long)]
     show: bool,
@@ -57,7 +58,7 @@ fn prompt_size(
     mut input: impl BufRead,
     out: &mut impl Write,
     err: &mut impl Write,
-) -> io::Result<Option<u64>> {
+) -> io::Result<Option<i64>> {
     write!(out, "Enter SIZE (exponent N, limit = 10^N, 1-8): ")?;
     out.flush()?;
     let mut line = String::new();
@@ -87,7 +88,7 @@ fn try_run(
     dir: &Path,
 ) -> io::Result<i32> {
     let (size, show) = if cli.smoke {
-        (SMOKE_SIZE, false)
+        (Some(SMOKE_SIZE), false)
     } else {
         let size = match cli.size {
             Some(size) => size,
@@ -100,12 +101,12 @@ fn try_run(
                 None => return Ok(1),
             },
         };
-        (size, cli.show)
+        (u64::try_from(size).ok(), cli.show)
     };
-    if !(1..=8).contains(&size) {
+    let Some(size) = size.filter(|n| (1..=8).contains(n)) else {
         writeln!(err, "Error: N must be between 1 and 8.")?;
         return Ok(1);
-    }
+    };
     if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
         return Ok(1);
     }
@@ -231,7 +232,7 @@ mod tests {
 
     #[test]
     fn size_out_of_range_exits_1_and_writes_nothing() {
-        for size in ["0", "9", "18446744073709551615"] {
+        for size in ["-9223372036854775808", "-1", "0", "9", "9223372036854775807"] {
             let dir = tempfile::tempdir().unwrap();
             let got = call(&[size], false, "", dir.path());
             assert_eq!(got.code, 1, "SIZE {size}");
@@ -243,7 +244,7 @@ mod tests {
 
     #[test]
     fn non_integer_size_is_a_clap_error() {
-        for size in ["abc", "-1", "1.5"] {
+        for size in ["abc", "-x", "1.5", "9223372036854775808"] {
             assert!(Cli::try_parse_from(["amicable", size]).is_err(), "{size}");
         }
     }
@@ -370,7 +371,7 @@ mod tests {
 
     #[test]
     fn terminal_non_integer_answer_exits_1_without_asking_again() {
-        for (answer, shown) in [("abc\r\n3\n", "abc"), ("\n", ""), ("-1\n", "-1")] {
+        for (answer, shown) in [("abc\r\n3\n", "abc"), ("\n", ""), ("1.5\n", "1.5")] {
             let dir = tempfile::tempdir().unwrap();
             let got = call(&[], true, answer, dir.path());
             assert_eq!(got.code, 1, "{answer:?}");
@@ -386,12 +387,14 @@ mod tests {
 
     #[test]
     fn terminal_out_of_range_answer_exits_1() {
-        let dir = tempfile::tempdir().unwrap();
-        let got = call(&[], true, "9\n3\n", dir.path());
-        assert_eq!(got.code, 1);
-        assert_eq!(got.out, PROMPT);
-        assert_eq!(got.err, "Error: N must be between 1 and 8.\n");
-        assert_eq!(file_count(dir.path()), 0);
+        for answer in ["-1", "9"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, &format!("{answer}\n3\n"), dir.path());
+            assert_eq!(got.code, 1, "answer {answer}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, "Error: N must be between 1 and 8.\n");
+            assert_eq!(file_count(dir.path()), 0);
+        }
     }
 
     #[test]

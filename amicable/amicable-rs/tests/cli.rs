@@ -64,10 +64,12 @@ fn cli_no_size_with_piped_stdin_exits_2_with_usage() {
 
 #[test]
 fn cli_out_of_range_exits_1() {
-    let dir = tempfile::tempdir().unwrap();
-    let out = run_in(dir.path(), &["9"], "");
-    assert_eq!(out.status.code(), Some(1));
-    assert_eq!(text(&out.stderr), "Error: N must be between 1 and 8.\n");
+    for size in ["-1", "9"] {
+        let dir = tempfile::tempdir().unwrap();
+        let out = run_in(dir.path(), &[size], "");
+        assert_eq!(out.status.code(), Some(1), "SIZE {size}");
+        assert_eq!(text(&out.stderr), "Error: N must be between 1 and 8.\n");
+    }
 }
 
 #[test]
