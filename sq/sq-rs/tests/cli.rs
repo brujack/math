@@ -1,112 +1,108 @@
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
 
-use tempfile::tempdir;
+const HEADER: &str = concat!(
+    "Perfect Square Generator (Rust)\n",
+    "========================================\n",
+    "Generating all perfect squares with up to 10^1 = 10 digits\n",
+);
+const SUMMARY: &str =
+    concat!("\n", "Found 99,999 perfect squares with up to 10^1 digits\n", "Saved to sq_1e1.txt\n");
 
-fn bin() -> &'static str {
-    env!("CARGO_BIN_EXE_sq")
-}
-
-#[test]
-fn cli_with_arg_one_writes_file_and_skips_display() {
-    let dir = tempdir().unwrap();
-    let mut child = Command::new(bin())
-        .arg("1")
-        .current_dir(dir.path())
+/// Runs the binary in dir with input piped to stdin, so it is not a terminal.
+fn run_in(dir: &Path, args: &[&str], input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sq"))
+        .args(args)
+        .current_dir(dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.as_mut().unwrap().write_all(b"n\n").unwrap();
-    let output = child.wait_with_output().unwrap();
-    assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("Saved to"));
-    assert!(!stdout.contains("9999800001 | 99999"));
-    let path = dir.path().join("sq_1e1.txt");
-    assert!(path.exists());
-    let contents = std::fs::read_to_string(&path).unwrap();
-    assert!(contents.contains("9999800001 | 99999"));
+    let mut stdin = child.stdin.take().unwrap();
+    // A run that never reads stdin may exit before the write lands.
+    match stdin.write_all(input.as_bytes()) {
+        Ok(()) => {}
+        Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe),
+    }
+    drop(stdin);
+    child.wait_with_output().unwrap()
+}
+
+fn text(bytes: &[u8]) -> &str {
+    std::str::from_utf8(bytes).unwrap()
+}
+
+fn saved(dir: &Path) -> String {
+    std::fs::read_to_string(dir.join("sq_1e1.txt")).unwrap()
 }
 
 #[test]
-fn cli_with_arg_two_exits_one() {
-    let dir = tempdir().unwrap();
-    let output = Command::new(bin())
-        .arg("2")
-        .current_dir(dir.path())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(1));
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("Error: N must be 1."));
+fn cli_size_writes_the_file_and_no_squares_to_stdout() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_in(dir.path(), &["1"], "");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(text(&out.stdout), format!("{HEADER}{SUMMARY}"));
+    let content = saved(dir.path());
+    assert!(content.starts_with("1 | 1\n4 | 2\n9 | 3\n"));
+    assert!(content.ends_with("\n9999800001 | 99999\n"));
 }
 
 #[test]
-fn cli_no_arg_prompts_then_succeeds() {
-    let dir = tempdir().unwrap();
-    let mut child = Command::new(bin())
-        .current_dir(dir.path())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.as_mut().unwrap().write_all(b"1\nn\n").unwrap();
-    let output = child.wait_with_output().unwrap();
-    assert!(output.status.success());
+fn cli_show_prints_exactly_the_saved_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_in(dir.path(), &["1", "--show"], "");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(text(&out.stdout), format!("{HEADER}{}{SUMMARY}", saved(dir.path())));
+}
+
+#[test]
+fn cli_smoke_runs_without_a_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_in(dir.path(), &["--smoke"], "");
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(text(&out.stdout), format!("{HEADER}{SUMMARY}"));
     assert!(dir.path().join("sq_1e1.txt").exists());
 }
 
 #[test]
-fn cli_yes_displays_buffer() {
-    let dir = tempdir().unwrap();
-    let mut child = Command::new(bin())
-        .arg("1")
-        .current_dir(dir.path())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.as_mut().unwrap().write_all(b"y\n").unwrap();
-    let output = child.wait_with_output().unwrap();
-    assert!(output.status.success());
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("9999800001 | 99999"));
+fn cli_no_size_with_piped_stdin_exits_2_with_usage() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_in(dir.path(), &[], "1\n");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stderr).contains("Usage: sq"));
+    assert!(out.stdout.is_empty());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn cli_out_of_range_exits_1() {
+    for size in ["-1", "0", "2"] {
+        let dir = tempfile::tempdir().unwrap();
+        let out = run_in(dir.path(), &[size], "");
+        assert_eq!(out.status.code(), Some(1), "SIZE {size}");
+        assert_eq!(text(&out.stderr), "Error: N must be 1.\n");
+        assert!(out.stdout.is_empty());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn cli_smoke_with_size_exits_2() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_in(dir.path(), &["--smoke", "1"], "");
+    assert_eq!(out.status.code(), Some(2));
 }
 
 #[cfg(unix)]
 #[test]
-fn cli_unwritable_output_dir() {
+fn cli_unwritable_output_dir_exits_1_with_the_error() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
-
-    let mut child = Command::new(bin())
-        .arg("1")
-        .current_dir(dir.path())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(b"n\n");
-    }
-
-    let output = child.wait_with_output().unwrap();
+    let out = run_in(dir.path(), &["1"], "");
     std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    assert_ne!(
-        output.status.code().unwrap_or(0),
-        0,
-        "expected non-zero exit for unwritable directory, stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).starts_with("Error: "), "{}", text(&out.stderr));
 }
