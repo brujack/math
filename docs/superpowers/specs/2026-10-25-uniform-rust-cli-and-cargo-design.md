@@ -400,6 +400,44 @@ edit runs only the crate suite, and `scripts.yml` does not install cargo-mutants
 - R11 reviewed: fixed by "fix(review): name the right rerun command and cover every Rust-mode case"; audit of all nine cases, size 1-6 and closed-form 1-3: each now has a Rust-mode test that fails on a defective stub
 - finding R13 (2026-12-24, reviewer A): DIFFERS — The bats test shows one root make test and no --rust call, but that root run includes the new TestRealCargo tests in tests/test_cli_contract_harness.py, which build a crate with the real cargo and run its Rust binary, so such a push does run a Rust binary; the bats test uses a mocked make and cannot see this.
 - R13 -> A push that changes `scripts/cli_contract.py` runs `tests/test_cli_contract_harness.py` once, through the root `make test` that any `scripts/` push already runs, and builds or runs none of the repository's crates, and `tests/scripts/pre_push.bats` covers both facts. — the harness's own tests build a small throwaway crate with the real cargo, which is how the stale-binary case is tested; the point of the requirement is that a push does not build the 15 crates
+- finding R1 (2026-12-24, reviewer A): NOT-BUILT — The diff only shows the TestCargoTomlShape docstring as an unchanged context line; it adds no Cargo.toml key comparison or [[bin]] check.
+- R1 reviewed: already on master: built by P1 (math#180)
+- finding R2 (2026-12-24, reviewer both): NOT-BUILT — No Cargo.toml file (sq profile, factorial clap entry or any other) is in the diff.
+- R2 reviewed: already on master: built by P1 (math#180)
+- finding R3 (2026-12-24, reviewer both): NOT-BUILT — No crate-level CLAUDE.md, moved pi/prime content or test requiring those files is in the diff; only root CLAUDE.md changes.
+- R3 reviewed: already on master: built by P1 (math#180)
+- finding R4 (2026-12-24, reviewer both): NOT-BUILT — No crate src/lib.rs is in the diff, so no SMOKE_SIZE or LARGE_RUN_THRESHOLD declaration or pinning test; the constants appear only in harness test fixtures.
+- R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R5 (2026-12-24, reviewer both): NOT-BUILT — No measured threshold with SIZE, wall-clock, RSS and CPU time is recorded; the spec only gains a note that measurement happens in each crate's own PR.
+- R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R6 (2026-12-24, reviewer both): NOT-BUILT — No crate binary source is in the diff, so no SIZE/--show/--yes/--smoke parsing or refusal is added.
+- R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R7 (2026-12-24, reviewer both): NOT-BUILT — No crate binary source is in the diff, so neither the no-argument exit 2 nor the terminal prompt EOF message is added.
+- R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R8 (2026-12-24, reviewer both): NOT-BUILT — No crate binary source is in the diff, so no --show output handling is added.
+- R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R9 (2026-12-24, reviewer both): NOT-BUILT — No factorial source or Cargo.toml change is in the diff.
+- R9 reviewed: already on master: built by P1 (math#180)
+- finding R12 (2026-12-24, reviewer both): DIFFERS — rust-check.sh gains the contract mode and a test requires tests/cli.rs in every crate, but scripts/crate_templates/Makefile and the rendered crate Makefiles are not in the diff, so the test target does not run rust-check.sh contract.
+- R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23)
+- finding R14 (2026-12-24, reviewer both): NOT-BUILT — No crate source is in the diff, so no read_line prompt path or io::Cursor test is removed.
+- R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R15 (2026-12-24, reviewer both): NOT-BUILT — No ADR-0058 file, crate CLAUDE.md or README.md CLI table change is in the diff, and the root CLAUDE.md edits only touch the nextest wording and the rust-check test command, not the new CLI usage.
+- R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R16 (2026-12-24, reviewer both): NOT-BUILT — No crate source is in the diff, so no pub fn run(cli, stdin_is_tty, input, out, err, dir) or in-process tests of it.
+- R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R17 (2026-12-24, reviewer both): NOT-BUILT — No crate rewrite, .cargo/mutants.toml re-anchoring or tests/test_mutants_exclusions.py change is in the diff.
+- R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R18 (2026-12-24, reviewer both): NOT-BUILT — scripts/pre-push is not in the diff and the one added bats test does not cover concurrency, status files or the 7-or-more case; an existing seven-suite test appears only as a context line.
+- R18 reviewed: already on master: built by P1 (math#180)
+- finding R19 (2026-12-24, reviewer both): NOT-BUILT — No root Makefile test-rust target or makefile.bats change is in the diff.
+- R19 reviewed: already on master: built by P1 (math#180)
+- finding R20 (2026-12-24, reviewer both): NOT-BUILT — No nextest.toml template, rendered nextest config, coverage job timeout or test of those bounds is in the diff.
+- R20 reviewed: already on master: built by P1 (math#180)
+- finding R21 (2026-12-24, reviewer both): NOT-BUILT — The ai-config math-new-cli SKILL.md is not in the diff.
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- finding R22 (2026-12-24, reviewer both): NOT-BUILT — No clique or pfactor source is in the diff; CONTRACT_ARGS and CONTRACT_EXPECT appear only in the harness and its test fixtures.
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 
 ## Multi-Lens Review
 
@@ -568,6 +606,84 @@ Reviewed at commit: `94c6f94`
 - R16 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R17 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 21 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R21 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 23 (its own ai-config PR) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+
+## Spec alignment (2026-12-24)
+
+- spec: docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md
+- anchor: a28049369036b19c836c4e375c4de574574fd883
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R1 | A | NOT-BUILT | The diff only shows the TestCargoTomlShape docstring as an unchanged context line; it adds no Cargo.toml key comparison or [[bin]] check. | - R1 reviewed: already on master: built by P1 (math#180) |
+| R2 | both | NOT-BUILT | No Cargo.toml file (sq profile, factorial clap entry or any other) is in the diff. | - R2 reviewed: already on master: built by P1 (math#180) |
+| R3 | both | NOT-BUILT | No crate-level CLAUDE.md, moved pi/prime content or test requiring those files is in the diff; only root CLAUDE.md changes. | - R3 reviewed: already on master: built by P1 (math#180) |
+| R4 | both | NOT-BUILT | No crate src/lib.rs is in the diff, so no SMOKE_SIZE or LARGE_RUN_THRESHOLD declaration or pinning test; the constants appear only in harness test fixtures. | - R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R5 | both | NOT-BUILT | No measured threshold with SIZE, wall-clock, RSS and CPU time is recorded; the spec only gains a note that measurement happens in each crate's own PR. | - R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R6 | both | NOT-BUILT | No crate binary source is in the diff, so no SIZE/--show/--yes/--smoke parsing or refusal is added. | - R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R7 | both | NOT-BUILT | No crate binary source is in the diff, so neither the no-argument exit 2 nor the terminal prompt EOF message is added. | - R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R8 | both | NOT-BUILT | No crate binary source is in the diff, so no --show output handling is added. | - R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R9 | both | NOT-BUILT | No factorial source or Cargo.toml change is in the diff. | - R9 reviewed: already on master: built by P1 (math#180) |
+| R12 | both | DIFFERS | rust-check.sh gains the contract mode and a test requires tests/cli.rs in every crate, but scripts/crate_templates/Makefile and the rendered crate Makefiles are not in the diff, so the test target does not run rust-check.sh contract. | - R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23) |
+| R14 | both | NOT-BUILT | No crate source is in the diff, so no read_line prompt path or io::Cursor test is removed. | - R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R15 | both | NOT-BUILT | No ADR-0058 file, crate CLAUDE.md or README.md CLI table change is in the diff, and the root CLAUDE.md edits only touch the nextest wording and the rust-check test command, not the new CLI usage. | - R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R16 | both | NOT-BUILT | No crate source is in the diff, so no pub fn run(cli, stdin_is_tty, input, out, err, dir) or in-process tests of it. | - R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R17 | both | NOT-BUILT | No crate rewrite, .cargo/mutants.toml re-anchoring or tests/test_mutants_exclusions.py change is in the diff. | - R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R18 | both | NOT-BUILT | scripts/pre-push is not in the diff and the one added bats test does not cover concurrency, status files or the 7-or-more case; an existing seven-suite test appears only as a context line. | - R18 reviewed: already on master: built by P1 (math#180) |
+| R19 | both | NOT-BUILT | No root Makefile test-rust target or makefile.bats change is in the diff. | - R19 reviewed: already on master: built by P1 (math#180) |
+| R20 | both | NOT-BUILT | No nextest.toml template, rendered nextest config, coverage job timeout or test of those bounds is in the diff. | - R20 reviewed: already on master: built by P1 (math#180) |
+| R21 | both | NOT-BUILT | The ai-config math-new-cli SKILL.md is not in the diff. | - R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR |
+| R22 | both | NOT-BUILT | No clique or pfactor source is in the diff; CONTRACT_ARGS and CONTRACT_EXPECT appear only in the harness and its test fixtures. | - R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+
+### Reviewed
+
+- R4 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 (constants) and 20 (threshold pins) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 20 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R10 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 6 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R11 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 6 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R12 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 8 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R13 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 7 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R14 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R17 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 21 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R21 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 23 (its own ai-config PR) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: operator decision 2026-12-23: each crate's threshold is measured and recorded in that crate's own PR, because it replaces the confirmation prompt the same PR removes
+- R11 reviewed: fixed by "fix(review): name the right rerun command and cover every Rust-mode case"; audit of all nine cases, size 1-6 and closed-form 1-3: each now has a Rust-mode test that fails on a defective stub
+- R1 reviewed: already on master: built by P1 (math#180)
+- R2 reviewed: already on master: built by P1 (math#180)
+- R3 reviewed: already on master: built by P1 (math#180)
+- R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R9 reviewed: already on master: built by P1 (math#180)
+- R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23)
+- R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R18 reviewed: already on master: built by P1 (math#180)
+- R19 reviewed: already on master: built by P1 (math#180)
+- R20 reviewed: already on master: built by P1 (math#180)
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 
 ### Verifications
 
