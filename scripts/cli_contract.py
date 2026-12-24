@@ -9,10 +9,10 @@ of str) and CONTRACT_EXPECT (non-empty str) instead. Declaring both kinds,
 neither, or half of one is a usage error.
 
 With --rust the same constants are read from <crate-dir>/src/lib.rs, each one
-unindented line:
+unindented line with nothing after the semicolon (the threshold may be None):
 
     pub const SMOKE_SIZE: u64 = 1_000;
-    pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(5_000);  // or None
+    pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(5_000);
     pub const CONTRACT_ARGS: &[&str] = &["-a", "3"];
     pub const CONTRACT_EXPECT: &str = "6.0000";
 

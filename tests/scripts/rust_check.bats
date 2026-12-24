@@ -113,12 +113,12 @@ printf "home=%s\n" "${CARGO_HOME}"; printf "offline=%s\n" "${CARGO_NET_OFFLINE:-
     [ "$output" = "cli_contract: /c/src/lib.rs: cannot read SMOKE_SIZE, failed to open" ]
 }
 
-@test "contract advises offline make test when the harness cargo build loses the network" {
+@test "contract advises rerunning itself offline when the harness cargo build loses the network" {
     _write_fake_harness 'printf "cli_contract: /c: cargo build failed:\nerror: failed to download\n" >&2; exit 2'
     _run_contract
     [ "$status" -eq 2 ]
     [[ "$output" == *"network access is unavailable"* ]]
-    [[ "$output" == *"RUST_CHECK_OFFLINE=1 make test"* ]]
+    [[ "$output" == *"RUST_CHECK_OFFLINE=1 ${REPO_ROOT}/scripts/rust-check.sh contract"* ]]
 }
 
 # A cold build compiles GMP, so a timeout is slowness, not a lost network.

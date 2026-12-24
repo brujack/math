@@ -1089,6 +1089,44 @@ class TestRunRustMatrix(_FakeCrate):
         failures = self._run(_stub_source("rejects_yes.py"), lib)
         self.assertTrue(_failures_naming(failures, 5), failures)
 
+    def test_each_remaining_size_case_can_fail(self):
+        # (case, line of conforming.py, its replacement); cases 1 and 5 are above.
+        usage_error = (
+            '        parser.error("SIZE is required when stdin is not a terminal")'
+        )
+        reads_answer = (
+            "    if args.show or args.size == SMOKE_SIZE and "
+            "select.select([sys.stdin], [], [], 0.5)[0]:"
+        )
+        defects = (
+            (2, "    if args.show:", "    if False:"),
+            (3, "    if args.smoke:", '    if args.smoke:\n        parser.error("no")'),
+            (4, "    if args.show:", reads_answer),
+            (6, usage_error, "        args.size = SMOKE_SIZE"),
+        )
+        for case, old, new in defects:
+            with self.subTest(case=case):
+                source = _stub_source("conforming.py")
+                self.assertEqual(source.count(old), 1)
+                source = source.replace(old, new)
+                source = source.replace("import sys\n", "import select\nimport sys\n")
+                failures = self._run(source)
+                self.assertTrue(failures)
+                self.assertEqual(_failures_naming(failures, case), failures)
+
+    def test_closed_form_stub_exiting_0_with_no_arguments_fails_case_3(self):
+        source = _stub_source("closed_form_ok.py")
+        old = "    args = parser.parse_args(argv)\n"
+        self.assertEqual(source.count(old), 1)
+        source = source.replace(
+            old, f"    if len(sys.argv) == 1:\n        sys.exit(0)\n{old}"
+        )
+        failures = self._run(
+            source.replace("import argparse\n", "import argparse\nimport sys\n"),
+            CLOSED_LIB,
+        )
+        self.assertEqual(failures, ["case 3 (no arguments): exit 0, expected 2"])
+
     def test_conforming_closed_form_stub_passes(self):
         self.assertEqual(self._run(_stub_source("closed_form_ok.py"), CLOSED_LIB), [])
 

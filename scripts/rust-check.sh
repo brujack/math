@@ -67,7 +67,7 @@ fi
 OUTPUT_CONTENT="$(<"${TMP_OUTPUT}")"
 printf "%s\n" "${OUTPUT_CONTENT}" >&2
 
-MAKE_TARGET="${MODE}"
+RERUN="make ${MODE}"
 if [[ "${MODE}" == "contract" ]]; then
     # Harness messages quote the program under test, so the words matched below
     # point at cargo only when the harness reports that its own build failed.
@@ -75,8 +75,8 @@ if [[ "${MODE}" == "contract" ]]; then
     if [[ "${EXIT_CODE}" -ne 2 || ! "${OUTPUT_CONTENT}" =~ ${HARNESS_BUILD_FAILURE} ]]; then
         exit "${EXIT_CODE}"
     fi
-    # There is no `make contract`; the crate's `make test` runs this mode.
-    MAKE_TARGET="test"
+    # There is no `make contract`, and `make test` need not reach this mode.
+    RERUN="${0} contract"
 fi
 
 if [[ "${OUTPUT_CONTENT}" =~ (Operation\ not\ permitted|Permission\ denied|Read-only\ file\ system|failed\ to\ create\ directory|failed\ to\ open|os\ error\ 13|os\ error\ 30|os\ error\ 1|SC_SEM_NSEMS_MAX|could\ not\ create\ home\ directory) ]]; then
@@ -86,7 +86,7 @@ if [[ "${OUTPUT_CONTENT}" =~ (Operation\ not\ permitted|Permission\ denied|Read-
 elif [[ "${OUTPUT_CONTENT}" =~ (failed\ to\ get|download\ of|failed\ to\ download|Could\ not\ resolve\ host|network\ failure|timed\ out|index.crates.io) ]]; then
     printf "Environment/setup failure: cargo dependency index or network access is unavailable.\n" >&2
     printf "Action: retry with cached dependencies and offline mode.\n" >&2
-    printf "Hint: RUST_CHECK_OFFLINE=1 make %s\n" "${MAKE_TARGET}" >&2
+    printf "Hint: RUST_CHECK_OFFLINE=1 %s\n" "${RERUN}" >&2
 elif [[ "${MODE}" != "contract" ]]; then
     printf "Code failure: cargo %s reported lint/test errors.\n" "${MODE}" >&2
 fi
