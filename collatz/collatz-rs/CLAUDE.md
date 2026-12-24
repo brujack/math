@@ -18,37 +18,42 @@ make lint      # cargo fmt --check + cargo clippy
 make test      # lint + cargo test
 ```
 
+## Usage
+
+```bash
+collatz SIZE [--show] [--yes]   # scan 1..10^SIZE
+collatz --smoke                 # quick check at N = 5
+collatz                         # at a terminal, prompts once for SIZE
+```
+
 ## Code Layout (`src/lib.rs`, `src/main.rs`)
 
-- `warns_large_n(v: u64) -> bool` — `v > 9`; `run` prints the large-N warning when true
+- `SMOKE_SIZE` (5) / `LARGE_RUN_THRESHOLD` (10) — CLI contract constants in `lib.rs`, pinned by a test there
+- `warns_large_n(v: u64) -> bool` — `v > 9`
 - `collatz_next(n: u64) -> Option<u64>` — single Collatz step, `None` when 3n + 1 overflows `u64`; uses `n.is_multiple_of(2)` per clippy
 - `walk_above_u64(n) -> (u64, usize)` — continues in `u128` from such an n until a value fits again; returns it and the count of values above `u64::MAX` (reached from N = 11, e.g. start 12327829503)
 - `chain_length(n: u64, cache: &mut [u32], limit: u64) -> u32` — walk, back-fill, return; values above `u64::MAX` enter the path as `u64::MAX` placeholders, which are never cached; `n` may exceed `limit`
-- `generate_records<W, E>(limit, out, err) -> io::Result<Vec<(u64, u32)>>` — scans 1..=limit, yields records
-- `prompt_n<R, W, E>(reader, out, err) -> io::Result<Result<u64, i32>>` — interactive N prompt, loops until valid input; inner `Err(code)` is the exit code (1 at end of input)
-- `run<R, W, E>(cli, reader, out, err, dir) -> io::Result<i32>` — orchestration
-- `main()` — thin wrapper; excluded from tarpaulin with `#[cfg(not(tarpaulin_include))]`
+- `generate_records<W>(limit, out) -> io::Result<Vec<(u64, u32)>>` — scans 1..=limit, writes each record to `out` as found and returns them all
+- `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold
+- `warn_large_run(size, err)` — the large-N warning, when `warns_large_n(size)`
+- `write_records(limit, path, show, out)` — scans, then writes the file (and each record to `out` with `--show`), returns the count
+- `prompt_size(input, out, err)` — the one terminal prompt
+- `run(cli, stdin_is_tty, input, out, err, dir) -> exit code` — I/O errors print `Error: <e>` and return 1
+- `main()` — clap arg parse; excluded from tarpaulin with `#[cfg(not(tarpaulin_include))]`
 
 ## Important Behavior
 
-- **Cache:** `Vec<u32>` of size limit+1. At N=9 (1B entries) = 4GB. Warns for N>9 but proceeds.
+- **Cache:** `Vec<u32>` of size limit+1. At N=9 (1B entries) = 4GB.
 - **Path values > limit:** counted toward chain length but not stored in cache.
-- **End of input:** EOF at the number prompt prints a newline to stdout, then `Error: no input; pass SIZE as an argument (e.g. collatz 5).` to stderr and exits 1 (it used to re-prompt forever on closed stdin).
-- **N range:** 1–12. N=10–12 may take hours.
-- **Output file:** `collatz_1e{N}.txt` — one record per line: `<n> <chain_length>`.
+- **N range:** 1–12 (out of range exits 1).
+- **Large runs:** N ≥ 10 is refused (exit 1) without `--yes`. With it, `Warning: N=<v> may require significant time and memory.` goes to stderr and the run proceeds. N=10–12 need 40 GB or more for the cache; a test may pass `--yes` at these sizes only through `run` with a writer that returns an error, which stops the run before the cache is allocated. A closed stdout (`>&-`) does not stop it: Rust reports those writes as successful.
+- **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
+- **Output:** records go to `collatz_1e{N}.txt` in the current directory, one `<n> <chain_length>` per line, and to stdout only with `--show`. The file is created after the scan, so an interrupted scan leaves an earlier result alone.
+- **Never lock stdout or stderr** in `main.rs`.
 
 ## Testing
 
 Coverage floor: ≥90% (enforced via `cargo tarpaulin --fail-under 90` in CI).
-Current coverage: 98.46% (64/65 lines covered, Linux tarpaulin, 2026-11-17).
-
-| Area               | Tests |
-|--------------------|-------|
-| `collatz_next`     | 3     |
-| `chain_length`     | 8     |
-| `generate_records` | 3     |
-| `warns_large_n`    | 1     |
-| `run`              | 7     |
 
 ## Cargo.toml notes
 

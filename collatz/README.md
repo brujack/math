@@ -52,7 +52,7 @@ Saved 20 records to collatz_1e3.txt
 Rust (release binary, `make collatz` in `collatz-rs/`):
 
 ```console
-$ ./target/release/collatz 3
+$ ./target/release/collatz 3 --show
 Collatz Record Finder (Rust)
 ========================================
 Scanning 1..10^3 = 1000 for chain-length records
@@ -78,8 +78,10 @@ Scanning 1..10^3 = 1000 for chain-length records
 703 170
 871 178
 
-Found 20 records. Saved to .../collatz_1e3.txt
+Saved 20 records to collatz_1e3.txt
 ```
+
+Without `--show` neither program prints the records; they are in the file.
 
 ## The mathematics
 
@@ -138,14 +140,14 @@ Path values above the limit are walked and counted but never stored, because the
 | Base case, stored as L + 1 | L(1) = 0, seeded as cache[1] = 1 | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
 | Walk to a known value, then back-fill | L(a_j) = L(m) + (p − j)   | `collatz.py:collatz_length`   | `collatz-rs/src/lib.rs:chain_length`     |
 | Scan, table, record test              | L(n) > M(n−1)             | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
-| Reject N outside 1..12                | limit 10^N fits the table | `collatz.py:get_exponent`     | `collatz-rs/src/main.rs:run`             |
+| Reject N outside 1..12                | limit 10^N fits the table | `collatz.py:get_exponent`     | `collatz-rs/src/main.rs:try_run`         |
 | Large-N warning                       | table is 4 × 10^N bytes   | `collatz.py:get_exponent`     | `collatz-rs/src/lib.rs:warns_large_n`    |
 | Collatz conjecture (a conjecture, no code) | L(n) is finite for every n ≥ 1 | — | — |
 | Computer verification (cited, no code) | L(n) is finite for every n ≤ 2^68 | — | — |
 | Tao's theorem (a theorem, no code) | almost all orbits (logarithmic density) fall below any f(n) → ∞ | — | — |
 | Parity heuristic (a heuristic, no code) | log drift (1/2)·ln(3/4) ≈ −0.144 per combined step | — | — |
 
-Departures from the textbook form. The textbook defines L by repeated application of T; the program replaces repeated work by one table lookup and a back-fill. The stored value is L + 1, not L, so that 0 can mean "empty". Orbit values above the limit are walked but not cached. The Python warning for N > 7 and the Rust warning for N > 9 are advisory only; neither program refuses a run.
+Departures from the textbook form. The textbook defines L by repeated application of T; the program replaces repeated work by one table lookup and a back-fill. The stored value is L + 1, not L, so that 0 can mean "empty". Orbit values above the limit are walked but not cached. The Python warning for N > 7 is advisory only: Python never refuses a run. Rust refuses N > 9 unless `--yes` is given, and then warns and proceeds.
 
 ## Usage
 
@@ -172,21 +174,27 @@ Warnings depend on how N is given. With N as an argument, N > 7 prints `Warning:
 ### Rust
 
 ```text
-collatz [EXPONENT]
+collatz [--show] [--yes] [--smoke] [SIZE]
 ```
 
-| Argument       | Meaning                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `EXPONENT`     | N, integer 1 to 12. Optional at a terminal; with no argument the program prompts for N. |
-| `-h`, `--help` | Print usage and exit 0.                                                                 |
+| Argument          | Meaning                                                                       |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `SIZE`            | Exponent N; scans 1..10^N. Valid 1 to 12. Optional at a terminal.             |
+| `--show`          | Also print each record to standard output as it is found. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed for N ≥ 10, ignored below that.                   |
+| `--smoke`         | Run at N=5 (the `SMOKE_SIZE`); takes no `SIZE`.                               |
+| `-h`, `--help`    | Print usage and exit 0.                                                       |
+| `-V`, `--version` | Print the version and exit 0.                                                 |
 
-The Rust program has no `--show`, `--smoke` or `--yes`. It always prints each record to stdout while it scans and also writes `collatz_1eN.txt` in the current directory (final line: `Found <k> records. Saved to <path>`).
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (scans 1..10^N for Collatz records, 1-12): `; unlike the Python program it does not ask again after a bad answer. When the scan ends it writes `collatz_1eN.txt` in the current directory, one line per record, and prints `Saved <k> records to collatz_1eN.txt`, as the Python program does.
 
-Exit codes: 0 success; 1 N outside 1..12 or end of input at the prompt; 2 argument error from the parser (non-integer, a negative number such as `-1`, extra arguments). N > 9 given as an argument prints `Warning: N=<n> may require significant time and memory.` to stderr and proceeds; a value typed at the prompt never produces this warning (the prompt path does not call `warns_large_n`). An I/O error (for example an unwritable directory) panics through `expect("io error")` and exits 101. If the table cannot be allocated the process aborts with exit 134 (see Performance).
+N ≥ 10 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 10 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: N=<n> may require significant time and memory.` to standard error and proceeds. The Python program has no such refusal.
+
+Exit codes: 0 success; 1 for N outside 1 to 12, negative included (`Error: N must be between 1 and 12.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer). If the table cannot be allocated the process aborts with exit 134 (see Performance).
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. The 1-minute load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit. Memory is the maximum anonymous sample of the process (`anon_peak_bytes`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Python 3.14.8.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. The 1-minute load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit; the Rust program now also needs `--yes` for N ≥ 10. Memory is the maximum anonymous sample of the process (`anon_peak_bytes`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Python 3.14.8.
 
 | N   | Python time | Python memory         | Rust time         | Rust memory       |
 | --- | ----------- | --------------------- | ----------------- | ----------------- |
@@ -204,7 +212,7 @@ Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-
 
 Time grows about 10 times per step in N in both implementations, and Rust is faster than Python by 36 times at N = 6, 27.5 times at N = 7 and 25.1 times at N = 8. Rust's 0.03 s at N = 6 is recorded to a resolution of 0.01 s, so that first ratio could lie anywhere from about 31 to 44. Python memory above N = 7 is about 12 bytes per entry (the temporary list, see Algorithm), against 4 bytes per entry for Rust.
 
-**Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; its higher per-entry cost would put N = 10 (about 120 GB) out of reach on most machines.
+**Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 with `--yes` aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; its higher per-entry cost would put N = 10 (about 120 GB) out of reach on most machines.
 
 The Python warning prints `~4000 MB` at N = 9 and counts only the 4 bytes of the final table, so it understates the measured peak of 12 GB.
 
