@@ -5,7 +5,7 @@ Uses the Chudnovsky algorithm with:
   - rayon::join()     — recursive parallel binary splitting across all cores
     (shared-memory threads; zero IPC / serialisation cost)
   - rug::Integer      — GMP big-integer arithmetic for the series accumulation
-  - rug::Float        — MPFR arbitrary-precision float for the final value
+  - fixed point       — the final value in rug::Integer (no MPFR)
   - pwrite(2)         — parallel file I/O (os::unix::fs::FileExt::write_at)
 
 Build (requires GMP + MPFR; run install_deps.sh first):
@@ -24,7 +24,7 @@ Key difference from the Python version:
 */
 
 use std::fs::File;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,26 +35,53 @@ use std::time::{Duration, Instant};
 #[cfg(unix)]
 use std::os::unix::fs::FileExt;
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use rayon::prelude::*;
 
-use pi::{compute_pi, fmt_int};
+use pi::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, compute_pi, fmt_int, print_progress};
 
 // ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
-#[derive(Parser)]
-#[command(
-    name = "pi",
-    about = "Calculate π to a specified number of decimal places",
-    long_about = "Calculate π to a specified number of decimal places using the \
-                  Chudnovsky algorithm with Rayon parallelism and GMP arithmetic.\n\n\
-                  Run without arguments to use interactive prompts."
-)]
-struct Cli {
-    /// Number of decimal places to calculate
-    digits: Option<usize>,
+#[derive(Parser, Debug)]
+#[command(version, about = "Calculate π to a specified number of decimal places")]
+pub struct Cli {
+    /// Number of decimal places of π (1-4294967295; prompted for when omitted at a terminal)
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print the full digit line of the saved file to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (needed for SIZE >= 120000000)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at SIZE = 10000
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Large runs
+// ---------------------------------------------------------------------------
+
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
+
+/// Warns that a confirmed run at or above the threshold takes a long time.
+fn warn_large_run(size: u64, threshold: Option<u64>, err: &mut impl Write) -> io::Result<()> {
+    if threshold.is_none_or(|limit| size < limit) {
+        return Ok(());
+    }
+    writeln!(err, "Warning: very large numbers may take a long time.")
 }
 
 // ---------------------------------------------------------------------------
@@ -85,24 +112,14 @@ fn format_write_done(total_bytes: u64, elapsed: f64) -> String {
     )
 }
 
-/// True when `digits` is large enough to warrant a long-running warning.
-fn warn_large_digits(digits: usize) -> bool {
-    digits > 1_000_000
-}
-
 /// True when a decimal-place preview is printed (small enough to show).
 fn shows_preview(digits: usize) -> bool {
     digits <= 1_000_000
 }
 
-/// True when the result is saved to a file without asking.
-fn auto_saves(digits: usize) -> bool {
-    digits > 10_000
-}
-
-/// Minimum bytes per parallel write chunk used by `write_pi_file`.
+/// Default lower bound on the parallel write chunk size.
 #[cfg(unix)]
-const WRITE_MIN_CHUNK: usize = 4 * 1024 * 1024;
+const WRITE_MIN_CHUNK: usize = 4_194_304; // 4 MiB
 
 /// Write π to `dir/pi_<digits>_digits.txt` using parallel pwrite(2) chunks.
 #[cfg(unix)]
@@ -157,7 +174,7 @@ fn write_pi_file_sized(
         {
             let written = bytes_written_c.load(Ordering::Relaxed);
             let elapsed = t_write.elapsed().as_secs_f64();
-            eprint!("\r{}", format_write_progress(written, pi_total, elapsed));
+            print_progress(format_args!("\r{}", format_write_progress(written, pi_total, elapsed)));
             let _ = io::stderr().flush();
         }
     });
@@ -176,126 +193,45 @@ fn write_pi_file_sized(
     progress_thread.join().unwrap();
 
     let elapsed = t_write.elapsed().as_secs_f64();
-    eprintln!("\r{}", format_write_done(pi_total, elapsed));
+    print_progress(format_args!("\r{}\n", format_write_done(pi_total, elapsed)));
 
     Ok(path)
 }
 
-/// Announce the output filename and delegate to `write_pi_file`.
-#[cfg(unix)]
-fn save_pi<W: Write>(dir: &Path, pi_str: &str, digits: usize, out: &mut W) -> io::Result<PathBuf> {
-    let path = write_pi_file(dir, pi_str, digits)?;
-    writeln!(out, "\nFull precision π saved to {}", path.display())?;
-    Ok(path)
-}
-
 // ---------------------------------------------------------------------------
-// Helpers
+// Run / Entry point
 // ---------------------------------------------------------------------------
 
-/// Read one line; `None` means end of input, `Some("")` a blank line.
-fn read_line_from<R: BufRead>(reader: &mut R) -> io::Result<Option<String>> {
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (decimal places of π, 1-4294967295): ")?;
+    out.flush()?;
     let mut line = String::new();
-    if reader.read_line(&mut line)? == 0 {
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. pi {SMOKE_SIZE}).")?;
         return Ok(None);
     }
-    Ok(Some(line.trim().to_string()))
-}
-
-/// Answer to the large-size confirmation prompt.
-#[derive(Debug, PartialEq)]
-enum Confirm {
-    Yes,
-    No,
-    Eof,
-}
-
-fn confirm_large_digits_with<R, W, E>(
-    reader: &mut R,
-    out: &mut W,
-    _err: &mut E,
-    n: usize,
-) -> io::Result<Confirm>
-where
-    R: BufRead,
-    W: Write,
-    E: Write,
-{
-    write!(out, "Continue with {} digits? (y/n): ", fmt_int(n))?;
-    out.flush()?;
-    Ok(match read_line_from(reader)?.as_deref() {
-        None => Confirm::Eof,
-        Some("y" | "yes") => Confirm::Yes,
-        Some(_) => Confirm::No,
-    })
-}
-
-/// Returns `Ok(Err(code))` when input ends: 1 at the number prompt, 0 at the confirmation.
-fn prompt_digits_with<R, W, E>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<Result<usize, i32>>
-where
-    R: BufRead,
-    W: Write,
-    E: Write,
-{
-    loop {
-        write!(out, "Enter the number of decimal places to calculate π: ")?;
-        out.flush()?;
-        let Some(line) = read_line_from(reader)? else {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. pi 10000).")?;
-            return Ok(Err(1));
-        };
-        match line.parse::<usize>() {
-            Ok(n) if n >= 1 => {
-                if warn_large_digits(n) {
-                    writeln!(err, "Warning: very large numbers may take a long time.")?;
-                    match confirm_large_digits_with(reader, out, err, n)? {
-                        Confirm::Yes => {}
-                        Confirm::No => continue,
-                        Confirm::Eof => return Ok(Err(0)),
-                    }
-                }
-                return Ok(Ok(n));
-            }
-            _ => writeln!(err, "Please enter a positive integer.")?,
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
-
-fn run<R, W, E>(cli: Cli, reader: &mut R, out: &mut W, err: &mut E, dir: &Path) -> io::Result<i32>
-where
-    R: BufRead,
-    W: Write,
-    E: Write,
-{
+/// Computes π, reports it on out and saves it to `dir`. The file is written before the digit
+/// line is shown, so a failing stdout there never costs it.
+fn calculate(digits: usize, show: bool, out: &mut impl Write, dir: &Path) -> io::Result<()> {
     writeln!(out, "High-Precision π Calculator (Rust/Rayon)")?;
     writeln!(out, "{}", "=".repeat(40))?;
-
-    let digits = match cli.digits {
-        Some(d) => {
-            if d < 1 {
-                writeln!(err, "Error: digits must be ≥ 1")?;
-                return Ok(1);
-            }
-            if warn_large_digits(d) {
-                writeln!(err, "Warning: very large numbers may take a long time.")?;
-            }
-            d
-        }
-        None => match prompt_digits_with(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
-    };
-
     writeln!(out, "Calculating π to {} decimal places…", fmt_int(digits))?;
     writeln!(
         out,
@@ -316,39 +252,88 @@ where
         }
     }
 
-    if auto_saves(digits) {
-        #[cfg(unix)]
-        save_pi(dir, &pi_str, digits, out)?;
-        #[cfg(not(unix))]
-        writeln!(out, "\nFile output not supported on this platform.")?;
-    } else {
-        write!(out, "\nDisplay all {} digits? (y/n): ", fmt_int(digits))?;
+    let path = save_pi(dir, &pi_str, digits, out)?;
+    if show {
+        writeln!(out, "{pi_str}")?;
         out.flush()?;
-        if matches!(read_line_from(reader)?.as_deref(), Some("y" | "yes")) {
-            writeln!(out, "\nπ = {}", pi_str)?;
-            writeln!(out, "\nTotal digits: {}", fmt_int(digits))?;
-        } else {
-            #[cfg(unix)]
-            save_pi(dir, &pi_str, digits, out)?;
-            #[cfg(not(unix))]
-            writeln!(out, "\nFile output not supported on this platform.")?;
+    }
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    writeln!(out, "\nFull precision π saved to {name}")
+}
+
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
+    };
+    // The upper bound is fixed_to_decimal's: it takes the digit count as u32.
+    let Some(size) = size.filter(|n| (1..=u64::from(u32::MAX)).contains(n)) else {
+        writeln!(err, "Error: digits must be between 1 and 4294967295.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    warn_large_run(size, LARGE_RUN_THRESHOLD, err)?;
+    calculate(size as usize, show, out, dir)?;
+    Ok(0)
+}
+
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
         }
     }
+}
 
-    Ok(0)
+/// Save π to `dir` and announce the filename. Unix-only — `write_pi_file`
+/// uses `pwrite(2)` which has no portable equivalent.
+#[cfg(unix)]
+fn save_pi<W: Write>(dir: &Path, pi_str: &str, digits: usize, out: &mut W) -> io::Result<PathBuf> {
+    let filename = format!("pi_{}_digits.txt", digits);
+    writeln!(out, "\nSaving to {}...", filename)?;
+    write_pi_file(dir, pi_str, digits)
 }
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    // Unlocked: a held StderrLock would block the progress thread's eprint!.
-    let mut err = io::stderr();
-    let mut reader = stdin.lock();
-    let mut out = stdout.lock();
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let code = run(cli, &mut reader, &mut out, &mut err, &dir).unwrap_or(1);
+    // Never lock stdout or stderr: a held StderrLock would block the progress thread's writes.
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
 
@@ -366,13 +351,11 @@ mod tests {
 
     use super::*;
     use proptest::prelude::*;
+    use std::io::Cursor;
     use tempfile::tempdir;
 
-    use pi::{
-        BS_LEAF_COUNT, CHU_A, CHU_C3_24, bs, bs_leaf, bs_merge, format_series_progress,
-        pi_to_string,
-    };
-    use rug::{Float, Integer};
+    use pi::{BS_LEAF_COUNT, CHU_A, CHU_C3_24, bs, bs_leaf, bs_merge, format_series_progress};
+    use rug::Integer;
 
     /// First 50 decimal places of π — used as a reference for accuracy tests.
     const PI_REF: &str = "3.14159265358979323846264338327950288419716939937510";
@@ -479,74 +462,6 @@ mod tests {
         assert_eq!(full.t, merged.t);
     }
 
-    // --- pi_to_string ---
-
-    #[test]
-    fn test_pi_to_string_starts_with_3_dot() {
-        let pi = Float::with_val(200, rug::float::Constant::Pi);
-        let s = pi_to_string(pi, 10);
-        assert!(s.starts_with("3."));
-    }
-
-    #[test]
-    fn test_pi_to_string_exact_decimal_count() {
-        let pi = Float::with_val(200, rug::float::Constant::Pi);
-        let s = pi_to_string(pi, 20);
-        assert_eq!(s.len(), 22);
-    }
-
-    #[test]
-    fn test_pi_to_string_no_exponent_notation() {
-        let pi = Float::with_val(200, rug::float::Constant::Pi);
-        let s = pi_to_string(pi, 15);
-        assert!(!s.contains('e') && !s.contains('E'));
-    }
-
-    #[test]
-    fn test_pi_to_string_known_digits() {
-        let pi = Float::with_val(200, rug::float::Constant::Pi);
-        let s = pi_to_string(pi, 15);
-        assert_eq!(&s[..17], &PI_REF[..17]);
-    }
-
-    #[test]
-    fn test_pi_to_string_single_decimal_place() {
-        let pi = Float::with_val(200, rug::float::Constant::Pi);
-        let s = pi_to_string(pi, 1);
-        assert_eq!(s.len(), 3);
-        assert_eq!(s, "3.1");
-    }
-
-    #[test]
-    fn test_pi_to_string_truncates_before_a_run_of_nines() {
-        // Decimals 762 to 767 of pi are 999999: rounding any later digit carries into them.
-        let pi = || Float::with_val(4000, rug::float::Constant::Pi);
-        for (digits, ending) in [(761, "721134"), (762, "211349"), (763, "113499"), (764, "134999")]
-        {
-            let s = pi_to_string(pi(), digits);
-            assert_eq!(&s[s.len() - 6..], ending, "{digits} digits");
-        }
-        let longest = pi_to_string(pi(), 800);
-        for digits in 1..800 {
-            assert_eq!(pi_to_string(pi(), digits), longest[..digits + 2], "{digits} digits");
-        }
-    }
-
-    #[test]
-    fn test_pi_to_string_strips_exponent() {
-        let v = Float::with_val(64, 0.01_f64);
-        let s = pi_to_string(v, 5);
-        assert!(!s.contains('e') && !s.contains('E'));
-    }
-
-    #[test]
-    fn test_pi_to_string_no_dot_path() {
-        let v = Float::with_val(64, 0u32);
-        let s = pi_to_string(v, 3);
-        assert!(s.contains('.'), "must contain a decimal point");
-        assert_eq!(s, "0.000");
-    }
-
     // --- format_series_progress ---
 
     #[test]
@@ -637,149 +552,10 @@ mod tests {
     // --- thresholds ---
 
     #[test]
-    fn test_warn_large_digits_boundary() {
-        assert!(!warn_large_digits(999_999));
-        assert!(!warn_large_digits(1_000_000));
-        assert!(warn_large_digits(1_000_001));
-    }
-
-    #[test]
     fn test_shows_preview_boundary() {
         assert!(shows_preview(999_999));
         assert!(shows_preview(1_000_000));
         assert!(!shows_preview(1_000_001));
-    }
-
-    #[test]
-    fn test_auto_saves_boundary() {
-        assert!(!auto_saves(9_999));
-        assert!(!auto_saves(10_000));
-        assert!(auto_saves(10_001));
-    }
-
-    // --- read_line_from ---
-
-    #[test]
-    fn test_read_line_from_trims_newline() {
-        let input = b"hello\n";
-        let mut r = &input[..];
-        assert_eq!(read_line_from(&mut r).unwrap(), Some("hello".to_string()));
-    }
-
-    #[test]
-    fn test_read_line_from_empty_input_returns_none() {
-        let input = b"";
-        let mut r = &input[..];
-        assert_eq!(read_line_from(&mut r).unwrap(), None);
-    }
-
-    #[test]
-    fn test_read_line_from_trims_whitespace() {
-        let input = b"  42  \n";
-        let mut r = &input[..];
-        assert_eq!(read_line_from(&mut r).unwrap(), Some("42".to_string()));
-    }
-
-    // --- confirm_large_digits_with ---
-
-    #[test]
-    fn test_confirm_large_digits_with_y() {
-        let mut r = &b"y\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(
-            confirm_large_digits_with(&mut r, &mut out, &mut err, 2_000_000).unwrap(),
-            Confirm::Yes
-        );
-    }
-
-    #[test]
-    fn test_confirm_large_digits_with_yes() {
-        let mut r = &b"yes\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(
-            confirm_large_digits_with(&mut r, &mut out, &mut err, 2_000_000).unwrap(),
-            Confirm::Yes
-        );
-    }
-
-    #[test]
-    fn test_confirm_large_digits_with_n() {
-        let mut r = &b"n\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(
-            confirm_large_digits_with(&mut r, &mut out, &mut err, 2_000_000).unwrap(),
-            Confirm::No
-        );
-    }
-
-    #[test]
-    fn test_confirm_large_digits_with_other_input() {
-        let mut r = &b"maybe\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(
-            confirm_large_digits_with(&mut r, &mut out, &mut err, 2_000_000).unwrap(),
-            Confirm::No
-        );
-    }
-
-    // --- prompt_digits_with ---
-
-    #[test]
-    fn test_prompt_digits_with_valid_input() {
-        let mut r = &b"10\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(prompt_digits_with(&mut r, &mut out, &mut err).unwrap().unwrap(), 10);
-    }
-
-    #[test]
-    fn test_prompt_digits_with_minimum_value() {
-        let mut r = &b"1\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(prompt_digits_with(&mut r, &mut out, &mut err).unwrap().unwrap(), 1);
-    }
-
-    #[test]
-    fn test_prompt_digits_with_zero_then_valid() {
-        let input = b"0\n5\n";
-        let mut r = &input[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(prompt_digits_with(&mut r, &mut out, &mut err).unwrap().unwrap(), 5);
-        let err_str = String::from_utf8(err).unwrap();
-        assert!(err_str.contains("positive integer"));
-    }
-
-    #[test]
-    fn test_prompt_digits_with_non_numeric_then_valid() {
-        let input = b"abc\n7\n";
-        let mut r = &input[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(prompt_digits_with(&mut r, &mut out, &mut err).unwrap().unwrap(), 7);
-    }
-
-    #[test]
-    fn test_prompt_digits_with_large_then_decline_then_small() {
-        let input = b"2000001\nn\n5\n";
-        let mut r = &input[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(prompt_digits_with(&mut r, &mut out, &mut err).unwrap().unwrap(), 5);
-    }
-
-    #[test]
-    fn test_prompt_digits_with_large_then_accept() {
-        let input = b"2000001\ny\n";
-        let mut r = &input[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        assert_eq!(prompt_digits_with(&mut r, &mut out, &mut err).unwrap().unwrap(), 2_000_001);
     }
 
     // --- write_pi_file ---
@@ -827,13 +603,12 @@ mod tests {
 
     #[test]
     #[cfg(unix)]
-    fn test_save_pi_writes_file_and_announces() {
+    fn test_save_pi_announces_then_writes_the_file() {
         let dir = tempdir().unwrap();
         let mut out = Vec::<u8>::new();
         let path = save_pi(dir.path(), PI_REF, 50, &mut out).unwrap();
         assert!(path.exists());
-        let announcement = String::from_utf8(out).unwrap();
-        assert!(announcement.contains("π saved to"));
+        assert_eq!(String::from_utf8(out).unwrap(), "\nSaving to pi_50_digits.txt...\n");
     }
 
     #[test]
@@ -883,95 +658,6 @@ mod tests {
         assert!(result.is_err());
     }
 
-    // --- run ---
-
-    #[test]
-    fn test_run_with_arg_zero_returns_one() {
-        let cli = Cli { digits: Some(0) };
-        let mut r = &b""[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        assert!(String::from_utf8(err).unwrap().contains("≥ 1"));
-    }
-
-    #[test]
-    fn test_run_with_one_digit_returns_zero_and_previews() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: Some(1) };
-        let mut r = &b"y\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("π = 3.1…"), "{stdout}");
-        assert!(!stdout.contains("π = 3.14"), "{stdout}");
-        assert!(stdout.contains("(Showing first 1 decimal places)"), "{stdout}");
-        assert!(err.is_empty());
-    }
-
-    #[test]
-    fn test_run_with_arg_displays_when_user_says_y() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: Some(10) };
-        let mut r = &b"y\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("π = 3.1415926535"));
-    }
-
-    #[test]
-    #[cfg(unix)]
-    fn test_run_with_arg_saves_when_user_says_n() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: Some(10) };
-        let mut r = &b"n\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("π saved to"));
-    }
-
-    #[test]
-    fn test_run_no_arg_prompts_for_digits() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: None };
-        let mut r = &b"10\ny\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("decimal places to calculate"));
-    }
-
-    #[test]
-    #[cfg(unix)]
-    fn test_run_with_arg_above_10k_auto_saves() {
-        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: Some(20_000) };
-        let mut r = &b""[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("π saved to"));
-    }
-
     // --- compute_pi (end-to-end accuracy) ---
 
     #[test]
@@ -986,37 +672,6 @@ mod tests {
         let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let s = compute_pi(50);
         assert_eq!(s, PI_REF);
-    }
-
-    struct FailWriter;
-
-    impl std::io::Write for FailWriter {
-        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("injected write failure"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn run_returns_err_on_stdout_failure() {
-        let dir = tempdir().unwrap();
-        let mut err = Vec::new();
-        let mut reader = std::io::Cursor::new("n\n");
-        let cli = Cli { digits: Some(10) };
-        let result = run(cli, &mut reader, &mut FailWriter, &mut err, dir.path());
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn run_returns_err_on_stderr_failure() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut reader = std::io::Cursor::new("");
-        let cli = Cli { digits: Some(0) };
-        let result = run(cli, &mut reader, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
     }
 
     proptest! {
@@ -1059,109 +714,454 @@ mod tests {
         );
     }
 
-    // --- end-of-input handling (spec R6, R18) ---
+    // --- the CLI contract ---
 
-    #[test]
-    fn prompt_eof_at_prompt_exits_1_with_no_input_message() {
-        let mut r = &b""[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(
-            err_s.contains("Error: no input; pass SIZE as an argument (e.g. pi 10000)."),
-            "{err_s}"
-        );
-        assert!(String::from_utf8(out).unwrap().ends_with('\n'));
+    const EOF_MESSAGE: &str = "Error: no input; pass SIZE as an argument (e.g. pi 10000).\n";
+    const PROMPT: &str = "Enter SIZE (decimal places of π, 1-4294967295): ";
+    const RANGE: &str = "Error: digits must be between 1 and 4294967295.\n";
+    const WARNING: &str = "Warning: very large numbers may take a long time.\n";
+
+    /// The first SIZE that needs --yes. Never compute at this size in a test.
+    fn limit() -> u64 {
+        LARGE_RUN_THRESHOLD.unwrap()
+    }
+
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
+    }
+
+    /// Runs a command line. A test that reaches compute_pi through this holds BS_COUNTER_LOCK.
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["pi"], args].concat()).unwrap();
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
+    }
+
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    fn saved(dir: &Path, digits: usize) -> String {
+        std::fs::read_to_string(dir.join(format!("pi_{digits}_digits.txt"))).unwrap()
+    }
+
+    /// Expected bytes of the saved file, built independently of the code.
+    fn expected_pi_file(pi_str: &str, digits: usize) -> String {
+        format!(
+            "π calculated to {} decimal places using Chudnovsky/Rayon\n{}\n\n{}\n\nTotal decimal places: {}",
+            fmt_int(digits),
+            "=".repeat(60),
+            pi_str,
+            fmt_int(digits),
+        )
+    }
+
+    fn refusal(size: u64) -> String {
+        format!("Error: {size} is a large run; pass --yes to proceed.\n")
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Accepts exactly the expected bytes and fails on any other. It stops a large run at its
+    /// first write, should the refusal ever break.
+    struct AcceptOnly {
+        expected: String,
+        seen: Vec<u8>,
+    }
+
+    impl AcceptOnly {
+        fn new(expected: &str) -> Self {
+            AcceptOnly { expected: expected.to_string(), seen: Vec::new() }
+        }
+    }
+
+    impl Write for AcceptOnly {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(bytes) {
+                return Err(io::Error::other("unexpected bytes"));
+            }
+            self.seen.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Fails on the digit line that --show writes after "Saving to", and on nothing before it.
+    #[derive(Default)]
+    struct FailOnDigitLine(Vec<u8>);
+
+    impl Write for FailOnDigitLine {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let saving = String::from_utf8_lossy(&self.0).contains("Saving to");
+            if saving && bytes.starts_with(b"3.") {
+                return Err(io::Error::other("pipe gone"));
+            }
+            self.0.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct FailFlush;
+
+    impl Write for FailFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
+    }
+
+    /// The stdout lines of a run, with the timing and thread count checked and dropped.
+    fn stable_lines(out: &str) -> Vec<&str> {
+        let threads = rayon::current_num_threads();
+        let backend = format!("Backend: Chudnovsky / rug+GMP+MPFR / rayon ({threads} threads)");
+        assert!(out.lines().any(|line| line == backend), "{out}");
+        assert!(out.lines().any(|l| l.starts_with("Done in ") && l.ends_with('s')), "{out}");
+        out.lines().filter(|l| !l.starts_with("Backend: ") && !l.starts_with("Done in ")).collect()
     }
 
     #[test]
-    fn prompt_eof_run_no_arg_exits_1() {
-        let dir = tempdir().unwrap();
-        let mut r = &b""[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let code = run(Cli { digits: None }, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(
-            err_s.contains("Error: no input; pass SIZE as an argument (e.g. pi 10000)."),
-            "{err_s}"
-        );
-    }
-
-    #[test]
-    fn prompt_eof_after_a_rejected_answer_exits_1() {
-        let mut r = &b"abc\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let err_s = String::from_utf8(err).unwrap();
-        assert!(err_s.contains("Please enter a positive integer."), "{err_s}");
-        assert!(err_s.contains("no input"), "{err_s}");
-    }
-
-    #[test]
-    fn prompt_eof_read_line_from_eof_differs_from_blank_line() {
-        let mut eof = &b""[..];
-        assert_eq!(read_line_from(&mut eof).unwrap(), None);
-        let mut blank = &b"\n"[..];
-        assert_eq!(read_line_from(&mut blank).unwrap(), Some(String::new()));
-        let mut unterminated = &b" x "[..];
-        assert_eq!(read_line_from(&mut unterminated).unwrap(), Some("x".to_string()));
-    }
-
-    #[test]
-    fn prompt_eof_at_confirmation_exits_0_without_computing() {
-        let mut r = &b"2000000\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(0));
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(!out_s.contains("Calculating"), "{out_s}");
-        assert!(out_s.contains("(y/n): "), "{out_s}");
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            "Warning: very large numbers may take a long time.\n"
-        );
-
-        let cli = Cli { digits: None };
-        let mut r = &b"2000000\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(!String::from_utf8(out).unwrap().contains("Calculating"));
-    }
-
-    #[test]
-    fn prompt_eof_declined_confirmation_then_eof_reprompts_then_exits_1() {
-        let mut r = &b"2000000\nn\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let got = prompt_digits_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let out_s = String::from_utf8(out).unwrap();
-        assert_eq!(out_s.matches("Enter the number of decimal places").count(), 2, "{out_s}");
-        assert!(String::from_utf8(err).unwrap().contains("no input"));
-    }
-
-    #[test]
-    fn prompt_eof_at_display_all_reads_as_no() {
+    fn size_writes_the_file_and_reports_in_order() {
         let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let cli = Cli { digits: None };
-        let mut r = &b"10\n"[..];
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
         let dir = tempdir().unwrap();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let out_s = String::from_utf8(out).unwrap();
-        assert!(out_s.contains("Display all 10 digits? (y/n): "), "{out_s}");
-        assert!(!out_s.contains("Total digits"), "{out_s}");
+        let got = call(&["10"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(
+            stable_lines(&got.out),
+            [
+                "High-Precision π Calculator (Rust/Rayon)",
+                "========================================",
+                "Calculating π to 10 decimal places…",
+                "",
+                "",
+                "π = 3.1415926535…",
+                "(Showing first 10 decimal places)",
+                "",
+                "Saving to pi_10_digits.txt...",
+                "",
+                "Full precision π saved to pi_10_digits.txt",
+            ]
+        );
+        assert_eq!(saved(dir.path(), 10), expected_pi_file("3.1415926535", 10));
+    }
+
+    #[test]
+    fn smallest_size_previews_one_place() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["1"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(got.out.contains("\nπ = 3.1…\n(Showing first 1 decimal places)\n"), "{}", got.out);
+        assert_eq!(saved(dir.path(), 1), expected_pi_file("3.1", 1));
+    }
+
+    #[test]
+    fn show_prints_the_digit_line_between_saving_and_summary() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["150", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        let line = compute_pi(150);
+        let tail = format!(
+            "Saving to pi_150_digits.txt...\n{line}\n\nFull precision π saved to pi_150_digits.txt\n"
+        );
+        assert!(got.out.ends_with(&tail), "{}", got.out);
+    }
+
+    #[test]
+    fn stdout_has_no_full_digit_line_without_show() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["150"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        let line = compute_pi(150);
+        assert!(!got.out.contains(&line), "{}", got.out);
+        assert!(got.out.contains("(Showing first 100 decimal places)"), "{}", got.out);
+    }
+
+    #[test]
+    fn preview_stops_above_one_million() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for (size, previews) in [(1_000_000, true), (1_000_001, false)] {
+            let dir = tempdir().unwrap();
+            let got = call(&[&size.to_string()], false, "", dir.path());
+            assert_eq!(got.code, 0);
+            assert_eq!(got.err, "");
+            assert_eq!(got.out.contains("\nπ = 3.1415926535"), previews, "{size}");
+            assert_eq!(got.out.contains("(Showing first"), previews, "{size}");
+            assert_eq!(file_count(dir.path()), 1);
+        }
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        call(&["3"], false, "", dir.path());
+        call(&["3"], false, "", dir.path());
+        assert_eq!(saved(dir.path(), 3), expected_pi_file("3.141", 3));
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["-9223372036854775808", "-1", "0", "4294967296", "9223372036854775807"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "SIZE {size}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        for size in ["abc", "-x", "1.5", "9223372036854775808"] {
+            assert!(Cli::try_parse_from(["pi", size]).is_err(), "{size}");
+        }
+    }
+
+    /// Runs args and checks that size is refused, with stdout_text on stdout and no file.
+    fn assert_refused(args: &[&str], tty: bool, input: &str, size: u64, stdout_text: &str) {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from([&["pi"], args].concat()).unwrap();
+        let mut out = AcceptOnly::new(stdout_text);
+        let mut err = AcceptOnly::new(&refusal(size));
+        let code = run(cli, tty, Cursor::new(input), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err.seen).unwrap(), refusal(size));
+        assert_eq!(String::from_utf8(out.seen).unwrap(), stdout_text);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    // Never add --yes here: a run at these sizes takes too long for a test.
+    #[test]
+    fn large_run_without_yes_is_refused_with_no_progress_or_file() {
+        for size in [limit(), u64::from(u32::MAX)] {
+            assert_refused(&[&size.to_string()], false, "", size, "");
+        }
+    }
+
+    #[test]
+    fn prompted_large_size_is_refused_without_yes() {
+        assert_refused(&[], true, &format!("{}\n", limit()), limit(), PROMPT);
+    }
+
+    #[test]
+    fn large_run_is_refused_from_the_threshold_up_without_yes() {
+        let limit = limit();
+        for (size, yes, refused) in [
+            (limit - 1, false, false),
+            (limit, false, true),
+            (limit + 1, false, true),
+            (limit - 1, true, false),
+            (limit, true, false),
+            (limit + 1, true, false),
+        ] {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(limit), &mut err), refused, "{size} {yes}");
+            let message = if refused { refusal(size) } else { String::new() };
+            assert_eq!(String::from_utf8(err).unwrap(), message);
+        }
+    }
+
+    #[test]
+    fn no_threshold_refuses_and_warns_about_nothing() {
+        let mut err = Vec::new();
+        assert!(!refuse_large_run(u64::MAX, false, None, &mut err));
+        warn_large_run(u64::MAX, None, &mut err).unwrap();
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(10, false, Some(10), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn warning_starts_at_the_threshold() {
+        for (size, warning) in [(4, ""), (5, WARNING), (6, WARNING)] {
+            let mut err = Vec::new();
+            warn_large_run(size, Some(5), &mut err).unwrap();
+            assert_eq!(String::from_utf8(err).unwrap(), warning, "{size}");
+        }
+        assert!(warn_large_run(5, Some(5), &mut BrokenPipe).is_err());
+    }
+
+    // Stdout fails on its first write, so the confirmed run stops before computing.
+    #[test]
+    fn confirmed_large_run_warns_before_the_header() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["pi", &limit().to_string(), "--yes"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), format!("{WARNING}Error: pipe gone\n"));
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn yes_is_accepted_below_the_threshold_without_a_warning() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["5", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path(), 5), expected_pi_file("3.14159", 5));
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let got = call(&["5", "--show"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert!(got.out.ends_with("Saving to pi_5_digits.txt...\n"), "{}", got.out);
+    }
+
+    #[test]
+    fn failing_stdout_exits_1_before_computing() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["pi", "10"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn stdout_failing_on_the_shown_digits_leaves_the_file_complete() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["pi", "10", "--show"]).unwrap();
+        let mut out = FailOnDigitLine::default();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert!(String::from_utf8(out.0).unwrap().ends_with("Saving to pi_10_digits.txt...\n"));
+        assert_eq!(saved(dir.path(), 10), expected_pi_file("3.1415926535", 10));
+    }
+
+    #[test]
+    fn digits_that_cannot_be_delivered_exit_1() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["pi", "10", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: flush failed\n");
+    }
+
+    #[test]
+    fn failing_stderr_exits_1() {
+        let large = limit().to_string();
+        for args in [&["0"][..], &[large.as_str()][..], &[][..]] {
+            let dir = tempdir().unwrap();
+            let cli = Cli::try_parse_from([&["pi"], args].concat()).unwrap();
+            let mut out = AcceptOnly::new("");
+            let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_without_show() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for args in [&["--smoke"][..], &["--smoke", "--show"][..]] {
+            let dir = tempdir().unwrap();
+            let got = call(args, false, "", dir.path());
+            assert_eq!(got.code, 0);
+            let digits = compute_pi(10_000);
+            assert!(!got.out.contains(&digits));
+            assert_eq!(saved(dir.path(), 10_000), expected_pi_file(&digits, 10_000));
+        }
+    }
+
+    #[test]
+    fn no_size_without_a_terminal_exits_2_with_usage() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], false, "3\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert!(got.err.starts_with("Usage: pi"), "{}", got.err);
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn prompted_size_is_computed() {
+        let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for answer in ["3\n", " 3 \r\n", "3"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 0, "{answer:?}");
+            assert!(got.out.starts_with(PROMPT), "{}", got.out);
+            assert_eq!(got.out.matches(PROMPT).count(), 1);
+            assert_eq!(saved(dir.path(), 3), expected_pi_file("3.141", 3));
+        }
+    }
+
+    #[test]
+    fn prompt_at_end_of_input_exits_1() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, EOF_MESSAGE);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn bad_prompt_answer_is_asked_only_once() {
+        for answer in ["abc\n5\n", "\n5\n", "1.5\n5\n"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert!(got.err.starts_with("error: invalid value '"), "{}", got.err);
+            assert!(got.err.contains("for '[SIZE]': "), "{}", got.err);
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn prompted_size_out_of_range_exits_1() {
+        for answer in ["0\n", "-1\n", "4294967296\n"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(file_count(dir.path()), 0);
+        }
     }
 }

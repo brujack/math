@@ -626,7 +626,7 @@ parallel_group: cli-rust
 
 Same as Task 11 for pi: `digits: Option<usize>` becomes `size: Option<i64>` with `usize::try_from`; today's `run` returns `io::Result<i32>` and takes `&mut` readers/writers, which the contract signature replaces. Delete `read_line_from`, `prompt_digits_with` and the display prompts; `pi_<digits>_digits.txt` always written via `write_pi_file`; `--show` prints the digit line. Keep the progress thread and the `TICK_BUDGET` deadlock test. Docs go in `pi/pi-rs/CLAUDE.md` (Task 2).
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(pi-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(pi-rs): adopt the CLI contract`).
 
 ### Task 17: prime on the contract
 

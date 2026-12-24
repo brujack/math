@@ -5,7 +5,7 @@
 ![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/python.json)
 ![Rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/rust.json)
 
-Computes π to a chosen number of decimal places with the Chudnovsky series, summed exactly by binary splitting and converted to decimal with GMP and MPFR. A Python program (`pi.py`, processes) and a Rust program (`pi-rs/`, threads) implement the same algorithm; both write the digits to `pi_<digits>_digits.txt`. This page is the project's reference; the repository overview is in [the root README](../README.md).
+Computes π to a chosen number of decimal places with the Chudnovsky series, summed exactly by binary splitting and converted to decimal with GMP (and, in the Python program, MPFR). A Python program (`pi.py`, processes) and a Rust program (`pi-rs/`, threads) implement the same algorithm; both write the digits to `pi_<digits>_digits.txt`. This page is the project's reference; the repository overview is in [the root README](../README.md).
 
 ## What it computes
 
@@ -37,7 +37,7 @@ Rust (build first with `make pi` in `pi-rs/`; the program asks whether to print 
 ```console
 $ cd pi-rs
 $ make pi
-$ echo n | ./target/release/pi 50 2>/dev/null
+$ ./target/release/pi 50 2>/dev/null
 High-Precision π Calculator (Rust/Rayon)
 ========================================
 Calculating π to 50 decimal places…
@@ -48,8 +48,9 @@ Done in ...s
 π = 3.14159265358979323846264338327950288419716939937510…
 (Showing first 50 decimal places)
 
-Display all 50 digits? (y/n):
-Full precision π saved to .../pi_50_digits.txt
+Saving to pi_50_digits.txt...
+
+Full precision π saved to pi_50_digits.txt
 ```
 
 ## The mathematics
@@ -163,9 +164,9 @@ Moreover p(k)/q(k) = 24 (6k−1)(2k−1)(6k−5) / (k^3 C^3) < 24 · 6 · 2 · 6
 
 S exceeds A − |a_1| > 13,591,408, so the relative error of S, which equals the relative error of π, is below (A + B·N) / (13,591,408 · R^N). For N ≥ d/14 + 9 this is below 10^(−d−100) for every d ≥ 1: R^(−N) < 10^(−1.0129·d − 127.6), and the polynomial factor (A + B·N)/13,591,408 < 1 + 40.1·N stays far below 10^(0.0129·d + 27). Checked numerically for d = 10, 1,000, 10^6, 10^9 and 10^10: the relative-error bound stated above sits 129, 145, 13,102, 12,974,945 and 129,748,314 digits below the required 10^(−d).
 
-**Working precision.** Both programs evaluate the final expression in binary floating point at p = ⌊d · 3.3219280948873626⌋ + 100 bits, where 3.3219280948873626 = log2(10); `prec = int(digits * 3.3219280948873626) + 100` in Python, `(digits as f64 * 3.321_928_094_887_362_6) as u32 + 100` in Rust. That is d decimal digits plus 100 bits of guard, about 30 extra decimal digits. The expression `426880 · √10005 · Q / T` costs six correctly rounded operations (the square root, two products, the two conversions of Q and T to floating point, and the division), each with relative error at most 2^(−p), so to first order the relative error is below 6 · 2^(−p) < 10^(−d−29). Together with the truncation bound the computed value differs from π by less than 10^(−d−27).
+**Working precision.** Both programs evaluate the final expression with p = ⌊d · 3.3219280948873626⌋ + 100 bits, where 3.3219280948873626 = log2(10); `prec = int(digits * 3.3219280948873626) + 100` in Python, `(digits as f64 * LOG2_10) as u64 + 100` in Rust. That is d decimal digits plus 100 bits of guard, about 30 extra decimal digits. Python evaluates it in floating point at p bits. There the expression `426880 · √10005 · Q / T` costs six correctly rounded operations (the square root, two products, the two conversions of Q and T to floating point, and the division), each with relative error at most 2^(−p), so to first order the relative error is below 6 · 2^(−p) < 10^(−d−29). Rust evaluates it in integers, as π · 2^p: s = ⌊√(10005 · 2^(2p))⌋, then ⌊426880 · s · Q / T⌋, after dropping the bits of Q and T past the first p + 64 bits of Q, which changes Q / T by a relative 2^(−p−62) at most. The two roundings down cost less than 1.1 · 2^(−p) < 10^(−d−29) together. With the truncation bound the computed value differs from π by less than 10^(−d−27).
 
-**Conversion to a string.** The value is turned into its first d + 1 significant decimal digits, that is d decimals, rounded toward zero (`_gmpy2_mpfr_to_str` in Python, `Round::Zero` in Rust). The result is the truncation of the computed value. It equals the truncation of π unless the 27 or so guard digits after decimal d are all nines or all zeros, which is the only way an error below 10^(−d−27) can change an earlier digit. The rounding mode matters: rounding to nearest, even a few places after decimal d, carries into the last digits kept wherever a run of nines follows. π has 999999 at decimals 762 to 767 (the "Feynman point"; the positions of the first runs of nines are tabulated in [OEIS A048940](https://oeis.org/A048940)), and until 2026-12-23 both programs rounded at decimal d + 4 and printed a wrong ending for d = 761, 762 and 763 (`...721135` for `...721134` at d = 761).
+**Conversion to a string.** The value is turned into its first d + 1 significant decimal digits, that is d decimals, rounded toward zero (`_gmpy2_mpfr_to_str` in Python; in Rust, multiplying by 10^d and shifting right by p bits). The result is the truncation of the computed value. It equals the truncation of π unless the 27 or so guard digits after decimal d are all nines or all zeros, which is the only way an error below 10^(−d−27) can change an earlier digit. The rounding mode matters: rounding to nearest, even a few places after decimal d, carries into the last digits kept wherever a run of nines follows. π has 999999 at decimals 762 to 767 (the "Feynman point"; the positions of the first runs of nines are tabulated in [OEIS A048940](https://oeis.org/A048940)), and until 2026-12-23 both programs rounded at decimal d + 4 and printed a wrong ending for d = 761, 762 and 763 (`...721135` for `...721134` at d = 761).
 
 **Fallback backend.** Without `gmpy2`, `pi.py` does not run this algorithm: it sets `mpmath.mp.dps = d + 50` (50 guard digits), takes `mpmath.pi`, and prints it with `mpmath.nstr(value, d + 1, strip_zeros=False, rnd=mpmath.libmp.round_down)`, so both backends print the same digits. Without `rnd`, `nstr` rounds the last one.
 
@@ -177,7 +178,7 @@ S exceeds A − |a_1| > 13,591,408, so the relative error of S, which equals the
 
 ## Algorithm
 
-Both programs compute N = ⌊d/14⌋ + 10, build (Q, T) for the range [0, N) by binary splitting with GMP integers, compute 426880 · √10005 · Q / T in MPFR at ⌊3.3219280948873626 d⌋ + 100 bits, and convert to d + 1 significant digits, rounded toward zero.
+Both programs compute N = ⌊d/14⌋ + 10, build (Q, T) for the range [0, N) by binary splitting with GMP integers, compute 426880 · √10005 · Q / T at ⌊3.3219280948873626 d⌋ + 100 bits (MPFR in Python, integer fixed point in Rust), and convert to d + 1 significant digits, rounded toward zero. MPFR's exponent stops at 2^30 − 1, and Q and T pass 2^30 bits near 127,000,000 digits. From there `pi.py` stops with an error and writes no file (seen at 150,000,000 digits); until 2026-12-24 the Rust program also used MPFR, and wrote `NaN.000...` with exit code 0.
 
 Time is O((log d)^2 · M(d)): the recursion has about log2 N levels, and at each level the integers handled add up to O(d log d) bits (the top-level Q has about N · (3 log2 N + 49) bits), so each level costs O(M(d log d)). Memory is O(d log d) bits for the integers, plus the O(d)-bit floating-point value and decimal string. Measured peaks: Rust 12.09 GiB at d = 10^9 (see Performance); this README does not break that figure down into its components.
 
@@ -202,10 +203,10 @@ These are differences read from the source; the Performance table measures the s
 | Recursive split of [a, b) at m             | merge of [a, m) and [m, b)                         | `pi.py:_chudnovsky_bs`              | `pi-rs/src/lib.rs:bs`               |
 | Merge rule for P, Q, T                     | T = Q(m,b) T(a,m) + P(a,m) T(m,b)                  | `pi.py:_tree_combine`               | `pi-rs/src/lib.rs:bs_merge`         |
 | Parallel decomposition of [0, N)           | independent sub-ranges, merged in tree order       | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:bs`                 |
-| Working precision                          | p = ⌊d log2 10⌋ + 100 bits                         | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:compute_pi`       |
-| Final value                                | π = 426880 √10005 · Q / T                          | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:compute_pi`       |
-| Decimal digits, d + 1 significant, cut     | MPFR string conversion                             | `pi.py:_gmpy2_mpfr_to_str`          | `pi-rs/src/lib.rs:pi_to_string`     |
-| Place the decimal point                    | one integer digit, then d decimals                 | `pi.py:_format_mantissa`            | `pi-rs/src/lib.rs:pi_to_string`     |
+| Working precision                          | p = ⌊d log2 10⌋ + 100 bits                         | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:precision_bits`   |
+| Final value                                | π = 426880 √10005 · Q / T                          | `pi.py:_calculate_pi_gmpy2`         | `pi-rs/src/lib.rs:pi_fixed`         |
+| Decimal digits, d + 1 significant, cut     | MPFR conversion (Python), integers (Rust)          | `pi.py:_gmpy2_mpfr_to_str`          | `pi-rs/src/lib.rs:fixed_to_decimal` |
+| Place the decimal point                    | one integer digit, then d decimals                 | `pi.py:_format_mantissa`            | `pi-rs/src/lib.rs:fixed_to_decimal` |
 | Fallback digits without gmpy2              | mpmath formatting, rounded down                    | `pi.py:_pi_to_str`                  | —                                   |
 | Fallback value without gmpy2               | not Chudnovsky: mpmath's `pi` at d + 50 digits     | `pi.py:calculate_pi_high_precision` | —                                   |
 | Chudnovsky series (a theorem, no code) | 1/π = 12 Σ (−1)^k (6k)! (A + Bk) / ((3k)! (k!)^3 C^(3k + 3/2)) | — | — |
@@ -239,24 +240,28 @@ Behaviour, observed by running it:
 - With no DIGITS at a terminal the program prompts for a number; at 1,000,001 or more it also asks `Continue with <n> digits? (y/n):`; end of input at the confirmation exits 0, and at the number prompt exits 1.
 - Progress bars go to standard output and use carriage returns.
 
-### Rust: `pi [DIGITS]`
+### Rust: `pi [SIZE] [--show] [--yes] [--smoke]`
 
-| Argument | Meaning                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------- |
-| `DIGITS` | Decimal places, an integer of at least 1. Without it the program prompts on standard input. |
-| `-h`     | Print the help text (`--help` prints the long form).                                        |
+| Argument          | Meaning |
+| ----------------- | ------- |
+| `SIZE`            | Decimal places, 1 to 4,294,967,295. Optional at a terminal. |
+| `--show`          | Also print the full digit line to standard output. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed from 120,000,000 digits, ignored below that. |
+| `--smoke`         | Run at 10,000 digits (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-There is no `--yes`, `--show` or `--smoke`; any of them is rejected by the argument parser (exit 2).
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (decimal places of π, 1-4294967295): `; unlike the Python program it does not ask again after a bad answer. Up to 1,000,000 digits it prints a preview of min(100, SIZE) digits. With `--show` the digits are printed before the last line. Progress goes to standard error; a progress line that cannot be written there does not stop the run.
 
-- DIGITS of 1,000,001 or more prints `Warning: very large numbers may take a long time.` to standard error and continues without asking when given as an argument.
-- A preview of the first 100 digits is printed for DIGITS up to 1,000,000.
-- For DIGITS up to 10,000 the program asks `Display all <n> digits? (y/n):`; `y` or `yes` prints the digits to standard output and writes no file; anything else, including end of input, saves the file. Above 10,000 it saves the file without asking. The file `pi_<DIGITS>_digits.txt` in the current directory holds a header (`π calculated to <n> decimal places using Chudnovsky/Rayon`, a line of 60 `=`), the digits and a footer (`Total decimal places: <n>`).
-- Exit 0 on success; exit 1 for DIGITS of 0 (`Error: digits must be ≥ 1`), for end of input at the number prompt (`Error: no input; pass SIZE as an argument (e.g. pi 10000).`), and when the file cannot be written; exit 2 for a non-numeric DIGITS or an unknown flag. With no DIGITS the prompt asks `Enter the number of decimal places to calculate π:`; at 1,000,001 or more it asks `Continue with <n> digits? (y/n):` and end of input there exits 0.
-- Series progress and phase timings go to standard error.
+From 120,000,000 digits (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 120000000 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: very large numbers may take a long time.` to standard error and proceeds. The Python program asks for `--yes` from 1,000,001 digits.
+
+Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: digits must be between 1 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
+
+Output file: `pi_<SIZE>_digits.txt` in the current directory, with the same layout as Python's but a different header line (`... using Chudnovsky/Rayon`). It is written after the calculation ends and overwritten if it exists.
 
 ## Performance
 
-Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.04 and 2.07 at the start of each run, each run under a 64 GB memory-limited scope and a 10-minute time limit. Commands: `python3 pi/pi.py DIGITS` (with `--yes` from 10,000,000 digits) and `pi/pi-rs/target/release/pi DIGITS`. Runs shorter than 60 s were repeated three times and the median time is shown (Python at 10^7 digits, Rust at 10^7 and 10^8 digits, and every smaller size); longer runs ran once. Memory is the largest `anon_peak_bytes` sampled across the repeats. The sampler reads at the start of a run and then once per second, so a run under 1 s yields at most one early sample, not a peak; those rows show `— (run < 1 s)`.
+Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.04 and 2.07 at the start of each run, each run under a 64 GB memory-limited scope and a 10-minute time limit. Commands: `python3 pi/pi.py DIGITS` (with `--yes` from 10,000,000 digits) and `pi/pi-rs/target/release/pi DIGITS` (which now also needs `--yes` from 120,000,000 digits). Runs shorter than 60 s were repeated three times and the median time is shown (Python at 10^7 digits, Rust at 10^7 and 10^8 digits, and every smaller size); longer runs ran once. Memory is the largest `anon_peak_bytes` sampled across the repeats. The sampler reads at the start of a run and then once per second, so a run under 1 s yields at most one early sample, not a peak; those rows show `— (run < 1 s)`.
 
 | Digits         | Python time | Python memory | Rust time | Rust memory  |
 | -------------- | ----------- | ------------- | --------- | ------------ |
@@ -277,9 +282,9 @@ Practical limits on this host: below about 1,000,000 digits both programs finish
 
 ## Correctness
 
-- The digits are compared with the decimal expansion of π in [OEIS A000796](https://oeis.org/A000796). The unit tests use a 50-decimal reference string, `3.14159265358979323846264338327950288419716939937510`, and check prefixes of it: at 10, 20 and 50 decimals in `test_pi.py` (gmpy2 path), and at 10 and 50 decimals in the Rust tests (`pi-rs/src/main.rs`).
-- `test_pi.py` also checks the integer identities directly: leaf values, merge consistency of `_chudnovsky_bs` and `_tree_combine`, the identity with known values, the exact decimal count and the absence of exponent notation in `_pi_to_str`, argument parsing (`parse_args`, `get_target_digits`, the `--yes` refusal), the parallel file writer, and the mpmath fallback worker. The Rust tests cover `bs_leaf`, `bs_merge` and `bs` consistency across the 512-term parallel threshold, `pi_to_string`, the progress and write formatters, and the command line through `pi-rs/tests/cli.rs` (exit codes, the prompt, saving, an unwritable directory, and a regression test that the progress thread does not deadlock on a locked standard error).
-- The endings at d = 761 to 764, around the run of nines, are pinned in both languages, and the Rust suite checks that every d from 1 to 799 is a prefix of the 800-digit string. No test compares a longer output with an independent source.
+- The digits are compared with the decimal expansion of π in [OEIS A000796](https://oeis.org/A000796). The unit tests use a 50-decimal reference string, `3.14159265358979323846264338327950288419716939937510`, and check prefixes of it: at 10, 20 and 50 decimals in `test_pi.py` (gmpy2 path), and in the Rust tests, which also use the first 1,000 decimals.
+- `test_pi.py` also checks the integer identities directly: leaf values, merge consistency of `_chudnovsky_bs` and `_tree_combine`, the identity with known values, the exact decimal count and the absence of exponent notation in `_pi_to_str`, argument parsing (`parse_args`, `get_target_digits`, the `--yes` refusal), the parallel file writer, and the mpmath fallback worker. The Rust tests cover `bs_leaf`, `bs_merge` and `bs` consistency across the 512-term parallel threshold, `pi_from_qt` (with sums of more than 2^30 bits, which MPFR could not hold), the progress and write formatters, and the command line through `pi-rs/tests/cli.rs` (exit codes, the prompt, saving, an unwritable directory, and a regression test that the progress thread does not deadlock on a locked standard error).
+- The endings at d = 761 to 764, around the run of nines, are pinned in both languages, and the Rust suite checks every d from 1 to 1,000 against the first 1,000 decimals. No test compares a longer output with an independent source. By hand on 2026-12-24, the Rust integer version matched the earlier MPFR version digit for digit at d = 120,000,000, and its first 120,000,000 decimals were the same at d = 150,000,000.
 - Coverage and mutation results are tracked in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test

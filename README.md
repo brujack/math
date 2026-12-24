@@ -155,7 +155,7 @@ See [`pfactor/README.md`](pfactor/README.md) for full details.
 Calculates π to an arbitrary number of decimal places using the **Chudnovsky algorithm** with binary splitting.
 
 - Python implementation (`pi/pi.py`) — best for up to ~50M digits
-- Rust implementation (`pi/pi-rs/`) — best for 50M+ digits; shared-memory rayon parallelism with zero IPC overhead
+- Rust implementation (`pi/pi-rs/`) — best for 50M+ digits; shared-memory rayon parallelism with zero IPC overhead; run as `pi SIZE [--show] [--yes]` or `pi --smoke`
 
 See [`pi/README.md`](pi/README.md) for full details.
 
