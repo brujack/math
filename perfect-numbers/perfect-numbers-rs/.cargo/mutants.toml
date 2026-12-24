@@ -10,9 +10,12 @@ exclude_re = [
     "src/lib\\.rs:14:13: replace \\* with \\+",
 
     # lib.rs:36-37 — lucas_lehmer: if s < 0i32 { s += &mp; }
-    # rug::Integer %= with a positive modulus always produces a non-negative
-    # remainder, so s < 0 is permanently dead code; all mutations here are
-    # unreachable and produce identical output
+    # rug's %= truncates, so s is negative only when the previous s was 1 (then
+    # s is -1) or 0 (then s is -2). From there no later s is 0: += and -= keep
+    # the residue, so the sequence stays at -1, or goes to 2 and stays there;
+    # *= gives a nonzero multiple of mp, then mp - 2, then 2. The final
+    # s == 0 test is false in every case. With >, mp is added to a positive s,
+    # which keeps its residue, and 0 is left at 0
     "src/lib\\.rs:36:14: replace < with >",
     "src/lib\\.rs:37:15: replace \\+= with -=",
     "src/lib\\.rs:37:15: replace \\+= with \\*=",
@@ -21,7 +24,7 @@ exclude_re = [
     # Algebraic proof: sigma(n) = (2^p-1)*2^p = mp*(mp+1) = 2n always holds
     # for any Mersenne prime p, so verify_perfect always returns true.
     # The →true mutation is indistinguishable.
-    "src/lib\\.rs:44:5: replace verify_perfect",
+    "src/lib\\.rs:44:5: replace verify_perfect -> bool with true",
 
     # lib.rs:62 — max_p = (limit.significant_bits() as u64 / 2) + 3
     # +→*: produces 3*sig/2 instead of sig/2+3; for all valid inputs the
@@ -30,15 +33,9 @@ exclude_re = [
     "src/lib\\.rs:62:55: replace \\+ with \\*",
     "src/lib\\.rs:62:50: replace / with \\*",
 
-    # main.rs:104 — max_p formula in run() (mirrors lib.rs:62 logic)
-    # /→*: equivalent for the same reason as lib.rs:62:50
-    # +→*: equivalent for the same reason as lib.rs:62:55
-    "src/main\\.rs:104:50: replace / with \\*",
-    "src/main\\.rs:104:55: replace \\+ with \\*",
-
-    # main.rs:124 — if pn > limit { ... break }
-    # >→>=: pn is a perfect number of the form 2^(p-1)*(2^p-1); its digit
-    #       count is never exactly equal to 10^n, so pn == limit never occurs
-    #       in practice — the mutation is observationally equivalent
-    "src/main\\.rs:124:15: replace > with >=",
+    # main.rs:72 — if pn > limit { ... break }
+    # >→>=: limit is always 10^n and pn = 2^(p-1)*(2^p-1) is never a power of
+    #       ten, so pn == limit never occurs — the mutation is observationally
+    #       equivalent
+    "src/main\\.rs:72:15: replace > with >=",
 ]

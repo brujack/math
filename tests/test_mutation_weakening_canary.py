@@ -120,12 +120,29 @@ def build_repo(root: Path, case: str, env: dict[str, str]) -> tuple[Path, str]:
     git("init", "-q")
     (repo / "sq" / "test_sq.py").write_bytes((src / "test_sq_base.py").read_bytes())
     git("add", "-A")
-    git("commit", "-q", "-m", "base")
+    # The path makes the sha unique to this repo.
+    git("commit", "-q", "-m", f"base {root}")
     base = git("rev-parse", "HEAD")
     (repo / "sq" / "test_sq.py").write_bytes((src / "test_sq_head.py").read_bytes())
     git("add", "-A")
     git("commit", "-q", "-m", "head")
     return repo, base
+
+
+class BuildRepo(unittest.TestCase):
+    def test_base_differs_between_two_repos_made_in_the_same_second(self) -> None:
+        # tearDown finds this run's leftover processes by base sha, so an equal sha in a
+        # concurrent run would be blamed on this one.
+        bases = set()
+        for _ in range(2):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                env = clean_env(root)
+                env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = (
+                    "2026-01-01T00:00:00Z"
+                )
+                bases.add(build_repo(root, "drop", env)[1])
+        self.assertEqual(len(bases), 2)
 
 
 @unittest.skipUnless(HAVE_COSMIC_RAY or IN_CI, SKIP_REASON)

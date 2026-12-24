@@ -596,7 +596,7 @@ parallel_group: cli-rust
 
 N4 forbids removing an exclusion, so `run` must keep `max_p = (limit.significant_bits() as u64 / 2) + 3` and `if pn > limit { ... break }` as expressions (their lines may move; Task 21 re-anchors `src/main.rs:92:*` and `:112:15`). `lib.rs` lines 1-62 stay byte-identical. `exponent` becomes `size` (1-54 check kept); `perfect-numbers_1e<n>.txt` always written; `--show` prints each perfect number line before the summary.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(perfect-numbers-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(perfect-numbers-rs): adopt the CLI contract`).
 
 ### Task 16: pi on the contract
 

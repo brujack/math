@@ -80,3 +80,120 @@ pub fn generate_perfect_numbers(limit: &Integer) -> Vec<(u64, Integer)> {
     }
     results
 }
+
+pub const SMOKE_SIZE: u64 = 6;
+pub const LARGE_RUN_THRESHOLD: Option<u64> = None;
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        LARGE_RUN_THRESHOLD, SMOKE_SIZE, generate_perfect_numbers, is_prime, lucas_lehmer,
+        verify_perfect,
+    };
+    use proptest::prelude::*;
+    use rug::Integer;
+    use rug::ops::PowAssign;
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 6);
+        assert_eq!(LARGE_RUN_THRESHOLD, None);
+    }
+
+    // --- is_prime ---
+    #[test]
+    fn test_is_prime_zero() {
+        assert!(!is_prime(0));
+    }
+    #[test]
+    fn test_is_prime_one() {
+        assert!(!is_prime(1));
+    }
+    #[test]
+    fn test_is_prime_two() {
+        assert!(is_prime(2));
+    }
+    #[test]
+    fn test_is_prime_four() {
+        assert!(!is_prime(4));
+    }
+    #[test]
+    fn test_is_prime_small_primes() {
+        for p in [3u64, 5, 7, 11, 13, 17, 19, 23, 29, 31, 89] {
+            assert!(is_prime(p), "{p} should be prime");
+        }
+    }
+    #[test]
+    fn test_is_prime_composites() {
+        for n in [4u64, 6, 9, 15, 25, 91] {
+            assert!(!is_prime(n), "{n} should be composite");
+        }
+    }
+
+    // --- lucas_lehmer ---
+    #[test]
+    fn test_lucas_lehmer_known_mersenne_primes() {
+        for p in [2u64, 3, 5, 7, 13, 17, 19, 31, 61, 89] {
+            assert!(lucas_lehmer(p), "p={p} should be Mersenne prime");
+        }
+    }
+    #[test]
+    fn test_lucas_lehmer_known_failures() {
+        for p in [11u64, 23, 29, 37, 41] {
+            assert!(!lucas_lehmer(p), "p={p} should not be Mersenne prime");
+        }
+    }
+
+    // --- verify_perfect ---
+    #[test]
+    fn test_verify_perfect_known_exponents() {
+        for p in [2u64, 3, 5, 7, 13, 17, 19] {
+            assert!(verify_perfect(p), "p={p} should verify as perfect");
+        }
+    }
+
+    // --- generate_perfect_numbers ---
+    #[test]
+    fn test_generate_limit_5_empty() {
+        assert!(generate_perfect_numbers(&Integer::from(5u32)).is_empty());
+    }
+    #[test]
+    fn test_generate_limit_6_yields_6() {
+        // limit=6 must return exactly [(2, 6)].
+        // Kills lib.rs:59 `< → ==` and `< → <=` (both would return empty for limit=6).
+        // Also kills lib.rs:76 `> → >=` (pn=6 >= limit=6 would break before adding).
+        let result = generate_perfect_numbers(&Integer::from(6u32));
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].0, 2u64);
+        assert_eq!(result[0].1, Integer::from(6u32));
+    }
+    #[test]
+    fn test_generate_limit_10_yields_6() {
+        let result = generate_perfect_numbers(&Integer::from(10u32));
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].0, 2);
+        assert_eq!(result[0].1, Integer::from(6u32));
+    }
+    #[test]
+    fn test_generate_limit_10000_yields_4() {
+        let result = generate_perfect_numbers(&Integer::from(10000u32));
+        assert_eq!(result.len(), 4);
+        assert_eq!(result[3].0, 7u64);
+    }
+    #[test]
+    fn test_generate_limit_n54_yields_10() {
+        let mut limit = Integer::from(10u32);
+        limit.pow_assign(54u32);
+        let result = generate_perfect_numbers(&limit);
+        assert_eq!(result.len(), 10);
+        assert_eq!(result[9].0, 89u64);
+    }
+
+    proptest! {
+        #[test]
+        fn prop_even_composites_not_prime(n in 2u64..=1_000u64) {
+            // all even numbers except 2 are composite
+            prop_assert!(!is_prime(n * 2));
+        }
+    }
+}

@@ -55,7 +55,7 @@ p=11: M_11=2047 [not prime]
 p=13: M_13=8191 [Mersenne prime] -> 33550336 (8 digits, exceeds limit)
 
 Found 4 perfect numbers up to 10^6
-Saved to .../perfect-numbers_1e6.txt
+Saved to perfect-numbers_1e6.txt
 ```
 
 ## The mathematics
@@ -146,16 +146,16 @@ For a limit 10^N the program computes the bit length b of 10^N, then loops over 
 | Lucas-Lehmer recurrence          | Theorem 3: s_0 = 4, s_(i+1) = s_i^2 - 2 mod M_p, prime iff s_(p-2) = 0; p = 2 returns true | `perfect_numbers.py:lucas_lehmer`             | `perfect-numbers-rs/src/lib.rs:lucas_lehmer`             |
 | Divisor-sum check                | Theorem 4: sigma(2^(p-1) * M_p) = M_p * (M_p + 1) = 2n                                     | `perfect_numbers.py:verify_perfect`           | `perfect-numbers-rs/src/lib.rs:verify_perfect`           |
 | Exponent bound and Euclid number | p up to floor(b/2) + 3; n = 2^(p-1) * M_p; stop at the first n > limit (library form)      | `perfect_numbers.py:generate_perfect_numbers` | `perfect-numbers-rs/src/lib.rs:generate_perfect_numbers` |
-| Limit 10^N and report loop       | L = 10^N; the same loop, printing each p, used by the command line                         | `perfect_numbers.py:main`                     | `perfect-numbers-rs/src/main.rs:run`                     |
-| Range of N, argument             | 1 <= N <= 54, command-line value                                                           | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:run`                     |
-| Range of N, prompt               | 1 <= N <= 54, value typed at the prompt                                                    | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:prompt_n_with`           |
+| Limit 10^N and report loop       | L = 10^N; the same loop, printing each p, used by the command line                         | `perfect_numbers.py:main`                     | `perfect-numbers-rs/src/main.rs:scan`                     |
+| Range of N, argument             | 1 <= N <= 54, command-line value                                                           | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:try_run`                     |
+| Range of N, prompt               | 1 <= N <= 54, value typed at the prompt                                                    | `perfect_numbers.py:get_exponent`             | `perfect-numbers-rs/src/main.rs:try_run`           |
 | Euclid–Euler theorem (Theorem 1, a theorem, no code) | even n is perfect iff n = 2^(p-1) * (2^p - 1) with 2^p - 1 prime | — | — |
 | Odd perfect numbers (open, no code) | none known; one must exceed 10^1500 and have at least ten distinct prime factors | — | — |
 | Infinitely many even perfect numbers (open, no code) | equivalent to infinitely many Mersenne primes | — | — |
 
 **Departures from the textbook form.**
 
-- **The command line does not call the generator.** Both `main` (Python) and `run` (Rust) re-implement the exponent loop so that they can print a line for every tested p, including the ones that fail. `generate_perfect_numbers` is the same loop without the printing; it is used by the tests (both languages) and by the Rust Criterion benchmark.
+- **The command line does not call the generator.** Both `main` (Python) and `scan` (Rust) re-implement the exponent loop so that they can print a line for every tested p, including the ones that fail. `generate_perfect_numbers` is the same loop without the printing; it is used by the tests (both languages) and by the Rust Criterion benchmark.
 - **Remainders and negative values in Rust.** Python's `%` always returns a value in 0..M-1. GMP's `%=` truncates toward zero, so in Rust `s - 2` can be -1 or -2 when s is 1 or 0; `lucas_lehmer` in `lib.rs` adds M_p back when the result is negative to keep the same residue.
 - **Constructing 2^p - 1 by shifting.** M_p is built as `(1 << p) - 1`, not by exponentiation; it is the same value, only cheaper.
 - **The p = 2 special case** is an explicit early return in both `lucas_lehmer` functions because the theorem requires odd p (for p = 2 the loop would run zero times and test s_0 = 4 against M_2 = 3).
@@ -187,19 +187,23 @@ Output: the report on stdout and the file `perfect-numbers_1eN.txt` in the curre
 ### Rust (`perfect-numbers`, binary in `perfect-numbers-rs/target/release/`)
 
 ```text
-Usage: perfect-numbers [EXPONENT]
+perfect-numbers [--show] [--yes] [--smoke] [SIZE]
 ```
 
-| Argument       | Meaning                                                                    |
-| -------------- | -------------------------------------------------------------------------- |
-| `EXPONENT`     | Optional unsigned integer 1 to 54: N, find the perfect numbers up to 10^N. |
-| `-h`, `--help` | Print help and exit 0.                                                     |
+| Argument          | Meaning                                                              |
+| ----------------- | -------------------------------------------------------------------- |
+| `SIZE`            | The exponent N, 1 to 54: find the perfect numbers up to 10^N. Optional at a terminal. |
+| `--show`          | Also print each perfect number on its own line, before the summary. Off with `--smoke`. |
+| `--yes`           | Accepted and ignored: no size of this program is a large run. |
+| `--smoke`         | Run at N = 6 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-The Rust program has no `--show`, `--yes` or `--smoke`: every perfect number already appears on its per-exponent line. With no argument it prompts on stdin (terminal or not) as the Python program does; end of input prints a newline and `Error: no input; pass SIZE as an argument (e.g. perfect-numbers 6).` to stderr and exits 1.
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (finds perfect numbers up to 10^SIZE, 1-54): `; unlike the Python program it does not ask again after a bad answer.
 
-Exit codes: 0 success; 1 N outside 1 to 54 (`Error: N must be between 1 and 54.` on stderr; the banner is printed first) or end of input at the prompt; 2 argument errors from the parser (non-numeric value, a leading minus sign such as `-1`); 101 if the output file cannot be created (a panic, `io error: Os { code: 13, kind: PermissionDenied, ... }`).
+Exit codes: 0 success; 1 for N outside 1 to 54, negative included (`Error: N must be between 1 and 54.`), an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
 
-Output: the report on stdout, ending with `Saved to <absolute path>`, and `perfect-numbers_1eN.txt` in the current directory, one perfect number per line.
+Output: the report on stdout, ending with `Saved to perfect-numbers_1eN.txt`, and that file in the current directory, one perfect number per line. The file is written after the scan ends.
 
 ## Performance
 
@@ -232,7 +236,7 @@ The ten numbers the programs print for N = 54 are compared with the first ten te
 The tests check:
 
 - **Python** (`test_perfect_numbers.py`, unittest with property tests by Hypothesis): `is_prime` at boundaries (0, 1, negatives, 2, 89, 91); `lucas_lehmer` on the known Mersenne exponents and on known failures (11, 23, 29, 37, 41); `verify_perfect` and the identity sigma = 2n; `generate_perfect_numbers` at the limits that separate counts (below 6, 6, 28, N = 4, 8 and 54 giving all ten) and in ascending order; the argument parser, the exit codes and the interactive prompt, including end of input; output-file contents and the permission-error path; the shared CLI contract constants.
-- **Rust** (`#[cfg(test)]` in `src/main.rs`, plus `tests/cli.rs`): the same functions at the same boundaries, a property test that even numbers above 2 are not prime, `run` at N = 0, 1, 4 and 55, the interactive prompt and its end-of-input exits, write-failure injection into the output and error streams, and four process-level tests of the real binary (N = 0, N = 1, prompting with no argument, an unwritable output directory).
+- **Rust** (`#[cfg(test)]` in `src/lib.rs` and `src/main.rs`, plus `tests/cli.rs`): the same functions at the same boundaries, a property test that even numbers above 2 are not prime, the command line at both ends of the range and just outside it, the exact output at N = 1 and 4, `--show` and `--smoke`, the prompt and its failure exits, write-failure injection into the output and error streams, and process-level tests of the real binary.
 
 Coverage and mutation results are kept in the repository root README, not copied here: see [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
