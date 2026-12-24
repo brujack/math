@@ -81,7 +81,7 @@ limit.pow_assign(max_digits as u32);
 
 - **Output:** every SIZE streams to `fib_1e<X>.txt` in the current directory. Numbers reach stdout only with `--show`, before the summary. A stdout failure during `--show` leaves the file complete.
 - **Range:** X outside 1-5 (negatives too) prints `Error: X must be between 1 and 5.` and exits 1. A non-integer is a clap error (exit 2).
-- **Large runs:** X = 5 without `--yes` is refused (exit 1) before any file is created. With `--yes` the warning goes to stderr, for a prompted SIZE too. Never run X = 5 with `--yes` in a test: it writes about 24 GB.
+- **Large runs:** X = 5 without `--yes` is refused (exit 1) before any file is created. With `--yes` the warning goes to stderr, for a prompted SIZE too. X = 5 writes about 24 GB, so a test may pass `--yes` there only through `run`, with a writer that fails at the header or earlier (`BrokenPipe` and `AcceptOnly` in the `main.rs` tests); that stops the run before the file is created. A closed stdout (`>&-`) does not stop it: Rust reports those writes as successful.
 - **No SIZE:** without a terminal on stdin, prints usage and exits 2. At a terminal, one prompt; end of input prints `Error: no input; pass SIZE as an argument (e.g. fib 3).` and exits 1, and a bad answer exits 1 without asking again.
 - **`--smoke`:** runs SIZE 3 quietly (`--show` is ignored).
 - **Stopping criterion:** `b < limit` where `limit = 10^max_digits` (rug::Integer). Computed once before the loop.

@@ -234,22 +234,23 @@ mod tests {
         }
     }
 
-    /// Accepts writes until the text written contains marker, then fails every later write.
-    struct FailAfter {
-        marker: &'static str,
+    /// Accepts exactly the expected bytes and fails on any other, so a changed prompt or
+    /// header stops a size-5 run instead of letting it write about 24 GB.
+    struct AcceptOnly {
+        expected: &'static str,
         seen: Vec<u8>,
     }
 
-    impl FailAfter {
-        fn new(marker: &'static str) -> Self {
-            FailAfter { marker, seen: Vec::new() }
+    impl AcceptOnly {
+        fn new(expected: &'static str) -> Self {
+            AcceptOnly { expected, seen: Vec::new() }
         }
     }
 
-    impl Write for FailAfter {
+    impl Write for AcceptOnly {
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-            if String::from_utf8_lossy(&self.seen).contains(self.marker) {
-                return Err(io::ErrorKind::BrokenPipe.into());
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(buf) {
+                return Err(io::Error::new(io::ErrorKind::BrokenPipe, "broken pipe"));
             }
             self.seen.extend_from_slice(buf);
             Ok(buf.len())
@@ -258,6 +259,17 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn accept_only_fails_on_the_first_unexpected_byte() {
+        let mut out = AcceptOnly::new("abc");
+        assert!(out.write_all(b"ab").is_ok());
+        assert!(out.write_all(b"x").is_err());
+        assert!(out.write_all(b"cd").is_err());
+        assert!(out.write_all(b"c").is_ok());
+        assert!(out.write_all(b"d").is_err());
+        assert_eq!(out.seen, b"abc");
     }
 
     #[test]
@@ -343,7 +355,7 @@ mod tests {
     fn failing_stdout_during_show_leaves_the_complete_file() {
         let dir = tempfile::tempdir().unwrap();
         let cli = Cli::try_parse_from(["fib", "1", "--show"]).unwrap();
-        let mut out = FailAfter::new("Saving to fib_1e1.txt...\n");
+        let mut out = AcceptOnly::new(HEADER);
         let mut err = Vec::new();
         let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
         assert_eq!(code, 1);
@@ -368,7 +380,7 @@ mod tests {
     fn confirmed_prompted_large_run_warns_before_it_starts() {
         let dir = tempfile::tempdir().unwrap();
         let cli = Cli::try_parse_from(["fib", "--yes"]).unwrap();
-        let mut out = FailAfter::new(PROMPT);
+        let mut out = AcceptOnly::new(PROMPT);
         let mut err = Vec::new();
         let code = run(cli, true, Cursor::new("5\n"), &mut out, &mut err, dir.path());
         assert_eq!(code, 1);
@@ -392,7 +404,7 @@ mod tests {
     fn prompted_large_size_is_refused_without_yes() {
         let dir = tempfile::tempdir().unwrap();
         let cli = Cli::try_parse_from(["fib"]).unwrap();
-        let mut out = FailAfter::new(PROMPT);
+        let mut out = AcceptOnly::new(PROMPT);
         let mut err = Vec::new();
         let code = run(cli, true, Cursor::new("5\n"), &mut out, &mut err, dir.path());
         assert_eq!(code, 1);
