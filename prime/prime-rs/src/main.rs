@@ -17,124 +17,112 @@ Algorithm: parallel segmented Sieve of Eratosthenes
 
 Build:
     cargo build --release
-    ./target/release/prime [N]
+    ./target/release/prime [SIZE] [--show] [--yes] [--smoke]
+
+SIZE is the exponent N. It is prompted for, once, when omitted at a terminal.
+The primes are always written to primes_1e<N>.txt.
 */
 
 use std::fs::File;
-use std::io::{self, BufRead, BufWriter, Write};
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 
-use prime::{find_primes, fmt_int};
+use prime::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, find_primes, fmt_int};
 
 // ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
-#[derive(Parser)]
+#[derive(Parser, Debug)]
 #[command(
-    name = "prime",
+    version,
     about = "Find all primes up to 10^N",
     long_about = "Find all prime numbers up to 10^N using a parallel segmented\n\
                   Sieve of Eratosthenes with rayon-accelerated segment processing.\n\n\
-                  Run without arguments for interactive prompts."
+                  The primes are saved to primes_1e<N>.txt in the current directory."
 )]
-struct Cli {
-    /// N: finds every prime up to 10^N  (e.g. 9 → all primes ≤ 1,000,000,000)
-    digits: Option<u32>,
+pub struct Cli {
+    /// N: finds every prime up to 10^N (1-18; prompted for when omitted at a terminal)
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print every prime of the saved file to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (needed for SIZE >= 11)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at SIZE = 6
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Large runs
 // ---------------------------------------------------------------------------
 
-/// Reads one trimmed line; `None` means end of input, distinct from a blank line.
-fn read_line_from<R: BufRead>(reader: &mut R) -> io::Result<Option<String>> {
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
+
+/// Warns that a confirmed run at or above the threshold takes a long time.
+fn warn_large_run(size: u32, threshold: Option<u64>, err: &mut impl Write) -> io::Result<()> {
+    if threshold.is_none_or(|limit| u64::from(size) < limit) {
+        return Ok(());
+    }
+    let limit = fmt_int(10u64.pow(size));
+    writeln!(err, "Warning: N={size} means sieving up to {limit} — this may take a long time")?;
+    writeln!(err, "         and produce a very large output file.")
+}
+
+// ---------------------------------------------------------------------------
+// Run / Entry point
+// ---------------------------------------------------------------------------
+
+/// Buffer size of the prime file writer: 8 MiB.
+const WRITE_BUFFER: usize = 8_388_608;
+
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (N, finds all primes up to 10^N, 1-18): ")?;
+    out.flush()?;
     let mut line = String::new();
-    if reader.read_line(&mut line)? == 0 {
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. prime {SMOKE_SIZE}).")?;
         return Ok(None);
     }
-    Ok(Some(line.trim().to_string()))
-}
-
-fn confirm_large_n_with<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-    n: u32,
-) -> io::Result<bool> {
-    let limit = 10u64.pow(n);
-    writeln!(
-        err,
-        "Warning: N={} means sieving up to {} — this may take a long time",
-        n,
-        fmt_int(limit)
-    )?;
-    writeln!(err, "         and produce a very large output file.")?;
-    write!(out, "Continue? (y/n): ")?;
-    out.flush()?;
-    Ok(matches!(read_line_from(reader)?.as_deref(), Some("y" | "yes")))
-}
-
-/// Outer `Err(code)` is the exit code to return when input ended before a valid answer.
-fn prompt_n_with<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<Result<u32, i32>> {
-    loop {
-        write!(out, "Enter N (finds all primes up to 10^N, max 18): ")?;
-        out.flush()?;
-        let Some(line) = read_line_from(reader)? else {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. prime 1).")?;
-            return Ok(Err(1));
-        };
-        match line.parse::<u32>() {
-            Ok(n) if (1..=18).contains(&n) => return Ok(Ok(n)),
-            Ok(_) => writeln!(err, "N must be between 1 and 18.")?,
-            _ => writeln!(err, "Please enter a positive integer.")?,
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Orchestrator
-// ---------------------------------------------------------------------------
-
-fn run<R: BufRead, W: Write, E: Write>(
-    cli: Cli,
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-    dir: &Path,
-) -> io::Result<i32> {
+/// Streams the primes up to 10^n into a file in `dir`, reporting on out. The file is complete
+/// before any prime is shown, so a failing stdout there never costs it.
+fn calculate(n: u32, show: bool, out: &mut impl Write, dir: &Path) -> io::Result<()> {
+    let limit = 10u64.pow(n);
     writeln!(out, "Prime Number Sieve (Rust/Rayon)")?;
     writeln!(out, "{}", "=".repeat(40))?;
-
-    let digits = match cli.digits {
-        Some(d) => {
-            if !(1..=18).contains(&d) {
-                writeln!(err, "Error: N must be between 1 and 18.")?;
-                return Ok(1);
-            }
-            d
-        }
-        None => match prompt_n_with(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
-    };
-
-    let limit: u64 = 10u64.pow(digits);
-
-    if digits >= 11 && !confirm_large_n_with(reader, out, err, digits)? {
-        return Ok(0);
-    }
-
-    writeln!(out, "Finding all primes up to 10^{} = {}", digits, fmt_int(limit))?;
+    writeln!(out, "Finding all primes up to 10^{} = {}", n, fmt_int(limit))?;
     writeln!(
         out,
         "Backend: segmented sieve / packed bitset / rayon ({} threads)",
@@ -142,53 +130,86 @@ fn run<R: BufRead, W: Write, E: Write>(
     )?;
 
     let t_total = Instant::now();
-
-    if digits <= 6 {
-        // Small result: buffer in memory, let user choose to display or save.
-        let mut buf: Vec<u8> = Vec::new();
-        let count = find_primes(limit, &mut buf)?;
-
-        writeln!(out, "\nFound {} primes up to 10^{}", fmt_int(count), digits)?;
-        write!(out, "Display all {} primes? (y/n): ", fmt_int(count))?;
+    let name = format!("primes_1e{n}.txt");
+    let path = dir.join(&name);
+    writeln!(out, "\nSaving to {name}…")?;
+    let mut writer = BufWriter::with_capacity(WRITE_BUFFER, File::create(&path)?);
+    let count = find_primes(limit, &mut writer)?;
+    writer.flush()?;
+    if show {
+        io::copy(&mut File::open(&path)?, out)?;
         out.flush()?;
-        if matches!(read_line_from(reader)?.as_deref(), Some("y" | "yes")) {
-            out.write_all(&buf)?;
-        } else {
-            let path = dir.join(format!("primes_1e{}.txt", digits));
-            std::fs::write(&path, &buf)?;
-            writeln!(out, "Saved to {}", path.display())?;
-        }
-    } else {
-        // Large result: stream directly to file.
-        let path = dir.join(format!("primes_1e{}.txt", digits));
-        writeln!(out, "\nSaving to {}…", path.display())?;
-        let file = File::create(&path)?;
-        let mut writer = BufWriter::with_capacity(8 * 1024 * 1024, file);
-        let count = find_primes(limit, &mut writer)?;
-        writer.flush()?;
-        writeln!(out, "Found {} primes up to 10^{}", fmt_int(count), digits)?;
-        writeln!(out, "Saved to {}", path.display())?;
     }
+    writeln!(out, "Found {} primes up to 10^{}", fmt_int(count), n)?;
+    writeln!(out, "Saved to {name}")?;
+    writeln!(out, "Total time: {:.2}s", t_total.elapsed().as_secs_f64())
+}
 
-    writeln!(out, "Total time: {:.2}s", t_total.elapsed().as_secs_f64())?;
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
+    };
+    // 18 is the largest N the sieve supports.
+    let Some(size) = size.filter(|n| (1..=18).contains(n)) else {
+        writeln!(err, "Error: N must be between 1 and 18.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    let n = size as u32;
+    warn_large_run(n, LARGE_RUN_THRESHOLD, err)?;
+    calculate(n, show, out, dir)?;
     Ok(0)
 }
 
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
+        }
+    }
+}
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let stdin = io::stdin();
-    let mut reader = stdin.lock();
-    let stdout = io::stdout();
-    let mut out = stdout.lock();
-    // Unlocked: a held StderrLock would block the progress thread's eprint!.
-    let mut err = io::stderr();
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let code = run(cli, &mut reader, &mut out, &mut err, &dir).unwrap_or(1);
+    // Never lock stdout or stderr: a held StderrLock would block the progress thread's writes.
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
 
@@ -200,10 +221,11 @@ fn main() {
 mod tests {
     use super::*;
     use prime::{
-        SEG_SIZE, find_primes, find_primes_sized, fmt_int, format_phase2_done,
-        format_phase2_progress, phase2_range, sieve_segment, small_sieve,
+        SEG_SIZE, find_primes_sized, format_phase2_done, format_phase2_progress, phase2_range,
+        sieve_segment, small_sieve,
     };
     use proptest::prelude::*;
+    use std::io::Cursor;
     use tempfile::tempdir;
 
     // --- FailWriter helper ---
@@ -484,207 +506,6 @@ mod tests {
         assert_eq!((primes.len(), processed), (0, 0));
     }
 
-    // --- read_line_from ---
-
-    #[test]
-    fn test_read_line_from_trims_newline() {
-        let mut r = io::Cursor::new(b"hello\n");
-        assert_eq!(read_line_from(&mut r).unwrap(), Some("hello".to_string()));
-    }
-
-    #[test]
-    fn test_read_line_from_empty() {
-        let mut r = io::Cursor::new(b"");
-        assert_eq!(read_line_from(&mut r).unwrap(), None);
-    }
-
-    #[test]
-    fn test_read_line_from_trims_whitespace() {
-        let mut r = io::Cursor::new(b"  hello  \n");
-        assert_eq!(read_line_from(&mut r).unwrap(), Some("hello".to_string()));
-    }
-
-    // --- confirm_large_n_with ---
-
-    #[test]
-    fn test_confirm_large_n_y() {
-        let mut r = io::Cursor::new(b"y\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert!(confirm_large_n_with(&mut r, &mut out, &mut err, 11).unwrap());
-    }
-
-    #[test]
-    fn test_confirm_large_n_yes() {
-        let mut r = io::Cursor::new(b"yes\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert!(confirm_large_n_with(&mut r, &mut out, &mut err, 11).unwrap());
-    }
-
-    #[test]
-    fn test_confirm_large_n_n() {
-        let mut r = io::Cursor::new(b"n\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert!(!confirm_large_n_with(&mut r, &mut out, &mut err, 11).unwrap());
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("Warning:"), "stderr: {}", stderr);
-    }
-
-    #[test]
-    fn test_confirm_large_n_other() {
-        let mut r = io::Cursor::new(b"maybe\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert!(!confirm_large_n_with(&mut r, &mut out, &mut err, 12).unwrap());
-    }
-
-    // --- end of input ---
-
-    #[test]
-    fn prompt_eof_at_prompt_exits_1_with_no_input_message() {
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let got = prompt_n_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            "Error: no input; pass SIZE as an argument (e.g. prime 1).\n"
-        );
-        assert!(String::from_utf8(out).unwrap().ends_with("\n"));
-    }
-
-    #[test]
-    fn prompt_eof_after_a_rejected_answer_exits_1() {
-        let mut r = io::Cursor::new(b"abc\n" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let got = prompt_n_with(&mut r, &mut out, &mut err).unwrap();
-        assert_eq!(got, Err(1));
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("positive integer"), "stderr: {}", stderr);
-        assert!(stderr.contains("no input"), "stderr: {}", stderr);
-    }
-
-    #[test]
-    fn prompt_eof_read_line_from_eof_differs_from_blank_line() {
-        let mut eof = io::Cursor::new(b"" as &[u8]);
-        let mut blank = io::Cursor::new(b"\n" as &[u8]);
-        assert_eq!(read_line_from(&mut eof).unwrap(), None);
-        assert_eq!(read_line_from(&mut blank).unwrap(), Some(String::new()));
-    }
-
-    #[test]
-    fn prompt_eof_run_no_arg_exits_1() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Cli { digits: None }, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-    }
-
-    #[test]
-    fn prompt_eof_at_confirmation_exits_0_without_computing() {
-        // N=11 is the first size that asks for confirmation.
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"11\n" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Cli { digits: None }, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(!dir.path().join("primes_1e11.txt").exists());
-        assert!(String::from_utf8(err).unwrap().contains("Warning:"));
-    }
-
-    #[test]
-    fn prompt_eof_declined_confirmation_exits_0_without_computing() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"11\nn\n" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Cli { digits: None }, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(!dir.path().join("primes_1e11.txt").exists());
-    }
-
-    #[test]
-    fn prompt_eof_at_display_all_reads_as_no() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Cli { digits: Some(1) }, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(dir.path().join("primes_1e1.txt").exists());
-        assert!(!String::from_utf8(out).unwrap().contains("\n7\n"));
-    }
-
-    #[test]
-    fn prompt_eof_confirm_eof_is_no() {
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert!(!confirm_large_n_with(&mut r, &mut out, &mut err, 11).unwrap());
-    }
-
-    // --- prompt_n_with ---
-
-    #[test]
-    fn test_prompt_n_valid() {
-        let mut r = io::Cursor::new(b"9\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(9));
-    }
-
-    #[test]
-    fn test_prompt_n_minimum() {
-        let mut r = io::Cursor::new(b"1\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(1));
-    }
-
-    #[test]
-    fn test_prompt_n_maximum() {
-        let mut r = io::Cursor::new(b"18\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(18));
-    }
-
-    #[test]
-    fn test_prompt_n_zero_retries() {
-        // 0 is invalid; retries and accepts 5
-        let mut r = io::Cursor::new(b"0\n5\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(5));
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("between 1 and 18"), "stderr: {}", stderr);
-    }
-
-    #[test]
-    fn test_prompt_n_non_numeric_retries() {
-        let mut r = io::Cursor::new(b"abc\n7\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(7));
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("positive integer"), "stderr: {}", stderr);
-    }
-
-    #[test]
-    fn test_prompt_n_above_max_retries() {
-        let mut r = io::Cursor::new(b"19\n6\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(6));
-    }
-
     proptest! {
         #[test]
         fn prop_sieve_elements_are_primes(limit in 2u64..=1_000u64) {
@@ -775,113 +596,402 @@ mod tests {
 
     // --- run ---
 
-    #[test]
-    fn test_run_invalid_n_exits_one() {
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(0) };
-        let mut r = io::Cursor::new(b"" as &[u8]);
+    const LIMIT: u64 = LARGE_RUN_THRESHOLD.unwrap();
+    const RANGE: &str = "Error: N must be between 1 and 18.\n";
+    const PROMPT: &str = "Enter SIZE (N, finds all primes up to 10^N, 1-18): ";
+
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
+    }
+
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["prime"], args].concat()).unwrap();
         let mut out = Vec::new();
         let mut err = Vec::new();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
+    }
+
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    fn saved(dir: &Path, n: u64) -> String {
+        std::fs::read_to_string(dir.join(format!("primes_1e{n}.txt"))).unwrap()
+    }
+
+    /// stdout without the lines that carry a time or a thread count.
+    fn stable_lines(out: &str) -> Vec<&str> {
+        out.lines()
+            .filter(|l| !l.starts_with("Backend: ") && !l.starts_with("Total time: "))
+            .collect()
+    }
+
+    fn refusal(size: u64) -> String {
+        format!("Error: {size} is a large run; pass --yes to proceed.\n")
+    }
+
+    fn warning(n: u64) -> String {
+        let limit = fmt_int(10u64.pow(n as u32));
+        format!(
+            "Warning: N={n} means sieving up to {limit} — this may take a long time\n         \
+             and produce a very large output file.\n"
+        )
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Accepts exactly the expected bytes and fails on any other. It stops a large run at its
+    /// first write, should the refusal ever break.
+    struct AcceptOnly {
+        expected: String,
+        seen: Vec<u8>,
+    }
+
+    impl AcceptOnly {
+        fn new(expected: &str) -> Self {
+            AcceptOnly { expected: expected.to_string(), seen: Vec::new() }
+        }
+    }
+
+    impl Write for AcceptOnly {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(bytes) {
+                return Err(io::Error::other("unexpected bytes"));
+            }
+            self.seen.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Fails on the primes that --show writes after "Saving to", and on nothing before them.
+    #[derive(Default)]
+    struct FailOnPrimes(Vec<u8>);
+
+    impl Write for FailOnPrimes {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if bytes.starts_with(b"2\n") {
+                return Err(io::Error::other("pipe gone"));
+            }
+            self.0.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct FailFlush;
+
+    impl Write for FailFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
+    }
+
+    #[test]
+    fn size_writes_the_file_and_reports_in_order() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        let rule = "=".repeat(40);
+        assert_eq!(
+            stable_lines(&got.out),
+            [
+                "Prime Number Sieve (Rust/Rayon)",
+                rule.as_str(),
+                "Finding all primes up to 10^1 = 10",
+                "",
+                "Saving to primes_1e1.txt…",
+                "Found 4 primes up to 10^1",
+                "Saved to primes_1e1.txt",
+            ]
+        );
+        let backend = format!(
+            "\nBackend: segmented sieve / packed bitset / rayon ({} threads)\n\nSaving",
+            rayon::current_num_threads()
+        );
+        assert!(got.out.contains(&backend), "{}", got.out);
+        assert!(got.out.lines().last().unwrap().starts_with("Total time: "), "{}", got.out);
+        assert_eq!(saved(dir.path(), 1), "2\n3\n5\n7\n");
+    }
+
+    #[test]
+    fn show_prints_every_prime_between_saving_and_the_summary() {
+        for (n, count) in [(1, 4), (2, 25)] {
+            let dir = tempdir().unwrap();
+            let got = call(&[&n.to_string(), "--show"], false, "", dir.path());
+            assert_eq!(got.code, 0);
+            let primes = saved(dir.path(), n);
+            assert_eq!(primes.lines().count(), count);
+            let expected = format!(
+                "\nSaving to primes_1e{n}.txt…\n{primes}Found {count} primes up to 10^{n}\n"
+            );
+            assert!(got.out.contains(&expected), "{}", got.out);
+        }
+    }
+
+    #[test]
+    fn stdout_has_no_prime_line_without_show() {
+        let dir = tempdir().unwrap();
+        let got = call(&["2"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(!got.out.lines().any(|l| l.parse::<u64>().is_ok()), "{}", got.out);
+    }
+
+    #[test]
+    fn every_size_streams_the_bytes_of_find_primes() {
+        for n in [3, 6, 7] {
+            let dir = tempdir().unwrap();
+            assert_eq!(call(&[&n.to_string()], false, "", dir.path()).code, 0);
+            let mut expected = Vec::new();
+            find_primes(10u64.pow(n as u32), &mut expected).unwrap();
+            assert!(saved(dir.path(), n).as_bytes() == expected, "N = {n}");
+        }
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let dir = tempdir().unwrap();
+        call(&["1"], false, "", dir.path());
+        call(&["1"], false, "", dir.path());
+        assert_eq!(saved(dir.path(), 1), "2\n3\n5\n7\n");
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_and_shows_nothing() {
+        let dir = tempdir().unwrap();
+        let got = call(&["--smoke", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(saved(dir.path(), SMOKE_SIZE).lines().count(), 78_498);
+        assert!(!got.out.lines().any(|l| l.parse::<u64>().is_ok()));
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["-9223372036854775808", "-1", "0", "19", "9223372036854775807"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "SIZE {size}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        for size in ["abc", "-x", "1.5", "9223372036854775808"] {
+            assert!(Cli::try_parse_from(["prime", size]).is_err(), "{size}");
+        }
+    }
+
+    /// Runs args and checks that size is refused, with stdout_text on stdout and no file.
+    fn assert_refused(args: &[&str], tty: bool, input: &str, size: u64, stdout_text: &str) {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from([&["prime"], args].concat()).unwrap();
+        let mut out = AcceptOnly::new(stdout_text);
+        let mut err = AcceptOnly::new(&refusal(size));
+        let code = run(cli, tty, Cursor::new(input), &mut out, &mut err, dir.path());
         assert_eq!(code, 1);
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("between 1 and 18"), "stderr: {}", stderr);
+        assert_eq!(String::from_utf8(err.seen).unwrap(), refusal(size));
+        assert_eq!(String::from_utf8(out.seen).unwrap(), stdout_text);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    // Never add --yes here: a run at these sizes does not finish in 60 s.
+    #[test]
+    fn large_run_without_yes_is_refused_with_no_progress_or_file() {
+        for size in [LIMIT, 18] {
+            assert_refused(&[&size.to_string()], false, "", size, "");
+        }
     }
 
     #[test]
-    fn test_run_n_1_display_y() {
-        // N=1 → primes up to 10 = {2,3,5,7}; user chooses "y" to display
+    fn prompted_large_size_is_refused_the_same_way() {
+        assert_refused(&[], true, &format!("{LIMIT}\n"), LIMIT, PROMPT);
+    }
+
+    #[test]
+    fn refusal_starts_at_the_threshold() {
+        for (size, yes, refused) in [(4, false, false), (5, false, true), (5, true, false)] {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(5), &mut err), refused, "{size} {yes}");
+            let expected = if refused { refusal(size) } else { String::new() };
+            assert_eq!(String::from_utf8(err).unwrap(), expected);
+        }
+        assert!(!refuse_large_run(18, false, None, &mut Vec::new()));
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(10, false, Some(10), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn warning_starts_at_the_threshold() {
+        let five = "Warning: N=5 means sieving up to 100,000 — this may take a long time\n         \
+                    and produce a very large output file.\n";
+        for (n, expected) in [(4, String::new()), (5, five.to_string()), (6, warning(6))] {
+            let mut err = Vec::new();
+            warn_large_run(n, Some(5), &mut err).unwrap();
+            assert_eq!(String::from_utf8(err).unwrap(), expected, "{n}");
+        }
+        assert!(warn_large_run(5, Some(5), &mut BrokenPipe).is_err());
+        assert!(warn_large_run(18, None, &mut BrokenPipe).is_ok());
+    }
+
+    // Stdout fails on its first write, so the confirmed run stops before computing.
+    #[test]
+    fn confirmed_large_run_warns_before_the_header() {
         let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(1) };
-        let mut r = io::Cursor::new(b"y\n");
-        let mut out = Vec::new();
+        let cli = Cli::try_parse_from(["prime", &LIMIT.to_string(), "--yes"]).unwrap();
         let mut err = Vec::new();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("2\n"), "stdout: {}", stdout);
-        assert!(stdout.contains("7\n"), "stdout: {}", stdout);
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        let expected = format!("{}Error: pipe gone\n", warning(LIMIT));
+        assert_eq!(String::from_utf8(err).unwrap(), expected);
+        assert_eq!(file_count(dir.path()), 0);
     }
 
     #[test]
-    fn test_run_n_1_save_n() {
-        // N=1 → user chooses "n" → file saved to tempdir
+    fn yes_is_accepted_below_the_threshold_without_a_warning() {
         let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(1) };
-        let mut r = io::Cursor::new(b"n\n");
-        let mut out = Vec::new();
+        let got = call(&["1", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path(), 1), "2\n3\n5\n7\n");
+    }
+
+    #[test]
+    fn prompted_size_runs() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, " 1 \n", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(got.out.starts_with(&format!("{PROMPT}Prime Number Sieve")), "{}", got.out);
+        assert_eq!(saved(dir.path(), 1), "2\n3\n5\n7\n");
+    }
+
+    #[test]
+    fn no_size_without_a_terminal_exits_2_with_usage() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], false, "1\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert!(got.err.starts_with("Usage: prime"), "{}", got.err);
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn end_of_input_at_the_prompt_exits_1() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, "Error: no input; pass SIZE as an argument (e.g. prime 6).\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn bad_answer_at_the_prompt_is_asked_once() {
+        for (answer, message) in [
+            (
+                "abc\n1\n",
+                "error: invalid value 'abc' for '[SIZE]': invalid digit found in string\n",
+            ),
+            (
+                "\n1\n",
+                "error: invalid value '' for '[SIZE]': cannot parse integer from empty string\n",
+            ),
+            ("19\n1\n", RANGE),
+            ("0\n1\n", RANGE),
+        ] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, message);
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1", "--show"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert!(got.out.ends_with("Saving to primes_1e1.txt…\n"), "{}", got.out);
+    }
+
+    #[test]
+    fn failing_stdout_exits_1_before_computing() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["prime", "1"]).unwrap();
         let mut err = Vec::new();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Saved to"), "stdout: {}", stdout);
-        assert!(dir.path().join("primes_1e1.txt").exists());
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
     }
 
     #[test]
-    fn test_run_n_7_streams_to_file() {
-        // N=7 → large path → streams to file (π(10^7) = 664,579)
+    fn stdout_failing_on_the_shown_primes_leaves_the_file_complete() {
         let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(7) };
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
+        let cli = Cli::try_parse_from(["prime", "1", "--show"]).unwrap();
+        let mut out = FailOnPrimes::default();
         let mut err = Vec::new();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Saved to"), "stdout: {}", stdout);
-        assert!(dir.path().join("primes_1e7.txt").exists());
+        let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert!(String::from_utf8(out.0).unwrap().ends_with("Saving to primes_1e1.txt…\n"));
+        assert_eq!(saved(dir.path(), 1), "2\n3\n5\n7\n");
     }
 
     #[test]
-    fn test_run_large_n_decline() {
-        // N=11 triggers the large-N confirm path; user declines
+    fn primes_that_cannot_be_delivered_exit_1() {
         let dir = tempdir().unwrap();
-        let cli = Cli { digits: Some(11) };
-        let mut r = io::Cursor::new(b"n\n");
-        let mut out = Vec::new();
+        let cli = Cli::try_parse_from(["prime", "1", "--show"]).unwrap();
         let mut err = Vec::new();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(!dir.path().join("primes_1e11.txt").exists());
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("Warning:"), "stderr: {}", stderr);
+        let code = run(cli, false, Cursor::new(""), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: flush failed\n");
     }
 
     #[test]
-    fn test_run_no_arg_prompts() {
-        // No CLI arg → prompts for N; user enters 1 then chooses display
-        let dir = tempdir().unwrap();
-        let cli = Cli { digits: None };
-        let mut r = io::Cursor::new(b"1\ny\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(cli, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Enter N"), "stdout: {}", stdout);
-        assert!(stdout.contains("2\n"), "stdout: {}", stdout);
-    }
-
-    #[test]
-    fn run_returns_err_on_stdout_failure() {
-        let dir = tempdir().unwrap();
-        let mut err = Vec::new();
-        let mut reader = io::Cursor::new(b"n\n");
-        let cli = Cli { digits: Some(1) };
-        let result = run(cli, &mut reader, &mut FailWriter, &mut err, dir.path());
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn run_returns_err_on_stderr_failure() {
-        // digits=0 is invalid; run() writes error to stderr
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut reader = io::Cursor::new(b"");
-        let cli = Cli { digits: Some(0) };
-        let result = run(cli, &mut reader, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
+    fn failing_stderr_exits_1() {
+        let limit = LIMIT.to_string();
+        for args in [&["0"][..], &[limit.as_str()][..], &[][..]] {
+            let dir = tempdir().unwrap();
+            let cli = Cli::try_parse_from([&["prime"], args].concat()).unwrap();
+            let mut out = AcceptOnly::new("");
+            let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(file_count(dir.path()), 0);
+        }
     }
 
     // --- Progress thread must wake when work finishes, not after a 200 ms sleep ---

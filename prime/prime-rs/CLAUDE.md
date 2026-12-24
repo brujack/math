@@ -12,7 +12,7 @@ Current structure:
 
 ## Rust Implementation (`prime-rs/`)
 
-The binary finds every prime up to 10^N. Practical range: N ≤ 10 for reasonable runtimes and output file sizes (N=10 → ~455 M primes, ~5 GB text file). N up to 18 is supported with a warning for N ≥ 11.
+The binary finds every prime up to 10^N. Practical range: N ≤ 10 for reasonable runtimes and output file sizes (N=10 → ~455 M primes, ~5 GB text file). N up to 18 is supported; N ≥ 11 needs `--yes`.
 
 ### Algorithm
 
@@ -36,7 +36,7 @@ Two-phase segmented Sieve of Eratosthenes:
 cd prime-rs
 make prime       # cargo build --release (binary in target/release/prime)
 make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/prime
-./target/release/prime [N]
+./target/release/prime [SIZE] [--show] [--yes] [--smoke]
 ```
 
 A `Makefile` is provided in `prime-rs/`:
@@ -67,7 +67,9 @@ Driver:
 
 - `fn format_phase2_progress(n, phase2_total, elapsed)`: pure formatter for the phase-2 progress line; testable in isolation.
 - `fn phase2_range(sqrt_limit, limit) -> (start, total)`: first odd number of phase 2 and how many numbers it covers.
-- `fn format_phase2_done(total, elapsed)`: pure formatter for the final phase-2 line (printed with `eprintln!`).
+- `fn format_phase2_done(total, elapsed)`: pure formatter for the final phase-2 line (printed with `print_progress`).
+- `pub fn print_progress(text: Arguments)`: writes to stderr and drops a failed write. Use it, never `eprint!`/`eprintln!`: those panic when stderr cannot be written and lose a finished run.
+- `SMOKE_SIZE` (6) and `LARGE_RUN_THRESHOLD` (`Some(11)`), at the end of `src/lib.rs`: the SIZE `--smoke` runs and the first SIZE that needs `--yes`.
 - `fn find_primes_sized<W: Write>(limit, out, block, seg) -> io::Result<(count, processed)>`: the driver with explicit even block and segment sizes; tests use `block = 64, seg = 16` to cross block and segment boundaries against a naive trial-division reference.
 - `fn find_primes<W: Write>(limit, out)`: delegates to `find_primes_sized(limit, out, BLOCK_SIZE, SEG_SIZE)` and returns the prime count.
 - `find_primes_sized` orchestrates both phases and spawns a progress thread:
@@ -78,11 +80,14 @@ Driver:
 Helpers:
 
 - `fn fmt_int(n)`: formats `u64` with thousands separators.
-- `fn read_line_from<R: BufRead>(reader)`: reads one trimmed line from any `BufRead`; returns `io::Result<Option<String>>`, `None` at end of input (distinct from a blank line).
-- `fn confirm_large_n_with<R, W, E>(reader, out, err, n)`: y/n confirmation for N ≥ 11 (end of input reads as no); warning goes to `err`, prompt to `out`.
-- `fn prompt_n_with<R, W, E>(reader, out, err) -> io::Result<Result<u32, i32>>`: interactive prompt for N; loops until valid (1–18); inner `Err(code)` is the exit code.
-- `fn run<R, W, E>(cli, reader, out, err, dir)`: orchestration — handles both N≤6 (buffer/display-or-save) and N>7 (stream-to-file) paths with injectable I/O; returns process exit code.
-- `fn main()`: thin stdio wrapper; locks stdin/stdout but passes unlocked `io::stderr()` (a held `StderrLock` deadlocks the progress thread's `eprint!`), calls `run`, exits with returned code.
+- `struct Cli`: `[SIZE]` (the exponent N, signed so negatives get the range error), `--show`, `--yes`, `--smoke` (conflicts with SIZE).
+- `fn refuse_large_run(size, yes, threshold, err) -> bool`: refuses a size at or above the threshold without `--yes`.
+- `fn warn_large_run(size, threshold, err)`: two-line warning on stderr for a confirmed large run.
+- `fn prompt_size(input, out, err) -> io::Result<Option<i64>>`: asks once for SIZE; `None` after end of input or a non-integer answer.
+- `fn calculate(n, show, out, dir)`: header, streams to `primes_1e<N>.txt` through a `WRITE_BUFFER` (8 MiB) `BufWriter`, copies the file to `out` for `--show`, summary.
+- `fn try_run(...)`: resolve SIZE, range check, `refuse_large_run`, `warn_large_run`, `calculate`; returns the exit code.
+- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32`: `try_run`, reporting an I/O error as `Error: <e>` with exit 1.
+- `fn main()`: thin stdio wrapper. Never lock stdout or stderr (a held `StderrLock` deadlocks the progress thread's writes).
 
 ### Bitset Representation
 
@@ -105,18 +110,21 @@ Uses `\r` to overwrite in place; a final line is printed after the thread is joi
 
 ### Output Behaviour
 
-- **N ≤ 6** (≤ 78 498 primes): buffered in a `Vec<u8>`, user prompted to display or save.
-- **N > 6**: streamed directly to `primes_1eN.txt` via `BufWriter` (8 MB buffer).
-- **N ≥ 11**: user warned about long runtime and large output file before proceeding; end of input or a decline at `Continue? (y/n)` exits 0 without computing.
-- **End of input:** EOF at the number prompt prints a newline to stdout, then `Error: no input; pass SIZE as an argument (e.g. prime 1).` to stderr and exits 1 (it used to re-prompt forever on closed stdin). EOF at a post-computation display prompt reads as no.
+- SIZE is N, 1 to 18. Anything else, negatives included: `Error: N must be between 1 and 18.`, exit 1. A non-integer argument is a clap error, exit 2.
+- Without SIZE: at a terminal, one prompt (no retry); otherwise usage on stderr, exit 2. End of input at the prompt prints `Error: no input; pass SIZE as an argument (e.g. prime 6).` and exits 1; a bad answer exits 1.
+- N ≥ 11 without `--yes`: `Error: 11 is a large run; pass --yes to proceed.`, exit 1, nothing written. With `--yes`, a two-line warning goes to stderr before the header.
+- `--smoke` runs N = 6 and ignores `--show`.
+- `primes_1e<N>.txt` is always written to the current directory, one prime per line, streamed block by block. An error while writing it gives `Error: <e>` and exit 1; the file is then partial.
+- stdout order: title, 40 `=`, `Finding all primes up to ...`, `Backend: ...`, blank, `Saving to <name>…`, then with `--show` every prime (copied from the finished file, never held in memory), `Found ...`, `Saved to <name>`, `Total time: ...`.
+- A failed stderr progress write is ignored and the run completes.
 
 ### Important Implementation Details
 
 - `phase2_start` must be the **first odd number strictly greater than `sqrt_limit`**:
   `sqrt_limit + 1 + (sqrt_limit & 1)` — note `sqrt_limit & 1`, NOT `(sqrt_limit + 1) & 1` (the latter is an off-by-one that produces an even `phase2_start`, causing even numbers to appear in output).
 - `sieve_segment` is called with `block_hi` as its `limit` argument (not the global `limit`), so that each block's segments stop exactly at the block boundary.
-- `block_lo` is always kept odd: after advancing `block_lo = block_hi + 1`, add 1 if even.
-- The `find_primes` function is generic over `W: Write`, allowing output to either `Vec<u8>` (small N) or `BufWriter<File>` (large N) without duplication.
+- `block_lo` stays odd: `block` is even, so `block_hi` is even and `block_lo = block_hi + 1` is odd.
+- The `find_primes` function is generic over `W: Write`, so tests write to a `Vec<u8>` and the binary to a `BufWriter<File>`.
 
 ## Testing
 
@@ -128,51 +136,20 @@ Every test must cover more than the happy path. Three categories are required fo
 - **Error path tests** — what happens on failure, dependency failure, partial failure
 - **State transition tests** — before/after assertions, no unintended side effects, idempotency
 
-Tests live in a `#[cfg(test)] mod tests` block at the bottom of `src/main.rs`.
+Tests live in three places:
 
-Run the full suite:
+- `src/main.rs` `mod tests`: sieve and driver tests, and every `run` path through injected streams.
+- `src/lib.rs` `mod tests`: pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`.
+- `tests/cli.rs`: the binary, including the stderr-lock deadlock regression (N = 8) and a `/dev/full` stderr run.
 
-```bash
-cd prime-rs
-cargo test
-```
+Run with `make test`; `../../scripts/rust-check.sh contract` checks the shared CLI contract. No test goes above N = 8, and a test at or above the threshold must never pass `--yes` to a run that can compute.
 
-Check coverage (requires `cargo-tarpaulin`):
+### Mutation exclusions
 
-```bash
-cargo install cargo-tarpaulin   # one-time install
-cargo tarpaulin --out Stdout
-```
-
-### Test coverage (91.48% line coverage, 77 tests: 71 unit + 6 integration)
-
-| Area                                    | Tests | Notes                                                                                                                                  |
-| --------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `fmt_int`                               | 5     | zero, sub-thousand, thousands, millions, large                                                                                         |
-| `small_sieve`                           | 6     | empty, single prime, known lists, π(100)=25, π(1000)=168                                                                               |
-| `sieve_segment`                         | 6     | known range, no even numbers, empty when lo > limit, lo == limit (prime), `seg` bounds the range                                       |
-| `phase2_range`                          | 3     | even and odd `sqrt_limit`, single number                                                                                               |
-| `format_phase2_done`                    | 1     | exact strings at elapsed 0.001, 0.002, 1.0                                                                                             |
-| `format_phase2_progress`                | 5     | zero, partial, complete, zero-total, exact strings at elapsed 0.001 / 0.002 / 1.0                                                      |
-| `find_primes`                           | 9     | below-2, limit=2 exactly, up-to-10 exact output, π(100), π(1000), π(10^6)=78498, last prime, no even non-2, write error propagates     |
-| `find_primes_sized`                     | 5     | naive reference at 1000 / 1001, many small blocks (block 8), limit on a block boundary, exact processed count, no-phase-2 returns 0 processed                       |
-| `read_line_from`                        | 3     | trims newline, empty, trims whitespace                                                                                                 |
-| `confirm_large_n_with`                  | 4     | "y", "yes", "n", other input                                                                                                           |
-| `prompt_n_with`                         | 6     | valid, minimum=1, maximum=18, zero retry, non-numeric retry, above-max retry                                                           |
-| `run`                                   | 6     | invalid N → exit 1, N=1 display y, N=1 save n, N=7 streams to file, N=11 decline, no-arg prompts                                       |
-| `tests/cli.rs` (subprocess integration) | 6     | arg=0 exit 1, arg=1 + "y" displays, arg=1 + "n" saves, no-arg + "1\\ny\\n" prompts then displays, unwritable output dir exits non-zero, N=8 exits within 60 s with a progress tick (stderr-lock deadlock regression) |
-| `run_returns_err_on_stdout_failure`     | 1     | `run()` propagates `Err` when stdout write fails                                                                                       |
-| `run_returns_err_on_stderr_failure`     | 1     | `run()` propagates `Err` when stderr write fails for digits=0                                                                          |
-
-Uncovered lines (~7/186):
-
-- Phase-2 progress-thread loop body (timing-dependent — only fires after a 200 ms tick)
-- Final phase-2 rate `else 0.0` branch (elapsed always > 0.001 ms for real sieves)
-- Tarpaulin macro-expansion artifacts in `eprintln!` calls
+`.cargo/mutants.toml` excludes three equivalent mutants by `line:col`; re-anchor them when `src/lib.rs` shifts.
 
 ### Adding new tests
 
-- Add tests to the `#[cfg(test)] mod tests` block in `src/main.rs`.
 - Use known prime counts (π(10^6)=78,498; π(10^7)=664,579; π(10^8)=5,761,455; π(10^9)=50,847,534) for accuracy assertions.
 - `sieve_segment` requires `lo` to be odd — always pass an odd `lo` in tests.
 
@@ -183,7 +160,7 @@ Uncovered lines (~7/186):
 - New or renamed function / constant → update Code Layout
 - Makefile target added or removed → update the Makefile bullet list here and the `README.md` "Build and test" table
 - Dependency added → update `prime/prime-rs/install_deps.sh` and note it here
-- Test class added or coverage % changes → update the Testing coverage table here (`README.md` "Correctness" holds no figures; coverage lives in the root README)
+- Test location added or moved → update the Testing section here (coverage figures live in the root README only)
 - Behaviour or algorithm change → update Important Implementation Details
 
 Also update the top-level `CLAUDE.md` if the change affects the repository overview or quick-reference targets.
@@ -195,4 +172,4 @@ Also update the top-level `CLAUDE.md` if the change affects the repository overv
 - The `phase2_start` formula is subtle — see the important details note above before changing it.
 - `sieve_segment` assumes `lo` is odd; callers must ensure this invariant.
 - Generated output files (`primes_1eN.txt`) can be very large — do not commit them.
-- **Write the failing test first** for all new or changed functions, then add the minimum implementation. Tests go in the `#[cfg(test)]` module.
+- **Write the failing test first** for all new or changed functions, then add the minimum implementation. Tests go beside the code or in `tests/cli.rs`.
