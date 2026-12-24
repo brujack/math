@@ -358,24 +358,13 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
 
 
 class TestCrateCliTests(unittest.TestCase):
-    """R12: each crate tests its CLI, and `make test` ends with the harness."""
+    """R12: each crate tests its own CLI."""
 
     def test_every_crate_has_cli_integration_tests(self):
         for crate in rcf.CRATES:
             with self.subTest(crate=crate):
                 path = REPO_ROOT / crate / f"{crate}-rs" / "tests" / "cli.rs"
                 self.assertTrue(path.is_file(), f"missing {path}")
-
-    def test_every_crate_test_target_runs_lint_test_then_contract(self):
-        recipe = (
-            "test: lint\n"
-            "\t../../scripts/rust-check.sh test\n"
-            "\t../../scripts/rust-check.sh contract\n\n"
-        )
-        for crate in rcf.CRATES:
-            with self.subTest(crate=crate):
-                path = REPO_ROOT / crate / f"{crate}-rs" / "Makefile"
-                self.assertIn(recipe, path.read_text())
 
 
 class TestCargoTomlShape(unittest.TestCase):

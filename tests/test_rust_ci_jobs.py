@@ -102,17 +102,6 @@ class TestRustCiJobSplit(unittest.TestCase):
                     self.assertIn(action, uses)
 
 
-class TestRustCiTriggers(unittest.TestCase):
-    def test_a_harness_change_runs_every_crate_workflow(self):
-        for path in CI_WORKFLOWS:
-            with self.subTest(workflow=path.name):
-                # YAML 1.1 reads the bare key `on` as the boolean True.
-                triggers = yaml.safe_load(path.read_text())[True]
-                self.assertIn(
-                    "scripts/cli_contract.py", triggers["pull_request"]["paths"]
-                )
-
-
 class TestRustTimeBounds(unittest.TestCase):
     def nextest(self, crate):
         path = REPO_ROOT / crate / f"{crate}-rs" / ".config" / "nextest.toml"

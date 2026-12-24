@@ -8,7 +8,6 @@ on:
       - "twin-primes/twin-primes-rs/**"
       - "twin-primes/*.py"
       - ".github/workflows/twin-primes-rs.yml"
-      - "scripts/cli_contract.py"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

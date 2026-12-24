@@ -66,7 +66,7 @@ cd <project>/<project>-rs
 make <project>  # cargo build --release
 make install    # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/<project> (Linux and macOS)
 make lint       # cargo fmt --check, then cargo clippy --all-targets -- -D warnings
-make test       # lint, cargo nextest, CLI harness
+make test       # lint, then cargo nextest
 ```
 
 All crates are treated identically (operator rule): each crate's `Makefile`, `rustfmt.toml`, `.config/nextest.toml`, `install_deps.sh`, `<crate>-rs.yml` and `release-<crate>-rs.yml` is rendered from `scripts/crate_templates/` by `scripts/render_crate_files.py`, and so are the Python projects' `Makefile`, `install_deps.sh`, `<project>-py.yml`, `pyrightconfig.json` and `cosmic-ray.toml` (from `scripts/crate_templates/python/`; `@CRATE@` is the directory, `@MODULE@` the module name, the only placeholders); edit the template and run `--write`, never one crate's copy, and `tests/test_crate_uniformity.py` fails on any drift.

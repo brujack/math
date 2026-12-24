@@ -8,7 +8,6 @@ on:
       - "perfect-numbers/perfect-numbers-rs/**"
       - "perfect-numbers/*.py"
       - ".github/workflows/perfect-numbers-rs.yml"
-      - "scripts/cli_contract.py"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
