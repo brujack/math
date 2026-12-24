@@ -1,25 +1,40 @@
-"""Run the shared CLI contract matrix against one Python program.
+"""Run the shared CLI contract matrix against one program.
 
 Usage: cli_contract.py <module.py>
+       cli_contract.py --rust <crate-dir>
 
-The program must define SMOKE_SIZE (int) and LARGE_RUN_THRESHOLD (int or None),
-or, for a closed-form program with no size, CONTRACT_ARGS (non-empty list of str)
-and CONTRACT_EXPECT (non-empty str) instead. Declaring both kinds, neither, or
-half of the closed-form pair is a usage error.
+A Python module must define SMOKE_SIZE (int) and LARGE_RUN_THRESHOLD (int or
+None), or, for a closed-form program with no size, CONTRACT_ARGS (non-empty list
+of str) and CONTRACT_EXPECT (non-empty str) instead. Declaring both kinds,
+neither, or half of one is a usage error.
+
+With --rust the same constants are read from <crate-dir>/src/lib.rs, each one
+unindented line with nothing after the semicolon (the threshold may be None):
+
+    pub const SMOKE_SIZE: u64 = 1_000;
+    pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(5_000);
+    pub const CONTRACT_ARGS: &[&str] = &["-a", "3"];
+    pub const CONTRACT_EXPECT: &str = "6.0000";
+
+Then `cargo build` runs in the crate, and the cases run the executable it
+reports for the bin target named after <crate-dir> without -rs. Constants inside
+a comment or a string literal do not count.
+
 Each case runs the program as a subprocess in a fresh temporary directory with
 an open, never-closed stdin pipe, so a program that reads stdin blocks and fails
 on the timeout instead of reading end of input as "no".
 
 Exit 0: every case passes; one line goes to stdout.
 Exit 1: at least one case fails; each failure is printed, naming its case.
-Exit 2: usage error (wrong argument count, missing file, or a program whose
-        SMOKE_SIZE/LARGE_RUN_THRESHOLD or CONTRACT_ARGS/CONTRACT_EXPECT
-        cannot be read).
+Exit 2: usage error (wrong arguments, a missing file or directory, constants
+        that cannot be read, a failing cargo build, no executable reported or a
+        program that cannot be started).
 """
 
 import concurrent.futures
 import dataclasses
 import importlib.util
+import json
 import os
 import pathlib
 import re
@@ -28,7 +43,7 @@ import subprocess
 import sys
 import tempfile
 import types
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 # Module-level so tests can lower them; a silent stdin reader fails only by timeout.
 CASE_TIMEOUT: float = 60
@@ -37,6 +52,13 @@ REFUSAL_TIMEOUT: float = 5
 # The contract forbids a "?" anywhere on stdout, not only in a trailing prompt:
 # a stub that asks a question is indistinguishable from one that reads an answer.
 _PROMPT_MARKERS = ("?", "(y/n)")
+
+# Module-level so tests can substitute a fake cargo and a short build timeout.
+CARGO = "cargo"
+# A cold build compiles GMP from source, which takes minutes.
+BUILD_TIMEOUT: float = 1200
+# Enough of a failed build to include the diagnostic, not the whole compile log.
+_STDERR_TAIL_LINES = 30
 
 # Seconds to wait for the pipes to drain after the process group is killed.
 _DRAIN_TIMEOUT = 5
@@ -115,39 +137,221 @@ def load_contract(path: pathlib.Path) -> SizeContract | ClosedFormContract:
         hasattr(module, name) for name in ("CONTRACT_ARGS", "CONTRACT_EXPECT")
     )
     if size_declared and closed_declared:
-        raise ContractConfigError(
-            f"{path.name}: declares both the size kind (SMOKE_SIZE/"
-            "LARGE_RUN_THRESHOLD) and the closed-form kind "
-            "(CONTRACT_ARGS/CONTRACT_EXPECT); declare one"
-        )
+        raise _both_kinds_error(path.name)
     if closed_declared:
         return _closed_form_contract(path, module)
     smoke, threshold = _size_constants(path, module)
     return SizeContract(smoke, threshold)
 
 
+def _both_kinds_error(source: str) -> ContractConfigError:
+    return ContractConfigError(
+        f"{source}: declares both the size kind (SMOKE_SIZE/"
+        "LARGE_RUN_THRESHOLD) and the closed-form kind "
+        "(CONTRACT_ARGS/CONTRACT_EXPECT); declare one"
+    )
+
+
+def _half_pair_error(source: str) -> ContractConfigError:
+    return ContractConfigError(
+        f"{source}: CONTRACT_ARGS and CONTRACT_EXPECT must be declared together"
+    )
+
+
 def _closed_form_contract(
     path: pathlib.Path, module: types.ModuleType
 ) -> ClosedFormContract:
     if not (hasattr(module, "CONTRACT_ARGS") and hasattr(module, "CONTRACT_EXPECT")):
-        raise ContractConfigError(
-            f"{path.name}: CONTRACT_ARGS and CONTRACT_EXPECT must be declared together"
-        )
-    args = module.CONTRACT_ARGS
-    expect = module.CONTRACT_EXPECT
+        raise _half_pair_error(path.name)
+    return _checked_closed_form(path.name, module.CONTRACT_ARGS, module.CONTRACT_EXPECT)
+
+
+def _checked_closed_form(
+    source: str, args: object, expect: object
+) -> ClosedFormContract:
     if (
         not isinstance(args, list)
         or not args
         or not all(isinstance(item, str) for item in args)
     ):
         raise ContractConfigError(
-            f"{path.name}: CONTRACT_ARGS must be a non-empty list of str"
+            f"{source}: CONTRACT_ARGS must be a non-empty list of str"
         )
     if not isinstance(expect, str) or not expect:
-        raise ContractConfigError(
-            f"{path.name}: CONTRACT_EXPECT must be a non-empty str"
-        )
+        raise ContractConfigError(f"{source}: CONTRACT_EXPECT must be a non-empty str")
     return ClosedFormContract(list(args), expect)
+
+
+# One whole line per constant. A #[cfg(test)] module cannot match: rustfmt
+# indents its items, and every pattern is anchored at column 0.
+_RUST_PATTERNS = {
+    "SMOKE_SIZE": r"^pub const SMOKE_SIZE: u64 = ([0-9_]+);$",
+    "LARGE_RUN_THRESHOLD": (
+        r"^pub const LARGE_RUN_THRESHOLD: Option<u64> = (None|Some\(([0-9_]+)\));$"
+    ),
+    "CONTRACT_ARGS": r"^pub const CONTRACT_ARGS: &\[&str\] = &(\[.*\]);$",
+    "CONTRACT_EXPECT": r'^pub const CONTRACT_EXPECT: &str = (".*");$',
+}
+
+
+def _unreadable(lib_rs: pathlib.Path, name: str) -> ContractConfigError:
+    return ContractConfigError(
+        f"{lib_rs}: {name} cannot be read; it must be one line matching "
+        f"{_RUST_PATTERNS[name]}"
+    )
+
+
+# Everything whose text is not code. One left-to-right scan, so whichever opens
+# first wins: a "//" inside a string is text, and so is a quote inside a comment.
+# A lifetime ('a) matches nothing, because no quote closes it one character on.
+_RUST_NOT_CODE = re.compile(
+    r"//[^\n]*"
+    r"|/\*"
+    r'|(?<!\w)[bc]?r(#*)".*?"\1'
+    r'|"(?:\\.|[^"\\])*"'
+    r"|'(?:\\.[^'\n]*|[^\\'\n])'",
+    re.DOTALL,
+)
+
+
+def _block_comment_end(source: str, start: int) -> int:
+    """Return where the comment opened just before start closes; Rust nests them."""
+    depth = 1
+    for edge in re.compile(r"/\*|\*/").finditer(source, start):
+        depth += 1 if edge.group() == "/*" else -1
+        if depth == 0:
+            return edge.end()
+    return len(source)
+
+
+def _not_code_spans(source: str) -> Iterator[tuple[int, int]]:
+    position = 0
+    while token := _RUST_NOT_CODE.search(source, position):
+        position = token.end()
+        if token.group() == "/*":
+            position = _block_comment_end(source, position)
+        yield token.start(), position
+
+
+def _rust_declarations(source: str) -> list[tuple[str, int]]:
+    """Return (name, offset) of each unindented `pub const` that is really code."""
+    spans = list(_not_code_spans(source))
+    return [
+        (found.group(1), found.start())
+        for found in re.finditer(r"^pub const (\w+):", source, re.MULTILINE)
+        if not any(start < found.start() < end for start, end in spans)
+    ]
+
+
+def _rust_match(lib_rs: pathlib.Path, source: str, name: str) -> re.Match[str]:
+    # Declarations are counted apart from the value pattern, so that a wrapped or
+    # oddly written constant reports as unreadable rather than as missing.
+    offsets = [at for found, at in _rust_declarations(source) if found == name]
+    if not offsets:
+        raise ContractConfigError(f"{lib_rs}: {name} is not declared")
+    if len(offsets) > 1:
+        raise ContractConfigError(f"{lib_rs}: {name} is declared {len(offsets)} times")
+    pattern = re.compile(_RUST_PATTERNS[name], re.MULTILINE)
+    match = pattern.match(source, offsets[0])
+    if match is None:
+        raise _unreadable(lib_rs, name)
+    return match
+
+
+def _rust_int(lib_rs: pathlib.Path, name: str, literal: str) -> int:
+    digits = literal.replace("_", "")
+    if not digits:
+        raise _unreadable(lib_rs, name)
+    return int(digits)
+
+
+def _rust_json(lib_rs: pathlib.Path, source: str, name: str) -> object:
+    literal = _rust_match(lib_rs, source, name).group(1)
+    try:
+        return json.loads(literal)
+    except json.JSONDecodeError as error:
+        raise _unreadable(lib_rs, name) from error
+
+
+def load_rust_contract(lib_rs: pathlib.Path) -> SizeContract | ClosedFormContract:
+    """Read lib.rs as text and return whichever contract kind it declares."""
+    try:
+        source = lib_rs.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ContractConfigError(f"{lib_rs}: cannot be read: {error}") from error
+    declared = {name for name, _ in _rust_declarations(source)}
+    closed = declared & {"CONTRACT_ARGS", "CONTRACT_EXPECT"}
+    if closed and declared & {"SMOKE_SIZE", "LARGE_RUN_THRESHOLD"}:
+        raise _both_kinds_error(str(lib_rs))
+    if closed:
+        if len(closed) == 1:
+            raise _half_pair_error(str(lib_rs))
+        return _checked_closed_form(
+            str(lib_rs),
+            _rust_json(lib_rs, source, "CONTRACT_ARGS"),
+            _rust_json(lib_rs, source, "CONTRACT_EXPECT"),
+        )
+    smoke = _rust_match(lib_rs, source, "SMOKE_SIZE").group(1)
+    threshold = _rust_match(lib_rs, source, "LARGE_RUN_THRESHOLD").group(2)
+    return SizeContract(
+        _rust_int(lib_rs, "SMOKE_SIZE", smoke),
+        None
+        if threshold is None
+        else _rust_int(lib_rs, "LARGE_RUN_THRESHOLD", threshold),
+    )
+
+
+def _binary_name(crate_dir: pathlib.Path) -> str:
+    # Resolved first: the crate dir may be ".", which has no name of its own.
+    return crate_dir.resolve().name.removesuffix("-rs")
+
+
+def _bin_executable(line: str, name: str) -> str | None:
+    """The executable this line of cargo's JSON reports for the bin target name."""
+    try:
+        message = json.loads(line)
+        target = message["target"]
+        if message["reason"] == "compiler-artifact" and "bin" in target["kind"]:
+            return message["executable"] if target["name"] == name else None
+    except (json.JSONDecodeError, KeyError, TypeError):
+        # Not an artifact message: other reasons carry other fields, and a
+        # build script or proc macro may print plain text.
+        return None
+    return None
+
+
+def build_rust_binary(crate_dir: pathlib.Path) -> pathlib.Path:
+    """Build the crate and return the binary cargo says it built.
+
+    No path under target/ is guessed: a configured build target moves the output
+    and leaves a stale binary where the default one was.
+    """
+    failed = f"{crate_dir.resolve()}: cargo build"
+    try:
+        done = subprocess.run(
+            # render-diagnostics puts compiler errors on stderr, not in the JSON.
+            [CARGO, "build", "--message-format=json-render-diagnostics"],
+            cwd=crate_dir,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=BUILD_TIMEOUT,
+            check=True,
+        )
+    except subprocess.CalledProcessError as error:
+        tail = "\n".join(error.stderr.splitlines()[-_STDERR_TAIL_LINES:])
+        raise ContractConfigError(f"{failed} failed:\n{tail}") from error
+    except subprocess.TimeoutExpired as error:
+        raise ContractConfigError(f"{failed} timed out: {error}") from error
+    except OSError as error:
+        raise ContractConfigError(f"{failed} could not run: {error}") from error
+    name = _binary_name(crate_dir)
+    for line in done.stdout.splitlines():
+        executable = _bin_executable(line, name)
+        if executable is not None:
+            return pathlib.Path(executable)
+    raise ContractConfigError(f"{failed} reported no executable for bin {name}")
 
 
 def _read_files(directory: pathlib.Path) -> dict[str, str]:
@@ -172,13 +376,20 @@ def _text(value: str | bytes | None) -> str:
     return value if isinstance(value, str) else value.decode(errors="replace")
 
 
+def python_argv(path: pathlib.Path) -> list[str]:
+    """The argv prefix that runs a Python module from any working directory."""
+    return [sys.executable, str(path.resolve())]
+
+
 def run_case(
-    path: pathlib.Path,
+    program: list[str],
     args: list[str],
     stdin_text: str = "",
     timeout: float | None = None,
 ) -> CaseResult:
     """Run the program once in a fresh directory with an open stdin pipe.
+
+    program is the argv prefix; its paths must be absolute.
 
     stdin_text must stay under the pipe buffer (4096 bytes is always safe): it
     is written before the process starts, so a larger text would block here.
@@ -192,16 +403,21 @@ def run_case(
         with tempfile.TemporaryDirectory() as tmp:
             # Own session: workers the program spawns inherit its pipes, so a
             # timeout must kill the group or the drain below waits forever.
-            proc = subprocess.Popen(
-                [sys.executable, str(path.resolve()), *args],
-                stdin=read_end,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=tmp,
-                text=True,
-                errors="replace",
-                start_new_session=True,
-            )
+            try:
+                proc = subprocess.Popen(
+                    [*program, *args],
+                    stdin=read_end,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    cwd=tmp,
+                    text=True,
+                    errors="replace",
+                    start_new_session=True,
+                )
+            except OSError as error:
+                raise ContractConfigError(
+                    f"{program[-1]}: cannot be started: {error}"
+                ) from error
             # start_new_session means Ctrl-C does not reach the children, and in
             # run_matrix only the main thread sees KeyboardInterrupt, so a
             # shutdown can take up to CASE_TIMEOUT before the children die.
@@ -375,13 +591,26 @@ def _build_closed_form_cases(args: list[str], expect: str = "") -> list[_Case]:
 def run_matrix(path: pathlib.Path) -> list[str]:
     """Run every case of the declared kind; return failures (empty when conforming)."""
     contract = load_contract(path)
+    return _run_contract(python_argv(path), contract)
+
+
+def run_rust_matrix(crate_dir: pathlib.Path) -> list[str]:
+    """run_matrix for a crate: constants from src/lib.rs, cases on its debug binary."""
+    # Constants first: a crate that declares none needs no build to say so.
+    contract = load_rust_contract(crate_dir.resolve() / "src" / "lib.rs")
+    return _run_contract([str(build_rust_binary(crate_dir))], contract)
+
+
+def _run_contract(
+    program: list[str], contract: SizeContract | ClosedFormContract
+) -> list[str]:
     if isinstance(contract, ClosedFormContract):
         cases = _build_closed_form_cases(contract.args, contract.expect)
     else:
         cases = _build_cases(contract.smoke, contract.threshold)
 
     def execute(case: _Case) -> CaseResult:
-        return run_case(path, case.args, case.stdin_text, case.timeout)
+        return run_case(program, case.args, case.stdin_text, case.timeout)
 
     # Cases are independent subprocesses; running them together keeps a program
     # that times out on every case from costing one timeout per case in a row.
@@ -394,26 +623,43 @@ def run_matrix(path: pathlib.Path) -> list[str]:
     ]
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 1:
-        print("usage: cli_contract.py <module.py>", file=sys.stderr)
-        return 2
-    path = pathlib.Path(args[0])
-    if not path.is_file():
-        print(f"cli_contract: {path}: no such file", file=sys.stderr)
-        return 2
+def _report(name: str, run: Callable[[], list[str]]) -> int:
     try:
-        failures = run_matrix(path)
+        failures = run()
     except ContractConfigError as error:
         print(f"cli_contract: {error}", file=sys.stderr)
         return 2
     if failures:
         for failure in failures:
-            print(f"cli_contract: {path.name}: {failure}")
+            print(f"cli_contract: {name}: {failure}")
         return 1
-    print(f"cli_contract: {path.name}: all cases pass")
+    print(f"cli_contract: {name}: all cases pass")
     return 0
+
+
+def _missing(path: pathlib.Path, kind: str) -> int:
+    print(f"cli_contract: {path}: no such {kind}", file=sys.stderr)
+    return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    match sys.argv[1:] if argv is None else argv:
+        case ["--rust", target]:
+            crate_dir = pathlib.Path(target)
+            if not crate_dir.is_dir():
+                return _missing(crate_dir, "directory")
+            return _report(_binary_name(crate_dir), lambda: run_rust_matrix(crate_dir))
+        case [target] if target != "--rust":
+            path = pathlib.Path(target)
+            if not path.is_file():
+                return _missing(path, "file")
+            return _report(path.name, lambda: run_matrix(path))
+        case _:
+            print(
+                "usage: cli_contract.py <module.py> | --rust <crate-dir>",
+                file=sys.stderr,
+            )
+            return 2
 
 
 if __name__ == "__main__":

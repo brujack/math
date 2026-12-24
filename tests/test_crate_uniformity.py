@@ -357,6 +357,16 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
         )
 
 
+class TestCrateCliTests(unittest.TestCase):
+    """R12: each crate tests its own CLI."""
+
+    def test_every_crate_has_cli_integration_tests(self):
+        for crate in rcf.CRATES:
+            with self.subTest(crate=crate):
+                path = REPO_ROOT / crate / f"{crate}-rs" / "tests" / "cli.rs"
+                self.assertTrue(path.is_file(), f"missing {path}")
+
+
 class TestCargoTomlShape(unittest.TestCase):
     """R1: the 15 Cargo.toml files differ only in name, description and extra deps."""
 

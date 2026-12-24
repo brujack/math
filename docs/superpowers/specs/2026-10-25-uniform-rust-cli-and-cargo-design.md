@@ -380,6 +380,64 @@ edit runs only the crate suite, and `scripts.yml` does not install cargo-mutants
 - R17 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 21 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - finding R21 (2026-10-26, reviewer both): NOT-BUILT — The ai-config math-new-cli SKILL.md is not in the diff.
 - R21 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 23 (its own ai-config PR) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R4 -> The `src/lib.rs` of every crate whose program takes a SIZE (all but clique and pfactor, see R22) declares `pub const SMOKE_SIZE: u64` and `pub const LARGE_RUN_THRESHOLD: Option<u64>`, with the SMOKE_SIZE values in the Design table, descartes 2 and zeta 2 and the LARGE_RUN_THRESHOLD values recorded by R5, and a test in each crate pins both. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R6 -> Every binary that takes a SIZE accepts `SIZE [--show] [--yes]` and `--smoke`, never reads stdin when SIZE or `--smoke` is given, and refuses a SIZE at or above a non-`None` LARGE_RUN_THRESHOLD without `--yes` by exiting 1 before writing any file, with a message naming `--yes`. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R10 -> `scripts/cli_contract.py --rust <crate-dir>` reads the crate's contract constants from `<crate-dir>/src/lib.rs`, either the size kind (R4) or the closed-form kind (R22), resolves the target directory with `cargo metadata`, exits 2 when both kinds, neither or half of one is declared, on a duplicated or unparsable declaration or on a missing `<target-dir>/debug/<crate>`, and runs the same matrix as the Python mode for that kind against that binary; the Python mode's interface is unchanged. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R11 -> `tests/test_cli_contract_harness.py` covers the Rust mode with fixture binaries or scripts for a conforming program of each kind and for each failing case, plus each `ContractConfigError` path. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R12 -> `scripts/crate_templates/Makefile`'s `test` target runs `rust-check.sh test`, then `rust-check.sh build` (a new mode running `cargo build` under the wrapper's `CARGO_HOME`), then `python3 ../../scripts/cli_contract.py --rust .`, rendered to every crate Makefile, and a test requires `tests/cli.rs` in every crate. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R14 -> The `read_line`-based prompt paths other than R7's single prompt are removed from every binary, together with the tests that drove them through `io::Cursor`; their behaviour is covered by tests of the new paths. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R15 -> ADR-0058 records the Rust contract as an extension of ADR-0030, and root `CLAUDE.md`, each crate's `CLAUDE.md` and the root `README.md` CLI table describe the new usage. — 0033 was taken by the Python mutation ADR; 0058 is the next free number
+- R17 -> After the rewrites, every `exclude_re` in every `.cargo/mutants.toml` file is re-anchored, and the rendered `mutants` recipe first verifies that each pattern matches at least one mutant listed by `cargo mutants --list --no-config`, failing with the stale pattern named; `tests/scripts/makefile.bats` covers a stale and a matching pattern. — 11 crates now carry a `.cargo/mutants.toml`, not 4
+- V4 -> After P2, `make test` passes for every crate in a clean clone of master on `claude`. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- V6 -> After P2, `make test` passes for every Python project and every crate on the Mac Studio (login shell, clean copy of the merged tree). — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- adds R22: The `src/lib.rs` of clique and pfactor declares `pub const CONTRACT_ARGS: &[&str]` (non-empty) and `pub const CONTRACT_EXPECT: &str` (non-empty) instead of the R4 pair, `--smoke` runs exactly CONTRACT_ARGS, both runs exit 0, print CONTRACT_EXPECT as a whole token and write no file, no arguments exits 2 without reading stdin, and a test in each crate pins both constants. — operator decision 2026-12-23: all 15 crates join the contract; clique, descartes, pfactor and zeta were added after this spec
+- R10 -> `scripts/cli_contract.py --rust <crate-dir>` reads the crate's contract constants from `<crate-dir>/src/lib.rs`, either the size kind (R4) or the closed-form kind (R22), then runs `cargo build --message-format=json-render-diagnostics` in the crate and tests the executable that build reports for the bin target named after the crate directory, exits 2 when both kinds, neither or half of one is declared, on a duplicated or unparsable declaration, when the build fails or reports no such executable, or when the program cannot be started, and runs the same matrix as the Python mode for that kind against that binary; the Python mode's interface is unchanged. — Task 6 review: `cargo metadata` does not name the built binary, so with a build target set the harness passed on a stale `target/debug` binary right after a successful build; cargo's own build report names the file it built
+- R12 -> `scripts/crate_templates/Makefile`'s `test` target runs `rust-check.sh test`, then `rust-check.sh contract` (a new mode running `python3 ../../scripts/cli_contract.py --rust .` under the wrapper's `CARGO_HOME` and offline setting), rendered to every crate Makefile, and a test requires `tests/cli.rs` in every crate. — the harness now builds the binary itself (R10), so a separate build step would only build twice
+- R13 -> A push that changes `scripts/cli_contract.py` runs `tests/test_cli_contract_harness.py` once, through the root `make test` that any `scripts/` push already runs, and runs no Rust binary, and `tests/scripts/pre_push.bats` covers both facts. — the approved text added a second run of the same tests to the `RUN_CLI_CONTRACT` arm; the hook already ran root `make test` for that path when the spec was written
+- R17 -> Each crate rewrite re-anchors that crate's own `.cargo/mutants.toml` `exclude_re` entries in the same PR, and `tests/test_mutants_exclusions.py`, run by `make test-python` and by pre-push on a crate `src/` or `mutants.toml` change, fails on an entry that matches no mutant listed by `cargo mutants --list`. — operator decision 2026-12-23: that test was added after this spec and already does what the planned pre-flight in the `mutants` recipe would do
+- R5 reviewed: operator decision 2026-12-23: each crate's threshold is measured and recorded in that crate's own PR, because it replaces the confirmation prompt the same PR removes
+- finding R11 (2026-12-24, reviewer A): DIFFERS — Both conforming kinds and the ContractConfigError paths are covered, but the failing Rust-mode stubs are asserted only against size cases 1 and 5 and closed-form cases 1 and 2; no Rust-mode test shows size cases 2 to 4 failing, so not every failing case is covered.
+- R11 reviewed: fixed by "fix(review): name the right rerun command and cover every Rust-mode case"; audit of all nine cases, size 1-6 and closed-form 1-3: each now has a Rust-mode test that fails on a defective stub
+- finding R13 (2026-12-24, reviewer A): DIFFERS — The bats test shows one root make test and no --rust call, but that root run includes the new TestRealCargo tests in tests/test_cli_contract_harness.py, which build a crate with the real cargo and run its Rust binary, so such a push does run a Rust binary; the bats test uses a mocked make and cannot see this.
+- R13 -> A push that changes `scripts/cli_contract.py` runs `tests/test_cli_contract_harness.py` once, through the root `make test` that any `scripts/` push already runs, and builds or runs none of the repository's crates, and `tests/scripts/pre_push.bats` covers both facts. — the harness's own tests build a small throwaway crate with the real cargo, which is how the stale-binary case is tested; the point of the requirement is that a push does not build the 15 crates
+- finding R1 (2026-12-24, reviewer A): NOT-BUILT — The diff only shows the TestCargoTomlShape docstring as an unchanged context line; it adds no Cargo.toml key comparison or [[bin]] check.
+- R1 reviewed: already on master: built by P1 (math#180)
+- finding R2 (2026-12-24, reviewer both): NOT-BUILT — No Cargo.toml file (sq profile, factorial clap entry or any other) is in the diff.
+- R2 reviewed: already on master: built by P1 (math#180)
+- finding R3 (2026-12-24, reviewer both): NOT-BUILT — No crate-level CLAUDE.md, moved pi/prime content or test requiring those files is in the diff; only root CLAUDE.md changes.
+- R3 reviewed: already on master: built by P1 (math#180)
+- finding R4 (2026-12-24, reviewer both): NOT-BUILT — No crate src/lib.rs is in the diff, so no SMOKE_SIZE or LARGE_RUN_THRESHOLD declaration or pinning test; the constants appear only in harness test fixtures.
+- R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R5 (2026-12-24, reviewer both): NOT-BUILT — No measured threshold with SIZE, wall-clock, RSS and CPU time is recorded; the spec only gains a note that measurement happens in each crate's own PR.
+- R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R6 (2026-12-24, reviewer both): NOT-BUILT — No crate binary source is in the diff, so no SIZE/--show/--yes/--smoke parsing or refusal is added.
+- R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R7 (2026-12-24, reviewer both): NOT-BUILT — No crate binary source is in the diff, so neither the no-argument exit 2 nor the terminal prompt EOF message is added.
+- R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R8 (2026-12-24, reviewer both): NOT-BUILT — No crate binary source is in the diff, so no --show output handling is added.
+- R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R9 (2026-12-24, reviewer both): NOT-BUILT — No factorial source or Cargo.toml change is in the diff.
+- R9 reviewed: already on master: built by P1 (math#180)
+- finding R12 (2026-12-24, reviewer both): DIFFERS — rust-check.sh gains the contract mode and a test requires tests/cli.rs in every crate, but scripts/crate_templates/Makefile and the rendered crate Makefiles are not in the diff, so the test target does not run rust-check.sh contract.
+- R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23)
+- finding R14 (2026-12-24, reviewer both): NOT-BUILT — No crate source is in the diff, so no read_line prompt path or io::Cursor test is removed.
+- R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R15 (2026-12-24, reviewer both): NOT-BUILT — No ADR-0058 file, crate CLAUDE.md or README.md CLI table change is in the diff, and the root CLAUDE.md edits only touch the nextest wording and the rust-check test command, not the new CLI usage.
+- R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R16 (2026-12-24, reviewer both): NOT-BUILT — No crate source is in the diff, so no pub fn run(cli, stdin_is_tty, input, out, err, dir) or in-process tests of it.
+- R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R17 (2026-12-24, reviewer both): NOT-BUILT — No crate rewrite, .cargo/mutants.toml re-anchoring or tests/test_mutants_exclusions.py change is in the diff.
+- R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- finding R18 (2026-12-24, reviewer both): NOT-BUILT — scripts/pre-push is not in the diff and the one added bats test does not cover concurrency, status files or the 7-or-more case; an existing seven-suite test appears only as a context line.
+- R18 reviewed: already on master: built by P1 (math#180)
+- finding R19 (2026-12-24, reviewer both): NOT-BUILT — No root Makefile test-rust target or makefile.bats change is in the diff.
+- R19 reviewed: already on master: built by P1 (math#180)
+- finding R20 (2026-12-24, reviewer both): NOT-BUILT — No nextest.toml template, rendered nextest config, coverage job timeout or test of those bounds is in the diff.
+- R20 reviewed: already on master: built by P1 (math#180)
+- finding R21 (2026-12-24, reviewer both): NOT-BUILT — The ai-config math-new-cli SKILL.md is not in the diff.
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- finding R22 (2026-12-24, reviewer both): NOT-BUILT — No clique or pfactor source is in the diff; CONTRACT_ARGS and CONTRACT_EXPECT appear only in the harness and its test fixtures.
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 
 ## Multi-Lens Review
 
@@ -548,6 +606,84 @@ Reviewed at commit: `94c6f94`
 - R16 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R17 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 21 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - R21 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 23 (its own ai-config PR) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+
+## Spec alignment (2026-12-24)
+
+- spec: docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md
+- anchor: a28049369036b19c836c4e375c4de574574fd883
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R1 | A | NOT-BUILT | The diff only shows the TestCargoTomlShape docstring as an unchanged context line; it adds no Cargo.toml key comparison or [[bin]] check. | - R1 reviewed: already on master: built by P1 (math#180) |
+| R2 | both | NOT-BUILT | No Cargo.toml file (sq profile, factorial clap entry or any other) is in the diff. | - R2 reviewed: already on master: built by P1 (math#180) |
+| R3 | both | NOT-BUILT | No crate-level CLAUDE.md, moved pi/prime content or test requiring those files is in the diff; only root CLAUDE.md changes. | - R3 reviewed: already on master: built by P1 (math#180) |
+| R4 | both | NOT-BUILT | No crate src/lib.rs is in the diff, so no SMOKE_SIZE or LARGE_RUN_THRESHOLD declaration or pinning test; the constants appear only in harness test fixtures. | - R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R5 | both | NOT-BUILT | No measured threshold with SIZE, wall-clock, RSS and CPU time is recorded; the spec only gains a note that measurement happens in each crate's own PR. | - R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R6 | both | NOT-BUILT | No crate binary source is in the diff, so no SIZE/--show/--yes/--smoke parsing or refusal is added. | - R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R7 | both | NOT-BUILT | No crate binary source is in the diff, so neither the no-argument exit 2 nor the terminal prompt EOF message is added. | - R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R8 | both | NOT-BUILT | No crate binary source is in the diff, so no --show output handling is added. | - R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R9 | both | NOT-BUILT | No factorial source or Cargo.toml change is in the diff. | - R9 reviewed: already on master: built by P1 (math#180) |
+| R12 | both | DIFFERS | rust-check.sh gains the contract mode and a test requires tests/cli.rs in every crate, but scripts/crate_templates/Makefile and the rendered crate Makefiles are not in the diff, so the test target does not run rust-check.sh contract. | - R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23) |
+| R14 | both | NOT-BUILT | No crate source is in the diff, so no read_line prompt path or io::Cursor test is removed. | - R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R15 | both | NOT-BUILT | No ADR-0058 file, crate CLAUDE.md or README.md CLI table change is in the diff, and the root CLAUDE.md edits only touch the nextest wording and the rust-check test command, not the new CLI usage. | - R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R16 | both | NOT-BUILT | No crate source is in the diff, so no pub fn run(cli, stdin_is_tty, input, out, err, dir) or in-process tests of it. | - R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R17 | both | NOT-BUILT | No crate rewrite, .cargo/mutants.toml re-anchoring or tests/test_mutants_exclusions.py change is in the diff. | - R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+| R18 | both | NOT-BUILT | scripts/pre-push is not in the diff and the one added bats test does not cover concurrency, status files or the 7-or-more case; an existing seven-suite test appears only as a context line. | - R18 reviewed: already on master: built by P1 (math#180) |
+| R19 | both | NOT-BUILT | No root Makefile test-rust target or makefile.bats change is in the diff. | - R19 reviewed: already on master: built by P1 (math#180) |
+| R20 | both | NOT-BUILT | No nextest.toml template, rendered nextest config, coverage job timeout or test of those bounds is in the diff. | - R20 reviewed: already on master: built by P1 (math#180) |
+| R21 | both | NOT-BUILT | The ai-config math-new-cli SKILL.md is not in the diff. | - R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR |
+| R22 | both | NOT-BUILT | No clique or pfactor source is in the diff; CONTRACT_ARGS and CONTRACT_EXPECT appear only in the harness and its test fixtures. | - R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md |
+
+### Reviewed
+
+- R4 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 (constants) and 20 (threshold pins) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 20 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R10 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 6 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R11 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 6 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R12 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 8 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R13 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 7 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R14 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Tasks 9-19 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R17 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 21 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R21 reviewed: P1 of the two-PR plan builds R1-R3, R9 and R18-R20; this requirement is P2, Task 23 (its own ai-config PR) of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: operator decision 2026-12-23: each crate's threshold is measured and recorded in that crate's own PR, because it replaces the confirmation prompt the same PR removes
+- R11 reviewed: fixed by "fix(review): name the right rerun command and cover every Rust-mode case"; audit of all nine cases, size 1-6 and closed-form 1-3: each now has a Rust-mode test that fails on a defective stub
+- R1 reviewed: already on master: built by P1 (math#180)
+- R2 reviewed: already on master: built by P1 (math#180)
+- R3 reviewed: already on master: built by P1 (math#180)
+- R4 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R6 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R7 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R8 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R9 reviewed: already on master: built by P1 (math#180)
+- R12 reviewed: this PR adds the `contract` mode and the `tests/cli.rs` requirement; the template line comes last, in Task 28 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, so that master stays green while crates are converted (operator decision 2026-12-23)
+- R14 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R15 reviewed: not in this PR: Task 22 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R16 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R17 reviewed: not in this PR: each crate PR builds it for its crate, Tasks 9-19 and 24-27 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R18 reviewed: already on master: built by P1 (math#180)
+- R19 reviewed: already on master: built by P1 (math#180)
+- R20 reviewed: already on master: built by P1 (math#180)
+- R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
+- R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 
 ### Verifications
 

@@ -643,6 +643,21 @@ STUB
     assert_no_match "^make -C .*/\(pi\|e\|fib\) test"
 }
 
+# The harness's own tests run inside root `make test`, so the arm does not repeat them.
+# Its --rust mode builds crates: that belongs to each crate's `make test`, not to a push.
+@test "harness-only push runs root make test once, no Rust mode and no crate suite" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    [ "$(grep -cE '^make -C [^ ]+ test$' "${MOCK_CALLS_FILE}")" -eq 1 ]
+    grep -qE '^make -C [^ ]*fake-worktree test$' "${MOCK_CALLS_FILE}"
+    assert_no_match 'test_cli_contract_harness'
+    assert_no_match '\-\-rust'
+    assert_no_match '\-rs'
+}
+
 @test "harness still runs alongside seven concurrent sub-project suites" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES=$'pi/pi.py\nfib/fib.py\nsq/sq.py\ne/e.py\nfactorial/factorial.py\ncollatz/collatz.py\namicable/amicable.py\nscripts/cli_contract.py'

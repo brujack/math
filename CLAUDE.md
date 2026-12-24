@@ -66,7 +66,7 @@ cd <project>/<project>-rs
 make <project>  # cargo build --release
 make install    # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/<project> (Linux and macOS)
 make lint       # cargo fmt --check, then cargo clippy --all-targets -- -D warnings
-make test       # lint, then cargo test
+make test       # lint, then cargo nextest
 ```
 
 All crates are treated identically (operator rule): each crate's `Makefile`, `rustfmt.toml`, `.config/nextest.toml`, `install_deps.sh`, `<crate>-rs.yml` and `release-<crate>-rs.yml` is rendered from `scripts/crate_templates/` by `scripts/render_crate_files.py`, and so are the Python projects' `Makefile`, `install_deps.sh`, `<project>-py.yml`, `pyrightconfig.json` and `cosmic-ray.toml` (from `scripts/crate_templates/python/`; `@CRATE@` is the directory, `@MODULE@` the module name, the only placeholders); edit the template and run `--write`, never one crate's copy, and `tests/test_crate_uniformity.py` fails on any drift.
@@ -246,7 +246,7 @@ Sub-project `CLAUDE.md` files hold implementation detail; this file is the entry
 
 ## Notes
 
-Verify rust-check wrapper changes with unit tests (`python3 scripts/test_rust_check.py`) plus a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
+Verify rust-check wrapper changes with `bats tests/scripts/rust_check.bats` plus a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
 
 - Generated output files (`pi_*_digits.txt`, `e_*_digits.txt`, `factorial_*.txt`, `<name>_1e*.txt` from primes, twin-primes, fib, sq, amicable, collatz, perfect-numbers, descartes) are artifacts covered by `.gitignore`; never commit them.
 

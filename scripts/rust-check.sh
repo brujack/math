@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    printf "Usage: %s <lint|test>\n" "$(basename "$0")" >&2
+    printf "Usage: %s <lint|test|contract>\n" "$(basename "$0")" >&2
 }
 
 if [[ $# -ne 1 ]]; then
@@ -44,6 +44,13 @@ run_cargo() {
         fi
         "${CARGO_BIN}" nextest run "${OFFLINE_ARGS[@]}"
         ;;
+    contract)
+        # The harness runs `cargo build` itself, so offline goes by environment.
+        if [[ "${RUST_CHECK_OFFLINE:-0}" == "1" ]]; then
+            export CARGO_NET_OFFLINE=true
+        fi
+        python3 "${REPO_ROOT}/scripts/cli_contract.py" --rust .
+        ;;
     *)
         usage
         return 2
@@ -60,6 +67,18 @@ fi
 OUTPUT_CONTENT="$(<"${TMP_OUTPUT}")"
 printf "%s\n" "${OUTPUT_CONTENT}" >&2
 
+RERUN="make ${MODE}"
+if [[ "${MODE}" == "contract" ]]; then
+    # Harness messages quote the program under test, so the words matched below
+    # point at cargo only when the harness reports that its own build failed.
+    HARNESS_BUILD_FAILURE='cli_contract: [^:]*: cargo build failed'
+    if [[ "${EXIT_CODE}" -ne 2 || ! "${OUTPUT_CONTENT}" =~ ${HARNESS_BUILD_FAILURE} ]]; then
+        exit "${EXIT_CODE}"
+    fi
+    # There is no `make contract`, and `make test` need not reach this mode.
+    RERUN="${0} contract"
+fi
+
 if [[ "${OUTPUT_CONTENT}" =~ (Operation\ not\ permitted|Permission\ denied|Read-only\ file\ system|failed\ to\ create\ directory|failed\ to\ open|os\ error\ 13|os\ error\ 30|os\ error\ 1|SC_SEM_NSEMS_MAX|could\ not\ create\ home\ directory) ]]; then
     printf "Environment/setup failure: cargo could not access required local cache or filesystem paths.\n" >&2
     printf "Action: ensure CARGO_HOME points to a writable directory (current: %s).\n" "${CARGO_HOME}" >&2
@@ -67,8 +86,8 @@ if [[ "${OUTPUT_CONTENT}" =~ (Operation\ not\ permitted|Permission\ denied|Read-
 elif [[ "${OUTPUT_CONTENT}" =~ (failed\ to\ get|download\ of|failed\ to\ download|Could\ not\ resolve\ host|network\ failure|timed\ out|index.crates.io) ]]; then
     printf "Environment/setup failure: cargo dependency index or network access is unavailable.\n" >&2
     printf "Action: retry with cached dependencies and offline mode.\n" >&2
-    printf "Hint: RUST_CHECK_OFFLINE=1 make %s\n" "${MODE}" >&2
-else
+    printf "Hint: RUST_CHECK_OFFLINE=1 %s\n" "${RERUN}" >&2
+elif [[ "${MODE}" != "contract" ]]; then
     printf "Code failure: cargo %s reported lint/test errors.\n" "${MODE}" >&2
 fi
 

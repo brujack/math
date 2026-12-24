@@ -7,6 +7,7 @@ A harness that only ever passes would be indistinguishable from no harness.
 
 import contextlib
 import io
+import json
 import os
 import pathlib
 import signal
@@ -116,7 +117,9 @@ class TestRunCase(unittest.TestCase):
         return pid_file
 
     def test_collects_exit_code_streams_and_files(self):
-        result = cli_contract.run_case(FIXTURES / "conforming.py", ["2", "--show"])
+        result = cli_contract.run_case(
+            cli_contract.python_argv(FIXTURES / "conforming.py"), ["2", "--show"]
+        )
         self.assertEqual(result.returncode, 0)
         self.assertFalse(result.timed_out)
         self.assertIn("out.txt", result.files)
@@ -128,13 +131,17 @@ class TestRunCase(unittest.TestCase):
             echo.write_text(
                 "import sys\nprint('got:' + sys.stdin.readline().strip())\n"
             )
-            result = cli_contract.run_case(echo, [], stdin_text="y\n")
+            result = cli_contract.run_case(
+                cli_contract.python_argv(echo), [], stdin_text="y\n"
+            )
         self.assertEqual(result.stdout.strip(), "got:y")
 
     def test_open_stdin_with_no_text_blocks_until_timeout(self):
         # An EOF-reading program would exit at once; the open pipe makes it block.
         result = cli_contract.run_case(
-            FIXTURES / "silent_reader.py", ["2"], timeout=SHORT_TIMEOUT
+            cli_contract.python_argv(FIXTURES / "silent_reader.py"),
+            ["2"],
+            timeout=SHORT_TIMEOUT,
         )
         self.assertTrue(result.timed_out)
         self.assertIsNone(result.returncode)
@@ -143,8 +150,12 @@ class TestRunCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             writer = pathlib.Path(tmp) / "writer.py"
             writer.write_text("import sys\nopen(sys.argv[1], 'w').write('x')\n")
-            first = cli_contract.run_case(writer, ["leftover.txt"])
-            second = cli_contract.run_case(writer, ["other.txt"])
+            first = cli_contract.run_case(
+                cli_contract.python_argv(writer), ["leftover.txt"]
+            )
+            second = cli_contract.run_case(
+                cli_contract.python_argv(writer), ["other.txt"]
+            )
         self.assertIn("leftover.txt", first.files)
         self.assertEqual(list(second.files), ["other.txt"])
 
@@ -152,7 +163,7 @@ class TestRunCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             noisy = pathlib.Path(tmp) / "noisy.py"
             noisy.write_text("import sys\nsys.stdout.buffer.write(b'\\xff\\n')\n")
-            result = cli_contract.run_case(noisy, [])
+            result = cli_contract.run_case(cli_contract.python_argv(noisy), [])
         self.assertEqual(result.returncode, 0)
         self.assertIn("\ufffd", result.stdout)
 
@@ -160,7 +171,9 @@ class TestRunCase(unittest.TestCase):
         pid_file = self._own_pid_file("reader")
         start = time.monotonic()
         result = cli_contract.run_case(
-            FIXTURES / "grandchild_reader.py", [], timeout=SHORT_TIMEOUT
+            cli_contract.python_argv(FIXTURES / "grandchild_reader.py"),
+            [],
+            timeout=SHORT_TIMEOUT,
         )
         elapsed = time.monotonic() - start
         self.assertTrue(result.timed_out)
@@ -175,7 +188,9 @@ class TestRunCase(unittest.TestCase):
 
     def test_group_is_reaped_after_a_passing_run(self):
         pid_file = self._own_pid_file("leftover")
-        result = cli_contract.run_case(FIXTURES / "leaves_grandchild.py", [])
+        result = cli_contract.run_case(
+            cli_contract.python_argv(FIXTURES / "leaves_grandchild.py"), []
+        )
         self.assertEqual(result.returncode, 0)
         grandchild = int(pid_file.read_text())
         for _ in range(50):
@@ -202,7 +217,9 @@ class TestRunCase(unittest.TestCase):
             mock.patch.object(cli_contract.subprocess, "Popen", spy),
         ):
             result = cli_contract.run_case(
-                FIXTURES / "escaped_grandchild.py", [], timeout=SHORT_TIMEOUT
+                cli_contract.python_argv(FIXTURES / "escaped_grandchild.py"),
+                [],
+                timeout=SHORT_TIMEOUT,
             )
         self.assertTrue(result.timed_out)
         self.assertIsNone(result.returncode)
@@ -243,7 +260,9 @@ class TestRunCase(unittest.TestCase):
             mock.patch.object(real_popen, "communicate", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
-            cli_contract.run_case(FIXTURES / "silent_reader.py", ["2"])
+            cli_contract.run_case(
+                cli_contract.python_argv(FIXTURES / "silent_reader.py"), ["2"]
+            )
         watchdog.cancel()
         self.assertEqual(watchdog_fired, [], "harness left the child running")
         self.assertFalse(_process_alive(started[0]), "child survived the interrupt")
@@ -311,13 +330,17 @@ class TestRunMatrixCanFail(unittest.TestCase):
 class TestRunCaseReleasesResources(unittest.TestCase):
     def test_normal_path_leaks_no_descriptors(self):
         before = _open_fd_count()
-        cli_contract.run_case(FIXTURES / "conforming.py", ["2"])
+        cli_contract.run_case(
+            cli_contract.python_argv(FIXTURES / "conforming.py"), ["2"]
+        )
         self.assertEqual(_open_fd_count(), before)
 
     def test_timeout_path_leaks_no_descriptors(self):
         before = _open_fd_count()
         cli_contract.run_case(
-            FIXTURES / "silent_reader.py", ["2"], timeout=SHORT_TIMEOUT
+            cli_contract.python_argv(FIXTURES / "silent_reader.py"),
+            ["2"],
+            timeout=SHORT_TIMEOUT,
         )
         self.assertEqual(_open_fd_count(), before)
 
@@ -327,16 +350,21 @@ class TestRunCaseReleasesResources(unittest.TestCase):
             with (
                 mock.patch.object(tempfile, "tempdir", scratch),
                 mock.patch.object(sys, "executable", "/nonexistent/python"),
-                self.assertRaises(FileNotFoundError),
+                self.assertRaises(cli_contract.ContractConfigError) as caught,
             ):
-                cli_contract.run_case(FIXTURES / "conforming.py", ["2"])
+                cli_contract.run_case(
+                    cli_contract.python_argv(FIXTURES / "conforming.py"), ["2"]
+                )
+            self.assertIsInstance(caught.exception.__cause__, FileNotFoundError)
             self.assertEqual(os.listdir(scratch), [])
         self.assertEqual(_open_fd_count(), before)
 
     def test_directory_is_removed_after_a_normal_run(self):
         with tempfile.TemporaryDirectory() as scratch:
             with mock.patch.object(tempfile, "tempdir", scratch):
-                cli_contract.run_case(FIXTURES / "conforming.py", ["2"])
+                cli_contract.run_case(
+                    cli_contract.python_argv(FIXTURES / "conforming.py"), ["2"]
+                )
             self.assertEqual(os.listdir(scratch), [])
 
 
@@ -639,6 +667,532 @@ class TestClosedFormKind(unittest.TestCase):
             code = cli_contract.main([str(FIXTURES / "closed_form_ok.py")])
         self.assertEqual(code, 0)
         self.assertIn("closed_form_ok.py: all cases pass", out.getvalue())
+
+
+SIZE_LIB = (
+    "pub const SMOKE_SIZE: u64 = 2;\n"
+    "pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(5);\n"
+)
+CLOSED_LIB = (
+    'pub const CONTRACT_ARGS: &[&str] = &["-a", "3", "-b", "4", "-c", "5"];\n'
+    'pub const CONTRACT_EXPECT: &str = "6.0000";\n'
+)
+
+
+class TestLoadRustContract(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.lib_rs = pathlib.Path(tmp.name) / "lib.rs"
+
+    def _load(self, source: str):
+        self.lib_rs.write_text(source)
+        return cli_contract.load_rust_contract(self.lib_rs)
+
+    def _assert_error(self, source: str, *fragments: str) -> None:
+        with self.assertRaises(cli_contract.ContractConfigError) as caught:
+            self._load(source)
+        for fragment in (str(self.lib_rs), *fragments):
+            self.assertIn(fragment, str(caught.exception))
+
+    def test_reads_the_size_kind(self):
+        self.assertEqual(self._load(SIZE_LIB), cli_contract.SizeContract(2, 5))
+
+    def test_reads_none_threshold_and_digit_separators(self):
+        source = (
+            "pub const SMOKE_SIZE: u64 = 10_000;\n"
+            "pub const LARGE_RUN_THRESHOLD: Option<u64> = None;\n"
+        )
+        self.assertEqual(self._load(source), cli_contract.SizeContract(10000, None))
+        self.assertEqual(
+            self._load(source.replace("None", "Some(1_000_000)")),
+            cli_contract.SizeContract(10000, 1000000),
+        )
+
+    def test_reads_the_closed_form_kind(self):
+        self.assertEqual(
+            self._load(CLOSED_LIB),
+            cli_contract.ClosedFormContract(
+                ["-a", "3", "-b", "4", "-c", "5"], "6.0000"
+            ),
+        )
+
+    def test_constants_in_a_test_module_are_not_declarations(self):
+        inner = "".join(f"    {line}\n" for line in CLOSED_LIB.splitlines())
+        source = f"{SIZE_LIB}#[cfg(test)]\nmod tests {{\n{inner}}}\n"
+        self.assertEqual(self._load(source), cli_contract.SizeContract(2, 5))
+
+    def test_indented_constant_of_the_same_name_is_not_read(self):
+        source = f"mod t {{\n    pub const SMOKE_SIZE: u64 = 9;\n}}\n{SIZE_LIB}"
+        self.assertEqual(self._load(source), cli_contract.SizeContract(2, 5))
+
+    def test_non_utf8_lib_rs_is_a_config_error(self):
+        self.lib_rs.write_bytes(SIZE_LIB.encode() + b"// \xff\n")
+        with self.assertRaisesRegex(
+            cli_contract.ContractConfigError, "lib.rs: cannot be read"
+        ):
+            cli_contract.load_rust_contract(self.lib_rs)
+
+    def test_constants_in_comments_and_strings_do_not_count(self):
+        old = "pub const SMOKE_SIZE: u64 = 9;"
+        hidden = {
+            "block comment": f"/*\n{old}\n*/\n",
+            "nested block comment": f"/* a /* b */\n{old}\n*/\n",
+            "doc block comment": f"/**\n{old}\n*/\n",
+            "string": f'const S: &str = "\n{old}\n";\n',
+            "escaped quote": f'const S: &str = "\\"\n{old}\n";\n',
+            "byte string": f'const S: &[u8] = b"\n{old}\n";\n',
+            "raw string": f'const S: &str = r"\\\n{old}\n";\n',
+            "hashed raw string": f'const S: &str = r##"a "# b\n{old}\n"##;\n',
+            "raw byte string": f'const S: &[u8] = br#""\n{old}\n"#;\n',
+        }
+        for name, prefix in hidden.items():
+            with self.subTest(name):
+                self.assertEqual(
+                    self._load(prefix + SIZE_LIB), cli_contract.SizeContract(2, 5)
+                )
+
+    def test_a_constant_only_in_a_comment_is_not_declared(self):
+        smoke, threshold = SIZE_LIB.splitlines()
+        self._assert_error(
+            f"/*\n{smoke}\n*/\n{threshold}\n", "SMOKE_SIZE is not declared"
+        )
+
+    def test_code_that_looks_like_an_opener_hides_nothing(self):
+        openers = {
+            "line comment": '// a " and a /* here\n',
+            "quote char": "const Q: char = '\"';\n",
+            "escaped quote char": "const Q: [char; 2] = ['\\'', '\"'];\n",
+            "backslash char": "const Q: [char; 2] = ['\\\\', '\"'];\n",
+            "lifetime": "fn f<'a>(s: &'a str, t: &'static str) {}\n",
+            "comment opener in a string": 'const S: &str = "/*";\n',
+            "quote in a block comment": '/* " */\n',
+            "raw identifier": "fn r#type() {}\n",
+        }
+        for name, prefix in openers.items():
+            with self.subTest(name):
+                # The trailing string would close anything wrongly left open.
+                source = f'{prefix}{SIZE_LIB}const Z: &str = "\'*/";\n'
+                self.assertEqual(self._load(source), cli_contract.SizeContract(2, 5))
+
+    def test_closed_form_values_may_contain_comment_openers(self):
+        source = (
+            'pub const CONTRACT_ARGS: &[&str] = &["/*", "//x"];\n'
+            'pub const CONTRACT_EXPECT: &str = "a/*b";\n'
+        )
+        self.assertEqual(
+            self._load(source),
+            cli_contract.ClosedFormContract(["/*", "//x"], "a/*b"),
+        )
+
+    def test_each_missing_size_constant_is_named(self):
+        smoke, threshold = SIZE_LIB.splitlines(keepends=True)
+        self._assert_error(threshold, "SMOKE_SIZE is not declared")
+        self._assert_error(smoke, "LARGE_RUN_THRESHOLD is not declared")
+
+    def test_half_a_closed_form_pair_names_the_pair(self):
+        for line in CLOSED_LIB.splitlines(keepends=True):
+            with self.subTest(line):
+                self._assert_error(line, "declared together", "CONTRACT_EXPECT")
+
+    def test_neither_kind_names_smoke_size(self):
+        for source in ("", "pub fn f() {}\n"):
+            with self.subTest(source):
+                self._assert_error(source, "SMOKE_SIZE")
+
+    def test_both_kinds_is_an_error_even_when_halves(self):
+        closed_line = CLOSED_LIB.splitlines(keepends=True)[1]
+        for source in (SIZE_LIB + CLOSED_LIB, SIZE_LIB + closed_line):
+            with self.subTest(source):
+                self._assert_error(source, "both", "SMOKE_SIZE", "CONTRACT_EXPECT")
+
+    def test_each_duplicated_constant_is_named(self):
+        for lib in (SIZE_LIB, CLOSED_LIB):
+            for line in lib.splitlines(keepends=True):
+                name = line.split()[2].rstrip(":")
+                with self.subTest(name):
+                    self._assert_error(lib + line, f"{name} is declared 2 times")
+
+    def test_each_unparsable_declaration_is_named(self):
+        smoke, threshold, args, expect = (SIZE_LIB + CLOSED_LIB).splitlines()
+        bad = [
+            ("SMOKE_SIZE", smoke.replace("= 2;", "= 1e4;"), threshold),
+            ("SMOKE_SIZE", smoke.replace("= 2;", "= _;"), threshold),
+            ("SMOKE_SIZE", smoke.replace("= 2;", "=\n    2;"), threshold),
+            ("LARGE_RUN_THRESHOLD", threshold.replace("Some(5)", "5"), smoke),
+            ("LARGE_RUN_THRESHOLD", threshold.replace("Some(5)", "Some(_)"), smoke),
+            ("CONTRACT_ARGS", 'pub const CONTRACT_ARGS: &[&str] = "-a";', expect),
+            ("CONTRACT_ARGS", args.replace("= &[", "=\n    &["), expect),
+            ("CONTRACT_ARGS", args.replace('"5"]', '"5",]'), expect),
+            ("CONTRACT_EXPECT", expect.replace('"6.0000"', "6"), args),
+            ("CONTRACT_EXPECT", expect.replace('"6.0000"', '"6" + "0"'), args),
+        ]
+        for name, broken, partner in bad:
+            with self.subTest(broken):
+                self._assert_error(f"{broken}\n{partner}\n", name, "cannot be read")
+
+    def test_empty_or_non_str_closed_form_values_are_errors(self):
+        args, expect = CLOSED_LIB.splitlines()
+        head = "pub const CONTRACT_ARGS: &[&str] = &"
+        for value in ("[]", "[1]"):
+            with self.subTest(value):
+                self._assert_error(
+                    f"{head}{value};\n{expect}\n",
+                    "CONTRACT_ARGS must be a non-empty list of str",
+                )
+        self._assert_error(
+            f'{args}\npub const CONTRACT_EXPECT: &str = "";\n',
+            "CONTRACT_EXPECT must be a non-empty str",
+        )
+
+    def test_unreadable_lib_rs_is_a_config_error(self):
+        with self.assertRaisesRegex(cli_contract.ContractConfigError, "lib.rs"):
+            cli_contract.load_rust_contract(self.lib_rs)
+
+
+def _artifact(name: str, kind: str, executable: str | None) -> str:
+    return json.dumps(
+        {
+            "reason": "compiler-artifact",
+            "target": {"name": name, "kind": [kind]},
+            "executable": executable,
+        }
+    )
+
+
+class _FakeCrate(unittest.TestCase):
+    """A crate dir whose cargo is a script reporting a Python stub as the binary."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name).resolve()
+        self.crate = self.tmp / "fake-crate-rs"
+        (self.crate / "src").mkdir(parents=True)
+        (self.crate / "src" / "lib.rs").write_text(SIZE_LIB)
+        # Not under target/: the harness may only use what the build reports.
+        self.binary = self.tmp / "elsewhere" / "fake-crate"
+        self.binary.parent.mkdir()
+        self._use_cargo(f"print({_artifact('fake-crate', 'bin', str(self.binary))!r})")
+
+    def _script(self, path: pathlib.Path, source: str) -> pathlib.Path:
+        path.write_text(f"#!{sys.executable}\n{source}")
+        path.chmod(0o755)
+        return path
+
+    def _use_cargo(self, body: str) -> None:
+        cargo = self._script(self.tmp / "fake-cargo", body)
+        patcher = mock.patch.object(cli_contract, "CARGO", str(cargo))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _install(self, source: str) -> pathlib.Path:
+        return self._script(self.binary, source)
+
+
+class TestBuildRustBinary(_FakeCrate):
+    def _assert_build_error(self, *fragments: str) -> str:
+        with self.assertRaises(cli_contract.ContractConfigError) as caught:
+            cli_contract.build_rust_binary(self.crate)
+        for fragment in ("cargo build", *fragments):
+            self.assertIn(fragment, str(caught.exception))
+        return str(caught.exception)
+
+    def test_returns_the_executable_of_the_matching_bin_artifact(self):
+        lines = [
+            "not json",
+            "[]",
+            json.dumps({"reason": "build-finished", "success": True}),
+            _artifact("fake-crate", "lib", None),
+            _artifact("fake-crate", "test", "/wrong/test"),
+            _artifact("other", "bin", "/wrong/other"),
+            _artifact("fake-crate", "bin", "/reported/fake-crate"),
+        ]
+        self._use_cargo(f"print({chr(10).join(lines)!r})")
+        self.assertEqual(
+            cli_contract.build_rust_binary(self.crate),
+            pathlib.Path("/reported/fake-crate"),
+        )
+
+    def test_runs_cargo_build_in_the_crate_given_as_dot(self):
+        record = self.tmp / "record"
+        self._use_cargo(
+            "import os, sys\n"
+            f"open({str(record)!r}, 'w').write(os.getcwd() + ' ' + str(sys.argv[1:]))\n"
+            f"print({_artifact('fake-crate', 'bin', str(self.binary))!r})"
+        )
+        with contextlib.chdir(self.crate):
+            found = cli_contract.build_rust_binary(pathlib.Path("."))
+        self.assertEqual(found, self.binary)
+        self.assertEqual(
+            record.read_text(),
+            f"{self.crate} ['build', '--message-format=json-render-diagnostics']",
+        )
+
+    def test_failed_build_shows_the_end_of_stderr(self):
+        self._use_cargo(
+            "import sys\n"
+            "for i in range(100):\n"
+            "    print(f'diagnostic {i};', file=sys.stderr)\n"
+            "sys.exit(101)\n"
+        )
+        message = self._assert_build_error("failed", "diagnostic 99;")
+        self.assertNotIn("diagnostic 0;", message)
+
+    def test_no_matching_executable_is_a_config_error(self):
+        self._use_cargo(f"print({_artifact('other', 'bin', '/wrong')!r})")
+        self._assert_build_error("no executable", "fake-crate")
+
+    def test_cargo_that_cannot_run_is_a_config_error(self):
+        with mock.patch.object(cli_contract, "CARGO", str(self.tmp / "no-cargo")):
+            self._assert_build_error("no-cargo")
+
+    def test_hanging_build_is_reported_as_timed_out(self):
+        self._use_cargo("import time\ntime.sleep(30)\n")
+        with mock.patch.object(cli_contract, "BUILD_TIMEOUT", SHORT_TIMEOUT):
+            self._assert_build_error("timed out")
+
+    def test_build_is_not_bound_by_the_case_timeout(self):
+        self._use_cargo(
+            "import time\ntime.sleep(1)\n"
+            f"print({_artifact('fake-crate', 'bin', str(self.binary))!r})"
+        )
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", 0.1):
+            self.assertEqual(cli_contract.build_rust_binary(self.crate), self.binary)
+
+
+class TestRealCargo(unittest.TestCase):
+    """A dependency-free crate built by the real cargo, all inside a temp dir."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name).resolve()
+        self.crate = self.tmp / "real-crate-rs"
+        (self.crate / "src").mkdir(parents=True)
+        (self.crate / "Cargo.toml").write_text(
+            '[package]\nname = "real-crate"\nversion = "0.1.0"\nedition = "2021"\n'
+        )
+        (self.crate / "src" / "lib.rs").write_text(
+            'pub const CONTRACT_ARGS: &[&str] = &["go"];\n'
+            'pub const CONTRACT_EXPECT: &str = "6";\n'
+        )
+        self._write_main("6")
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ["CARGO_HOME"] = str(self.tmp / "cargo-home")
+        os.environ["CARGO_TARGET_DIR"] = str(self.tmp / "target")
+        os.environ.pop("CARGO_BUILD_TARGET", None)
+
+    def _write_main(self, answer: str) -> None:
+        (self.crate / "src" / "main.rs").write_text(
+            "fn main() {\n"
+            "    if std::env::args().count() < 2 {\n"
+            "        std::process::exit(2);\n"
+            "    }\n"
+            f'    println!("{answer}");\n'
+            "}\n"
+        )
+
+    def test_builds_and_passes_then_fails_after_a_breaking_change(self):
+        self.assertEqual(cli_contract.run_rust_matrix(self.crate), [])
+        self._write_main("7")
+        failures = cli_contract.run_rust_matrix(self.crate)
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_a_build_target_does_not_leave_a_stale_binary_under_test(self):
+        self.assertEqual(cli_contract.run_rust_matrix(self.crate), [])
+        stale = self.tmp / "target" / "debug" / "real-crate"
+        self.assertTrue(stale.is_file())
+        version = subprocess.run(
+            ["rustc", "-vV"], capture_output=True, text=True, check=True
+        ).stdout
+        os.environ["CARGO_BUILD_TARGET"] = version.split("host: ")[1].split()[0]
+        self._write_main("7")
+        failures = cli_contract.run_rust_matrix(self.crate)
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+
+class TestUnstartableProgram(_FakeCrate):
+    def _assert_exit_2(self) -> None:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = cli_contract.main(["--rust", str(self.crate)])
+        self.assertEqual(code, 2)
+        self.assertIn(f"{self.binary}: cannot be started", err.getvalue())
+
+    def test_binary_without_the_execute_bit(self):
+        self._install("").chmod(0o644)
+        self._assert_exit_2()
+
+    def test_binary_in_an_unrunnable_format(self):
+        self.binary.write_bytes(b"\x00\x01\x02 not a program")
+        self.binary.chmod(0o755)
+        self._assert_exit_2()
+
+    def test_binary_with_a_missing_interpreter(self):
+        self.binary.write_text(f"#!{self.tmp}/no-interpreter\n")
+        self.binary.chmod(0o755)
+        self._assert_exit_2()
+
+    def test_reported_binary_that_does_not_exist(self):
+        self._assert_exit_2()
+
+
+def _stub_source(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+class TestRunRustMatrix(_FakeCrate):
+    def _run(self, stub: str, lib: str = SIZE_LIB) -> list[str]:
+        (self.crate / "src" / "lib.rs").write_text(lib)
+        self._install(stub)
+        return cli_contract.run_rust_matrix(self.crate)
+
+    def test_conforming_size_stub_passes(self):
+        self.assertEqual(self._run(_stub_source("conforming.py")), [])
+
+    def test_conforming_stub_without_threshold_passes(self):
+        lib = SIZE_LIB.replace("Some(5)", "None")
+        self.assertEqual(self._run(_stub_source("conforming_no_threshold.py"), lib), [])
+
+    def test_threshold_comes_from_lib_rs(self):
+        # The stub refuses from 5, so a lib.rs saying 4 must fail the refusal case.
+        lib = SIZE_LIB.replace("Some(5)", "Some(4)")
+        failures = self._run(_stub_source("conforming.py"), lib)
+        self.assertTrue(_failures_naming(failures, 5), failures)
+
+    def test_prompting_stub_fails(self):
+        failures = self._run(_stub_source("prompts.py"))
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_silent_reader_stub_fails_by_timeout(self):
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", SHORT_TIMEOUT):
+            failures = self._run(_stub_source("silent_reader.py"))
+        self.assertTrue(
+            any(f.startswith("case 1 ") and "timed out" in f for f in failures),
+            failures,
+        )
+
+    def test_stub_writing_nothing_fails(self):
+        lib = SIZE_LIB.replace("Some(5)", "None")
+        failures = self._run(_stub_source("writes_nothing.py"), lib)
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_stub_without_refusal_fails_case_5(self):
+        failures = self._run(_stub_source("no_refusal.py"))
+        self.assertTrue(_failures_naming(failures, 5), failures)
+
+    def test_stub_rejecting_yes_fails_case_5(self):
+        lib = SIZE_LIB.replace("Some(5)", "None")
+        failures = self._run(_stub_source("rejects_yes.py"), lib)
+        self.assertTrue(_failures_naming(failures, 5), failures)
+
+    def test_each_remaining_size_case_can_fail(self):
+        # (case, line of conforming.py, its replacement); cases 1 and 5 are above.
+        usage_error = (
+            '        parser.error("SIZE is required when stdin is not a terminal")'
+        )
+        reads_answer = (
+            "    if args.show or args.size == SMOKE_SIZE and "
+            "select.select([sys.stdin], [], [], 0.5)[0]:"
+        )
+        defects = (
+            (2, "    if args.show:", "    if False:"),
+            (3, "    if args.smoke:", '    if args.smoke:\n        parser.error("no")'),
+            (4, "    if args.show:", reads_answer),
+            (6, usage_error, "        args.size = SMOKE_SIZE"),
+        )
+        for case, old, new in defects:
+            with self.subTest(case=case):
+                source = _stub_source("conforming.py")
+                self.assertEqual(source.count(old), 1)
+                source = source.replace(old, new)
+                source = source.replace("import sys\n", "import select\nimport sys\n")
+                failures = self._run(source)
+                self.assertTrue(failures)
+                self.assertEqual(_failures_naming(failures, case), failures)
+
+    def test_closed_form_stub_exiting_0_with_no_arguments_fails_case_3(self):
+        source = _stub_source("closed_form_ok.py")
+        old = "    args = parser.parse_args(argv)\n"
+        self.assertEqual(source.count(old), 1)
+        source = source.replace(
+            old, f"    if len(sys.argv) == 1:\n        sys.exit(0)\n{old}"
+        )
+        failures = self._run(
+            source.replace("import argparse\n", "import argparse\nimport sys\n"),
+            CLOSED_LIB,
+        )
+        self.assertEqual(failures, ["case 3 (no arguments): exit 0, expected 2"])
+
+    def test_conforming_closed_form_stub_passes(self):
+        self.assertEqual(self._run(_stub_source("closed_form_ok.py"), CLOSED_LIB), [])
+
+    def test_wrong_answer_fails(self):
+        failures = self._run(_stub_source("closed_form_wrong_area.py"), CLOSED_LIB)
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_closed_form_stub_writing_a_file_fails(self):
+        source = _stub_source("closed_form_ok.py")
+        old = '    print("area 6.0000")'
+        self.assertIn(old, source)
+        source = source.replace(old, f'{old}\n    open("out.txt", "w").close()')
+        failures = self._run(source, CLOSED_LIB)
+        self.assertIn("case 1 (CONTRACT_ARGS): wrote files: ['out.txt']", failures)
+
+    def test_closed_form_stub_without_smoke_fails_case_2(self):
+        source = _stub_source("closed_form_ok.py")
+        old = '    parser.add_argument("--smoke", action="store_true")\n'
+        self.assertIn(old, source)
+        source = source.replace(old, "").replace("args.smoke", "False")
+        failures = self._run(source, CLOSED_LIB)
+        self.assertIn("case 2 (--smoke): exit 2, expected 0", failures)
+
+    def test_config_is_read_before_anything_is_built(self):
+        (self.crate / "src" / "lib.rs").write_text("")
+        self._use_cargo("raise SystemExit('built')")
+        with self.assertRaisesRegex(cli_contract.ContractConfigError, "SMOKE_SIZE"):
+            cli_contract.run_rust_matrix(self.crate)
+
+
+class TestRustMain(_FakeCrate):
+    def _main(self, argv: list[str]) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli_contract.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_pass_exits_0_and_names_the_binary(self):
+        self._install(_stub_source("conforming.py"))
+        with contextlib.chdir(self.crate):
+            code, out, _ = self._main(["--rust", "."])
+        self.assertEqual((code, out), (0, "cli_contract: fake-crate: all cases pass\n"))
+
+    def test_failure_exits_1_and_names_the_binary(self):
+        self._install(_stub_source("prompts.py"))
+        code, out, _ = self._main(["--rust", str(self.crate)])
+        self.assertEqual(code, 1)
+        self.assertIn("cli_contract: fake-crate: case 1 ", out)
+
+    def test_config_error_exits_2(self):
+        self._use_cargo("raise SystemExit(101)")
+        code, _, err = self._main(["--rust", str(self.crate)])
+        self.assertEqual(code, 2)
+        self.assertIn("cargo build", err)
+
+    def test_missing_crate_dir_exits_2(self):
+        code, _, err = self._main(["--rust", str(self.tmp / "nope-rs")])
+        self.assertEqual(code, 2)
+        self.assertIn("no such directory", err)
+
+    def test_malformed_argument_lists_are_usage_errors(self):
+        for argv in (["--rust"], ["--rust", "a", "b"], ["a.py", "--rust"]):
+            with self.subTest(argv):
+                code, _, err = self._main(argv)
+                self.assertEqual(code, 2)
+                self.assertIn("usage:", err)
 
 
 class TestMain(unittest.TestCase):
