@@ -116,7 +116,9 @@ class TestRunCase(unittest.TestCase):
         return pid_file
 
     def test_collects_exit_code_streams_and_files(self):
-        result = cli_contract.run_case(FIXTURES / "conforming.py", ["2", "--show"])
+        result = cli_contract.run_case(
+            cli_contract.python_argv(FIXTURES / "conforming.py"), ["2", "--show"]
+        )
         self.assertEqual(result.returncode, 0)
         self.assertFalse(result.timed_out)
         self.assertIn("out.txt", result.files)
@@ -128,13 +130,17 @@ class TestRunCase(unittest.TestCase):
             echo.write_text(
                 "import sys\nprint('got:' + sys.stdin.readline().strip())\n"
             )
-            result = cli_contract.run_case(echo, [], stdin_text="y\n")
+            result = cli_contract.run_case(
+                cli_contract.python_argv(echo), [], stdin_text="y\n"
+            )
         self.assertEqual(result.stdout.strip(), "got:y")
 
     def test_open_stdin_with_no_text_blocks_until_timeout(self):
         # An EOF-reading program would exit at once; the open pipe makes it block.
         result = cli_contract.run_case(
-            FIXTURES / "silent_reader.py", ["2"], timeout=SHORT_TIMEOUT
+            cli_contract.python_argv(FIXTURES / "silent_reader.py"),
+            ["2"],
+            timeout=SHORT_TIMEOUT,
         )
         self.assertTrue(result.timed_out)
         self.assertIsNone(result.returncode)
@@ -143,8 +149,12 @@ class TestRunCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             writer = pathlib.Path(tmp) / "writer.py"
             writer.write_text("import sys\nopen(sys.argv[1], 'w').write('x')\n")
-            first = cli_contract.run_case(writer, ["leftover.txt"])
-            second = cli_contract.run_case(writer, ["other.txt"])
+            first = cli_contract.run_case(
+                cli_contract.python_argv(writer), ["leftover.txt"]
+            )
+            second = cli_contract.run_case(
+                cli_contract.python_argv(writer), ["other.txt"]
+            )
         self.assertIn("leftover.txt", first.files)
         self.assertEqual(list(second.files), ["other.txt"])
 
@@ -152,7 +162,7 @@ class TestRunCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             noisy = pathlib.Path(tmp) / "noisy.py"
             noisy.write_text("import sys\nsys.stdout.buffer.write(b'\\xff\\n')\n")
-            result = cli_contract.run_case(noisy, [])
+            result = cli_contract.run_case(cli_contract.python_argv(noisy), [])
         self.assertEqual(result.returncode, 0)
         self.assertIn("\ufffd", result.stdout)
 
@@ -160,7 +170,9 @@ class TestRunCase(unittest.TestCase):
         pid_file = self._own_pid_file("reader")
         start = time.monotonic()
         result = cli_contract.run_case(
-            FIXTURES / "grandchild_reader.py", [], timeout=SHORT_TIMEOUT
+            cli_contract.python_argv(FIXTURES / "grandchild_reader.py"),
+            [],
+            timeout=SHORT_TIMEOUT,
         )
         elapsed = time.monotonic() - start
         self.assertTrue(result.timed_out)
@@ -175,7 +187,9 @@ class TestRunCase(unittest.TestCase):
 
     def test_group_is_reaped_after_a_passing_run(self):
         pid_file = self._own_pid_file("leftover")
-        result = cli_contract.run_case(FIXTURES / "leaves_grandchild.py", [])
+        result = cli_contract.run_case(
+            cli_contract.python_argv(FIXTURES / "leaves_grandchild.py"), []
+        )
         self.assertEqual(result.returncode, 0)
         grandchild = int(pid_file.read_text())
         for _ in range(50):
@@ -202,7 +216,9 @@ class TestRunCase(unittest.TestCase):
             mock.patch.object(cli_contract.subprocess, "Popen", spy),
         ):
             result = cli_contract.run_case(
-                FIXTURES / "escaped_grandchild.py", [], timeout=SHORT_TIMEOUT
+                cli_contract.python_argv(FIXTURES / "escaped_grandchild.py"),
+                [],
+                timeout=SHORT_TIMEOUT,
             )
         self.assertTrue(result.timed_out)
         self.assertIsNone(result.returncode)
@@ -243,7 +259,9 @@ class TestRunCase(unittest.TestCase):
             mock.patch.object(real_popen, "communicate", side_effect=KeyboardInterrupt),
             self.assertRaises(KeyboardInterrupt),
         ):
-            cli_contract.run_case(FIXTURES / "silent_reader.py", ["2"])
+            cli_contract.run_case(
+                cli_contract.python_argv(FIXTURES / "silent_reader.py"), ["2"]
+            )
         watchdog.cancel()
         self.assertEqual(watchdog_fired, [], "harness left the child running")
         self.assertFalse(_process_alive(started[0]), "child survived the interrupt")
@@ -311,13 +329,17 @@ class TestRunMatrixCanFail(unittest.TestCase):
 class TestRunCaseReleasesResources(unittest.TestCase):
     def test_normal_path_leaks_no_descriptors(self):
         before = _open_fd_count()
-        cli_contract.run_case(FIXTURES / "conforming.py", ["2"])
+        cli_contract.run_case(
+            cli_contract.python_argv(FIXTURES / "conforming.py"), ["2"]
+        )
         self.assertEqual(_open_fd_count(), before)
 
     def test_timeout_path_leaks_no_descriptors(self):
         before = _open_fd_count()
         cli_contract.run_case(
-            FIXTURES / "silent_reader.py", ["2"], timeout=SHORT_TIMEOUT
+            cli_contract.python_argv(FIXTURES / "silent_reader.py"),
+            ["2"],
+            timeout=SHORT_TIMEOUT,
         )
         self.assertEqual(_open_fd_count(), before)
 
@@ -329,14 +351,18 @@ class TestRunCaseReleasesResources(unittest.TestCase):
                 mock.patch.object(sys, "executable", "/nonexistent/python"),
                 self.assertRaises(FileNotFoundError),
             ):
-                cli_contract.run_case(FIXTURES / "conforming.py", ["2"])
+                cli_contract.run_case(
+                    cli_contract.python_argv(FIXTURES / "conforming.py"), ["2"]
+                )
             self.assertEqual(os.listdir(scratch), [])
         self.assertEqual(_open_fd_count(), before)
 
     def test_directory_is_removed_after_a_normal_run(self):
         with tempfile.TemporaryDirectory() as scratch:
             with mock.patch.object(tempfile, "tempdir", scratch):
-                cli_contract.run_case(FIXTURES / "conforming.py", ["2"])
+                cli_contract.run_case(
+                    cli_contract.python_argv(FIXTURES / "conforming.py"), ["2"]
+                )
             self.assertEqual(os.listdir(scratch), [])
 
 
@@ -639,6 +665,345 @@ class TestClosedFormKind(unittest.TestCase):
             code = cli_contract.main([str(FIXTURES / "closed_form_ok.py")])
         self.assertEqual(code, 0)
         self.assertIn("closed_form_ok.py: all cases pass", out.getvalue())
+
+
+SIZE_LIB = (
+    "pub const SMOKE_SIZE: u64 = 2;\n"
+    "pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(5);\n"
+)
+CLOSED_LIB = (
+    'pub const CONTRACT_ARGS: &[&str] = &["-a", "3", "-b", "4", "-c", "5"];\n'
+    'pub const CONTRACT_EXPECT: &str = "6.0000";\n'
+)
+
+
+class TestLoadRustContract(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.lib_rs = pathlib.Path(tmp.name) / "lib.rs"
+
+    def _load(self, source: str):
+        self.lib_rs.write_text(source)
+        return cli_contract.load_rust_contract(self.lib_rs)
+
+    def _assert_error(self, source: str, *fragments: str) -> None:
+        with self.assertRaises(cli_contract.ContractConfigError) as caught:
+            self._load(source)
+        for fragment in (str(self.lib_rs), *fragments):
+            self.assertIn(fragment, str(caught.exception))
+
+    def test_reads_the_size_kind(self):
+        self.assertEqual(self._load(SIZE_LIB), cli_contract.SizeContract(2, 5))
+
+    def test_reads_none_threshold_and_digit_separators(self):
+        source = (
+            "pub const SMOKE_SIZE: u64 = 10_000;\n"
+            "pub const LARGE_RUN_THRESHOLD: Option<u64> = None;\n"
+        )
+        self.assertEqual(self._load(source), cli_contract.SizeContract(10000, None))
+        self.assertEqual(
+            self._load(source.replace("None", "Some(1_000_000)")),
+            cli_contract.SizeContract(10000, 1000000),
+        )
+
+    def test_reads_the_closed_form_kind(self):
+        self.assertEqual(
+            self._load(CLOSED_LIB),
+            cli_contract.ClosedFormContract(
+                ["-a", "3", "-b", "4", "-c", "5"], "6.0000"
+            ),
+        )
+
+    def test_constants_in_a_test_module_are_not_declarations(self):
+        inner = "".join(f"    {line}\n" for line in CLOSED_LIB.splitlines())
+        source = f"{SIZE_LIB}#[cfg(test)]\nmod tests {{\n{inner}}}\n"
+        self.assertEqual(self._load(source), cli_contract.SizeContract(2, 5))
+
+    def test_each_missing_size_constant_is_named(self):
+        smoke, threshold = SIZE_LIB.splitlines(keepends=True)
+        self._assert_error(threshold, "SMOKE_SIZE is not declared")
+        self._assert_error(smoke, "LARGE_RUN_THRESHOLD is not declared")
+
+    def test_half_a_closed_form_pair_names_the_pair(self):
+        for line in CLOSED_LIB.splitlines(keepends=True):
+            with self.subTest(line):
+                self._assert_error(line, "declared together", "CONTRACT_EXPECT")
+
+    def test_neither_kind_names_smoke_size(self):
+        for source in ("", "pub fn f() {}\n"):
+            with self.subTest(source):
+                self._assert_error(source, "SMOKE_SIZE")
+
+    def test_both_kinds_is_an_error_even_when_halves(self):
+        closed_line = CLOSED_LIB.splitlines(keepends=True)[1]
+        for source in (SIZE_LIB + CLOSED_LIB, SIZE_LIB + closed_line):
+            with self.subTest(source):
+                self._assert_error(source, "both", "SMOKE_SIZE", "CONTRACT_EXPECT")
+
+    def test_each_duplicated_constant_is_named(self):
+        for lib in (SIZE_LIB, CLOSED_LIB):
+            for line in lib.splitlines(keepends=True):
+                name = line.split()[2].rstrip(":")
+                with self.subTest(name):
+                    self._assert_error(lib + line, f"{name} is declared 2 times")
+
+    def test_each_unparsable_declaration_is_named(self):
+        smoke, threshold, args, expect = (SIZE_LIB + CLOSED_LIB).splitlines()
+        bad = [
+            ("SMOKE_SIZE", smoke.replace("= 2;", "= 1e4;"), threshold),
+            ("SMOKE_SIZE", smoke.replace("= 2;", "= _;"), threshold),
+            ("SMOKE_SIZE", smoke.replace("= 2;", "=\n    2;"), threshold),
+            ("LARGE_RUN_THRESHOLD", threshold.replace("Some(5)", "5"), smoke),
+            ("LARGE_RUN_THRESHOLD", threshold.replace("Some(5)", "Some(_)"), smoke),
+            ("CONTRACT_ARGS", 'pub const CONTRACT_ARGS: &[&str] = "-a";', expect),
+            ("CONTRACT_ARGS", args.replace("= &[", "=\n    &["), expect),
+            ("CONTRACT_ARGS", args.replace('"5"]', '"5",]'), expect),
+            ("CONTRACT_EXPECT", expect.replace('"6.0000"', "6"), args),
+            ("CONTRACT_EXPECT", expect.replace('"6.0000"', '"6" + "0"'), args),
+        ]
+        for name, broken, partner in bad:
+            with self.subTest(broken):
+                self._assert_error(f"{broken}\n{partner}\n", name, "cannot be read")
+
+    def test_empty_or_non_str_closed_form_values_are_errors(self):
+        args, expect = CLOSED_LIB.splitlines()
+        head = "pub const CONTRACT_ARGS: &[&str] = &"
+        for value in ("[]", "[1]"):
+            with self.subTest(value):
+                self._assert_error(
+                    f"{head}{value};\n{expect}\n",
+                    "CONTRACT_ARGS must be a non-empty list of str",
+                )
+        self._assert_error(
+            f'{args}\npub const CONTRACT_EXPECT: &str = "";\n',
+            "CONTRACT_EXPECT must be a non-empty str",
+        )
+
+    def test_unreadable_lib_rs_is_a_config_error(self):
+        with self.assertRaisesRegex(cli_contract.ContractConfigError, "lib.rs"):
+            cli_contract.load_rust_contract(self.lib_rs)
+
+
+class _FakeCrate(unittest.TestCase):
+    """A cargo package in a temp dir whose debug "binary" is a Python stub."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name).resolve()
+        self.crate = self.tmp / "fake-crate-rs"
+        (self.crate / "src").mkdir(parents=True)
+        (self.crate / "Cargo.toml").write_text(
+            textwrap.dedent(
+                """\
+                [package]
+                name = "fake-crate"
+                version = "0.1.0"
+                edition = "2024"
+
+                [[bin]]
+                name = "fake-crate"
+                path = "src/main.rs"
+                """
+            )
+        )
+        (self.crate / "src" / "main.rs").write_text("fn main() {}\n")
+        (self.crate / "src" / "lib.rs").write_text(SIZE_LIB)
+        # A developer's own target dir must not decide where these tests look.
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("CARGO_TARGET_DIR", None)
+        os.environ.pop("CARGO_BUILD_TARGET_DIR", None)
+
+    def _install(self, source: str, target: pathlib.Path | None = None):
+        debug = (target or self.crate / "target") / "debug"
+        debug.mkdir(parents=True, exist_ok=True)
+        binary = debug / "fake-crate"
+        binary.write_text(f"#!{sys.executable}\n{source}")
+        binary.chmod(0o755)
+        return binary
+
+    def _script(self, body: str) -> str:
+        script = self.tmp / "fake-cargo"
+        script.write_text(f"#!{sys.executable}\n{body}")
+        script.chmod(0o755)
+        return str(script)
+
+
+class TestRustBinary(_FakeCrate):
+    def test_finds_the_debug_binary_named_after_the_dir_without_rs(self):
+        binary = self._install("")
+        self.assertEqual(cli_contract.rust_binary(self.crate), binary)
+
+    def test_dot_is_accepted_as_the_crate_dir(self):
+        binary = self._install("")
+        with contextlib.chdir(self.crate):
+            self.assertEqual(cli_contract.rust_binary(pathlib.Path(".")), binary)
+
+    def test_cargo_target_dir_is_honoured(self):
+        self._install("")
+        elsewhere = self.tmp / "elsewhere"
+        binary = self._install("", target=elsewhere)
+        os.environ["CARGO_TARGET_DIR"] = str(elsewhere)
+        self.assertEqual(cli_contract.rust_binary(self.crate), binary)
+
+    def test_missing_binary_names_it_and_cargo_build(self):
+        with self.assertRaises(cli_contract.ContractConfigError) as caught:
+            cli_contract.rust_binary(self.crate)
+        self.assertIn("debug/fake-crate", str(caught.exception))
+        self.assertIn("cargo build", str(caught.exception))
+
+    def test_failing_metadata_reports_what_cargo_said(self):
+        (self.crate / "Cargo.toml").write_text("not toml [\n")
+        with self.assertRaisesRegex(
+            cli_contract.ContractConfigError, "(?s)cargo metadata.*Cargo.toml"
+        ):
+            cli_contract.rust_binary(self.crate)
+
+    def test_cargo_that_cannot_run_is_a_config_error(self):
+        with (
+            mock.patch.object(cli_contract, "CARGO", str(self.tmp / "no-cargo")),
+            self.assertRaisesRegex(cli_contract.ContractConfigError, "cargo metadata"),
+        ):
+            cli_contract.rust_binary(self.crate)
+
+    def test_metadata_without_a_target_directory_is_a_config_error(self):
+        for body in ("print('not json')\n", "print('{}')\n", "print('[]')\n"):
+            with (
+                self.subTest(body),
+                mock.patch.object(cli_contract, "CARGO", self._script(body)),
+                self.assertRaisesRegex(
+                    cli_contract.ContractConfigError, "target_directory"
+                ),
+            ):
+                cli_contract.rust_binary(self.crate)
+
+    def test_hanging_cargo_is_a_config_error(self):
+        with (
+            mock.patch.object(
+                cli_contract, "CARGO", self._script("import time\ntime.sleep(30)\n")
+            ),
+            mock.patch.object(cli_contract, "CASE_TIMEOUT", SHORT_TIMEOUT),
+            self.assertRaisesRegex(cli_contract.ContractConfigError, "cargo metadata"),
+        ):
+            cli_contract.rust_binary(self.crate)
+
+
+def _stub_source(name: str) -> str:
+    return (FIXTURES / name).read_text()
+
+
+class TestRunRustMatrix(_FakeCrate):
+    def _run(self, stub: str, lib: str = SIZE_LIB) -> list[str]:
+        (self.crate / "src" / "lib.rs").write_text(lib)
+        self._install(stub)
+        return cli_contract.run_rust_matrix(self.crate)
+
+    def test_conforming_size_stub_passes(self):
+        self.assertEqual(self._run(_stub_source("conforming.py")), [])
+
+    def test_conforming_stub_without_threshold_passes(self):
+        lib = SIZE_LIB.replace("Some(5)", "None")
+        self.assertEqual(self._run(_stub_source("conforming_no_threshold.py"), lib), [])
+
+    def test_threshold_comes_from_lib_rs(self):
+        # The stub refuses from 5, so a lib.rs saying 4 must fail the refusal case.
+        lib = SIZE_LIB.replace("Some(5)", "Some(4)")
+        failures = self._run(_stub_source("conforming.py"), lib)
+        self.assertTrue(_failures_naming(failures, 5), failures)
+
+    def test_prompting_stub_fails(self):
+        failures = self._run(_stub_source("prompts.py"))
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_silent_reader_stub_fails_by_timeout(self):
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", SHORT_TIMEOUT):
+            failures = self._run(_stub_source("silent_reader.py"))
+        self.assertTrue(
+            any(f.startswith("case 1 ") and "timed out" in f for f in failures),
+            failures,
+        )
+
+    def test_stub_writing_nothing_fails(self):
+        lib = SIZE_LIB.replace("Some(5)", "None")
+        failures = self._run(_stub_source("writes_nothing.py"), lib)
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_stub_without_refusal_fails_case_5(self):
+        failures = self._run(_stub_source("no_refusal.py"))
+        self.assertTrue(_failures_naming(failures, 5), failures)
+
+    def test_stub_rejecting_yes_fails_case_5(self):
+        lib = SIZE_LIB.replace("Some(5)", "None")
+        failures = self._run(_stub_source("rejects_yes.py"), lib)
+        self.assertTrue(_failures_naming(failures, 5), failures)
+
+    def test_conforming_closed_form_stub_passes(self):
+        self.assertEqual(self._run(_stub_source("closed_form_ok.py"), CLOSED_LIB), [])
+
+    def test_wrong_answer_fails(self):
+        failures = self._run(_stub_source("closed_form_wrong_area.py"), CLOSED_LIB)
+        self.assertTrue(_failures_naming(failures, 1), failures)
+
+    def test_closed_form_stub_writing_a_file_fails(self):
+        source = _stub_source("closed_form_ok.py")
+        old = '    print("area 6.0000")'
+        self.assertIn(old, source)
+        source = source.replace(old, f'{old}\n    open("out.txt", "w").close()')
+        failures = self._run(source, CLOSED_LIB)
+        self.assertIn("case 1 (CONTRACT_ARGS): wrote files: ['out.txt']", failures)
+
+    def test_closed_form_stub_without_smoke_fails_case_2(self):
+        source = _stub_source("closed_form_ok.py")
+        old = '    parser.add_argument("--smoke", action="store_true")\n'
+        self.assertIn(old, source)
+        source = source.replace(old, "").replace("args.smoke", "False")
+        failures = self._run(source, CLOSED_LIB)
+        self.assertIn("case 2 (--smoke): exit 2, expected 0", failures)
+
+    def test_config_is_read_before_the_binary_is_looked_for(self):
+        (self.crate / "src" / "lib.rs").write_text("")
+        with self.assertRaisesRegex(cli_contract.ContractConfigError, "SMOKE_SIZE"):
+            cli_contract.run_rust_matrix(self.crate)
+
+
+class TestRustMain(_FakeCrate):
+    def _main(self, argv: list[str]) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli_contract.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_pass_exits_0_and_names_the_binary(self):
+        self._install(_stub_source("conforming.py"))
+        with contextlib.chdir(self.crate):
+            code, out, _ = self._main(["--rust", "."])
+        self.assertEqual((code, out), (0, "cli_contract: fake-crate: all cases pass\n"))
+
+    def test_failure_exits_1_and_names_the_binary(self):
+        self._install(_stub_source("prompts.py"))
+        code, out, _ = self._main(["--rust", str(self.crate)])
+        self.assertEqual(code, 1)
+        self.assertIn("cli_contract: fake-crate: case 1 ", out)
+
+    def test_config_error_exits_2(self):
+        code, _, err = self._main(["--rust", str(self.crate)])
+        self.assertEqual(code, 2)
+        self.assertIn("cargo build", err)
+
+    def test_missing_crate_dir_exits_2(self):
+        code, _, err = self._main(["--rust", str(self.tmp / "nope-rs")])
+        self.assertEqual(code, 2)
+        self.assertIn("no such directory", err)
+
+    def test_malformed_argument_lists_are_usage_errors(self):
+        for argv in (["--rust"], ["--rust", "a", "b"], ["a.py", "--rust"]):
+            with self.subTest(argv):
+                code, _, err = self._main(argv)
+                self.assertEqual(code, 2)
+                self.assertIn("usage:", err)
 
 
 class TestMain(unittest.TestCase):
