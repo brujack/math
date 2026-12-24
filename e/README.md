@@ -169,7 +169,7 @@ e [--show] [--yes] [--smoke] [SIZE]
 | `-h`, `--help`    | Print usage and exit 0. |
 | `-V`, `--version` | Print the version and exit 0. |
 
-With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (decimal places of e, 1-4294967295): `; unlike the Python program it does not ask again after a bad answer. Up to 1,000,000 digits it prints a preview of min(100, SIZE) digits. With `--show` the digits are printed before the last line. Progress goes to standard error.
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (decimal places of e, 1-4294967295): `; unlike the Python program it does not ask again after a bad answer. Up to 1,000,000 digits it prints a preview of min(100, SIZE) digits. With `--show` the digits are printed before the last line. Progress goes to standard error; a progress line that cannot be written there does not stop the run.
 
 From 200,000,000 digits (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 200000000 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: very large numbers may take a long time.` to standard error and proceeds. The Python program asks for `--yes` from 1,000,001 digits.
 

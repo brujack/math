@@ -200,3 +200,21 @@ const MARKER: &str = "Computing series:";
 fn mid_run_ticks(log: &str, marker: &str) -> usize {
     log.split(['\r', '\n']).filter(|seg| seg.contains(marker) && seg.contains(" / ")).count()
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_unwritable_stderr_does_not_stop_the_calculation() {
+    let dir = tempdir().unwrap();
+    let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
+    let status = Command::new(bin())
+        .arg("10")
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::from(full))
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(0));
+    let saved = std::fs::read_to_string(dir.path().join("e_10_digits.txt")).unwrap();
+    assert!(saved.contains("\n2.7182818284\n"), "{saved}");
+}

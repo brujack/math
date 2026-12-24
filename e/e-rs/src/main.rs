@@ -35,7 +35,9 @@ use std::os::unix::fs::FileExt;
 use clap::{CommandFactory, Parser};
 use rayon::prelude::*;
 
-use e::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, compute_e, fmt_int, format_write_progress};
+use e::{
+    LARGE_RUN_THRESHOLD, SMOKE_SIZE, compute_e, fmt_int, format_write_progress, print_progress,
+};
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -158,7 +160,7 @@ fn write_e_file_sized(
         {
             let written = bytes_written_c.load(Ordering::Relaxed);
             let elapsed = t_write.elapsed().as_secs_f64();
-            eprint!("\r{}", format_write_progress(written, e_total, elapsed));
+            print_progress(format_args!("\r{}", format_write_progress(written, e_total, elapsed)));
             let _ = io::stderr().flush();
         }
     });
@@ -177,7 +179,7 @@ fn write_e_file_sized(
     progress_thread.join().unwrap();
 
     let elapsed = t_write.elapsed().as_secs_f64();
-    eprintln!("\r{}", format_write_done(e_total, elapsed));
+    print_progress(format_args!("\r{}\n", format_write_done(e_total, elapsed)));
 
     Ok(path)
 }
@@ -315,7 +317,7 @@ fn save_e<W: Write>(dir: &Path, e_str: &str, digits: usize, out: &mut W) -> io::
 fn main() {
     let cli = Cli::parse();
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    // Never lock stdout or stderr: a held StderrLock would block the progress thread's eprint!.
+    // Never lock stdout or stderr: a held StderrLock would block the progress thread's writes.
     let code =
         run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);

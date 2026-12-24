@@ -32,7 +32,7 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/e
 - `--show` prints the file's full digit line (`2.718...`) after `Saving to`, once the file is written. Without it, no full digit line reaches stdout for SIZE above 100.
 - `--yes` is needed from `LARGE_RUN_THRESHOLD` (200000000) up; without it the run is refused with exit 1 before anything is computed or written. With it, `Warning: very large numbers may take a long time.` goes to stderr before the header. 100,000,000 places take 28 s and 200,000,000 do not finish in 60 s. **Never run or test at or above 100,000,000 with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (10000) without `--show`; it conflicts with SIZE.
-- Progress lines go to stderr. An I/O error prints `Error: <e>` and exits 1.
+- Progress lines go to stderr through `print_progress`; one that cannot be written is dropped and the run goes on. Any other I/O error prints `Error: <e>` and exits 1.
 
 ## rug Arithmetic Note
 
@@ -56,6 +56,7 @@ Integer::from(&l.q * &r.p) + &r.q
 - `fn bs(a, b)`: recursive binary splitting; uses `rayon::join()` above threshold, serial recursion below
 - `fn bs_leaf(a)`: leaf computation with `rug::Integer`; increments `BS_LEAF_COUNT` on every call
 - `fn bs_merge(l, r)`: combines two adjacent ranges
+- `fn print_progress(text)`: writes a progress line to stderr and ignores a failure; never use `eprint!` here, because it panics when stderr cannot be written
 - `fn compute_e(digits)`: resets `BS_LEAF_COUNT`, spawns a progress thread that prints series completion % every 200 ms, runs `bs(0, n)`, joins the thread, then calls `pq_to_decimal`
 - `fn pq_to_decimal(pq, digits)`: floor(Q * 10^digits / P) in GMP integers, zero-padded and split at the decimal point. Not MPFR: a `Float` of P or Q is inf past MPFR's default exponent range (2^30 - 1, about 3.2e8 digits), which made 1e9 runs write `NaN.000...`; padding avoids `{:0>w$}` because a format width is capped at u16::MAX
 - `SMOKE_SIZE`, `LARGE_RUN_THRESHOLD` -- CLI contract constants; `scripts/cli_contract.py` reads them from `src/lib.rs`
@@ -73,13 +74,13 @@ Integer::from(&l.q * &r.p) + &r.q
 - `fn calculate(digits, show, out, dir)` -- header, `compute_e`, preview, save, `--show` line, summary
 - `fn try_run(cli, stdin_is_tty, input, out, err, dir) -> io::Result<i32>` -- resolves SIZE, checks the range, refuses or warns about a large run, calls `calculate`
 - `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` -- calls `try_run`; turns an `io::Error` into `Error: <e>` and exit 1
-- `fn main()` -- parses `Cli`, calls `run` with stdio and `current_dir`. Stdout and stderr are never locked (a held `StderrLock` deadlocks the progress thread's `eprint!`)
+- `fn main()` -- parses `Cli`, calls `run` with stdio and `current_dir`. Stdout and stderr are never locked (a held `StderrLock` deadlocks the progress thread)
 
 ## Important Behavior
 
 - `write_e_file` is `#[cfg(unix)]` only -- it uses POSIX `pwrite(2)` via `std::os::unix::fs::FileExt::write_at`
 - The progress thread pattern (spawn thread that loops on `mpsc::Receiver::recv_timeout(200 ms)`, ticking on timeout and exiting when the worker sends or drops the `Sender`, join after computation) is used for both series computation and file writing
-- Term count estimation: `N = digits / log10(digits + 1) + 50` -- enough terms so that `N!` exceeds `10^digits`
+- Term count: `n0 = digits / log10(digits + 1)`, then `N = n0 + deficit / log10(n0) + 50`, where `deficit = digits - n0 * (log10(n0) - log10(e))` is what Stirling's formula says `n0` terms still miss; 20 terms for one digit. `N!` exceeds `10^digits`. `tests/cli.rs` pins the printed count, which also catches the mutants of this formula
 
 ## Makefile Targets
 
