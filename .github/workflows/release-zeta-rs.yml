@@ -35,7 +35,7 @@ jobs:
           checked=$(scripts/check-release-version.sh zeta/zeta-rs "${VERSION}")
           echo "version=${checked}" >> "$GITHUB_OUTPUT"
 
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
 
       # No rust-cache here: a cache restored in a job holding contents: write and
       # id-token: write can be poisoned by an earlier run (zizmor cache-poisoning).
