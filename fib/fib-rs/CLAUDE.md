@@ -45,7 +45,7 @@ Or directly:
 - `fn generate_fibonacci<W: Write>(max_digits, out)` — iterates `a, b = b, a+b` until `b >= 10^max_digits`. Precomputes limit with `Integer::pow_assign`. Returns total count.
 - `fn fmt_int(n)` — formats `u64` with thousands separators (same as prime-rs).
 - `SMOKE_SIZE = 3` — the SIZE `--smoke` runs.
-- `LARGE_RUN_THRESHOLD = Some(5)` — smallest SIZE that needs `--yes` (X = 4 takes 1.6 s, 11 MB of memory and a 239 MB file; X = 5 is over 60 s and about 24 GB).
+- `LARGE_RUN_THRESHOLD = Some(5)` — smallest SIZE that needs `--yes` (X = 4 takes 1.6 s, 11 MB peak RSS and a 239 MB file; X = 5 is over 60 s and about 24 GB).
 
 `src/main.rs`:
 
