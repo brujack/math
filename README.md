@@ -357,12 +357,15 @@ Pushes to master or main are also judged by ai-config's shared push-content gate
 
 Every push that adds commits is also scanned for secrets with gitleaks 8.30.1 (ai-config
 ADR-0104) before any test runs: the changes, and the commit and tag messages. The hook asks
-the remote which commits it already holds (`git ls-remote`) and scans the rest, so it needs the
-remote to be reachable. It uses the `.gitleaks.toml` on the remote's default branch, so an
-allowlist entry takes effect once it is merged. When the remote cannot be asked, a push of a
-new branch is blocked, and a push to an existing branch is scanned from the commit the remote
-last had, with gitleaks' default rules (also used when the remote has no `.gitleaks.toml`). A finding blocks the
-push, and so does a new merge of three or more branches (unreadable to the scan), a missing gitleaks, another version of it, or git older than 2.36.
+the remote which commits it already holds (`git ls-remote`) and scans the rest. It uses the
+`.gitleaks.toml` on the remote's default branch, or gitleaks' default rules when there is none,
+so an allowlist entry takes effect once it is merged.
+
+The hook can ask only a named remote that is reachable and whose one fetch URL is also its one
+push URL. Otherwise it compares against the commit the remote branch last had, with the default
+rules, and it blocks the push when that commit is not in your repository or the branch is new.
+
+A finding blocks the push, and so does a new merge of three or more branches (unreadable to the scan), a missing gitleaks, another version of it, or git older than 2.36.
 dotfiles' `setup_env.sh` installs the pinned gitleaks.
 
 `install-hooks` symlinks `scripts/pre-commit` into `.git/hooks/pre-commit`. The hook runs `make lint` on staged sub-projects, runs root `make lint-python` once when root-scope Python (`scripts/`, `tests/`, `typings/`) is staged, and scans for secrets with `ggshield`, found on `PATH` or at a known install path. If ggshield cannot be found, or cannot authenticate (exit 3), the hook prints `SECRET SCAN DID NOT RUN` and lets the commit through; every other non-zero exit blocks it. CI secret-scan via gitleaks is a backstop — local scanning catches secrets before they leave the machine.
