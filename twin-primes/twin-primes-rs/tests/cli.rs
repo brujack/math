@@ -141,20 +141,24 @@ fn cli_large_run_without_yes_is_refused() {
         .arg(size.to_string())
         .current_dir(dir.path())
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let mut first = String::new();
-    BufReader::new(child.stderr.take().unwrap()).read_line(&mut first).unwrap();
-    let refused = first == format!("Error: {size} is a large run; pass --yes to proceed.\n");
-    if !refused {
-        // The run started, so stop it instead of waiting for the result.
+    // A run that starts prints its title at once, and nothing on stderr until it ends. A refusal
+    // closes stdout empty.
+    let mut started = String::new();
+    BufReader::new(child.stdout.take().unwrap()).read_line(&mut started).unwrap();
+    if !started.is_empty() {
         child.kill().unwrap();
     }
-    let status = child.wait().unwrap();
-    assert!(refused, "{first}");
-    assert_eq!(status.code(), Some(1));
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(started, "");
+    assert_eq!(
+        text(&out.stderr),
+        format!("Error: {size} is a large run; pass --yes to proceed.\n")
+    );
+    assert_eq!(out.status.code(), Some(1));
     assert_eq!(file_count(dir.path()), 0);
 }
 

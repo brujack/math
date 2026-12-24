@@ -32,8 +32,9 @@ segment's prime list.
 twin-primes [SIZE] [--show] [--yes] [--smoke]
 ```
 
-- `SIZE` is the exponent N, 1 to 15. Anything else, negatives included, prints
-  `Error: N must be between 1 and 15.` and exits 1.
+- `SIZE` is the exponent N, 1 to 15. Any other signed 64-bit integer, negatives
+  included, prints `Error: N must be between 1 and 15.` and exits 1. Anything else is clap's
+  error, exit 2.
 - With no `SIZE` at a terminal it is asked for once
   (`Enter SIZE (N, finds all twin prime pairs below 10^N, 1-15): `). Without a
   terminal the usage is printed and the exit code is 2.
@@ -93,8 +94,9 @@ constants are pinned in `src/lib.rs`, and binary tests are in `tests/cli.rs`. Ru
 `make test`.
 
 Never run N = 9 or above in a test. A refused large run is tested with writers that
-accept only the expected bytes (the binary test kills the child if its first stderr
-line is not the refusal), and a confirmed one only with a stdout whose writes fail.
+accept only the expected bytes (the binary test kills the child as soon as it prints a
+line on stdout, which a refused run never does), and a confirmed one only with a stdout
+whose writes fail.
 
 Known twin prime counts:
 
