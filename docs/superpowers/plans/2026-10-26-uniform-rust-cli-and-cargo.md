@@ -313,26 +313,26 @@ Tests build a fake crate in a temp dir (`Cargo.toml` with `[[bin]]`, `src/main.r
 
 ```yaml-task
 id: 7
-description: The RUN_CLI_CONTRACT arm also runs tests/test_cli_contract_harness.py and no Rust binary; pre_push.bats covers both
+description: pre_push.bats pins that a harness-only push runs root make test once and no Rust binary
 role: executor
 model: sonnet
 tdd: required
 requirements: [R13]
 acceptance:
   - cmd: bats tests/scripts/pre_push.bats
-    exit_code: 0   # the new case fails against the unmodified arm (no unittest call recorded)
+    exit_code: 0
   - cmd: make lint-hooks
     exit_code: 0
   - cmd: make test
     exit_code: 0
 max_retries: 2
-files_touched: [scripts/pre-push, tests/scripts/pre_push.bats]
+files_touched: [tests/scripts/pre_push.bats]
 depends_on: [6]
 ```
 
-In the arm, before the 8-project loop: `(cd "${REPO_ROOT}" && python3 -m unittest tests.test_cli_contract_harness) </dev/null || { printf "pre-push: CLI contract harness tests failed\n" >&2; exit 1; }`. bats with `setup_harness_stub`: a harness-only push records `python3 cwd=fake-worktree args=-m unittest tests.test_cli_contract_harness`; no `python3` call carries `--rust` and no `make -C .*-rs test` occurs; `MOCK_PYTHON_FAIL_DIR=fake-worktree` fails the push.
+**Reduced 2026-12-23 (R13 amendment).** The hook needs no change: any `scripts/` push already runs root `make test`, which runs the harness tests. What is left is one bats case pinning that such a push runs root `make test` once, no `--rust` and no crate suite.
 
-- [ ] Failing bats, implement, run acceptance, commit (`ci(pre-push): run harness tests on harness changes`).
+- [x] Bats case (`test(pre-push): pin what a harness-only push runs`).
 
 ### Task 8: Harness in every crate's make test
 
