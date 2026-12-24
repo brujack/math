@@ -538,9 +538,9 @@ depends_on: [6, 8]
 parallel_group: cli-rust
 ```
 
-`exponent: Option<u32>` becomes `size`; keep the 1-5 check and the large-X `Warning:` on stderr; delete `read_line_from`, `prompt_exponent_with` and every display/confirm prompt. `fib_1e<X>.txt` always written; `--show` prints each number line before the summary.
+`exponent: Option<u32>` becomes `size: Option<i64>`; keep the 1-5 check and the large-X `Warning:` on stderr; delete `read_line_from`, `prompt_exponent_with` and every display/confirm prompt. `fib_1e<X>.txt` always written; `--show` prints each number line before the summary.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(fib-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(fib-rs): adopt the CLI contract`).
 
 ### Task 14: goldbach on the contract
 

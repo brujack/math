@@ -120,7 +120,7 @@ See [`factorial/README.md`](factorial/README.md) for full details.
 Generates every Fibonacci number with at most 10^X decimal digits.
 
 - Python implementation (`fib/fib.py`) — uses Python's built-in arbitrary-precision `int`; no external dependencies
-- Rust implementation (`fib/fib-rs/`) — uses `rug`/GMP for best performance at large digit counts
+- Rust implementation (`fib/fib-rs/`) — uses `rug`/GMP for best performance at large digit counts; run as `fib SIZE [--show] [--yes]` or `fib --smoke`
 
 See [`fib/README.md`](fib/README.md) for full details.
 

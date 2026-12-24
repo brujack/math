@@ -54,13 +54,11 @@ Fibonacci Number Generator (Rust/GMP)
 ========================================
 Generating all Fibonacci numbers with up to 10^3 = 1,000 digits
 
-Saving to .../fib_1e3.txt...
+Saving to fib_1e3.txt...
 Found 4,786 Fibonacci numbers with up to 10^3 digits
-Saved to .../fib_1e3.txt
+Saved to fib_1e3.txt
 Total time: ...s
 ```
-
-The two programs treat X = 1 and X = 2 differently when run from a script; see [Usage](#usage). Use X = 3 (as above) for a prompt-free run of either program.
 
 ## The mathematics
 
@@ -124,8 +122,8 @@ Everything above is proven: the recurrence, Binet's formula (proof above), the r
 The method is the textbook one: keep the last two Fibonacci numbers (a, b), write b, then replace (a, b) by (b, a + b), and stop when b ≥ 10^D. The limit 10^D is computed once before the loop, so the stopping test is a single integer comparison (equivalent to counting the digits of b, but without converting b to text in every step).
 
 - **Time.** There are n\* ≈ D/λ ≈ 4.785·D numbers. The k-th number has about 0.694·k bits, so adding costs O(k) per step and O(n\*²) = O(D²) in total. Writing the numbers is also Θ(D²) bytes, and converting a number to decimal takes at least time linear in its length, so the output stage is at least Θ(D²) as well.
-- **Memory.** O(D): the limit, a and b are each about 3.32·D bits, plus an 8 MiB write buffer. X ≤ 2 first buffers the whole (small) output in memory.
-- **Why Python and Rust differ.** The algorithm is the same. Python uses its built-in integers and `str()` for the decimal conversion, and writes to the file through an 8 MiB text buffer (X ≥ 3) or a `StringIO` (X ≤ 2). Rust uses `rug::Integer` (GMP) and formats with `writeln!`, through an 8 MiB `BufWriter` (X ≥ 3) or a `Vec<u8>` (X ≤ 2). Measured: the Rust program is about 9 times faster at X = 4 (see [Performance](#performance)). The cause was not profiled. The two programs also differ in their command line: Python never reads standard input when X is given; Rust does (see [Usage](#usage)).
+- **Memory.** O(D): the limit, a and b are each about 3.32·D bits, plus an 8 MiB write buffer. The Python program first buffers the whole (small) output in memory for X ≤ 2.
+- **Why Python and Rust differ.** The algorithm is the same. Python uses its built-in integers and `str()` for the decimal conversion, and writes to the file through an 8 MiB text buffer (X ≥ 3) or a `StringIO` (X ≤ 2). Rust uses `rug::Integer` (GMP) and formats with `writeln!`, through an 8 MiB `BufWriter`. Measured: the Rust program is about 9 times faster at X = 4 (see [Performance](#performance)). The cause was not profiled.
 
 ### From math to code
 
@@ -133,12 +131,12 @@ Paths are relative to this directory. Symbols that appear in two rows implement 
 
 | Step                                            | Mathematics                                | Python                      | Rust                                      |
 | ----------------------------------------------- | ------------------------------------------ | --------------------------- | ----------------------------------------- |
-| Digit bound from the exponent                   | D = 10^X                                   | `fib.py:main`               | `fib-rs/src/main.rs:run`                  |
-| Valid exponent range                            | 1 ≤ X ≤ 5                                  | `fib.py:get_exponent`       | `fib-rs/src/main.rs:run`                  |
+| Digit bound from the exponent                   | D = 10^X                                   | `fib.py:main`               | `fib-rs/src/main.rs:try_run`                  |
+| Valid exponent range                            | 1 ≤ X ≤ 5                                  | `fib.py:get_exponent`       | `fib-rs/src/main.rs:try_run`                  |
 | Start values and recurrence                     | F(0) = 0, F(1) = 1, F(n) = F(n−1) + F(n−2) | `fib.py:generate_fibonacci` | `fib-rs/src/lib.rs:generate_fibonacci`    |
 | Stopping test                                   | write F(n) while F(n) < 10^D               | `fib.py:generate_fibonacci` | `fib-rs/src/lib.rs:generate_fibonacci`    |
 | Decimal expansion, one number per line          | exact decimal digits of F(n)               | `fib.py:main`               | `fib-rs/src/lib.rs:generate_fibonacci`    |
-| Large-run guard                                 | output of about 2.4·D² bytes for X ≥ 4     | `fib.py:refuse_large_run`   | `fib-rs/src/main.rs:confirm_large_n_with` |
+| Large-run guard                                 | output of about 2.4·D² bytes; Python X ≥ 4, Rust X = 5 | `fib.py:refuse_large_run` | `fib-rs/src/main.rs:refuse_large_run` |
 | Lift the string-conversion limit | integers of more than 4,300 digits need sys.set_int_max_str_digits(0) | `fib.py:main` | — |
 | Binet's formula (an identity, no code) | F(n) = (φ^n − ψ^n)/√5 | — | — |
 | Rounding (a consequence, no code) | F(n) is the integer nearest to φ^n/√5 | — | — |
@@ -150,7 +148,7 @@ Departures from the textbook form:
 - The textbook recurrence starts at F(0) = 0. The code starts with (a, b) = (0, 1) but writes b before advancing, so F(0) is never written and F(1) = F(2) = 1 is written twice.
 - The stopping test is F(n) < 10^D on the integers, not a digit count; they are equivalent (a positive integer has at most D digits exactly when it is below 10^D).
 - Binet's formula is not implemented: it needs irrational numbers and would need extra precision to give exact integers, while the recurrence is exact and costs only additions.
-- The large-run guard is a safety rule, not mathematics: a run at X ≥ 4 takes seconds to minutes and writes 240 MB to 24 GB. Python refuses it without `--yes`; Rust asks for confirmation (see [Usage](#usage)).
+- The large-run guard is a safety rule, not mathematics: a run at X ≥ 4 takes seconds to minutes and writes 240 MB to 24 GB. Python refuses X ≥ 4 without `--yes`; Rust, which needs 1.6 s for X = 4, refuses only X = 5 (see [Usage](#usage)).
 
 ## Usage
 
@@ -180,24 +178,28 @@ Behaviour, as observed:
 
 ### Rust
 
+```text
+fib [--show] [--yes] [--smoke] [SIZE]
 ```
-fib [EXPONENT]
-```
 
-`EXPONENT` (X) is an integer 1 to 5; there are no other options besides `-h`/`--help`. The file `fib_1eX.txt` is written to the current directory. Behaviour, as observed:
+| Argument          | Meaning                                                              |
+| ----------------- | -------------------------------------------------------------------- |
+| `SIZE`            | The exponent X, 1 to 5. Optional at a terminal. |
+| `--show`          | Also print every number to standard output. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed for X = 5, ignored below that. |
+| `--smoke`         | Run at X = 3 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-- X outside 1 to 5 (including 0): `Error: X must be between 1 and 5.`, exit 1. A non-integer or negative argument is rejected by the argument parser: exit 2.
-- X ≤ 2: after generating, the program asks `Display all N Fibonacci numbers? (y/n): ` even when X was given. Answer `y` or `yes` and the numbers are printed to stdout and **no file is written**; any other answer, or end of input, saves the file and prints `Saved to <path>`.
-- X = 3: no prompt; the file is streamed to disk (`Saving to <path>...`).
-- X ≥ 4: the program prints a warning to stderr and asks `Continue? (y/n): ` even when X was given. `y` or `yes` proceeds; anything else, or end of input, exits 0 without writing a file. A script that gives X ≥ 4 and closed or empty stdin therefore does nothing and reports success.
-- No arguments: prompts for X at a terminal or from stdin; end of input exits 1 with `Error: no input; pass SIZE as an argument (e.g. fib 3).`
-- Prints `Total time: N.NNs` after a successful run.
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (all Fibonacci numbers with up to 10^SIZE digits, 1-5): `; unlike the Python program it does not ask again after a bad answer. It always writes `fib_1eX.txt` in the current directory, one number per line, streaming it to disk. `--show` copies the finished file to standard output, before the summary, without holding it in memory. A run ends with `Total time: N.NNs`.
 
-The Python and Rust command lines therefore differ: Python gates large runs with `--yes` and never prompts when X is given, while Rust prompts on stdin after X is given. This is documented as observed.
+X = 5 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 5 is a large run; pass --yes to proceed.` With `--yes` it prints a two-line warning to standard error and proceeds. The Python program is slower, so it already asks for `--yes` at X = 4.
+
+Exit codes: 0 success; 1 for X outside 1 to 5, negative included (`Error: X must be between 1 and 5.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
 
 ## Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03. The 1-minute load at the start of each run was 1.21 to 1.67. Commands, run from the repository root: `python3 fib/fib.py X [--yes]` and `fib/fib-rs/target/release/fib X`. Python 3.14.8 with gmpy2 2.3.2 (not used by `fib.py`); each Rust run is a release build. Time is wall clock; for X ≤ 4 it is the median of three runs, and X = 5 was run once. Memory is the largest sampled peak `anon` memory of the run's cgroup (sampled once a second); A run under 1 s is shown as `— (run < 1 s)` (every X ≤ 3 run): the sampler takes its first sample at the start and then once a second, so such a run yields one early reading, not a peak. The Rust X = 4 and X = 5 runs were given `y` on standard input at the `Continue?` prompt. Source: `docs/superpowers/evidence/readme-performance/fib.txt`.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03. The 1-minute load at the start of each run was 1.21 to 1.67. Commands, run from the repository root: `python3 fib/fib.py X [--yes]` and `fib/fib-rs/target/release/fib X`. Python 3.14.8 with gmpy2 2.3.2 (not used by `fib.py`); each Rust run is a release build. Time is wall clock; for X ≤ 4 it is the median of three runs, and X = 5 was run once. Memory is the largest sampled peak `anon` memory of the run's cgroup (sampled once a second); A run under 1 s is shown as `— (run < 1 s)` (every X ≤ 3 run): the sampler takes its first sample at the start and then once a second, so such a run yields one early reading, not a peak. The Rust X = 4 and X = 5 runs were given `y` at a `Continue?` prompt that no longer exists; X = 5 now needs `--yes`. Source: `docs/superpowers/evidence/readme-performance/fib.txt`.
 
 | X   | Output size      | Python time | Python memory | Rust time | Rust memory |
 | --- | ---------------- | ----------- | ------------- | --------- | ----------- |
@@ -215,7 +217,7 @@ Practical limits: memory is not the constraint (both stay under 30 MiB because o
 
 - **Known values.** The sequence is OEIS A000045: the tests compare against its first terms (the first ten values 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, and the largest Fibonacci number below 100, 89). The identity F(n) = F(n−1) + F(n−2), positivity and strictly increasing order are checked on the generator in both languages (Python also by property tests). The X = 1 output ends with F(49) = 7778742049 (OEIS A000045).
 - **Counts.** Python and Rust agree on 49, 480, 4,786 and 47,851 numbers for X = 1 to 4, which equal the values ⌊(D + σ)/λ⌋ derived in [The mathematics](#the-mathematics); both programs produced the same output size for X = 1 to 4 in the performance runs.
-- **CLI behaviour.** Python tests cover the argument parser, exit codes (invalid X, `--yes` refusal, closed stdin, bare non-terminal run, `--smoke`), interactive prompts, the buffered (X ≤ 2) and streaming (X ≥ 3) paths, a mocked X ≥ 4 run, and the 4,300-digit conversion limit. A contract harness (`scripts/cli_contract.py`) checks the shared Python command line. Rust tests cover the prompt loop, end-of-input handling, the confirmation prompts, file writing, and the binary through subprocess tests.
+- **CLI behaviour.** Python tests cover the argument parser, exit codes (invalid X, `--yes` refusal, closed stdin, bare non-terminal run, `--smoke`), interactive prompts, the buffered (X ≤ 2) and streaming (X ≥ 3) paths, a mocked X ≥ 4 run, and the 4,300-digit conversion limit. A contract harness (`scripts/cli_contract.py`) checks the shared Python command line. Rust tests cover the prompt, end-of-input handling, the `--yes` refusal and warning, file writing, `--show`, I/O errors, and the binary through subprocess tests.
 - **Coverage and mutation testing.** See the root README for [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation) results; figures are not repeated here.
 
 ## Build and test
