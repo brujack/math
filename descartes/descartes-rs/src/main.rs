@@ -1024,6 +1024,12 @@ mod tests {
     }
 
     #[test]
+    fn prompt_message_leaves_out_a_crlf_line_ending() {
+        let (o, _dir) = at_terminal(&["--no-draw"], "x\r\n");
+        assert_eq!((o.code, o.stderr.as_str()), (1, "Invalid input: 'x' is not an integer K.\n"));
+    }
+
+    #[test]
     fn prompt_accepts_k_max() {
         // Called directly: running K_MAX through `run` would compute a K=8 packing.
         let (mut out, mut err) = (Vec::new(), Vec::new());
