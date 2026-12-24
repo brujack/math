@@ -45,13 +45,13 @@ $ ./target/release/factorial 20
 Backend: prime swing / rug+GMP / rayon (48 threads)
 Computing 20! ...
 Computed in 0.00s
-Writing 19 digits to .../factorial_20.txt ...
-19 digits written to .../factorial_20.txt in 0.00s
+Writing 19 digits to factorial_20.txt ...
+19 digits written to factorial_20.txt in 0.00s
 $ cat factorial_20.txt
 2432902008176640000
 ```
 
-The Rust program prints its progress on standard error and nothing on standard output. The thread count is the machine's.
+The Rust program prints its progress on standard error, and nothing on standard output unless `--show` is given. The thread count is the machine's.
 
 ## The mathematics
 
@@ -166,7 +166,7 @@ Cost, with N the input and `M(b)` the cost of multiplying two b-bit integers:
 | Combine chunk products     | associativity and commutativity of multiplication                   | `factorial.py:_tree_combine_int`     | —  |
 | Recursion                  | F(n) = swing(n) · F(⌊n/2⌋)², formula (3)                            | `factorial.py:_factorial_rec`        | `factorial-rs/src/lib.rs:factorial_rec`       |
 | Base cases and entry point | F(0) = F(1) = 1; rejects n < 0                                      | `factorial.py:calculate_factorial`   | `factorial-rs/src/lib.rs:calculate_factorial` |
-| Decimal digits             | the base-10 expansion of N!, written to `factorial_<N>.txt`         | `factorial.py:_write_factorial_file` | `factorial-rs/src/main.rs:run`                |
+| Decimal digits             | the base-10 expansion of N!, written to `factorial_<N>.txt`         | `factorial.py:_write_factorial_file` | `factorial-rs/src/main.rs:write_digits` |
 | Lift the string-conversion limit | integers of more than 4,300 digits need sys.set_int_max_str_digits(0) | `factorial.py:main` | — |
 | Identity (1) (from the definition, no code of its own) | n! = swing(n) · (⌊n/2⌋!)² | — | — |
 | Legendre's formula (a lemma of the proof, no code) | v_p(m!) = Σ_{j≥1} ⌊m/p^j⌋ | — | — |
@@ -201,21 +201,28 @@ Output: standard output gets `Computing <n>! ...`, the digits when `--show` is g
 | 1         | A negative `n` (`Error: n must be a non-negative integer, got -5` on standard error); end of input at the interactive prompt (`Error: no input; pass SIZE as an argument ...`); Ctrl-C (`Computation interrupted.`); a `PermissionError` writing the output file. |
 | 2         | An argument error from `argparse`: `n` is not an integer, `--smoke` with `n`, or no `n` while standard input is not a terminal.                                                                                                                                   |
 
-### Rust: `factorial [N]`
+### Rust
 
-| Argument          | Meaning                                                                                                                                                                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `N`               | The integer whose factorial to compute, parsed as a `u64` (leading zeros are accepted). If omitted, the program prompts `Enter N to compute N! : ` on standard output, reads a line from standard input, and re-prompts on invalid input. |
-| `-h`, `--help`    | Print help and exit 0.                                                                                                                                                                                                                    |
-| `-V`, `--version` | Print `factorial 0.2.0` and exit 0.                                                                                                                                                                                                       |
+```text
+factorial [--show] [--yes] [--smoke] [SIZE]
+```
 
-Output: everything goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <path> ...` and `<d> digits written to <path> in <t>s`. Standard output is empty when `N` is given. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run. There is no `--show`, `--yes` or `--smoke`.
+| Argument          | Meaning                 |
+| ----------------- | ----------------------- |
+| `SIZE`            | N, the integer whose factorial to compute, 0 to 4,294,967,295. Optional at a terminal. |
+| `--show`          | Also print the digits to standard output. Off with `--smoke`. |
+| `--yes`           | Confirm a large run. Needed for N ≥ 40,000,000, ignored below that. |
+| `--smoke`         | Run at N = 1000 (the `SMOKE_SIZE`); takes no `SIZE`. |
+| `-h`, `--help`    | Print usage and exit 0. |
+| `-V`, `--version` | Print the version and exit 0. |
 
-| Exit code | When                                                                                                                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0         | Success.                                                                                                                                                                                           |
-| 1         | `N` is not a non-negative integer, including `-5`, `abc` and `1.5` (`Error: '<N>' is not a valid non-negative integer`); end of input at the prompt; an I/O error such as an unwritable directory. |
-| 2         | A command-line error from `clap`, for example a second positional argument.                                                                                                                        |
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (computes SIZE!, 0-4294967295): `; unlike the Python program it does not ask again after a bad answer.
+
+Output: progress goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <file> ...` and `<d> digits written to <file> in <t>s`. Standard output is empty unless `--show` or the prompt is used. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run, and written only after the calculation ends.
+
+N ≥ 40,000,000 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 40000000 is a large run; pass --yes to proceed.` The Python program has no such refusal. The upper limit is 2³² − 1 because `sieve` stores primes as `u32`.
+
+Exit codes: 0 success; 1 for N outside the range, negative included (`Error: N must be between 0 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
 
 ## Performance
 
@@ -235,7 +242,7 @@ Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 
 
 The digit counts are the sizes of the output files in the evidence file. The Python 10⁹ run was not attempted because the ladder stops at the first failure.
 
-Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷ (4.5 minutes) and not N = 10⁸; Rust reaches N = 10⁸ (3.4 minutes, 2.33 GiB peak) and not N = 10⁹. Small and mid sizes are fast in both; below N = 10⁴ the Python figure is interpreter start-up. Rust's `sieve` stores primes as `u32`, so a run beyond N = 2³² would truncate them; that is far outside the measured range and was not exercised.
+Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷ (4.5 minutes) and not N = 10⁸; Rust reaches N = 10⁸ (3.4 minutes, 2.33 GiB peak) and not N = 10⁹. Small and mid sizes are fast in both; below N = 10⁴ the Python figure is interpreter start-up. Rust now needs `--yes` for N ≥ 40,000,000 and refuses N ≥ 2³², because its `sieve` stores primes as `u32`.
 
 ## Correctness
 

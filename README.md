@@ -111,7 +111,7 @@ See [`e/README.md`](e/README.md) for full details.
 Computes N! (N factorial) to arbitrary precision using the **prime swing algorithm** (`n! = swing(n) × (⌊n/2⌋!)²`).
 
 - Python implementation (`factorial/factorial.py`) — gmpy2/GMP fast path with plain int fallback; parallel swing via `ProcessPoolExecutor`
-- Rust implementation (`factorial/factorial-rs/`) — `rug`/GMP with rayon parallel chunks
+- Rust implementation (`factorial/factorial-rs/`) — `rug`/GMP with rayon parallel chunks; run as `factorial SIZE [--show] [--yes]` or `factorial --smoke`
 
 See [`factorial/README.md`](factorial/README.md) for full details.
 

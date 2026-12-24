@@ -1,9 +1,9 @@
-use std::io::{self, BufRead, Write};
+use clap::{CommandFactory, Parser};
+use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
-use clap::Parser;
-
-use factorial::calculate_factorial;
+use factorial::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, calculate_factorial};
 
 fn fmt_int(n: u64) -> String {
     let s = n.to_string();
@@ -19,359 +19,539 @@ fn fmt_int(n: u64) -> String {
     result
 }
 
-/// Reads one trimmed line; `None` means end of input (distinct from a blank line).
-fn read_line_from<R: BufRead>(reader: &mut R) -> io::Result<Option<String>> {
-    let mut line = String::new();
-    if reader.read_line(&mut line)? == 0 {
-        return Ok(None);
-    }
-    Ok(Some(line.trim().to_string()))
+#[derive(Parser, Debug)]
+#[command(version, about = "Compute N! with prime swing, GMP and rayon")]
+pub struct Cli {
+    /// N to compute N! for (0-4294967295; prompted for when omitted at a terminal)
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print the digits to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (needed for N >= 40000000)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at N = 1000
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
 }
 
-/// Outer `Err(code)` is the exit code to return when input ended before a valid answer.
-fn prompt_n_with<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<Result<u64, i32>> {
-    loop {
-        write!(out, "Enter N to compute N! : ")?;
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
+
+/// Writes the digits to path, then echoes them to out when show is set, so a
+/// failing stdout never costs the file.
+fn write_digits(
+    digits: &str,
+    path: &Path,
+    show: bool,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<()> {
+    let count = fmt_int(digits.len() as u64);
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    writeln!(err, "Writing {count} digits to {name} ...")?;
+    let start = Instant::now();
+    std::fs::write(path, digits)?;
+    let seconds = start.elapsed().as_secs_f64();
+    writeln!(err, "{count} digits written to {name} in {seconds:.2}s")?;
+    if show {
+        writeln!(out, "{digits}")?;
         out.flush()?;
-        let Some(line) = read_line_from(reader)? else {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. factorial 1000).")?;
-            return Ok(Err(1));
-        };
-        match line.parse::<u64>() {
-            Ok(n) => return Ok(Ok(n)),
-            Err(_) => {
-                writeln!(err, "Invalid input '{}'. Please enter a non-negative integer.", line)?
-            }
-        }
     }
+    Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Orchestrator
-// ---------------------------------------------------------------------------
-
-fn run<R: BufRead, W: Write, E: Write>(
-    n_arg: Option<&str>,
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-    dir: &Path,
-) -> io::Result<i32> {
-    let n = match n_arg {
-        Some(s) => match s.parse::<u64>() {
-            Ok(v) => v,
-            Err(_) => {
-                writeln!(err, "Error: '{}' is not a valid non-negative integer", s)?;
-                return Ok(1);
-            }
-        },
-        None => match prompt_n_with(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
-    };
-
+/// Computes n! and returns its decimal digits, reporting progress on err.
+fn compute_digits(n: u64, err: &mut impl Write) -> io::Result<String> {
     writeln!(
         err,
         "Backend: prime swing / rug+GMP / rayon ({} threads)",
         rayon::current_num_threads()
     )?;
     writeln!(err, "Computing {}! ...", fmt_int(n))?;
-    let start = std::time::Instant::now();
+    let start = Instant::now();
     let result = calculate_factorial(n);
-    let elapsed = start.elapsed();
-    writeln!(err, "Computed in {:.2}s", elapsed.as_secs_f64())?;
+    writeln!(err, "Computed in {:.2}s", start.elapsed().as_secs_f64())?;
+    Ok(result.to_string_radix(10))
+}
 
-    let digits_str = result.to_string_radix(10);
-    let digit_count = digits_str.len();
-    let path = dir.join(format!("factorial_{}.txt", n));
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (computes SIZE!, 0-4294967295): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. factorial {SMOKE_SIZE}).")?;
+        return Ok(None);
+    }
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
+        }
+    }
+}
 
-    writeln!(err, "Writing {} digits to {} ...", fmt_int(digit_count as u64), path.display())?;
-    let write_start = std::time::Instant::now();
-    std::fs::write(&path, &digits_str)?;
-    let write_elapsed = write_start.elapsed();
-    writeln!(
-        err,
-        "{} digits written to {} in {:.2}s",
-        fmt_int(digit_count as u64),
-        path.display(),
-        write_elapsed.as_secs_f64()
-    )?;
-
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
+    };
+    // The upper bound is the sieve's: it stores primes as u32.
+    let Some(size) = size.filter(|&n| n <= u64::from(u32::MAX)) else {
+        writeln!(err, "Error: N must be between 0 and 4294967295.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    let digits = compute_digits(size, err)?;
+    write_digits(&digits, &dir.join(format!("factorial_{size}.txt")), show, out, err)?;
     Ok(0)
 }
 
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
-
-/// Command-line arguments; `n` stays a string so `run` keeps its own parse error message.
-#[derive(Parser, Debug)]
-#[command(version, about = "Compute N! with prime swing, GMP and rayon")]
-struct Cli {
-    /// N to compute N! for (prompted for when omitted)
-    #[arg(value_name = "N", allow_hyphen_values = true)]
-    n: Option<String>,
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
+        }
+    }
 }
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let n_arg = cli.n.as_deref();
-    let stdin = io::stdin();
-    let mut reader = stdin.lock();
-    let stdout = io::stdout();
-    let mut out = stdout.lock();
-    let stderr = io::stderr();
-    let mut err = stderr.lock();
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let code = run(n_arg, &mut reader, &mut out, &mut err, &dir).unwrap_or(1);
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
 
-// ---------------------------------------------------------------------------
-// Unit tests
-// ---------------------------------------------------------------------------
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use proptest::prelude::*;
-    use tempfile::tempdir;
+    use super::{Cli, fmt_int, refuse_large_run, run, write_digits};
+    use clap::Parser;
+    use clap::error::ErrorKind;
+    use std::io::{self, Cursor, Write};
+    use std::path::Path;
 
-    // --- fmt_int ---
+    const EOF_MESSAGE: &str = "Error: no input; pass SIZE as an argument (e.g. factorial 1000).\n";
+    const PROMPT: &str = "Enter SIZE (computes SIZE!, 0-4294967295): ";
+    const RANGE: &str = "Error: N must be between 0 and 4294967295.\n";
 
-    #[test]
-    fn test_fmt_int_zero() {
-        assert_eq!(fmt_int(0), "0");
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
     }
 
-    #[test]
-    fn test_fmt_int_sub_thousand() {
-        assert_eq!(fmt_int(999), "999");
-    }
-
-    #[test]
-    fn test_fmt_int_thousands() {
-        assert_eq!(fmt_int(1000), "1,000");
-    }
-
-    #[test]
-    fn test_fmt_int_millions() {
-        assert_eq!(fmt_int(1_234_567), "1,234,567");
-    }
-
-    #[test]
-    fn test_fmt_int_large() {
-        assert_eq!(fmt_int(1_000_000_000), "1,000,000,000");
-    }
-
-    // --- read_line_from ---
-
-    #[test]
-    fn test_read_line_from_trims_newline() {
-        let mut r = io::Cursor::new(b"hello\n");
-        assert_eq!(read_line_from(&mut r).unwrap(), Some("hello".to_string()));
-    }
-
-    #[test]
-    fn test_read_line_from_empty() {
-        let mut r = io::Cursor::new(b"");
-        assert_eq!(read_line_from(&mut r).unwrap(), None);
-    }
-
-    #[test]
-    fn test_read_line_from_trims_whitespace() {
-        let mut r = io::Cursor::new(b"  42  \n");
-        assert_eq!(read_line_from(&mut r).unwrap(), Some("42".to_string()));
-    }
-
-    // --- prompt_n_with ---
-
-    #[test]
-    fn test_prompt_n_valid() {
-        let mut r = io::Cursor::new(b"10\n");
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["factorial"], args].concat()).unwrap();
         let mut out = Vec::new();
         let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(10));
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Enter N"), "stdout: {}", stdout);
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
     }
 
-    #[test]
-    fn test_prompt_n_zero() {
-        let mut r = io::Cursor::new(b"0\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(0));
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
     }
 
-    #[test]
-    fn test_prompt_n_retry_on_non_numeric() {
-        let mut r = io::Cursor::new(b"abc\n5\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(5));
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("Invalid input"), "stderr: {}", stderr);
+    fn saved(dir: &Path, n: u64) -> String {
+        std::fs::read_to_string(dir.join(format!("factorial_{n}.txt"))).unwrap()
     }
 
-    #[test]
-    fn test_prompt_n_retry_on_negative() {
-        let mut r = io::Cursor::new(b"-1\n3\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        assert_eq!(prompt_n_with(&mut r, &mut out, &mut err).unwrap(), Ok(3));
+    fn refusal(n: u64) -> String {
+        format!("Error: {n} is a large run; pass --yes to proceed.\n")
     }
 
-    // --- run ---
+    struct BrokenPipe;
 
-    #[test]
-    fn test_run_invalid_arg_exits_one() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Some("abc"), &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("not a valid"), "stderr: {}", stderr);
-    }
-
-    #[test]
-    fn test_run_valid_arg_creates_file() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Some("10"), &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let path = dir.path().join("factorial_10.txt");
-        assert!(path.exists());
-        let content = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(content.trim(), "3628800");
-        let stderr = String::from_utf8(err).unwrap();
-        assert!(stderr.contains("digits written"), "stderr: {}", stderr);
-    }
-
-    #[test]
-    fn test_run_no_arg_prompts() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"5\n");
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(None, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(dir.path().join("factorial_5.txt").exists());
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.contains("Enter N"), "stdout: {}", stdout);
-    }
-
-    #[test]
-    fn test_run_n_0_creates_file() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(Some("0"), &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        let path = dir.path().join("factorial_0.txt");
-        assert!(path.exists());
-        let content = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(content.trim(), "1");
-    }
-
-    #[test]
-    fn test_run_idempotent() {
-        let dir = tempdir().unwrap();
-        for _ in 0..2 {
-            let mut r = io::Cursor::new(b"" as &[u8]);
-            let mut out = Vec::new();
-            let mut err = Vec::new();
-            let code = run(Some("3"), &mut r, &mut out, &mut err, dir.path()).unwrap();
-            assert_eq!(code, 0);
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
         }
-        let content = std::fs::read_to_string(dir.path().join("factorial_3.txt")).unwrap();
-        assert_eq!(content.trim(), "6");
-    }
 
-    // --- end of input at the prompt ---
-
-    const NO_INPUT_LINE: &str =
-        "Error: no input; pass SIZE as an argument (e.g. factorial 1000).\n";
-
-    #[test]
-    fn prompt_eof_at_prompt_exits_1_with_no_input_message() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(None, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        assert_eq!(String::from_utf8(out).unwrap(), "Enter N to compute N! : \n");
-        assert_eq!(String::from_utf8(err).unwrap(), NO_INPUT_LINE);
-    }
-
-    #[test]
-    fn prompt_eof_after_a_rejected_answer_exits_1() {
-        let dir = tempdir().unwrap();
-        let mut r = io::Cursor::new(b"abc\n" as &[u8]);
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let code = run(None, &mut r, &mut out, &mut err, dir.path()).unwrap();
-        assert_eq!(code, 1);
-        let expected =
-            format!("Invalid input 'abc'. Please enter a non-negative integer.\n{}", NO_INPUT_LINE);
-        assert_eq!(String::from_utf8(err).unwrap(), expected);
-        let stdout = String::from_utf8(out).unwrap();
-        assert!(stdout.ends_with("Enter N to compute N! : \n"), "stdout: {stdout:?}");
-    }
-
-    #[test]
-    fn prompt_eof_read_line_from_eof_differs_from_blank_line() {
-        assert_eq!(read_line_from(&mut io::Cursor::new("")).unwrap(), None);
-        assert_eq!(read_line_from(&mut io::Cursor::new("\n")).unwrap(), Some(String::new()));
-    }
-
-    proptest! {
-        #[test]
-        fn prop_generate_succeeds(n in 1u64..=20u64) {
-            let result = calculate_factorial(n);
-            prop_assert!(result > 0u64);
-        }
-    }
-
-    struct FailWriter;
-
-    impl std::io::Write for FailWriter {
-        fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::other("injected write failure"))
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
+        fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
-    #[test]
-    fn run_returns_err_on_stdout_failure() {
-        let dir = tempdir().unwrap();
-        let mut err = Vec::new();
-        let mut reader = std::io::Cursor::new("5\n");
-        let result = run(None, &mut reader, &mut FailWriter, &mut err, dir.path());
-        assert!(result.is_err());
+    /// Accepts exactly the expected bytes and fails on any other. As stderr it stops a large
+    /// run at its first progress line, should the refusal ever break.
+    struct AcceptOnly {
+        expected: String,
+        seen: Vec<u8>,
+    }
+
+    impl Write for AcceptOnly {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(bytes) {
+                return Err(io::Error::other("unexpected bytes"));
+            }
+            self.seen.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Runs args and checks that size is refused, with stdout_text on stdout and no file.
+    fn assert_refused(
+        args: &[&str],
+        stdin_is_tty: bool,
+        input: &str,
+        size: u64,
+        stdout_text: &str,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from([&["factorial"], args].concat()).unwrap();
+        let mut out = Vec::new();
+        let mut err = AcceptOnly { expected: refusal(size), seen: Vec::new() };
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err.seen).unwrap(), refusal(size));
+        assert_eq!(String::from_utf8(out).unwrap(), stdout_text);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    /// Takes every byte and fails when asked to deliver them.
+    struct FailFlush;
+
+    impl Write for FailFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
+        }
     }
 
     #[test]
-    fn run_returns_err_on_stderr_failure() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut reader = std::io::Cursor::new("");
-        let result = run(Some("abc"), &mut reader, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
+    fn fmt_int_groups_digits_in_threes() {
+        for (n, text) in [
+            (0, "0"),
+            (999, "999"),
+            (1000, "1,000"),
+            (1_234_567, "1,234,567"),
+            (1_000_000_000, "1,000,000,000"),
+        ] {
+            assert_eq!(fmt_int(n), text);
+        }
+    }
+
+    #[test]
+    fn size_writes_the_file_and_nothing_to_stdout() {
+        for (size, value) in [(0, "1"), (1, "1"), (10, "3628800")] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[&size.to_string()], false, "", dir.path());
+            assert_eq!(got.code, 0, "SIZE {size}");
+            assert_eq!(got.out, "");
+            assert_eq!(saved(dir.path(), size), value);
+        }
+    }
+
+    #[test]
+    fn show_prints_the_file_content_and_one_newline() {
+        for size in [0, 1, 1000] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[&size.to_string(), "--show"], false, "", dir.path());
+            assert_eq!(got.code, 0);
+            assert_eq!(got.out, format!("{}\n", saved(dir.path(), size)));
+        }
+    }
+
+    #[test]
+    fn progress_goes_to_stderr_and_names_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["1000"], false, "", dir.path());
+        let lines: Vec<&str> = got.err.lines().collect();
+        assert_eq!(lines.len(), 5, "{}", got.err);
+        let threads = rayon::current_num_threads();
+        assert_eq!(lines[0], format!("Backend: prime swing / rug+GMP / rayon ({threads} threads)"));
+        assert_eq!(lines[1], "Computing 1,000! ...");
+        assert!(lines[2].starts_with("Computed in "), "{}", got.err);
+        assert_eq!(lines[3], "Writing 2,568 digits to factorial_1000.txt ...");
+        assert!(lines[4].starts_with("2,568 digits written to factorial_1000.txt in "));
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let dir = tempfile::tempdir().unwrap();
+        call(&["3"], false, "", dir.path());
+        call(&["3"], false, "", dir.path());
+        assert_eq!(saved(dir.path(), 3), "6");
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["-9223372036854775808", "-1", "4294967296", "9223372036854775807"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "SIZE {size}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        for size in ["abc", "-x", "1.5", "9223372036854775808"] {
+            assert!(Cli::try_parse_from(["factorial", size]).is_err(), "{size}");
+        }
+    }
+
+    // Never add --yes here: a run at these sizes does not finish in 60 s.
+    #[test]
+    fn large_run_without_yes_is_refused_with_no_progress_or_file() {
+        for size in [40_000_000, 4_294_967_295] {
+            assert_refused(&[&size.to_string()], false, "", size, "");
+        }
+    }
+
+    #[test]
+    fn yes_is_accepted_below_the_threshold() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["5", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(saved(dir.path(), 5), "120");
+    }
+
+    #[test]
+    fn large_run_is_refused_from_the_threshold_up_without_yes() {
+        let limit = 40_000_000;
+        for (size, yes, refused) in [
+            (limit - 1, false, false),
+            (limit, false, true),
+            (limit + 1, false, true),
+            (limit - 1, true, false),
+            (limit, true, false),
+            (limit + 1, true, false),
+        ] {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(limit), &mut err), refused, "{size} {yes}");
+            let message = if refused { refusal(size) } else { String::new() };
+            assert_eq!(String::from_utf8(err).unwrap(), message);
+        }
+    }
+
+    #[test]
+    fn no_threshold_refuses_nothing() {
+        let mut err = Vec::new();
+        assert!(!refuse_large_run(u64::MAX, false, None, &mut err));
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(10, false, Some(10), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["5", "--show"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.contains("\nError: "), "{}", got.err);
+        assert!(!got.err.contains("digits written"), "{}", got.err);
+        assert_eq!(got.out, "");
+    }
+
+    #[test]
+    fn failing_stdout_during_show_leaves_the_complete_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["factorial", "10", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        let err = String::from_utf8(err).unwrap();
+        assert!(err.ends_with("Error: pipe gone\n"), "{err}");
+        assert_eq!(saved(dir.path(), 10), "3628800");
+    }
+
+    #[test]
+    fn digits_that_cannot_be_delivered_exit_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["factorial", "10", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        let err = String::from_utf8(err).unwrap();
+        assert!(err.ends_with("Error: flush failed\n"), "{err}");
+    }
+
+    #[test]
+    fn failing_stderr_exits_1() {
+        for size in ["-1", "5"] {
+            let dir = tempfile::tempdir().unwrap();
+            let cli = Cli::try_parse_from(["factorial", size]).unwrap();
+            let code = run(cli, false, Cursor::new(""), Vec::new(), BrokenPipe, dir.path());
+            assert_eq!(code, 1, "SIZE {size}");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn write_digits_echoes_only_when_show_is_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        for (show, echoed) in [(false, ""), (true, "120\n")] {
+            let mut out = Vec::new();
+            write_digits("120", &path, show, &mut out, &mut Vec::new()).unwrap();
+            assert_eq!(String::from_utf8(out).unwrap(), echoed);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "120");
+        }
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_quietly() {
+        for args in [&["--smoke"][..], &["--smoke", "--show"][..]] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(args, false, "", dir.path());
+            assert_eq!(got.code, 0);
+            assert_eq!(got.out, "");
+            assert_eq!(saved(dir.path(), 1000).len(), 2568);
+        }
+    }
+
+    #[test]
+    fn smoke_with_size_is_a_clap_error() {
+        let error = Cli::try_parse_from(["factorial", "--smoke", "3"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn no_size_with_piped_stdin_exits_2_with_usage() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], false, "3\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert_eq!(got.err, "Usage: factorial [OPTIONS] [SIZE]\n");
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_prompts_once_and_runs_the_answer() {
+        for answer in ["3\n", " 3 \r\n", "3"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 0, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(saved(dir.path(), 3), "6");
+        }
+    }
+
+    #[test]
+    fn show_applies_to_a_prompted_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["--show"], true, "0\n", dir.path());
+        assert_eq!(got.out, format!("{PROMPT}1\n"));
+    }
+
+    #[test]
+    fn terminal_end_of_input_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, EOF_MESSAGE);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_non_integer_answer_exits_1_without_asking_again() {
+        for (answer, shown) in [("abc\r\n1\n", "abc"), ("\n", ""), ("1.5\n", "1.5")] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert!(
+                got.err.starts_with(&format!("error: invalid value '{shown}' for '[SIZE]': ")),
+                "{}",
+                got.err
+            );
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn terminal_out_of_range_answer_exits_1() {
+        for answer in ["-1", "4294967296"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, &format!("{answer}\n1\n"), dir.path());
+            assert_eq!(got.code, 1, "answer {answer}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, RANGE);
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn prompted_large_size_is_refused_without_yes() {
+        assert_refused(&[], true, "40000000\n", 40_000_000, PROMPT);
+    }
+
+    #[test]
+    fn failing_stdout_at_the_prompt_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["factorial"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, true, Cursor::new("5\n"), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
     }
 }

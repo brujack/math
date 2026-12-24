@@ -18,8 +18,20 @@ Build (requires GMP -- run `install_deps.sh` first):
 cd factorial-rs
 make factorial   # cargo build --release (binary in target/release/factorial)
 make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/factorial
-./target/release/factorial [N]
+./target/release/factorial [SIZE] [--show] [--yes] [--smoke]
 ```
+
+## Usage
+
+`factorial [SIZE] [--show] [--yes] [--smoke]`
+
+- SIZE is N, 0 to 4294967295 (`u32::MAX`, because `sieve` stores primes as `u32`). Anything else, negatives included, prints `Error: N must be between 0 and 4294967295.` and exits 1. A non-numeric SIZE is clap's error, exit 2.
+- Without SIZE: at a terminal, one prompt `Enter SIZE (computes SIZE!, 0-4294967295): ` (no retry; end of input or a bad answer exits 1). With stdin not a terminal, the usage line and exit 2.
+- `factorial_<n>.txt` is always written in the current directory, only after the calculation ends, with no trailing newline.
+- `--show` also prints the digits and one newline to stdout, after the file is written. Without it, stdout holds only the prompt.
+- `--yes` is needed from `LARGE_RUN_THRESHOLD` (40000000) up; without it the run is refused with exit 1 before anything is computed or written. At 20000000 a run takes 27.5 s, 444 MB and a 137 MB file; 40000000 does not finish in 60 s. **Never run or test at or above the threshold with `--yes`.**
+- `--smoke` runs `SMOKE_SIZE` (1000) without `--show`; it conflicts with SIZE.
+- Progress lines go to stderr and name the file, not its path. An I/O error prints `Error: <e>` and exits 1.
 
 ## rug Arithmetic Note
 
@@ -35,7 +47,9 @@ Integer::from(&half * &half) * swing
 
 This pattern appears in `factorial_rec` where the squared half-factorial is materialized before multiplying by the swing value.
 
-## Code Layout (`src/main.rs`)
+## Code Layout
+
+`src/lib.rs`:
 
 - `fn sieve(n: u64) -> Vec<u32>` — bytearray sieve of Eratosthenes; returns all primes ≤ n as `u32` (memory-efficient). Returns `vec![]` for `n < 2`. Marks composites in a `Vec<bool>` then filters.
 
@@ -47,17 +61,27 @@ This pattern appears in `factorial_rec` where the squared half-factorial is mate
 
 - `fn calculate_factorial(n: u64) -> Integer` — public entry point. Returns 1 for `n ≤ 1`. Otherwise sieves to `n` once and calls `factorial_rec`.
 
+- `SMOKE_SIZE`, `LARGE_RUN_THRESHOLD` — CLI contract constants; `scripts/cli_contract.py` reads them from this file.
+
+`src/main.rs`:
+
 - `fn fmt_int(n: u64) -> String` — formats an integer with thousands-separator commas (e.g. `1234567` → `"1,234,567"`).
 
-- `fn read_line_from<R: BufRead>(reader: &mut R) -> io::Result<Option<String>>` — reads one line, trims trailing newline/whitespace. Returns `None` at EOF, distinct from a blank line.
+- `struct Cli` — clap `Parser`: optional `size: Option<i64>` (signed, so a negative reaches the range check), `--show`, `--yes`, `--smoke`; adds `--help` and `--version`.
 
-- `fn prompt_n_with<R: BufRead, W: Write, E: Write>(reader, out, err) -> io::Result<Result<u64, i32>>` — interactive loop; prints prompt to `out`, reads from `reader`, errors to `err`. Retries on non-numeric input; at EOF prints a newline to `out`, `Error: no input; pass SIZE as an argument (e.g. factorial 1000).` to `err`, and returns `Err(1)`.
+- `fn refuse_large_run(size, yes, threshold, err) -> bool` — prints the refusal and returns true when `size` reaches `threshold` without `--yes`.
 
-- `fn run<R: BufRead, W: Write, E: Write>(n_arg: Option<&str>, reader, out, err, dir: &Path) -> io::Result<i32>` — orchestrator. Parses `n_arg` (or prompts via `prompt_n_with`), computes factorial, writes result to `dir/factorial_<n>.txt`, reports to `err`. Returns exit code.
+- `fn write_digits(digits, path, show, out, err) -> io::Result<()>` — writes the finished digits to `path`, reports on `err`, then echoes them to `out` when `show` is set, so a failing stdout never costs the file.
 
-- `struct Cli` — clap `Parser` with one optional positional `n` (kept as a string so `run` owns the parse error message; `allow_hyphen_values` keeps `-5` reaching `run`); adds `--help` and `--version`.
+- `fn compute_digits(n, err) -> io::Result<String>` — computes `n!`, reports progress on `err`, returns the decimal string.
 
-- `fn main()` — parses `Cli`, calls `run` with `cli.n.as_deref()`, locked stdio and `current_dir`.
+- `fn prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once for SIZE; `None` means the problem was already reported.
+
+- `fn try_run(cli, stdin_is_tty, input, out, err, dir) -> io::Result<i32>` — resolves SIZE, checks the range, refuses a large run, computes, writes.
+
+- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` — calls `try_run`; turns an `io::Error` into `Error: <e>` and exit 1.
+
+- `fn main()` — parses `Cli`, calls `run` with stdio and `current_dir`. Stdout and stderr are never locked.
 
 ## Build
 
@@ -65,7 +89,7 @@ This pattern appears in `factorial_rec` where the squared half-factorial is mate
 cd factorial-rs
 make factorial           # cargo build --release (binary in target/release/factorial)
 make install             # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/factorial
-./target/release/factorial       # interactive mode
+./target/release/factorial       # prompts once at a terminal
 ./target/release/factorial 1000  # compute 1000!
 ```
 
@@ -73,15 +97,15 @@ make install             # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/fac
 
 - `make factorial` — runs `cargo build --release`; the binary stays in `target/release/factorial`
 - `make install` — builds, then copies the binary to `${XDG_BIN_HOME:-~/.local/bin}/factorial` (created if missing)
-- `make lint` — runs `cargo clippy -- -D warnings`
-- `make test` — runs lint then `cargo test`
+- `make lint` — runs `cargo fmt --check`, then clippy with `-D warnings`
+- `make test` — runs lint, then `cargo nextest`
 - `make clean` — runs `cargo clean`
 
 ## Testing
 
 **TDD is required.** Write the failing test first, then write the minimum implementation to make it pass.
 
-Tests live in a `#[cfg(test)] mod tests` block at the bottom of `src/main.rs`.
+Unit tests live in a `#[cfg(test)] mod tests` block at the bottom of `src/lib.rs` (algorithm, constants) and `src/main.rs` (CLI); `tests/cli.rs` runs the binary. `../../scripts/rust-check.sh contract` checks the shared CLI contract.
 
 Run the full suite:
 
@@ -97,29 +121,9 @@ cargo install cargo-tarpaulin   # one-time install
 cargo tarpaulin --out Stdout
 ```
 
-### Test coverage (97.17% line coverage, 61 tests: 53 unit + 8 integration)
-
-| Area                                | Tests | Notes                                                                                                    |
-| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------- |
-| `sieve`                             | 7     | empty (n<2), n=2, small known primes, no composites, π(49)=15 (49=7² composite), π(100)=25, π(1000)=168  |
-| `compute_swing_chunk`               | 7     | empty primes, prime exceeds m, m=2, p2/p3/p5 contributions for m=6, exp=0 case (p=7 m=14, even quotient) |
-| `compute_swing`                     | 7     | swing(0..4,6), empty primes, factorial identity check (swing(6)×3!²=6!)                                  |
-| `factorial_rec`                     | 4     | base cases 0 and 1, 2!, 5!                                                                               |
-| `calculate_factorial`               | 8     | 0!..5!, 10!, 20!                                                                                         |
-| `fmt_int`                           | 5     | zero, sub-thousand, thousands, millions, large                                                           |
-| `read_line_from`                    | 3     | trims newline, empty input, trims whitespace                                                             |
-| `prompt_n_with`                     | 4     | valid input, zero, retry on non-numeric, retry on negative                                               |
-| `run` (unit)                        | 5     | invalid arg exits 1, valid arg creates file, no arg prompts, 0!, idempotent                              |
-| `run_returns_err_on_stdout_failure` | 1     | `run()` propagates Err when stdout write fails (FailWriter injection)                                    |
-| `run_returns_err_on_stderr_failure` | 1     | `run()` propagates Err when stderr write fails (FailWriter injection)                                    |
-| `run` (integration)                 | 7     | invalid arg, 0!, 5!, no-arg prompt, retry on bad input, idempotent, backend                              |
-| `cli_unwritable_output_dir`         | 1     | non-zero exit when output directory is read-only                                                         |
-
-Uncovered lines: 3 macro expansion artifacts in `prompt_n_with` loop and `run` error branch.
-
 ### Adding new tests
 
-- Add tests to the `#[cfg(test)] mod tests` block in `src/main.rs`.
+- Add tests to the `#[cfg(test)] mod tests` block beside the code they cover.
 - Use known factorial values for correctness assertions (e.g. `calculate_factorial(20) == 2432902008176640000`).
 - When testing `compute_swing` identity: `swing(n) × (n/2)!² == n!` for even n.
 
@@ -130,7 +134,7 @@ Uncovered lines: 3 macro expansion artifacts in `prompt_n_with` loop and `run` e
 - New or renamed function / constant → update Code Layout
 - Makefile target added or removed → update the Makefile targets list
 - Dependency added → update `install_deps.sh` and parent `CLAUDE.md`
-- Test added or coverage changes → update the Testing coverage table
+- Flag, range or threshold change → update Usage
 - Behaviour or algorithm change → update the Repository Overview or Code Layout
 
 Also update the top-level `CLAUDE.md` and `factorial/CLAUDE.md` if the change affects the repository overview or quick-reference targets.
