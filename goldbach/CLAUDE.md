@@ -45,7 +45,7 @@ Run: `make test`
 
 ## Implementation Notes
 
-**Practical limits:** Output grows to ~20 GB at N=6. Tests use N≤3 for speed; release builds support N≤6.
+**Practical limits:** Output grows to about 32 GiB at N=6 and about 80 times more per step after that. Tests compute only N≤4; N≥6 needs `--yes`.
 
 **Bitset optimization:** Packed u64 bitset keeps memory footprint low and iteration fast (one bit per odd number).
 
