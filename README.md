@@ -77,7 +77,7 @@ See [`clique/README.md`](clique/README.md) for full details.
 Finds Collatz chain record-setters up to 10^N using vector memoization.
 
 - Python implementation (`collatz/collatz.py`) — stdlib only, practical for N≤7
-- Rust implementation (`collatz/collatz-rs/`) — `Vec<u32>` memoization, handles N≤9 comfortably
+- Rust implementation (`collatz/collatz-rs/`) — `Vec<u32>` memoization, handles N≤9 comfortably; run as `collatz SIZE [--show] [--yes]` or `collatz --smoke`
 
 See [`collatz/README.md`](collatz/README.md) for full details.
 

@@ -454,9 +454,9 @@ depends_on: [6, 8]
 parallel_group: cli-rust
 ```
 
-`exponent: Option<u32>` becomes `size`; keep the 1-12 check and the `Warning: N=<v> may require significant time and memory.` line on stderr; `prompt_n` (1 `read_line`, 8 `Cursor` uses) is replaced by the single prompt. Record lines go to the file always and to stdout only with `--show`; print a `Saved <k> records to collatz_1e<n>.txt` summary.
+`exponent: Option<u32>` becomes `size: Option<i64>`; keep the 1-12 check and the `Warning: N=<v> may require significant time and memory.` line on stderr; `prompt_n` (1 `read_line`, 8 `Cursor` uses) is replaced by the single prompt. Record lines go to the file always and to stdout only with `--show`; print a `Saved <k> records to collatz_1e<n>.txt` summary.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(collatz-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(collatz-rs): adopt the CLI contract`).
 
 ### Task 11: e on the contract
 

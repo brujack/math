@@ -483,6 +483,7 @@ edit runs only the crate suite, and `scripts.yml` does not install cargo-mutants
 - R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
 - finding R22 (2026-12-24, reviewer both): NOT-BUILT — No clique or pfactor source is in the diff; CONTRACT_ARGS and CONTRACT_EXPECT are not declared.
 - R22 reviewed: not in this PR: the clique and pfactor PRs, Tasks 24 and 26 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
+- R5 reviewed: collatz measured 2026-12-24 on `claude`, release build of the rewritten binary, 1 thread: LARGE_RUN_THRESHOLD is `Some(10)`. SIZE, wall-clock, max RSS, CPU time: 5, 0.00 s, 2.9 MB, 0.00 s; 6, 0.03 s, 6.3 MB, 0.02 s; 7, 0.40 s, 42 MB, 0.39 s; 8, 4.44 s, 393 MB, 4.44 s; 9, 43.12 s, 3.9 GB, 43.11 s; 10, stopped by the 61 s timeout at 39.0 GB with 66.93 s of CPU time, so it exceeds both limits. Each probe ran under `timeout 61` and `/usr/bin/time` with no `ulimit -v`, one at a time; other work kept the machine load between 6 and 17 of 48 threads, which can only lengthen a run
 
 ## Multi-Lens Review
 
