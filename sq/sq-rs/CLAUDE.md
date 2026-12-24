@@ -59,7 +59,7 @@ Options: `SIZE` (N, only 1), `--show`, `--yes` (accepted, no effect: there is no
 
 ## Important Behavior
 
-- **Valid SIZE:** 1 only. Any other integer, negatives included, prints `Error: N must be 1.` and exits 1. A non-integer argument is a clap error (exit 2).
+- **Valid SIZE:** 1 only. Any other 64-bit integer, negatives included, prints `Error: N must be 1.` and exits 1. Anything else is a clap error (exit 2).
 - **No SIZE:** at a terminal, one prompt, no retry: `Enter SIZE (all perfect squares with up to 10^SIZE digits, only 1): `. An unparsable answer exits 1. Without a terminal, prints the usage line to stderr and exits 2.
 - **End of input:** EOF at the prompt prints a newline to stdout, then `Error: no input; pass SIZE as an argument (e.g. sq 1).` to stderr and exits 1.
 - **Output:** always written to `sq_1eN.txt` in the current directory, overwriting. Squares reach stdout only with `--show`, copied from the finished file, so a failing stdout leaves the file complete.

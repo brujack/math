@@ -87,7 +87,7 @@ Everything above is elementary and proven in the text; no conjecture is involved
 
 ## Algorithm
 
-Both implementations walk k = 1, 2, 3, ... and emit `k² | k` while k² < L, which is the stopping rule above. Time is Θ(K) = Θ(10^(D/2)) multiplications and line writes, and for N=1 this is 99,999 iterations. Memory is the whole output text held in a buffer before the file is written, about 1.8 MB for N=1.
+Both implementations walk k = 1, 2, 3, ... and emit `k² | k` while k² < L, which is the stopping rule above. Time is Θ(K) = Θ(10^(D/2)) multiplications and line writes, and for N=1 this is 99,999 iterations. Python holds the whole output text in memory before it writes the file, about 1.8 MB for N=1; Rust writes each line to the file through a small buffer.
 
 Why they differ: Python integers have arbitrary precision, so `10**max_digits` and `k * k` never overflow, and the program is a generator that yields `(square, root)` pairs. Rust uses `u64`, so it computes `limit = 10u64.pow(max_digits)` and uses `checked_mul` to detect overflow of `k * k`; it writes straight into a `Write` sink instead of yielding values.
 
@@ -110,7 +110,7 @@ Departures from the textbook form:
 - The program takes the number of digits as 10^N rather than N, so the formula is applied to D = 10^N.
 - The stopping test is the comparison k² < L, not a digit count, so no string conversion happens per iteration.
 - Rust detects overflow of k² with `checked_mul`; with N=1 the largest value, 9,999,800,001, is far below `u64::MAX`, so the check never triggers in practice.
-- Python writes the output to a file and prints the list only with `--show`. Rust always writes the file, then asks on stdin whether to print the list.
+- Both programs always write the file, and print the list only with `--show`.
 
 ## Usage
 
