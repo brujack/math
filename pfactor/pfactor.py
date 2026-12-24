@@ -1171,8 +1171,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     `--gcd` and `--lcm` need two numbers, checked before any is validated. Every argument
     is validated before any is factored. `--smoke` alone factors
-    CONTRACT_ARGS: `scripts/cli_contract.py` runs every program with it, and the Rust binary
-    has no such flag.
+    CONTRACT_ARGS: `scripts/cli_contract.py` runs every program with it, the Rust binary too.
     """
     args = list(sys.argv[1:] if argv is None else argv)
     if args == ["--smoke"]:

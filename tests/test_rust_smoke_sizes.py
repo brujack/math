@@ -1,7 +1,8 @@
-"""Each Rust crate on the CLI contract that takes a SIZE has the contract's SMOKE_SIZE.
+"""Each Rust crate on the CLI contract has the constants that the contract gives it.
 
-A crate with a Python twin uses the twin's value (ADR-0030). A Rust-only crate uses the value in
-docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md: its SMOKE_SIZE table, or for
+A crate whose program takes a SIZE declares SMOKE_SIZE, the others CONTRACT_ARGS and
+CONTRACT_EXPECT. A crate with a Python twin uses the twin's values (ADR-0030). A Rust-only crate
+with a SIZE uses the value in docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md: its SMOKE_SIZE table, or for
 zeta its R4 amendment. prime-rs shipped 6 where the table says 3, and nothing noticed (math#334).
 """
 
@@ -17,25 +18,22 @@ ROOT = Path(__file__).resolve().parent.parent
 RUST_ONLY = {"goldbach": 3, "prime": 3, "twin-primes": 3, "zeta": 2}
 # Crates whose program takes no SIZE declare CONTRACT_ARGS and CONTRACT_EXPECT (spec R22).
 CLOSED_FORM = {"clique", "pfactor"}
+CLOSED_FORM_RUST_ONLY = {"clique"}
 # Crates without the contract's constants in lib.rs. The PR that converts one removes its name.
-NOT_YET = {"clique", "descartes", "pfactor", "zeta"}
+NOT_YET = {"clique", "descartes", "zeta"}
 
 
-def twin_size(project: str) -> int:
-    """SMOKE_SIZE of the project's Python program, read without running it."""
+def twin_constant(project: str, name: str) -> object:
+    """The literal assigned to `name` in the project's Python program, read without running it."""
     program = ROOT / project / f"{project.replace('-', '_')}.py"
     for node in ast.parse(program.read_text(encoding="utf-8")).body:
         match node:
             case (
-                ast.Assign(
-                    targets=[ast.Name("SMOKE_SIZE")], value=ast.Constant(int(size))
-                )
-                | ast.AnnAssign(
-                    target=ast.Name("SMOKE_SIZE"), value=ast.Constant(int(size))
-                )
-            ):
-                return size
-    raise AssertionError(f"{program} assigns no whole-number SMOKE_SIZE")
+                ast.Assign(targets=[ast.Name(target)], value=ast.expr() as value)
+                | ast.AnnAssign(target=ast.Name(target), value=ast.expr() as value)
+            ) if target == name:
+                return ast.literal_eval(value)
+    raise AssertionError(f"{program} does not assign {name}")
 
 
 class TestRustSmokeSizes(unittest.TestCase):
@@ -52,12 +50,19 @@ class TestRustSmokeSizes(unittest.TestCase):
         for crate in sorted(set(self.crates) - NOT_YET):
             with self.subTest(crate=crate):
                 contract = cli_contract.load_rust_contract(self.crates[crate])
-                if crate in CLOSED_FORM:
-                    self.assertIsInstance(contract, cli_contract.ClosedFormContract)
+                if crate not in CLOSED_FORM:
+                    assert isinstance(contract, cli_contract.SizeContract)
+                    size = RUST_ONLY.get(crate) or twin_constant(crate, "SMOKE_SIZE")
+                    self.assertEqual(contract.smoke, size)
                     continue
-                assert isinstance(contract, cli_contract.SizeContract)
-                expected = RUST_ONLY[crate] if crate in RUST_ONLY else twin_size(crate)
-                self.assertEqual(contract.smoke, expected)
+                assert isinstance(contract, cli_contract.ClosedFormContract)
+                if crate not in CLOSED_FORM_RUST_ONLY:
+                    self.assertEqual(
+                        contract.args, twin_constant(crate, "CONTRACT_ARGS")
+                    )
+                    self.assertEqual(
+                        contract.expect, twin_constant(crate, "CONTRACT_EXPECT")
+                    )
 
     def test_not_yet_names_only_crates_without_the_constants(self) -> None:
         self.assertLessEqual(NOT_YET, set(self.crates))
