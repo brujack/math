@@ -240,11 +240,18 @@ fn print_summary(
 ///
 /// Every argument is validated before any is factored. No lock is held on `out` or `err`
 /// across factoring, so callers pass unlocked handles.
+/// `--smoke` as the only argument factors `CONTRACT_ARGS`; beside any other argument it is a
+/// number candidate like any other.
 pub fn run<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write) -> i32
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString>,
 {
+    let mut args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    // Only as the sole argument, as in `pfactor.py`; elsewhere it is a number candidate.
+    if args.len() == 2 && args[1] == "--smoke" {
+        args.splice(1.., CONTRACT_ARGS.iter().map(OsString::from));
+    }
     let (max_level, candidates, show) = match parse_args(args) {
         Parsed::Factor { max_level, numbers, show } if !numbers.is_empty() => {
             (max_level, numbers, show)
@@ -311,6 +318,12 @@ fn factor_all(
     }
     print_summary(&done, show, code, out, err)
 }
+
+/// The arguments `--smoke` factors; `scripts/cli_contract.py` reads this line.
+pub const CONTRACT_ARGS: &[&str] = &["360"];
+
+/// The line a `--smoke` run prints; `scripts/cli_contract.py` reads this line.
+pub const CONTRACT_EXPECT: &str = "360 = 2^3 × 3^2 × 5";
 
 #[cfg(test)]
 mod tests {
@@ -758,6 +771,44 @@ mod tests {
         let mut err = Vec::new();
         assert_eq!(print_summary(&fs, BOTH, 0, &mut out, &mut err), 1);
         assert_eq!(String::from_utf8(out.written).unwrap(), "gcd = 2^2 × 3 = 12\n");
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: closed\n");
+    }
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(CONTRACT_ARGS, ["360"]);
+        assert_eq!(CONTRACT_EXPECT, "360 = 2^3 × 3^2 × 5");
+    }
+
+    #[test]
+    fn smoke_alone_factors_the_contract_arguments() {
+        let want = (0, format!("{CONTRACT_EXPECT}\n"), String::new());
+        assert_eq!(run_vec(&["p", "--smoke"]), want);
+        let args: Vec<&str> = std::iter::once("p").chain(CONTRACT_ARGS.iter().copied()).collect();
+        assert_eq!(run_vec(&args), want);
+    }
+
+    #[test]
+    fn smoke_beside_any_other_argument_is_a_bad_number() {
+        let want =
+            (2, String::new(), "Error: N must be a positive integer, got '--smoke'\n".to_owned());
+        for args in [
+            &["p", "360", "--smoke"][..],
+            &["p", "--smoke", "360"],
+            &["p", "--smoke", "--smoke"],
+            &["p", "--smoke", "--max-level", "15"],
+            &["p", "--max-level", "15", "--smoke"],
+            &["p", "--smoke", "--"],
+            &["p", "--", "--smoke"],
+        ] {
+            assert_eq!(run_vec(args), want, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn smoke_with_a_failing_stdout_exits_1() {
+        let (mut out, mut err) = (Flaky::failing(), Vec::new());
+        assert_eq!(run(["p", "--smoke"], &mut out, &mut err), 1);
         assert_eq!(String::from_utf8(err).unwrap(), "Error: closed\n");
     }
 }

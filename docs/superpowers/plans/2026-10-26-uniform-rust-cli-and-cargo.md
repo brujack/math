@@ -788,7 +788,7 @@ parallel_group: cli-rust
 
 Use the values `pfactor.py` declares: args `["360"]`, expect `360 = 2^3 × 3^2 × 5`. Check that the Rust output format matches before pinning it.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(pfactor-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(pfactor-rs): adopt the CLI contract`).
 
 ### Task 27: zeta on the contract
 

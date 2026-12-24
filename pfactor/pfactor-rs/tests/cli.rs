@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 fn pfactor(args: &[&str]) -> Output {
     pfactor_os(&args.iter().map(OsStr::new).collect::<Vec<_>>())
@@ -398,4 +399,44 @@ fn r21_lcm_alone_is_omitted_for_an_unfactored_number_in_the_middle() {
         )
     );
     assert_eq!(out.status.code(), Some(3));
+}
+
+#[test]
+fn smoke_factors_360_and_writes_no_file() {
+    let dir = tempfile::tempdir().expect("a temporary directory");
+    let out = Command::new(env!("CARGO_BIN_EXE_pfactor"))
+        .arg("--smoke")
+        .current_dir(dir.path())
+        .output()
+        .expect("the pfactor binary runs");
+    assert_eq!(stdout(&out), FACTORED_360);
+    assert_eq!(stderr(&out), "");
+    assert_eq!(out.status.code(), Some(0));
+    let left = std::fs::read_dir(dir.path()).expect("the directory is readable").count();
+    assert_eq!(left, 0);
+}
+
+#[test]
+fn no_arguments_with_a_piped_stdin_exits_2_with_usage_and_reads_nothing() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_pfactor"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the pfactor binary starts");
+    // Held open and never written: a program that read stdin would not exit.
+    let stdin = child.stdin.take().expect("stdin is piped");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while child.try_wait().expect("the child can be polled").is_none() {
+        if Instant::now() > deadline {
+            child.kill().expect("the child can be killed");
+            panic!("pfactor waited on stdin");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(stdin);
+    let out = child.wait_with_output().expect("the output is readable");
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(stdout(&out), "");
+    assert!(stderr(&out).starts_with("Usage: pfactor"), "{}", stderr(&out));
 }
