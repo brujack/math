@@ -279,7 +279,7 @@ Every crate task also does this, besides its own acceptance commands:
 
 - `../../scripts/rust-check.sh contract`, run in the crate, exits 0. Put the constants before any `#[cfg(test)]` module: clippy rejects items after one.
 - **Large-run threshold (R5), in the same PR.** It replaces the crate's confirmation prompt, so the prompt must not go before the threshold exists. Probe serially with load below 4, one Bash call per probe: `t=$(mktemp -d) && cd "$t" && timeout 61 /usr/bin/time -v <repo>/<c>/<c>-rs/target/release/<c> <SIZE> --yes </dev/null >/dev/null 2>time.txt; echo rc=$?; command grep -E 'Elapsed|Maximum resident|User time|System time' time.txt`. Exponent crates: ascend from SMOKE_SIZE to the range maximum; the first SIZE over 60 s or 8 GiB is the threshold, else `None`. pi, e, factorial: double until a probe exceeds, then bisect to within 10%. A timeout (rc 124) counts only with user+system CPU of at least 61 s. Pin test first, then the constant, then one R5 amendment with SIZE, wall-clock, max RSS and CPU time. clique and pfactor have no threshold.
-- **Mutants:** `make mutants` in the crate reports 0 missed. Re-anchor the crate's own `exclude_re` entries by editing only line:col (N4); `tests/test_mutants_exclusions.py` fails on a stale one. A PR that edits a `mutants.toml` needs the operator's admin merge.
+- **Mutants:** `make mutants` in the crate reports 0 missed. Re-anchor the crate's own `exclude_re` entries by editing only line:col (N4); `tests/test_mutants_exclusions.py` fails on a stale one. A PR that edits a `mutants.toml` needs the operator's admin merge. Check that each exclusion is right while you are there: `cargo mutants --no-config` must report every excluded mutant as missed, and each pattern must hide one mutant only (math#330 found three that were wrong).
 - The crate's `CLAUDE.md` and `README.md` describe the new usage.
 
 **Copy `amicable/amicable-rs/src/main.rs`** (Task 9), the pattern for the rest:
@@ -290,6 +290,7 @@ Every crate task also does this, besides its own acceptance commands:
 - A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run` and at the end of `run`, and nowhere else.
 - Keep the calculation in a helper that takes the raw limit. Some boundary mutants can only be killed with a limit that is not a power of ten.
 - Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.
+- A test that passes `--yes` at or above the threshold needs a stdout that accepts only the expected bytes (`AcceptOnly` in fib-rs), or fails on every write. A stdout that starts to fail after a marker text lets the whole run through once that text changes.
 - A crate whose threshold is not `None` also tests the refusal through `run`: exit 1, `--yes` named, no file written. amicable cannot, because it never refuses.
 - Run the root Python tests before reporting green: some use a crate's real source as a fixture. amicable's new `+=` broke `tests/test_mutation_gate_items_rust.py`, which the crate's own checks cannot show.
 - When a check moves from clap into `run`, search the READMEs and `CLAUDE.md` files for prose that credits clap with it, and `docs/superpowers/README.md` for Backlog rows the PR closes. The row "Rust CLIs differ from the Python CLI contract" has a clause per crate.
