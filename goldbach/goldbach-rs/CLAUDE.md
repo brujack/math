@@ -60,7 +60,7 @@ The `exclude_re` entries in `.cargo/mutants.toml` are anchored on line:column in
 - **Output file:** `goldbach_1e{N}.txt` in the current directory, always written — one pair per line: `n p q` with p ≤ q. A second run overwrites it. An error while writing it gives `Error: <e>` and exit 1, and the file is then partial.
 - **`--show`:** the finished, flushed file is copied to stdout before the summary; pairs are not held in memory.
 - **stdout:** names the output file, never its path. Neither stdout nor stderr is locked.
-- **Output volume:** N=5 ≈ 420 MB, N=6 ≈ 32 GiB; each further step in N writes about 80 times more.
+- **Output volume:** N=5 ≈ 440 MB, N=6 ≈ 32 GiB; each further step in N writes about 80 times more.
 
 ## Testing
 

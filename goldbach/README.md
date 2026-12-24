@@ -95,8 +95,8 @@ Sieve example for L = 30: the odd numbers 3, 5, ..., 29 are tracked; p = 3 marks
 | Primality test | 2 prime, other evens composite, odd n prime iff bit (n − 3)/2 is clear | `goldbach-rs/src/lib.rs:is_prime` |
 | The pair 2 + (n − 2) | p = 2 forces q = 2, so n = 4 only (fact 1) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
 | Pair scan | odd p from 3 to n/2 with p and n − p prime (fact 2) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
-| Limit | L = 10^N, N in 1..8 | `goldbach-rs/src/main.rs:run` |
-| Choosing N | N read from standard input when not given | `goldbach-rs/src/main.rs:prompt_size` |
+| Limit | L = 10^N, N in 1..8 | `goldbach-rs/src/main.rs:try_run` |
+| Choosing N | N asked for once, at a terminal, when not given | `goldbach-rs/src/main.rs:prompt_size` |
 | Goldbach's conjecture (a conjecture, no code) | g(n) ≥ 1 for every even n ≥ 4, checked to 4 × 10^18 | — |
 | Ternary Goldbach (a theorem, no code) | every odd integer greater than 5 is a sum of three primes | — |
 | Hardy–Littlewood estimate (a conjecture, no code) | g(n) ~ C₂ · Π (p − 1)/(p − 2) · n / (ln n)² | — |

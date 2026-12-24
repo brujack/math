@@ -25,7 +25,7 @@ No Python implementation — output volume makes Python impractical.
 
 ## Testing
 
-All tests in `src/main.rs` via `#[cfg(test)] mod tests`.
+Unit tests sit in `goldbach-rs/src/lib.rs` and `goldbach-rs/src/main.rs`, binary tests in `goldbach-rs/tests/cli.rs`.
 
 Test categories:
 
