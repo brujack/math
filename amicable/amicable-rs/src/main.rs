@@ -1,58 +1,431 @@
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use std::fs::File;
-use std::io::{self, BufWriter, Write};
-use std::path::Path;
-use std::process;
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 
-use amicable::proper_divisor_sum_sieve;
+use amicable::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, proper_divisor_sum_sieve};
 
-#[derive(Parser)]
-#[command(about = "Find all amicable pairs (a,b) with b <= 10^N")]
-struct Args {
+#[derive(Parser, Debug)]
+#[command(version, about = "Find all amicable pairs (a,b) with b <= 10^N")]
+pub struct Cli {
     /// Exponent N: find pairs up to 10^N (1-8)
-    #[arg(value_parser = clap::value_parser!(u32).range(1..=8))]
-    n: u32,
+    #[arg(value_name = "SIZE")]
+    size: Option<u64>,
+    /// also print each result line to stdout
+    #[arg(long)]
+    show: bool,
+    /// confirm a run at or above LARGE_RUN_THRESHOLD
+    #[arg(long)]
+    yes: bool,
+    /// quick check at SMOKE_SIZE
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
 }
 
-fn run<W: Write, E: Write>(
-    stdout: &mut W,
-    _stderr: &mut E,
-    out_path: &Path,
-    limit: usize,
-) -> io::Result<()> {
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    match writeln!(err, "Error: {size} is a large run; pass --yes to proceed.") {
+        Ok(()) | Err(_) => true,
+    }
+}
+
+/// Writes every pair with b <= limit to path, echoes each to out when show is
+/// set, and returns how many pairs there were.
+fn write_pairs(limit: usize, path: &Path, show: bool, out: &mut impl Write) -> io::Result<usize> {
     let s = proper_divisor_sum_sieve(limit);
-    let file = File::create(out_path)?;
-    let mut writer = BufWriter::new(file);
+    let mut file = BufWriter::new(File::create(path)?);
+    let mut count = 0;
     for a in 2..=limit {
         let b = s[a] as usize;
         if b > a && b <= limit && s[b] as usize == a {
-            writeln!(stdout, "{a} {b}")?;
-            writeln!(writer, "{a} {b}")?;
+            writeln!(file, "{a} {b}")?;
+            if show {
+                writeln!(out, "{a} {b}")?;
+            }
+            count += 1;
         }
     }
-    writer.flush()?;
-    Ok(())
+    file.flush()?;
+    Ok(count)
+}
+
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<u64>> {
+    write!(out, "Enter SIZE (exponent N, limit = 10^N, 1-8): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. amicable {SMOKE_SIZE}).")?;
+        return Ok(None);
+    }
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
+        }
+    }
+}
+
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (SMOKE_SIZE, false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (size, cli.show)
+    };
+    if !(1..=8).contains(&size) {
+        writeln!(err, "Error: N must be between 1 and 8.")?;
+        return Ok(1);
+    }
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    let name = format!("amicable_1e{size}.txt");
+    let count = write_pairs(10usize.pow(size as u32), &dir.join(&name), show, out)?;
+    writeln!(out, "Found {count} amicable pairs up to 10^{size}")?;
+    writeln!(out, "Saved to {name}")?;
+    Ok(0)
+}
+
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        // Exit 1 still reports the failure when stderr cannot be written either.
+        Err(e) => match writeln!(err, "Error: {e}") {
+            Ok(()) | Err(_) => 1,
+        },
+    }
 }
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
-    let args = Args::parse();
-    let n = args.n;
-    let limit = 10usize.pow(n);
-    let filename = format!("amicable_1e{n}.txt");
-    if let Err(e) =
-        run(&mut io::stdout().lock(), &mut io::stderr().lock(), Path::new(&filename), limit)
-    {
-        eprintln!("error: {e}");
-        process::exit(1);
-    }
+    let cli = Cli::parse();
+    let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
+    std::process::exit(code);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::run;
+    use super::{Cli, refuse_large_run, run, write_pairs};
     use amicable::proper_divisor_sum_sieve;
+    use clap::Parser;
+    use clap::error::ErrorKind;
     use proptest::prelude::*;
+    use std::io::{self, Cursor, Write};
+    use std::path::Path;
+
+    const EOF_MESSAGE: &str = "Error: no input; pass SIZE as an argument (e.g. amicable 5).\n";
+    const PROMPT: &str = "Enter SIZE (exponent N, limit = 10^N, 1-8): ";
+
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
+    }
+
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["amicable"], args].concat()).unwrap();
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
+    }
+
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn size_writes_the_file_and_only_the_summary_to_stdout() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["3"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.out, "Found 1 amicable pairs up to 10^3\nSaved to amicable_1e3.txt\n");
+        assert_eq!(got.err, "");
+        let saved = std::fs::read_to_string(dir.path().join("amicable_1e3.txt")).unwrap();
+        assert_eq!(saved, "220 284\n");
+    }
+
+    #[test]
+    fn show_prints_each_pair_before_the_summary() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["3", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(
+            got.out,
+            "220 284\nFound 1 amicable pairs up to 10^3\nSaved to amicable_1e3.txt\n"
+        );
+    }
+
+    #[test]
+    fn smallest_size_saves_an_empty_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["1", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.out, "Found 0 amicable pairs up to 10^1\nSaved to amicable_1e1.txt\n");
+        let saved = std::fs::read_to_string(dir.path().join("amicable_1e1.txt")).unwrap();
+        assert_eq!(saved, "");
+    }
+
+    #[test]
+    fn second_run_overwrites_rather_than_appends() {
+        let dir = tempfile::tempdir().unwrap();
+        call(&["3"], false, "", dir.path());
+        call(&["3"], false, "", dir.path());
+        let saved = std::fs::read_to_string(dir.path().join("amicable_1e3.txt")).unwrap();
+        assert_eq!(saved, "220 284\n");
+        assert_eq!(file_count(dir.path()), 1);
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["0", "9", "18446744073709551615"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "SIZE {size}");
+            assert_eq!(got.err, "Error: N must be between 1 and 8.\n");
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        for size in ["abc", "-1", "1.5"] {
+            assert!(Cli::try_parse_from(["amicable", size]).is_err(), "{size}");
+        }
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["3"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert_eq!(got.out, "");
+    }
+
+    #[test]
+    fn failing_stdout_exits_1_with_the_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["amicable", "3", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+    }
+
+    #[test]
+    fn failing_stderr_still_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["amicable", "9"]).unwrap();
+        let code = run(cli, false, Cursor::new(""), Vec::new(), BrokenPipe, dir.path());
+        assert_eq!(code, 1);
+    }
+
+    #[test]
+    fn smoke_runs_smoke_size_quietly() {
+        for args in [&["--smoke"][..], &["--smoke", "--show"][..]] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(args, false, "", dir.path());
+            assert_eq!(got.code, 0);
+            assert_eq!(got.out, "Found 13 amicable pairs up to 10^5\nSaved to amicable_1e5.txt\n");
+        }
+    }
+
+    #[test]
+    fn smoke_with_size_is_a_clap_error() {
+        let error = Cli::try_parse_from(["amicable", "--smoke", "3"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
+    }
+
+    #[test]
+    fn large_run_is_refused_from_the_threshold_up_without_yes() {
+        for (size, yes, refused) in [
+            (5, false, false),
+            (6, false, true),
+            (7, false, true),
+            (5, true, false),
+            (6, true, false),
+            (7, true, false),
+        ] {
+            let mut err = Vec::new();
+            assert_eq!(
+                refuse_large_run(size, yes, Some(6), &mut err),
+                refused,
+                "size {size}, yes {yes}"
+            );
+            let message = if refused {
+                format!("Error: {size} is a large run; pass --yes to proceed.\n")
+            } else {
+                String::new()
+            };
+            assert_eq!(String::from_utf8(err).unwrap(), message);
+        }
+    }
+
+    #[test]
+    fn no_threshold_refuses_nothing() {
+        let mut err = Vec::new();
+        assert!(!refuse_large_run(u64::MAX, false, None, &mut err));
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(6, false, Some(6), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn no_size_without_a_terminal_exits_2_with_usage() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], false, "3\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert_eq!(got.err, "Usage: amicable [OPTIONS] [SIZE]\n");
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_prompts_once_and_runs_the_answer() {
+        for answer in ["3\n", " 3 \r\n", "3"] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 0, "{answer:?}");
+            assert_eq!(
+                got.out,
+                format!("{PROMPT}Found 1 amicable pairs up to 10^3\nSaved to amicable_1e3.txt\n")
+            );
+        }
+    }
+
+    #[test]
+    fn show_applies_to_a_prompted_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&["--show"], true, "3\n", dir.path());
+        assert!(got.out.starts_with(&format!("{PROMPT}220 284\n")), "{}", got.out);
+    }
+
+    #[test]
+    fn terminal_end_of_input_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, EOF_MESSAGE);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn terminal_non_integer_answer_exits_1_without_asking_again() {
+        for (answer, shown) in [("abc\r\n3\n", "abc"), ("\n", ""), ("-1\n", "-1")] {
+            let dir = tempfile::tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert!(
+                got.err.starts_with(&format!("error: invalid value '{shown}' for '[SIZE]': ")),
+                "{}",
+                got.err
+            );
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn terminal_out_of_range_answer_exits_1() {
+        let dir = tempfile::tempdir().unwrap();
+        let got = call(&[], true, "9\n3\n", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, PROMPT);
+        assert_eq!(got.err, "Error: N must be between 1 and 8.\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn pair_is_included_when_b_equals_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        let count = write_pairs(284, &path, false, &mut Vec::new()).unwrap();
+        assert_eq!(count, 1);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "220 284\n");
+    }
+
+    #[test]
+    fn pair_is_excluded_when_b_exceeds_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        let count = write_pairs(283, &path, false, &mut Vec::new()).unwrap();
+        assert_eq!(count, 0);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+    }
+
+    #[test]
+    fn five_pairs_up_to_10000_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        let mut out = Vec::new();
+        let count = write_pairs(10_000, &path, true, &mut out).unwrap();
+        assert_eq!(count, 5);
+        let shown = String::from_utf8(out).unwrap();
+        let lines: Vec<&str> = shown.lines().collect();
+        assert_eq!(lines.len(), 5);
+        assert_eq!(lines[0], "220 284");
+        assert_eq!(lines[4], "6232 6368");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), shown);
+    }
 
     #[test]
     fn sieve_zero_and_one() {
@@ -83,61 +456,6 @@ mod tests {
         assert_eq!(s.len(), 11);
     }
 
-    #[test]
-    fn run_no_pairs_small_limit() {
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("out.txt");
-        run(&mut out, &mut err, &path, 100).unwrap();
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn run_first_pair_220_284() {
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("out.txt");
-        run(&mut out, &mut err, &path, 284).unwrap();
-        assert_eq!(String::from_utf8(out).unwrap(), "220 284\n");
-    }
-
-    #[test]
-    fn run_b_exceeds_limit_no_pair() {
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("out.txt");
-        run(&mut out, &mut err, &path, 219).unwrap();
-        assert!(out.is_empty());
-    }
-
-    #[test]
-    fn run_five_pairs_up_to_10000() {
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("out.txt");
-        run(&mut out, &mut err, &path, 10_000).unwrap();
-        let output = String::from_utf8(out).unwrap();
-        let lines: Vec<&str> = output.lines().collect();
-        assert_eq!(lines.len(), 5);
-        assert_eq!(lines[0], "220 284");
-        assert_eq!(lines[4], "6232 6368");
-    }
-
-    #[test]
-    fn run_perfect_number_excluded() {
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("out.txt");
-        run(&mut out, &mut err, &path, 10).unwrap();
-        let output = String::from_utf8(out).unwrap();
-        assert!(output.is_empty());
-    }
-
     proptest! {
         #[test]
         fn prop_sieve_length(limit in 4usize..=500usize) {
@@ -152,16 +470,5 @@ mod tests {
                 prop_assert!(s < u32::MAX);
             }
         }
-    }
-
-    #[test]
-    fn run_output_file_written() {
-        let mut out = Vec::<u8>::new();
-        let mut err = Vec::<u8>::new();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("amicable_1e0.txt");
-        run(&mut out, &mut err, &path, 284).unwrap();
-        let content = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(content, "220 284\n");
     }
 }

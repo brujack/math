@@ -36,7 +36,7 @@ Rust (after `make amicable` in `amicable-rs/`):
 
 ```bash
 cd amicable-rs
-./target/release/amicable 4
+./target/release/amicable 4 --show
 ```
 
 ```text
@@ -45,9 +45,11 @@ cd amicable-rs
 2620 2924
 5020 5564
 6232 6368
+Found 5 amicable pairs up to 10^4
+Saved to amicable_1e4.txt
 ```
 
-The Rust program prints the pairs always and writes `amicable_1e4.txt` to the current directory; it prints no summary line.
+Without `--show` only the two summary lines print; the pairs are in `amicable_1e4.txt` in the current directory.
 
 ## The mathematics
 
@@ -102,12 +104,12 @@ Time is Θ(L log L), shown above. Memory is one table of L + 1 integers. Python 
 | Step                                     | Mathematics                              | Python                                 | Rust                                              |
 | ---------------------------------------- | ---------------------------------------- | -------------------------------------- | ------------------------------------------------- |
 | Aliquot sums s(n) for all n ≤ L (Fact 2) | s[m] += d for each proper divisor d of m | `amicable.py:proper_divisor_sum_sieve` | `amicable-rs/src/lib.rs:proper_divisor_sum_sieve` |
-| Pair test and ordering (Facts 1, 3)      | b = s(a) > a, b ≤ L, s(b) = a            | `amicable.py:find_amicable_pairs`      | `amicable-rs/src/main.rs:run`                     |
-| Limit L = 10^N                           | L = 10^N                                 | `amicable.py:main`                     | `amicable-rs/src/main.rs:main`                    |
+| Pair test and ordering (Facts 1, 3)      | b = s(a) > a, b ≤ L, s(b) = a            | `amicable.py:find_amicable_pairs`      | `amicable-rs/src/main.rs:write_pairs`             |
+| Limit L = 10^N                           | L = 10^N                                 | `amicable.py:main`                     | `amicable-rs/src/main.rs:try_run`                 |
 | Equivalent form (an identity, no code) | σ(a) = σ(b) = a + b | — | — |
 | Thabit ibn Qurra rule (a construction, not searched for) | 2^n·p·q and 2^n·r are amicable when p, q, r are prime | — | — |
 | Harmonic-sum cost (analysis, no code) | Σ(⌊L/d⌋ − 1) = Θ(L log L) | — | — |
-| Domain bound on N                        | 1 ≤ N ≤ 7 (Python), 1 ≤ N ≤ 8 (Rust)     | `amicable.py:get_exponent`             | `amicable-rs/src/main.rs:Args`                    |
+| Domain bound on N                        | 1 ≤ N ≤ 7 (Python), 1 ≤ N ≤ 8 (Rust)     | `amicable.py:get_exponent`             | `amicable-rs/src/main.rs:try_run`                 |
 | Infinitely many amicable pairs (open, no code) | whether the number of pairs is unbounded is unknown | — | — |
 
 Departures from the textbook form:
@@ -116,7 +118,7 @@ Departures from the textbook form:
 - The outer loop stops at ⌊L/2⌋ because larger d cannot be a proper divisor of any n ≤ L (Fact 2).
 - The scan starts at a = 2 because s(1) = 0 and so 1 cannot be the smaller member of a pair.
 - The scan checks b ≤ L before reading `s[b]`, which keeps the index inside the table.
-- Python's `find_amicable_pairs` is a generator that yields pairs; Rust's `run` writes each pair to standard output and the file as it finds it. Only the Rust program in this project always writes to standard output.
+- Python's `find_amicable_pairs` is a generator that yields pairs; Rust's `write_pairs` writes each pair to the file, and to standard output with `--show`, as it finds it.
 
 ## Usage
 
@@ -143,10 +145,21 @@ Output: always the file `amicable_1eN.txt` in the current directory, one `a b` p
 ### Rust
 
 ```text
-amicable <N>
+amicable [--show] [--yes] [--smoke] [SIZE]
 ```
 
-`N` is required, an integer from 1 to 8 enforced by clap. There are no other flags besides `-h`/`--help`. The program writes `amicable_1eN.txt` to the current directory and prints every pair to standard output (no `--show`, no summary line). Exit codes: 0 success; 1 on an I/O error (`error: ...` on standard error); 2 for a clap usage error such as `N` = 9 (`error: invalid value '9' for '<N>': 9 is not in 1..=8`) or a missing `N`. The Rust program does not implement the Python CLI contract's `--show`, `--yes`, `--smoke` or prompt.
+| Argument          | Meaning                                                                      |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `SIZE`            | Exponent N; limit is 10^N. Valid 1 to 8. Optional at a terminal.             |
+| `--show`          | Also print each `a b` line to standard output. Ignored with `--smoke`.       |
+| `--yes`           | Accepted and ignored: this program has no large-run confirmation.            |
+| `--smoke`         | Run at N=5 (the `SMOKE_SIZE`); takes no `SIZE`. It forces `--show` off.      |
+| `-h`, `--help`    | Print usage and exit 0.                                                      |
+| `-V`, `--version` | Print the version and exit 0.                                                |
+
+With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (exponent N, limit = 10^N, 1-8): `; unlike the Python program it does not ask again after a bad answer. Output is the same as the Python program's: the file `amicable_1eN.txt`, then the `Found` and `Saved to` lines.
+
+Exit codes: 0 success; 1 for N outside 1 to 8 (`Error: N must be between 1 and 8.`), an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a non-integer `SIZE`).
 
 ## Performance
 
@@ -163,7 +176,7 @@ Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 
 | 7   | 27.21                          | 371.0 MiB      | 0.72          | — (run < 1 s) |
 | 8   | not applicable (capped at N=7) | not applicable | 10.26         | 383.0 MiB   |
 
-Practical limits: no run reached a stop reason (no timeout, no memory limit, no skip). Python's N=7 takes about 27 s and 371 MiB; its cap at N=7 is a deliberate limit in the program, not a measured failure. Rust at N=8 takes about 10 s and 383 MiB, and N=9 is refused by the argument parser.
+Practical limits: no run reached a stop reason (no timeout, no memory limit, no skip). Python's N=7 takes about 27 s and 371 MiB; its cap at N=7 is a deliberate limit in the program, not a measured failure. Rust at N=8 takes about 10 s and 383 MiB, and N=9 is refused by the range check.
 
 ## Correctness
 

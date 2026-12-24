@@ -9,3 +9,17 @@ pub fn proper_divisor_sum_sieve(limit: usize) -> Vec<u32> {
     }
     s
 }
+
+pub const SMOKE_SIZE: u64 = 5;
+pub const LARGE_RUN_THRESHOLD: Option<u64> = None;
+
+#[cfg(test)]
+mod tests {
+    use super::{LARGE_RUN_THRESHOLD, SMOKE_SIZE};
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 5);
+        assert_eq!(LARGE_RUN_THRESHOLD, None);
+    }
+}
