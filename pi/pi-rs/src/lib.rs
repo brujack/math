@@ -208,7 +208,8 @@ pub fn print_progress(text: std::fmt::Arguments<'_>) {
 
 /// The SIZE `--smoke` runs.
 pub const SMOKE_SIZE: u64 = 10_000;
-/// The first SIZE that needs `--yes`: 120000000 digits take about 63 s, 110000000 about 52 s.
+/// The first SIZE that needs `--yes`: on `claude`, 120000000 digits take about 63 s and 110000000
+/// about 52 s (scaled from runs on `workstation`).
 pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(120_000_000);
 
 #[cfg(test)]

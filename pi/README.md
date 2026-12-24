@@ -186,7 +186,7 @@ Why the two programs differ:
 
 - Python splits [0, N) into at most `os.cpu_count()` equal chunks of at least 100 terms (`pi.py:_calculate_pi_gmpy2`), runs each in a forked worker process (`pi.py:_bs_chunk_worker`), receives the three integers per chunk pickled as Python ints, and merges them in the parent by tree reduction (`pi.py:_tree_combine`). Below N = 100 terms (d below about 1,260) there is one chunk and no processes. If the process pool cannot start (`PermissionError` or `OSError`), it prints a message and runs serially.
 - Rust recurses with `rayon::join` over the same halves down to 512 terms (`BS_PAR_THRESHOLD`) and then serially, so every merge at every level runs on the shared heap with no copy; the top merges are still single multiplications.
-- Python computes the floating-point value once in the parent (for the preview) and recomputes it from Q and T in a subprocess when writing the file (`pi.py:_gmpy2_str_from_QT`); Rust computes it once.
+- Python computes the floating-point value once in the parent (for the preview) and recomputes it from Q and T in a subprocess when writing the file (`pi.py:_gmpy2_str_from_QT`); Rust computes its value once, in integers.
 - Both write the file with parallel `pwrite`-style writes into a pre-sized file.
 
 These are differences read from the source; the Performance table measures the sum of them and does not attribute time to individual causes.
@@ -278,7 +278,7 @@ Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 
 
 Stop reasons, verbatim from the measurement record: Python at 1,000,000,000 digits `> 10 min` (killed at 600.03 s); Rust at 10,000,000,000 digits `> 64 GB` (killed by the out-of-memory limit after 386.15 s with 68,122,976,256 bytes, 63.44 GiB, resident; the run had reached the series stage, `Series: 714,285,724 terms`, and produced no output file). Python at 10,000,000,000 digits was not run, because its ladder ended at the 1,000,000,000 timeout.
 
-The Rust figure at 1,000,000,000 digits is from 2026-12-24, one run on host `workstation` (AMD Ryzen 9 7950X, 32 threads, load below 4), with peak resident memory from `/usr/bin/time`. The 2026-12-03 run on `claude` took 357.41 s and 12.09 GiB, but its result was `NaN` (see Precision), so it did not do the last steps' work. At 100,000,000 digits `workstation` takes 38 s where `claude` takes 48.85 s.
+The Rust figure at 1,000,000,000 digits is from 2026-12-24, one run on host `workstation` (AMD Ryzen 9 7950X, 32 threads, load below 4), with peak resident memory from `/usr/bin/time`. The 2026-12-03 run on `claude` took 357.41 s and 12.09 GiB, but its result was `NaN` (see [Algorithm](#algorithm)), so it did not do the last steps' work. At 100,000,000 digits `workstation` takes 38 s and 1.77 GiB, where `claude` takes 48.85 s.
 
 Practical limits on this host: below about 1,000,000 digits both programs finish in under a second and the Python figure is mostly interpreter and process start (0.38 s at 10 digits); Rust leads by about 2 times at 10^7 and about 1.8 times at 10^8 digits. Rust finishes 10^9 digits in about 9 minutes on `workstation`, using 11.39 GiB; 10^10 digits needed more than 64 GB and is now out of range. Python needs more than 10 minutes at 10^9 digits and peaked at 14.57 GiB (maximum sampled) before it was stopped. For Rust on `workstation`, 10 times the digits (10^8 to 10^9) take about 14 times the time and 6.4 times the memory; no run above 10^9 completed.
 
