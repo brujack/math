@@ -128,7 +128,7 @@ See [`fib/README.md`](fib/README.md) for full details.
 
 Finds all Goldbach pairs for even numbers up to 10^N.
 
-- Rust implementation (`goldbach/goldbach-rs/`) — packed bitset sieve, BufWriter streaming, practical up to N=6 (~20 GB output)
+- Rust implementation (`goldbach/goldbach-rs/`) — packed bitset sieve, BufWriter streaming, practical up to N=6 (32 GiB of output); run as `goldbach N [--show] [--yes]` or `goldbach --smoke`
 
 See [`goldbach/README.md`](goldbach/README.md) for full details.
 

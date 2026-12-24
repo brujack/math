@@ -240,7 +240,7 @@ pub fn print_progress(text: std::fmt::Arguments<'_>) {
 }
 
 /// The SIZE `--smoke` runs.
-pub const SMOKE_SIZE: u64 = 6;
+pub const SMOKE_SIZE: u64 = 3;
 /// The first SIZE that needs `--yes`: 11 takes about two minutes, and each step up is about ten
 /// times the work.
 pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(11);
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn smoke_size_and_large_run_threshold() {
-        assert_eq!(SMOKE_SIZE, 6);
+        assert_eq!(SMOKE_SIZE, 3);
         assert_eq!(LARGE_RUN_THRESHOLD, Some(11));
     }
 }

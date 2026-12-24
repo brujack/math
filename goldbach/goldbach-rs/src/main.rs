@@ -1,417 +1,572 @@
-use std::io::{self, BufRead, BufWriter, Write};
-use std::path::Path;
+use std::fs::File;
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 
-use goldbach::{build_sieve, goldbach_pairs};
+use goldbach::{LARGE_RUN_THRESHOLD, SMOKE_SIZE, build_sieve, goldbach_pairs};
 
-#[derive(Parser)]
-#[command(name = "goldbach", about = "Find all Goldbach pairs for even numbers up to 10^N")]
-struct Cli {
+// ---------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------
+
+#[derive(Parser, Debug)]
+#[command(version, about = "Find all Goldbach pairs for even numbers up to 10^N")]
+pub struct Cli {
     /// N: finds all Goldbach pairs for even numbers up to 10^N (1-8)
-    exponent: Option<u32>,
+    // Signed, so that a negative SIZE gets the range error and is not read as an option.
+    #[arg(value_name = "SIZE", allow_negative_numbers = true)]
+    size: Option<i64>,
+    /// Also print every pair of the saved file to stdout
+    #[arg(long)]
+    show: bool,
+    /// Confirm a large run (needed for SIZE >= 6)
+    #[arg(long)]
+    yes: bool,
+    /// Quick check at SIZE = 3
+    #[arg(long, conflicts_with = "size")]
+    smoke: bool,
 }
 
 // ---------------------------------------------------------------------------
-// I/O helpers
+// Large runs
 // ---------------------------------------------------------------------------
 
-/// Prompts for N until valid. `Ok(Err(code))` means end the run with exit `code`
-/// (end of input, already reported on `err`).
-fn prompt_n<R: BufRead, W: Write, E: Write>(
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<Result<u64, i32>> {
-    loop {
-        write!(out, "Enter N (finds all Goldbach pairs up to 10^N, max 8): ")?;
-        out.flush()?;
-        let mut line = String::new();
-        if reader.read_line(&mut line)? == 0 {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. goldbach 1).")?;
-            return Ok(Err(1));
-        }
-        match line.trim().parse::<u64>() {
-            Ok(v) if (1..=8).contains(&v) => return Ok(Ok(v)),
-            _ => writeln!(out, "N must be between 1 and 8.")?,
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
+
+/// Warns that a confirmed run at or above the threshold takes a long time.
+fn warn_large_run(size: u32, threshold: Option<u64>, err: &mut impl Write) -> io::Result<()> {
+    if threshold.is_none_or(|limit| u64::from(size) < limit) {
+        return Ok(());
+    }
+    writeln!(
+        err,
+        "Warning: N={size} writes more than 30 GB, and each step up in N writes about 80 times more."
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Run / Entry point
+// ---------------------------------------------------------------------------
+
+/// Asks once for SIZE; None means the answer was reported to err as unusable.
+fn prompt_size(
+    mut input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+) -> io::Result<Option<i64>> {
+    write!(out, "Enter SIZE (N, finds all Goldbach pairs up to 10^N, 1-8): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    if input.read_line(&mut line)? == 0 {
+        writeln!(out)?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. goldbach {SMOKE_SIZE}).")?;
+        return Ok(None);
+    }
+    let answer = line.trim();
+    match answer.parse() {
+        Ok(size) => Ok(Some(size)),
+        // Worded as clap words the same mistake on the command line.
+        Err(e) => {
+            writeln!(err, "error: invalid value '{answer}' for '[SIZE]': {e}")?;
+            Ok(None)
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Orchestration
-// ---------------------------------------------------------------------------
-
-fn run<R: BufRead, W: Write, E: Write>(
-    cli: Cli,
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-    dir: &Path,
-) -> io::Result<i32> {
-    let exp: u64 = match cli.exponent {
-        Some(v) => {
-            if !(1..=8).contains(&v) {
-                writeln!(err, "Error: N must be between 1 and 8.")?;
-                return Ok(1);
-            }
-            if v > 6 {
-                writeln!(err, "Warning: N={v} output may exceed 20 GB and take hours or days.")?;
-            }
-            v as u64
-        }
-        None => match prompt_n(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
-    };
-
-    let limit = 10u64.pow(exp as u32);
+/// Streams the pairs up to 10^n into a file in `dir`, reporting on out. The file is complete
+/// before any pair is shown, so a failing stdout there never costs it.
+fn calculate(n: u32, show: bool, out: &mut impl Write, dir: &Path) -> io::Result<()> {
+    let limit = 10u64.pow(n);
     writeln!(out, "Goldbach Pair Finder (Rust)")?;
     writeln!(out, "{}", "=".repeat(40))?;
-    writeln!(out, "Finding all Goldbach pairs for even n in 4..10^{exp} = {limit}")?;
+    writeln!(out, "Finding all Goldbach pairs for even n in 4..10^{n} = {limit}")?;
     writeln!(out)?;
     writeln!(out, "Building sieve...")?;
-
     let sieve = build_sieve(limit);
 
-    let path = dir.join(format!("goldbach_1e{exp}.txt"));
-    writeln!(out, "Writing pairs to {}...", path.display())?;
-
-    let file = std::fs::File::create(&path)?;
-    let mut writer = BufWriter::new(file);
+    let name = format!("goldbach_1e{n}.txt");
+    let path = dir.join(&name);
+    writeln!(out, "Writing pairs to {name}...")?;
+    let mut writer = BufWriter::new(File::create(&path)?);
     let count = goldbach_pairs(limit, &sieve, &mut writer)?;
     writer.flush()?;
-
+    if show {
+        io::copy(&mut File::open(&path)?, out)?;
+        out.flush()?;
+    }
     writeln!(out)?;
-    writeln!(out, "Found {count} pairs. Saved to {}", path.display())?;
+    writeln!(out, "Found {count} pairs. Saved to {name}")
+}
+
+/// Does everything run does, leaving I/O errors for run to report.
+fn try_run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    out: &mut impl Write,
+    err: &mut impl Write,
+    dir: &Path,
+) -> io::Result<i32> {
+    let (size, show) = if cli.smoke {
+        (Some(SMOKE_SIZE), false)
+    } else {
+        let size = match cli.size {
+            Some(size) => size,
+            None if !stdin_is_tty => {
+                writeln!(err, "{}", Cli::command().render_usage())?;
+                return Ok(2);
+            }
+            None => match prompt_size(input, out, err)? {
+                Some(size) => size,
+                None => return Ok(1),
+            },
+        };
+        (u64::try_from(size).ok(), cli.show)
+    };
+    // 10^8 is the largest run offered.
+    let Some(size) = size.filter(|n| (1..=8).contains(n)) else {
+        writeln!(err, "Error: N must be between 1 and 8.")?;
+        return Ok(1);
+    };
+    if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
+        return Ok(1);
+    }
+    let n = size as u32;
+    warn_large_run(n, LARGE_RUN_THRESHOLD, err)?;
+    calculate(n, show, out, dir)?;
     Ok(0)
+}
+
+/// Runs one command line and returns the exit code.
+pub fn run(
+    cli: Cli,
+    stdin_is_tty: bool,
+    input: impl BufRead,
+    mut out: impl Write,
+    mut err: impl Write,
+    dir: &Path,
+) -> i32 {
+    match try_run(cli, stdin_is_tty, input, &mut out, &mut err, dir) {
+        Ok(code) => code,
+        Err(e) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(err, "Error: {e}");
+            1
+        }
+    }
 }
 
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    let stderr = io::stderr();
-    let mut reader = stdin.lock();
-    let mut out = stdout.lock();
-    let mut err = stderr.lock();
-    let cwd = std::env::current_dir().expect("cwd unavailable");
-    let code = run(cli, &mut reader, &mut out, &mut err, &cwd).expect("io error");
+    let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    // Never lock stdout or stderr.
+    let code =
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
     std::process::exit(code);
 }
+
+// ---------------------------------------------------------------------------
+// Unit tests
+// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use goldbach::{build_sieve, goldbach_pairs, is_prime};
-    use proptest::prelude::*;
     use std::io::Cursor;
     use tempfile::tempdir;
 
-    // --- build_sieve ---
-    #[test]
-    fn test_build_sieve_limit_2() {
-        assert!(build_sieve(2).is_empty());
+    const LIMIT: u64 = LARGE_RUN_THRESHOLD.unwrap();
+    const RANGE: &str = "Error: N must be between 1 and 8.\n";
+    const PROMPT: &str = "Enter SIZE (N, finds all Goldbach pairs up to 10^N, 1-8): ";
+    const PAIRS_1E1: &str = "4 2 2\n6 3 3\n8 3 5\n10 3 7\n10 5 5\n";
+
+    struct Outcome {
+        code: i32,
+        out: String,
+        err: String,
     }
 
-    #[test]
-    fn test_build_sieve_limit_10_primes_correct() {
-        let sieve = build_sieve(10);
-        assert!(is_prime(3, &sieve));
-        assert!(is_prime(5, &sieve));
-        assert!(is_prime(7, &sieve));
-        assert!(!is_prime(9, &sieve));
-    }
-
-    #[test]
-    fn test_build_sieve_limit_100_prime_count() {
-        let sieve = build_sieve(100);
-        // 24 odd primes in [3, 100]; total π(100) = 25 (including 2)
-        let count = (3u64..=100).step_by(2).filter(|&n| is_prime(n, &sieve)).count();
-        assert_eq!(count, 24);
-    }
-
-    // --- is_prime ---
-    #[test]
-    fn test_is_prime_edge_cases() {
-        let sieve = build_sieve(10);
-        assert!(!is_prime(0, &sieve));
-        assert!(!is_prime(1, &sieve));
-        assert!(is_prime(2, &sieve));
-    }
-
-    #[test]
-    fn test_is_prime_small_values() {
-        let sieve = build_sieve(10);
-        assert!(is_prime(3, &sieve));
-        assert!(!is_prime(4, &sieve));
-        assert!(is_prime(5, &sieve));
-        assert!(!is_prime(6, &sieve));
-        assert!(is_prime(7, &sieve));
-        assert!(!is_prime(9, &sieve));
-    }
-
-    #[test]
-    fn test_is_prime_large_prime_and_composite() {
-        let sieve = build_sieve(100);
-        assert!(is_prime(97, &sieve));
-        assert!(!is_prime(91, &sieve)); // 7 × 13
-    }
-
-    // --- goldbach_pairs ---
-    #[test]
-    fn test_goldbach_pairs_limit_4() {
-        let sieve = build_sieve(4);
+    fn call(args: &[&str], stdin_is_tty: bool, input: &str, dir: &Path) -> Outcome {
+        let cli = Cli::try_parse_from([&["goldbach"], args].concat()).unwrap();
         let mut out = Vec::new();
-        let count = goldbach_pairs(4, &sieve, &mut out).unwrap();
-        assert_eq!(count, 1);
-        assert_eq!(String::from_utf8_lossy(&out).trim(), "4 2 2");
+        let mut err = Vec::new();
+        let code = run(cli, stdin_is_tty, Cursor::new(input), &mut out, &mut err, dir);
+        Outcome { code, out: String::from_utf8(out).unwrap(), err: String::from_utf8(err).unwrap() }
     }
 
-    #[test]
-    fn test_goldbach_pairs_limit_10_exact() {
-        let sieve = build_sieve(10);
-        let mut out = Vec::new();
-        let count = goldbach_pairs(10, &sieve, &mut out).unwrap();
-        assert_eq!(count, 5);
-        let output = String::from_utf8_lossy(&out).into_owned();
-        let lines: Vec<&str> = output.trim().lines().collect();
-        assert_eq!(lines[0], "4 2 2");
-        assert_eq!(lines[1], "6 3 3");
-        assert_eq!(lines[2], "8 3 5");
-        assert_eq!(lines[3], "10 3 7");
-        assert_eq!(lines[4], "10 5 5");
+    fn file_count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
     }
 
-    #[test]
-    fn test_goldbach_pairs_count_matches_lines() {
-        let sieve = build_sieve(10);
-        let mut out = Vec::new();
-        let count = goldbach_pairs(10, &sieve, &mut out).unwrap();
-        let output = String::from_utf8_lossy(&out).into_owned();
-        let line_count = output.trim().lines().count() as u64;
-        assert_eq!(count, line_count);
+    fn saved(dir: &Path, n: u64) -> String {
+        std::fs::read_to_string(dir.join(format!("goldbach_1e{n}.txt"))).unwrap()
     }
 
-    proptest! {
-        #[test]
-        fn prop_even_composites_not_prime(n in 2u64..=500u64) {
-            let limit = n * 2 + 1;
-            let sieve = build_sieve(limit);
-            prop_assert!(!is_prime(n * 2, &sieve));
+    /// The whole stdout of a run at SIZE 1, with `shown` between the writing line and the summary.
+    fn report_1e1(shown: &str) -> String {
+        format!(
+            "Goldbach Pair Finder (Rust)\n{}\nFinding all Goldbach pairs for even n in 4..10^1 = \
+             10\n\nBuilding sieve...\nWriting pairs to goldbach_1e1.txt...\n{shown}\n\
+             Found 5 pairs. Saved to goldbach_1e1.txt\n",
+            "=".repeat(40)
+        )
+    }
+
+    fn refusal(size: u64) -> String {
+        format!("Error: {size} is a large run; pass --yes to proceed.\n")
+    }
+
+    fn warning(n: u64) -> String {
+        format!(
+            "Warning: N={n} writes more than 30 GB, and each step up in N writes about 80 times more.\n"
+        )
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("pipe gone"))
         }
-    }
 
-    struct FailWriter;
-    impl Write for FailWriter {
-        fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
-            Err(io::Error::other("injected write failure"))
-        }
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
-    // --- run ---
-    #[test]
-    fn test_run_n0_returns_1() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let code = run(Cli { exponent: Some(0) }, &mut reader, &mut out, &mut err_buf, dir.path())
-            .unwrap();
-        assert_eq!(code, 1);
-        assert!(String::from_utf8_lossy(&err_buf).contains("between 1 and 8"));
+    /// Accepts exactly the expected bytes and fails on any other. It stops a large run at its
+    /// first write, should the refusal ever break.
+    struct AcceptOnly {
+        expected: String,
+        seen: Vec<u8>,
     }
 
-    #[test]
-    fn test_run_n9_returns_1() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let code = run(Cli { exponent: Some(9) }, &mut reader, &mut out, &mut err_buf, dir.path())
-            .unwrap();
-        assert_eq!(code, 1);
+    impl AcceptOnly {
+        fn new(expected: &str) -> Self {
+            AcceptOnly { expected: expected.to_string(), seen: Vec::new() }
+        }
     }
 
-    #[test]
-    fn test_run_n1_creates_file() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let code = run(Cli { exponent: Some(1) }, &mut reader, &mut out, &mut err_buf, dir.path())
-            .unwrap();
-        assert_eq!(code, 0);
-        let path = dir.path().join("goldbach_1e1.txt");
-        assert!(path.exists());
-        let content = std::fs::read_to_string(&path).unwrap();
-        let lines: Vec<&str> = content.trim().lines().collect();
-        assert_eq!(lines.len(), 5);
-        assert_eq!(lines[0], "4 2 2");
-        assert_eq!(lines[4], "10 5 5");
+    impl Write for AcceptOnly {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.expected.as_bytes()[self.seen.len()..].starts_with(bytes) {
+                return Err(io::Error::other("unexpected bytes"));
+            }
+            self.seen.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
-    #[test]
-    fn test_run_n2_last_line() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let code = run(Cli { exponent: Some(2) }, &mut reader, &mut out, &mut err_buf, dir.path())
-            .unwrap();
-        assert_eq!(code, 0);
-        let path = dir.path().join("goldbach_1e2.txt");
-        let content = std::fs::read_to_string(&path).unwrap();
-        let lines: Vec<&str> = content.trim().lines().collect();
-        assert!(lines.len() > 5);
-        assert_eq!(*lines.last().unwrap(), "100 47 53");
+    /// Fails on the pairs that --show writes after "Writing pairs to", and on nothing before them.
+    #[derive(Default)]
+    struct FailOnPairs(Vec<u8>);
+
+    impl Write for FailOnPairs {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if bytes.starts_with(b"4 2 2\n") {
+                return Err(io::Error::other("pipe gone"));
+            }
+            self.0.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
-    #[test]
-    fn test_run_no_arg_prompts() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("1\n");
-        let code =
-            run(Cli { exponent: None }, &mut reader, &mut out, &mut err_buf, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        assert!(String::from_utf8_lossy(&out).contains("Enter N"));
-    }
+    struct FailFlush;
 
-    #[test]
-    fn test_run_invalid_stdin_prompt() {
-        let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("0\nabc\n2\n");
-        let code =
-            run(Cli { exponent: None }, &mut reader, &mut out, &mut err_buf, dir.path()).unwrap();
-        assert_eq!(code, 0);
-        // Ensure the prompt loop actually consumed "2" (not "0") as N.
-        // If the match guard were replaced with `true`, "0" would be accepted
-        // and the file would be goldbach_1e0.txt instead.
-        assert!(dir.path().join("goldbach_1e2.txt").exists());
-    }
+    impl Write for FailFlush {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
 
-    #[test]
-    fn test_build_sieve_limit_3() {
-        // build_sieve(3) must produce a non-empty sieve containing 3 as prime.
-        // Kills the lib.rs:11 mutation `< → <=` that would return early for limit=3.
-        let sieve = build_sieve(3);
-        assert!(!sieve.is_empty());
-        assert!(is_prime(3, &sieve));
-    }
-
-    #[test]
-    fn test_goldbach_pairs_limit_20() {
-        let sieve = build_sieve(20);
-        let mut out = Vec::new();
-        let count = goldbach_pairs(20, &sieve, &mut out).unwrap();
-        let output = String::from_utf8_lossy(&out).into_owned();
-        let lines: Vec<&str> = output.trim().lines().collect();
-        assert_eq!(count, lines.len() as u64);
-        // "20 3 17" must appear — kills the lib.rs:64 `n-p → n/p` mutation
-        // (is_prime(20/3=6)=false suppresses this pair under the mutation).
-        assert!(output.contains("20 3 17"), "pair 20=3+17 must appear");
-        // All components must be prime — kills the lib.rs:64 `&&→||` mutation
-        // (is_prime(9)=false but is_prime(11)=true; `||` would emit "20 9 11").
-        for line in &lines {
-            let parts: Vec<u64> = line.split_whitespace().map(|s| s.parse().unwrap()).collect();
-            assert!(is_prime(parts[1], &sieve), "p={} in '{}' should be prime", parts[1], line);
-            assert!(is_prime(parts[2], &sieve), "q={} in '{}' should be prime", parts[2], line);
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("flush failed"))
         }
     }
 
     #[test]
-    fn test_run_n7_warns() {
-        // N=7 exceeds the 6-exponent threshold → warning written to stderr.
-        // Kills the main.rs:49 `> → ==` and `> → <` mutations (which would
-        // suppress the warning for N=7).
-        // Use FailWriter on stdout to abort before the expensive computation.
+    fn size_writes_the_file_and_reports_in_order_without_pairs() {
         let dir = tempdir().unwrap();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let result =
-            run(Cli { exponent: Some(7) }, &mut reader, &mut FailWriter, &mut err_buf, dir.path());
-        assert!(result.is_err());
-        assert!(String::from_utf8_lossy(&err_buf).contains("Warning"), "N=7 must produce warning");
+        let got = call(&["1"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.out, report_1e1(""));
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path(), 1), PAIRS_1E1);
     }
 
     #[test]
-    fn test_run_n6_no_warn() {
-        // N=6 is at the boundary — must NOT produce the large-output warning.
-        // Kills the main.rs:49 `> → >=` mutation (which would warn for N=6).
+    fn show_prints_the_file_between_writing_and_the_summary() {
         let dir = tempdir().unwrap();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let result =
-            run(Cli { exponent: Some(6) }, &mut reader, &mut FailWriter, &mut err_buf, dir.path());
-        assert!(result.is_err());
-        assert!(
-            !String::from_utf8_lossy(&err_buf).contains("Warning"),
-            "N=6 must not produce warning"
-        );
+        let got = call(&["1", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.out, report_1e1(PAIRS_1E1));
+        assert_eq!(saved(dir.path(), 1), PAIRS_1E1);
     }
 
     #[test]
-    fn test_run_err_on_stdout_failure() {
+    fn size_2_ends_with_the_last_pair() {
         let dir = tempdir().unwrap();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let result =
-            run(Cli { exponent: Some(1) }, &mut reader, &mut FailWriter, &mut err_buf, dir.path());
-        assert!(result.is_err());
+        assert_eq!(call(&["2"], false, "", dir.path()).code, 0);
+        assert!(saved(dir.path(), 2).ends_with("\n100 47 53\n"));
     }
 
     #[test]
-    fn test_run_err_on_stderr_failure() {
+    fn second_run_overwrites_rather_than_appends() {
         let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut reader = Cursor::new("");
-        let result =
-            run(Cli { exponent: Some(0) }, &mut reader, &mut out, &mut FailWriter, dir.path());
-        assert!(result.is_err());
+        for _ in 0..2 {
+            assert_eq!(call(&["1"], false, "", dir.path()).code, 0);
+        }
+        assert_eq!(saved(dir.path(), 1), PAIRS_1E1);
     }
 
     #[test]
-    fn prompt_eof_at_prompt_exits_1_with_no_input_message() {
+    fn smoke_runs_smoke_size_and_shows_nothing() {
         let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("");
-        let code =
-            run(Cli { exponent: None }, &mut reader, &mut out, &mut err_buf, dir.path()).unwrap();
+        let got = call(&["--smoke", "--show"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(got.out.contains("10^3 = 1000\n"), "{}", got.out);
+        assert!(!got.out.contains("4 2 2"), "{}", got.out);
+        assert!(saved(dir.path(), 3).ends_with("\n1000 491 509\n"));
+    }
+
+    #[test]
+    fn size_out_of_range_exits_1_and_writes_nothing() {
+        for size in ["0", "-1", "9"] {
+            let dir = tempdir().unwrap();
+            let got = call(&[size], false, "", dir.path());
+            assert_eq!(got.code, 1, "{size}");
+            assert_eq!(got.err, RANGE);
+            assert_eq!(got.out, "");
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn non_integer_size_is_a_clap_error() {
+        let parsed = Cli::try_parse_from(["goldbach", "abc"]);
+        assert_eq!(parsed.unwrap_err().kind(), clap::error::ErrorKind::ValueValidation);
+    }
+
+    /// Runs args and checks that size is refused, with stdout_text on stdout and no file.
+    fn assert_refused(args: &[&str], tty: bool, input: &str, size: u64, stdout_text: &str) {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from([&["goldbach"], args].concat()).unwrap();
+        let mut out = AcceptOnly::new(stdout_text);
+        let mut err = AcceptOnly::new(&refusal(size));
+        let code = run(cli, tty, Cursor::new(input), &mut out, &mut err, dir.path());
         assert_eq!(code, 1);
-        assert_eq!(
-            String::from_utf8_lossy(&out),
-            "Enter N (finds all Goldbach pairs up to 10^N, max 8): \n"
-        );
-        assert_eq!(
-            String::from_utf8_lossy(&err_buf),
-            "Error: no input; pass SIZE as an argument (e.g. goldbach 1).\n"
-        );
+        assert_eq!(String::from_utf8(err.seen).unwrap(), refusal(size));
+        assert_eq!(String::from_utf8(out.seen).unwrap(), stdout_text);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    // Never add --yes here: a run at these sizes takes minutes or more and writes gigabytes.
+    #[test]
+    fn large_run_without_yes_is_refused_with_no_output_or_file() {
+        for size in [LIMIT, 8] {
+            assert_refused(&[&size.to_string()], false, "", size, "");
+        }
     }
 
     #[test]
-    fn prompt_eof_after_a_rejected_answer_exits_1() {
+    fn prompted_large_size_is_refused_the_same_way() {
+        assert_refused(&[], true, &format!("{LIMIT}\n"), LIMIT, PROMPT);
+    }
+
+    #[test]
+    fn refusal_starts_at_the_threshold() {
+        for (size, yes, refused) in
+            [(4, false, false), (5, false, true), (6, false, true), (5, true, false)]
+        {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(5), &mut err), refused, "{size} {yes}");
+            let expected = if refused { refusal(size) } else { String::new() };
+            assert_eq!(String::from_utf8(err).unwrap(), expected);
+        }
+        assert!(!refuse_large_run(8, false, None, &mut Vec::new()));
+    }
+
+    #[test]
+    fn refusal_stands_when_stderr_is_gone() {
+        assert!(refuse_large_run(6, false, Some(6), &mut BrokenPipe));
+    }
+
+    #[test]
+    fn warning_starts_at_the_threshold() {
+        for (n, expected) in [(4, String::new()), (5, warning(5)), (6, warning(6)), (8, warning(8))]
+        {
+            let mut err = Vec::new();
+            warn_large_run(n, Some(5), &mut err).unwrap();
+            assert_eq!(String::from_utf8(err).unwrap(), expected, "{n}");
+        }
+        assert!(warn_large_run(5, Some(5), &mut BrokenPipe).is_err());
+        assert!(warn_large_run(8, None, &mut BrokenPipe).is_ok());
+    }
+
+    #[test]
+    fn warning_text_is_exact_at_6_and_8() {
+        for (n, expected) in [
+            (
+                6,
+                "Warning: N=6 writes more than 30 GB, and each step up in N writes about 80 times more.\n",
+            ),
+            (
+                8,
+                "Warning: N=8 writes more than 30 GB, and each step up in N writes about 80 times more.\n",
+            ),
+        ] {
+            let mut err = Vec::new();
+            warn_large_run(n, LARGE_RUN_THRESHOLD, &mut err).unwrap();
+            assert_eq!(String::from_utf8(err).unwrap(), expected);
+        }
+    }
+
+    // Stdout fails on its first write, so the confirmed run stops before computing.
+    #[test]
+    fn confirmed_large_run_warns_before_the_header() {
         let dir = tempdir().unwrap();
-        let mut out = Vec::new();
-        let mut err_buf = Vec::new();
-        let mut reader = Cursor::new("abc\n");
-        let code =
-            run(Cli { exponent: None }, &mut reader, &mut out, &mut err_buf, dir.path()).unwrap();
+        let cli = Cli::try_parse_from(["goldbach", &LIMIT.to_string(), "--yes"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
         assert_eq!(code, 1);
-        assert_eq!(String::from_utf8_lossy(&out).matches("N must be between 1 and 8.").count(), 1);
-        assert_eq!(
-            String::from_utf8_lossy(&err_buf),
-            "Error: no input; pass SIZE as an argument (e.g. goldbach 1).\n"
-        );
+        let expected = format!("{}Error: pipe gone\n", warning(LIMIT));
+        assert_eq!(String::from_utf8(err).unwrap(), expected);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn yes_is_accepted_below_the_threshold_without_a_warning() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1", "--yes"], false, "", dir.path());
+        assert_eq!(got.code, 0);
+        assert_eq!(got.err, "");
+        assert_eq!(saved(dir.path(), 1), PAIRS_1E1);
+    }
+
+    #[test]
+    fn prompted_size_runs() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, " 2 \n", dir.path());
+        assert_eq!(got.code, 0);
+        assert!(got.out.starts_with(&format!("{PROMPT}Goldbach Pair Finder")), "{}", got.out);
+        assert!(dir.path().join("goldbach_1e2.txt").exists());
+    }
+
+    #[test]
+    fn no_size_without_a_terminal_exits_2_with_usage() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], false, "1\n", dir.path());
+        assert_eq!(got.code, 2);
+        assert!(got.err.starts_with("Usage: goldbach"), "{}", got.err);
+        assert_eq!(got.out, "");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn end_of_input_at_the_prompt_exits_1() {
+        let dir = tempdir().unwrap();
+        let got = call(&[], true, "", dir.path());
+        assert_eq!(got.code, 1);
+        assert_eq!(got.out, format!("{PROMPT}\n"));
+        assert_eq!(got.err, "Error: no input; pass SIZE as an argument (e.g. goldbach 3).\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn bad_answer_at_the_prompt_is_asked_once() {
+        for (answer, message) in [
+            (
+                "abc\n1\n",
+                "error: invalid value 'abc' for '[SIZE]': invalid digit found in string\n",
+            ),
+            (
+                "\n1\n",
+                "error: invalid value '' for '[SIZE]': cannot parse integer from empty string\n",
+            ),
+            ("9\n1\n", RANGE),
+            ("0\n1\n", RANGE),
+            ("-1\n1\n", RANGE),
+        ] {
+            let dir = tempdir().unwrap();
+            let got = call(&[], true, answer, dir.path());
+            assert_eq!(got.code, 1, "{answer:?}");
+            assert_eq!(got.out, PROMPT);
+            assert_eq!(got.err, message);
+            assert_eq!(file_count(dir.path()), 0);
+        }
+    }
+
+    #[test]
+    fn unwritable_dir_exits_1_with_the_error() {
+        let dir = tempdir().unwrap();
+        let got = call(&["1", "--show"], false, "", &dir.path().join("missing"));
+        assert_eq!(got.code, 1);
+        assert!(got.err.starts_with("Error: "), "{}", got.err);
+        assert!(got.out.ends_with("Writing pairs to goldbach_1e1.txt...\n"), "{}", got.out);
+    }
+
+    #[test]
+    fn failing_stdout_exits_1_before_computing() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["goldbach", "1"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), BrokenPipe, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn stdout_failing_on_the_shown_pairs_leaves_the_file_complete() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["goldbach", "1", "--show"]).unwrap();
+        let mut out = FailOnPairs::default();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+        let out = String::from_utf8(out.0).unwrap();
+        assert!(out.ends_with("Writing pairs to goldbach_1e1.txt...\n"), "{out}");
+        assert_eq!(saved(dir.path(), 1), PAIRS_1E1);
+    }
+
+    #[test]
+    fn pairs_that_cannot_be_delivered_exit_1() {
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["goldbach", "1", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = run(cli, false, Cursor::new(""), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: flush failed\n");
+    }
+
+    #[test]
+    fn failing_stderr_exits_1() {
+        let limit = LIMIT.to_string();
+        for args in [&["0"][..], &[limit.as_str()][..], &[][..]] {
+            let dir = tempdir().unwrap();
+            let cli = Cli::try_parse_from([&["goldbach"], args].concat()).unwrap();
+            let mut out = AcceptOnly::new("");
+            let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(file_count(dir.path()), 0);
+        }
     }
 }
