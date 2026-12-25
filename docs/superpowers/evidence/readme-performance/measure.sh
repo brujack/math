@@ -24,52 +24,45 @@
 #   MEASURE_LOAD_MAX      1-minute load gate (default 4.0)
 #   MEASURE_VOID_SLEEP    seconds to wait after 3 consecutive voids (default 600)
 #
-# Ladder table. One row per implementation; every bound cites its source line.
+# Ladder table. One row per implementation; every bound cites its source file.
 # "exp" = size N means a limit of 10^N; "count" = digits or n, run on the decades
 # 10, 100, ... 10^12 (a script cap: no program bound exists, the 10-minute timeout
 # or the 50 GB projection ends the ladder first); "fixed" = a named input set.
 # All commands run with the scratch directory as the working directory.
 #
 # project       impl  command template                              kind   valid range (source)                                      output file
-# amicable      py    python3 amicable/amicable.py N               exp    1..7   amicable/amicable.py:93                             amicable_1e<N>.txt
-# amicable      rs    amicable-rs/target/release/amicable N        exp    1..8   amicable/amicable-rs/src/main.rs:13                 amicable_1e<N>.txt
-# clique        rs    clique --random V --time-limit 0             vertex 1..4096 clique/clique-rs/src/cli.rs:45 (ladder 10 100 1000 4096; density 50, seed 1 defaults; --time-limit 0 = no internal 60 s cap, so the 600 s timeout is the only cap)   stdout (no file)
-# collatz       py    python3 collatz/collatz.py N                 exp    1..12  collatz/collatz.py:101                              collatz_1e<N>.txt
-# collatz       rs    collatz N                                    exp    1..12  collatz/collatz-rs/src/main.rs:55                   collatz_1e<N>.txt
-# descartes     py    python3 descartes/descartes.py K             exp    1..6   descartes/descartes.py:776 (K_MAX), :918            descartes_1e<K>.txt
-# descartes     rs    descartes K                                  exp    1..8   descartes/descartes-rs/src/main.rs:18 (K_MAX)       descartes_1e<K>.txt
-# descartes     py    python3 descartes.py --solve <3 circles> --no-draw   fixed  one input "solve" (descartes.py:852, circle K,X,Y)    stdout (no file)
-# descartes     rs    descartes --solve <3 circles> --no-draw      fixed  one input "solve" (descartes-rs/src/main.rs:80)             stdout (no file)
+# amicable      py    python3 amicable/amicable.py N               exp    1..7   amicable/amicable.py                                amicable_1e<N>.txt
+# amicable      rs    amicable-rs/target/release/amicable N        exp    1..8   amicable/amicable-rs/src/main.rs                    amicable_1e<N>.txt
+# clique        rs    clique --random V --time-limit 0             vertex 1..4096 clique/clique-rs/src/cli.rs (ladder 10 100 1000 4096; density 50, seed 1 defaults; --time-limit 0 = no internal 60 s cap, so the 600 s timeout is the only cap)      stdout (no file)
+# collatz       py    python3 collatz/collatz.py N                 exp    1..12  collatz/collatz.py                                  collatz_1e<N>.txt
+# collatz       rs    collatz N                                    exp    1..12  collatz/collatz-rs/src/main.rs                      collatz_1e<N>.txt
+# descartes     py    python3 descartes/descartes.py K             exp    1..6   descartes/descartes.py (K_MAX)                      descartes_1e<K>.txt
+# descartes     rs    descartes K                                  exp    1..8   descartes/descartes-rs/src/main.rs (K_MAX)          descartes_1e<K>.txt
+# descartes     py    python3 descartes.py --solve <3 circles> --no-draw   fixed  one input "solve" (descartes.py, circle K,X,Y)        stdout (no file)
+# descartes     rs    descartes --solve <3 circles> --no-draw      fixed  one input "solve" (descartes-rs/src/main.rs)                stdout (no file)
 #                     solve input: unit circles at (0,0) (2,0) (1,1.7320508075688772), mutually tangent
-# e             py    python3 e/e.py D [--yes if D>=1000001]       count  D>=1   e/e.py:679 (no upper bound); --yes: e.py:150      e_<D>_digits.txt
-# e             rs    e D                                          count  D>=1   e/e-rs/src/main.rs:257 (no upper bound)           e_<D>_digits.txt
-# factorial     py    python3 factorial/factorial.py n             count  n>=0   factorial/factorial.py:180 (no upper bound)         factorial_<n>.txt
-# factorial     rs    factorial n                                  count  n>=0   factorial/factorial-rs/src/main.rs:67 (u64)         factorial_<n>.txt
-# fib           py    python3 fib/fib.py X [--yes if X>=4]         exp    1..5   fib/fib.py:77; threshold fib.py:28                  fib_1e<X>.txt
-# fib           rs    fib X  (stdin "y" at X>=4 only)              exp    1..5   fib/fib-rs/src/main.rs:99; prompt :113              fib_1e<X>.txt
-# goldbach      rs    goldbach N                                   exp    1..8   goldbach/goldbach-rs/src/main.rs:55                 goldbach_1e<N>.txt
-# perfect-numbers py  python3 perfect-numbers/perfect_numbers.py N exp    1..54  perfect-numbers/perfect_numbers.py:110              perfect-numbers_1e<N>.txt
-# perfect-numbers rs  perfect-numbers N                            exp    1..54  perfect-numbers/perfect-numbers-rs/src/main.rs:86   perfect-numbers_1e<N>.txt
-# pi            py    python3 pi/pi.py D [--yes if D>=1000001]     count  D>=1   pi/pi.py:490 (no upper bound); --yes: pi.py:419    pi_<D>_digits.txt
-# pi            rs    pi D                                         count  D>=1   pi/pi-rs/src/main.rs:284 (no upper bound)          pi_<D>_digits.txt
-# prime         rs    prime N  (stdin "y" at N>=11 only)           exp    1..18  prime/prime-rs/src/main.rs:119; prompt :133         primes_1e<N>.txt
-# sq            py    python3 sq/sq.py N                           exp    1..1   sq/sq.py:75                                         sq_1e<N>.txt
-# sq            rs    sq N                                         exp    1..1   sq/sq-rs/src/main.rs:78                             sq_1e<N>.txt
-# triangle      py    python3 triangle/triangle.py <args> --no-draw fixed  five named inputs sss sas asa aas ssa2 (triangle.py:557 shows the sss form)   stdout (no file)
+# e             py    python3 e/e.py D                             count  D>=1   e/e.py (no upper bound)                           e_<D>_digits.txt
+# e             rs    e D                                          count  D>=1   e/e-rs/src/main.rs (no upper bound)               e_<D>_digits.txt
+# factorial     py    python3 factorial/factorial.py n             count  n>=0   factorial/factorial.py (no upper bound)             factorial_<n>.txt
+# factorial     rs    factorial n                                  count  n>=0   factorial/factorial-rs/src/main.rs (u64)            factorial_<n>.txt
+# fib           py    python3 fib/fib.py X                         exp    1..5   fib/fib.py                                          fib_1e<X>.txt
+# fib           rs    fib X                                        exp    1..5   fib/fib-rs/src/main.rs                              fib_1e<X>.txt
+# goldbach      rs    goldbach N                                   exp    1..8   goldbach/goldbach-rs/src/main.rs                    goldbach_1e<N>.txt
+# perfect-numbers py  python3 perfect-numbers/perfect_numbers.py N exp    1..54  perfect-numbers/perfect_numbers.py                  perfect-numbers_1e<N>.txt
+# perfect-numbers rs  perfect-numbers N                            exp    1..54  perfect-numbers/perfect-numbers-rs/src/main.rs      perfect-numbers_1e<N>.txt
+# pi            py    python3 pi/pi.py D                           count  D>=1   pi/pi.py (no upper bound)                          pi_<D>_digits.txt
+# pi            rs    pi D                                         count  D>=1   pi/pi-rs/src/main.rs (no upper bound)              pi_<D>_digits.txt
+# prime         rs    prime N                                      exp    1..18  prime/prime-rs/src/main.rs                          primes_1e<N>.txt
+# sq            py    python3 sq/sq.py N                           exp    1..1   sq/sq.py                                            sq_1e<N>.txt
+# sq            rs    sq N                                         exp    1..1   sq/sq-rs/src/main.rs                                sq_1e<N>.txt
+# triangle      py    python3 triangle/triangle.py <args> --no-draw fixed  five named inputs sss sas asa aas ssa2 (triangle.py shows the sss form)       stdout (no file)
 #                     sss "-a 3 -b 4 -c 5"; sas "-a 3 -b 4 -C 90"; asa "-A 30 -B 60 -c 10"; aas "-A 30 -B 60 -a 5"; ssa2 "-a 5 -b 6 -A 40" (two solutions)
-# twin-primes   rs    twin-primes N                                exp    1..15  twin-primes/twin-primes-rs/src/main.rs:28           twin-primes_1e<N>.txt
-# zeta          rs    zeta N                                       exp    2..7   zeta/zeta-rs/src/main.rs:16-17, parse_n :38         zeta_1e<N>.txt
+# twin-primes   rs    twin-primes N                                exp    1..15  twin-primes/twin-primes-rs/src/main.rs              twin-primes_1e<N>.txt
+# zeta          rs    zeta N                                       exp    2..7   zeta/zeta-rs/src/main.rs                            zeta_1e<N>.txt
 #                     zeta: a "> 10 min" row ends its ladder; nothing above the cut-off ever runs (N4).
 #
-# Confirmation prompts, audited in every CLI (grep confirm/Continue/(y/n)/read_line):
-#   fib-rs   X>=4   "Continue? (y/n)"  (fib/fib-rs/src/main.rs:113)  -> stdin "y"
-#   prime-rs N>=11  "Continue? (y/n)"  (prime/prime-rs/src/main.rs:133) -> stdin "y"
-# Every other Rust CLI and every Python CLI (size given; --yes where needed) never
-# prompts on the argument path: pi-rs/e-rs only warn (pi-rs main.rs:287, e-rs :263);
-# pi.py/e.py/fib.py prompt only when no SIZE is given. After a large run, the
-# "Display all? (y/n)" prompts of sq/pi/fib/prime read EOF = no, which saves the file.
-# The stdin "y" is given only at the sizes above: at smaller sizes the same stdin
-# would answer "Display all? (y/n)" with yes and print to stdout instead of the file.
+# Every program that takes a size gets --yes: it allows a large run, and a program with no
+# limit ignores it (ADR-0030, ADR-0058). None reads stdin when a size is given.
 # A program that exits 0 without its expected output file is "fail (no output file)".
 #
 # Exit 0 is not a result: e-rs once wrote "NaN.000..." for 10^9 digits and exited 0.
@@ -130,7 +123,6 @@ M_NOTE=""
 
 # Command under measurement (globals, set by build_command).
 CMD=()
-STDIN_FILE=/dev/null
 OUTPUT_FILE=""
 
 project_impls() {
@@ -243,13 +235,12 @@ program_path() {
   fi
 }
 
-# Sets CMD, STDIN_FILE and OUTPUT_FILE for one run.
+# Sets CMD and OUTPUT_FILE for one run.
 build_command() {
-  local project="$1" impl="$2" size="$3" meta="$4"
+  local project="$1" impl="$2" size="$3"
   local prog base="${impl%%-*}"
   prog="$(program_path "${project}" "${impl}")" || return 1
   CMD=()
-  STDIN_FILE=/dev/null
   OUTPUT_FILE="$(output_name "${project}" "${impl}" "${size}")" || return 1
   if [[ "${base}" == "py" ]]; then
     CMD=("${PYTHON}" "${prog}")
@@ -265,23 +256,7 @@ build_command() {
       CMD+=(${words} --no-draw)
       ;;
     descartes:*-solve) CMD+=(--solve "1,0,0" "1,2,0" "1,1,1.7320508075688772" --no-draw) ;;
-    e:py | pi:py)
-      CMD+=("${size}")
-      ((size >= 1000001)) && CMD+=(--yes)
-      ;;
-    fib:py)
-      CMD+=("${size}")
-      ((size >= 4)) && CMD+=(--yes)
-      ;;
-    fib:rs)
-      CMD+=("${size}")
-      ((size >= 4)) && STDIN_FILE="${meta}/stdin_y"
-      ;;
-    prime:rs)
-      CMD+=("${size}")
-      ((size >= 11)) && STDIN_FILE="${meta}/stdin_y"
-      ;;
-    *) CMD+=("${size}") ;;
+    *) CMD+=("${size}" --yes) ;;
   esac
   return 0
 }
@@ -534,10 +509,7 @@ run_one() {
   wait_for_load || return 1
   clean_dirs "${project}" || return 1
   mkdir -p "${run_dir}" "${meta}" || return 1
-  build_command "${project}" "${impl}" "${size}" "${meta}" || return 1
-  if [[ "${STDIN_FILE}" != /dev/null ]]; then
-    printf 'y\n' >"${STDIN_FILE}" || return 1
-  fi
+  build_command "${project}" "${impl}" "${size}" || return 1
 
   t0="${EPOCHREALTIME}"
   (
@@ -545,7 +517,7 @@ run_one() {
     exec systemd-run --user --scope --quiet --unit="${unit}" \
       -p MemoryMax=64G -p MemorySwapMax=0 \
       timeout "${RUN_TIMEOUT}" /usr/bin/time -v -o "${meta}/time.txt" "${CMD[@]}" \
-      <"${STDIN_FILE}" >"${meta}/stdout.txt" 2>"${meta}/stderr.txt"
+      </dev/null >"${meta}/stdout.txt" 2>"${meta}/stderr.txt"
   ) &
   pid=$!
   RUN_PID="${pid}"
@@ -803,7 +775,7 @@ dry_run_ladder() {
   printf '%s %s (%s ladder, %s sizes)\n' "${project}" "${impl}" "${kind}" "${#sizes[@]}"
   for size in "${sizes[@]}"; do
     label="$(size_label "${project}" "${impl}" "${size}")"
-    build_command "${project}" "${impl}" "${size}" "${CACHE_ROOT}/${project}.meta" || return 1
+    build_command "${project}" "${impl}" "${size}" || return 1
     printf '  %s %s  %s  -> %s\n' "${project}" "${label}" "$(display_command)" "${OUTPUT_FILE:-stdout}" | redact
   done
 }

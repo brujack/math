@@ -292,6 +292,32 @@ python3 <module>.py                         # interactive prompts at a terminal;
 
 Large runs need `--yes`: pi and e above 1,000,000 digits, fib X >= 4 (otherwise exit 1 naming `--yes`). The other programs accept and ignore it.
 
+### Rust CLI contract
+
+Every Rust program that takes a size shares the same command line:
+
+```bash
+<bin> SIZE [--show] [--yes]   # never reads stdin; --show also prints the results
+<bin> --smoke                 # quick check at the program's SMOKE_SIZE
+<bin>                         # asks once at a terminal; exit 2 with usage if stdin is not one
+```
+
+From these sizes on, a run takes about a minute or more on the development machine, or more than 8 GiB, and needs `--yes` (otherwise exit 1 naming `--yes`):
+
+| Program     | needs `--yes` from                  |
+| ----------- | ----------------------------------- |
+| collatz     | N = 10                              |
+| e           | 200,000,000 digits                  |
+| factorial   | n = 37,000,000                      |
+| fib         | X = 5                               |
+| goldbach    | N = 6                               |
+| pi          | 120,000,000 digits                  |
+| prime       | N = 11                              |
+| twin-primes | N = 11                              |
+| zeta        | N = 6, or N = 5 with `--refine`     |
+
+amicable, descartes, perfect-numbers and sq have no limit and ignore `--yes`. clique and pfactor take no size: `--smoke` runs a fixed example.
+
 ### Python sub-projects (`<project>/`)
 
 `<module>` is the project name with `-` as `_` (`perfect-numbers/perfect_numbers.py`); the eleven are amicable, collatz, descartes, e, factorial, fib, perfect-numbers, pfactor, pi, sq and triangle.

@@ -287,7 +287,7 @@ Every crate task also does this, besides its own acceptance commands:
 - `run` is thin: it calls `try_run(..) -> io::Result<i32>`, which holds the logic and uses `?`, and turns an `io::Error` into `Error: <e>` and exit 1.
 - SIZE is read as `i64` on the command line and at the prompt, then `u64::try_from(size).ok()` joins the range check, so `-1` gets the range message and exit 1, as in Python. With `u64`, clap called it an unexpected argument and suggested `-- -1`.
 - `prompt_size` asks once and returns `io::Result<Option<i64>>`; `None` means the problem was already reported.
-- A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run` and at the end of `run`, and nowhere else.
+- A failed write to stderr has nowhere to be reported, so `let _ = writeln!(err, ..)` with a comment is right in `refuse_large_run`, at the end of `run`, and for a progress or status line once the calculation has begun (ADR-0058).
 - Keep the calculation in a helper that takes the raw limit. Some boundary mutants can only be killed with a limit that is not a power of ten.
 - Test the write-error paths with a writer that fails, and make `tests/cli.rs` set stdin explicitly.
 - A test that passes `--yes` at or above the threshold needs a stdout that accepts only the expected bytes (`AcceptOnly` in fib-rs), or fails on every write. A stdout that starts to fail after a marker text lets the whole run through once that text changes.
@@ -876,7 +876,7 @@ depends_on: [28]
 
 ADR-0058 (Context, Decision, Consequences, Related, as ADR-0030): the shape in Global Constraints, the harness `--rust` mode run by every crate `make test`, serial threshold measurement, the anchor pre-flight. README: a `### Rust CLI contract` section after the Python one with the three usage lines and the measured thresholds. Root `CLAUDE.md`: one line for the contract and `cli_contract.py --rust`. No suite reads these files, so no `make test` gate.
 
-- [ ] Write, run acceptance, commit (`docs: ADR-0058 Rust CLI contract`).
+- [x] Write, run acceptance, commit (`docs: ADR-0058 Rust CLI contract`).
 
 ### Task 23: math-new-cli skill (ai-config, own PR)
 

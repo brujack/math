@@ -187,6 +187,31 @@ fake_ladder() {
     [ "$(command grep -c 'ok (output unchecked) elapsed_s=' "${MEASURE_EVIDENCE_DIR}/collatz.txt")" -eq 3 ]
 }
 
+@test "build_command: every run that takes a size passes --yes" {
+    local project impl kind size checked=0
+    for project in "${PROJECTS[@]}"; do
+        for impl in $(project_impls "${project}"); do
+            kind="$(ladder_kind "${project}" "${impl}")"
+            for size in $(ladder_sizes "${project}" "${impl}"); do
+                build_command "${project}" "${impl}" "${size}" "${BATS_TEST_TMPDIR}"
+                [[ "${kind}" == exp || "${kind}" == count ]] || continue
+                [[ "${CMD[*]}" == *" ${size} --yes" ]] || { echo "${CMD[*]}"; return 1; }
+                checked=$((checked + 1))
+            done
+        done
+    done
+    [ "${checked}" -gt 100 ]
+}
+
+@test "build_command: a run without a size gets no --yes" {
+    local args
+    for args in "clique rs 10" "triangle py sss" "descartes py-solve solve" "descartes rs-solve solve"; do
+        # shellcheck disable=SC2086  # intentional word splitting of a fixed literal
+        build_command ${args}
+        [[ "${CMD[*]}" != *--yes* ]] || { echo "${CMD[*]}"; return 1; }
+    done
+}
+
 # The real run_one with a fake program; systemd-run is a stub that runs the measured command.
 run_fake_program() {
     local bin="${BATS_TEST_TMPDIR}/bin"
@@ -216,4 +241,11 @@ run_fake_program() {
     run_fake_program "2.${E60:0:10}"
     [ "${R_OUTCOME}" = "ok" ]
     command grep -qx 'outcome: ok' "${MEASURE_EVIDENCE_DIR}/e.txt"
+}
+
+@test "run_one: the measured program gets no answer on stdin" {
+    # The fake program expands $(cat) when it runs, so any input would spoil its digits.
+    # shellcheck disable=SC2016
+    run_fake_program "2.${E60:0:10}"'$(cat)'
+    [ "${R_OUTCOME}" = "ok" ]
 }

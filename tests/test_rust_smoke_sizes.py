@@ -7,6 +7,7 @@ zeta its R4 amendment. prime-rs shipped 6 where the table says 3, and nothing no
 """
 
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -69,6 +70,28 @@ class TestRustSmokeSizes(unittest.TestCase):
                 )
                 self.assertEqual(contract.args, args)
                 self.assertEqual(contract.expect, expect)
+
+    def test_the_readme_lists_each_large_run_threshold(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        section = readme.split("### Rust CLI contract\n")[1].split("\n### ")[0]
+        rows = re.findall(r"^\| ([a-z-]+) +\| [^|\d]*([\d,]+)", section, re.MULTILINE)
+        listed = {crate: int(number.replace(",", "")) for crate, number in rows}
+        declared = {}
+        for crate in set(self.crates) - CLOSED_FORM:
+            contract = cli_contract.load_rust_contract(self.crates[crate])
+            assert isinstance(contract, cli_contract.SizeContract)
+            declared[crate] = contract.threshold
+        self.assertEqual(
+            listed, {c: limit for c, limit in declared.items() if limit is not None}
+        )
+        unlimited = ", ".join(sorted(c for c in declared if declared[c] is None))
+        sentence = re.sub(r", ([a-z-]+)$", r" and \1 have no limit ", unlimited)
+        self.assertIn(f"\n\n{sentence}", section)
+        # zeta's lower limit for --refine is a private constant of its main.rs.
+        source = (ROOT / "zeta/zeta-rs/src/main.rs").read_text(encoding="utf-8")
+        refined = re.findall(r"REFINE_LARGE_RUN_THRESHOLD: u64 = (\d+);", source)
+        self.assertEqual(len(refined), 1)
+        self.assertEqual(re.findall(r"or N = (\d+) with `--refine`", section), refined)
 
     def test_ci_runs_this_when_either_side_changes(self) -> None:
         workflow = ROOT / ".github/workflows/scripts.yml"
