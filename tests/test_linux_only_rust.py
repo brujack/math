@@ -1,7 +1,6 @@
 """macOS has no /dev/full and CI runs only on Linux, so CI cannot see such a test fail there."""
 
 import fnmatch
-import os
 import re
 import subprocess
 import unittest
@@ -35,13 +34,13 @@ def unguarded_dev_full(source):
 
 def crate_sources():
     # A hook-exported GIT_DIR would point git at another repository.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    unset = ("-u", "GIT_DIR", "-u", "GIT_WORK_TREE", "-u", "GIT_COMMON_DIR")
+    command = ("git", "-C", str(REPO_ROOT), "ls-files", "-z", "--", "*/*-rs/*.rs")
     listing = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "--", "*/*-rs/*.rs"],
+        ["env", *unset, "-u", "GIT_INDEX_FILE", *command],
         capture_output=True,
         text=True,
         check=True,
-        env=env,
     )
     return [rel for rel in listing.stdout.split("\0") if rel]
 
