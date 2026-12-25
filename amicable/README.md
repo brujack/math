@@ -138,7 +138,7 @@ python3 amicable.py [-h] [--show] [--yes] [--smoke] [N]
 
 With `N` given the program never reads standard input. With no argument at a terminal it prompts `Enter exponent N (limit = 10^N, max 7): `, and a non-integer or out-of-range answer prints a message to standard error and asks again. This matches the Python CLI contract in the [root README](../README.md#python-cli-contract).
 
-Exit codes: 0 success; 1 for N outside 1 to 7 (`N must be between 1 and 7, got 8.`), end of input at the prompt, or a file permission error; 2 for a usage error (no `N` when standard input is not a terminal, `--smoke` with an `N`, or a non-integer `N`).
+Exit codes: 0 success; 1 for N outside 1 to 7 (`N must be between 1 and 7, got 8.`), end of input at the prompt, a file permission error, or a stdout that goes away mid-run, as with `| head` (the file is saved first); 2 for a usage error (no `N` when standard input is not a terminal, `--smoke` with an `N`, or a non-integer `N`).
 
 Output: always the file `amicable_1eN.txt` in the current directory, one `a b` pair per line, ascending by a. Standard output gets a `Found K amicable pairs up to 10^N` line and a `Saved to amicable_1eN.txt` line, preceded by the pairs when `--show` is given.
 

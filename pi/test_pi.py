@@ -9,8 +9,10 @@ or:
 gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 """
 
+import contextlib
 import io
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -1840,3 +1842,137 @@ class TestPiProperties(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class _FailAfterLines(io.TextIOBase):
+    """Takes this many whole lines and then fails, as a pipe does once `head` has gone."""
+
+    def __init__(self, lines):
+        self.left = lines
+
+    def write(self, text):
+        if self.left <= 0:
+            raise BrokenPipeError(32, "Broken pipe")
+        self.left -= text.count("\n")
+        return len(text)
+
+
+class TestStdoutThatGoesAway(unittest.TestCase):
+    """Once work has begun, a failed stdout never costs the saved file."""
+
+    # Lines printed before any work, where a failure still stops the run at once.
+    HEADER_LINES = 2
+
+    def _run(self, args, stdout):
+        """Run main in an empty directory; return (exit code, stderr, saved files)."""
+        stderr = io.StringIO()
+        code = 0
+        home = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            try:
+                with (
+                    contextlib.redirect_stdout(stdout),
+                    contextlib.redirect_stderr(stderr),
+                ):
+                    pi_module.main(args)
+            except SystemExit as stop:
+                code = stop.code
+            finally:
+                os.chdir(home)
+            saved = {p.name: p.read_bytes() for p in pathlib.Path(tmp).iterdir()}
+        return code, stderr.getvalue(), saved
+
+    def test_file_is_whole_whichever_line_fails(self):
+        for size in ("50",):
+            for args in ([size], [size, "--show"]):
+                whole = io.StringIO()
+                code, _, want = self._run(args, whole)
+                self.assertEqual(code, 0)
+                self.assertEqual(list(want), [f"pi_{size}_digits.txt"])
+                lines = whole.getvalue().count("\n")
+                cuts = range(self.HEADER_LINES, lines)
+                for cut in sorted({*cuts[:12], *cuts[-6:]}):
+                    with self.subTest(args=args, cut=cut):
+                        code, err, saved = self._run(args, _FailAfterLines(cut))
+                        self.assertEqual(code, 1)
+                        self.assertTrue(
+                            err.endswith("Error: [Errno 32] Broken pipe\n"), err
+                        )
+                        self.assertTrue(saved == want, "the saved file is cut")
+
+    def test_program_on_a_dead_pipe_saves_and_reports_once(self):
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONUNBUFFERED"}
+        module = pathlib.Path(pi_module.__file__).resolve()
+        for args in (["50"], ["50", "--show"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as tmp:
+                reader, writer = os.pipe()
+                os.close(reader)
+                try:
+                    proc = subprocess.run(
+                        [sys.executable, str(module), *args],
+                        stdin=subprocess.DEVNULL,
+                        stdout=writer,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        check=False,
+                        timeout=60,
+                        cwd=tmp,
+                        env=env,
+                    )
+                finally:
+                    os.close(writer)
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertTrue(
+                    proc.stderr.endswith("Error: [Errno 32] Broken pipe\n"),
+                    proc.stderr,
+                )
+                self.assertEqual(proc.stderr.count("Broken pipe"), 1)
+                _, _, want = self._run(args, io.StringIO())
+                saved = {p.name: p.read_bytes() for p in pathlib.Path(tmp).iterdir()}
+                self.assertEqual(saved, want)
+
+    def test_no_stdout_at_all_runs_as_if_it_were_silent(self):
+        # Python sets sys.stdout to None when the program starts without one (`>&-`).
+        code, err, saved = self._run(["50"], None)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Error", err)
+        self.assertEqual(saved, self._run(["50"], io.StringIO())[2])
+
+    def test_only_the_first_error_is_kept_and_later_output_is_dropped(self):
+        class Numbered(io.TextIOBase):
+            calls = 0
+
+            def write(self, text):
+                self.calls += 1
+                raise OSError(f"write {self.calls}")
+
+            def flush(self):
+                self.calls += 1
+                raise OSError(f"flush {self.calls}")
+
+        for flush_first, first in ((False, "write 1"), (True, "flush 1")):
+            out, err = Numbered(), io.StringIO()
+            with (
+                self.subTest(first=first),
+                contextlib.redirect_stdout(out),
+                contextlib.redirect_stderr(err),
+                self.assertRaises(SystemExit) as stop,
+                pi_module.save_despite_stdout(),
+            ):
+                if flush_first:
+                    sys.stdout.flush()
+                self.assertEqual(sys.stdout.write("abc"), 3)
+                sys.stdout.flush()
+            self.assertEqual(stop.exception.code, 1)
+            self.assertEqual(err.getvalue(), f"Error: {first}\n")
+            self.assertEqual(out.calls, 1)
+
+    def test_an_error_in_the_work_is_not_hidden(self):
+        with (
+            contextlib.redirect_stdout(_FailAfterLines(0)),
+            self.assertRaises(KeyboardInterrupt),
+            pi_module.save_despite_stdout(),
+        ):
+            print("lost")
+            raise KeyboardInterrupt

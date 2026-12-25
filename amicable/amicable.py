@@ -9,7 +9,11 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 """
 
 import argparse
+import contextlib
+import os
 import sys
+from collections.abc import Iterator
+from typing import TextIO, cast
 
 SMOKE_SIZE = 5
 LARGE_RUN_THRESHOLD: int | None = None
@@ -116,6 +120,50 @@ def get_exponent(args: argparse.Namespace) -> int:
         print(f"N must be between 1 and 7, got {n}.", file=sys.stderr)
 
 
+class _KeepFirstError:
+    """Passes text on until a write fails, then drops the rest and keeps that first error."""
+
+    def __init__(self, inner: TextIO) -> None:
+        self.inner = inner
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        if self.error is None:
+            try:
+                self.inner.write(text)
+            except OSError as err:
+                self.error = err
+        return len(text)
+
+    def flush(self) -> None:
+        if self.error is None:
+            try:
+                self.inner.flush()
+            except OSError as err:
+                self.error = err
+
+
+@contextlib.contextmanager
+def save_despite_stdout() -> Iterator[None]:
+    """Keep a stdout that goes away, as with `| head`, from costing the saved file.
+
+    The block runs to its end. The first stdout error is then reported, with exit code 1.
+    """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
+    out = _KeepFirstError(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, out)):
+        yield
+    out.flush()
+    if out.error is not None:
+        # What is still buffered would fail again at exit, with a second message.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"Error: {out.error}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Main entry point."""
     args = parse_args(argv)
@@ -124,19 +172,20 @@ def main(argv: list[str] | None = None) -> None:
     limit = 10**n
     filename = f"amicable_1e{n}.txt"
     count = 0
-    try:
-        with open(filename, "w") as f:
-            for a, b in find_amicable_pairs(limit):
-                line = f"{a} {b}"
-                count += 1
-                if args.show:
-                    print(line)
-                f.write(line + "\n")
-    except PermissionError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
-    print(f"Found {count} amicable pairs up to 10^{n}")
-    print(f"Saved to {filename}")
+    with save_despite_stdout():
+        try:
+            with open(filename, "w") as f:
+                for a, b in find_amicable_pairs(limit):
+                    line = f"{a} {b}"
+                    count += 1
+                    if args.show:
+                        print(line)
+                    f.write(line + "\n")
+        except PermissionError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+        print(f"Found {count} amicable pairs up to 10^{n}")
+        print(f"Saved to {filename}")
 
 
 if __name__ == "__main__":

@@ -180,7 +180,7 @@ usage: perfect_numbers.py [-h] [--show] [--yes] [--smoke] [N]
 
 With no N at a terminal the program prompts `Enter N (finds perfect numbers up to 10^N, max 54): ` and repeats until it gets a number from 1 to 54; end of input at the prompt exits 1. With no N and stdin not a terminal it prints usage and exits 2.
 
-Exit codes: 0 success; 1 N outside 1 to 54 (`Error: N must be between 1 and 54.` on stderr), end of input at the prompt, interrupt (`Generation interrupted.`), or an output-file error (`Error: ...` on stdout); 2 usage errors (non-integer N, `--smoke` with N, no N on a non-terminal).
+Exit codes: 0 success; 1 N outside 1 to 54 (`Error: N must be between 1 and 54.` on stderr), end of input at the prompt, interrupt (`Generation interrupted.`), an output-file error (`Error: ...` on stdout), or a stdout that goes away mid-run, as with `| head` (the file is saved first); 2 usage errors (non-integer N, `--smoke` with N, no N on a non-terminal).
 
 Output: the report on stdout and the file `perfect-numbers_1eN.txt` in the current directory, one perfect number per line in decimal.
 

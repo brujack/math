@@ -174,6 +174,7 @@ Behaviour, as observed:
 - No arguments and stdin not a terminal: usage and `error: SIZE is required when stdin is not a terminal`, exit 2. Non-integer X, or `--smoke` together with X: exit 2.
 - No arguments at a terminal: the program asks `Enter X (...): ` and retries on invalid input. At an interactive X ≥ 4 it prints a warning and asks `Continue? (y/n): `; anything except `y` or `yes` (and end of input) declines and exits 0 without writing a file. End of input at the X prompt: exit 1 with a message to pass X as an argument.
 - Ctrl-C during generation: `Generation interrupted.`, exit 1. A `PermissionError` writing the file: message, exit 1.
+- A stdout that goes away mid-run, as with `| head` (the file is saved first): exit 1, with `Error: ...` on stderr.
 - Exit 0 otherwise.
 
 ### Rust

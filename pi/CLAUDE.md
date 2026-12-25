@@ -100,6 +100,7 @@ Main functions:
 - `show_pi_preview(pi_value, preview_digits)`: prints a short preview of the computed digits.
 - `save_pi_to_file(pi_value, digits, filename)`: two-phase save — subprocess conversion then parallel pwrite file write; returns the digit string it wrote.
 - `main(argv: list[str] | None = None) -> None`: top-level entry point; calls `parse_args()`, `get_target_digits()`, `calculate_pi_high_precision()`, `show_pi_preview()`, always `save_pi_to_file()`, and with `--show` prints the digit string `save_pi_to_file` returned, before the "saved to" line.
+- `_calculate_and_save()`: the work and the save, called by `main` after the header; it runs inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 
 Module-level constants / state:
 
@@ -214,6 +215,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestRequireGmpy2`                   | 3     | `_require_gmpy2` raises without gmpy2, returns the module with it       |
 | `TestSavePiToFileWithoutGmpy2`       | 2     | `save_pi_to_file` takes the mpmath path when `_gmpy2` is None (incl. spawn-context precision)|
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when creating output file         |
+| `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
 
 #### Type checking
 

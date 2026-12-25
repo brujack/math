@@ -236,7 +236,7 @@ Departures from the textbook form:
 Behaviour, observed by running it:
 
 - A preview of the first 100 digits is printed for DIGITS up to 1,000,000; above that it says the preview is skipped. The result is always written to `pi_<DIGITS>_digits.txt` in the current directory: a line `π calculated to <n> decimal places using gmpy2/MPFR` (or `mpmath`), a line of 60 `=`, a blank line, the digits, a blank line and `Total decimal places: <n>`.
-- Exit 0 on success. Exit 1 for DIGITS below 1 (`Error: Please enter a positive number of decimal places.`), for DIGITS of 1,000,001 or more without `--yes` (`Error: <n> is a large run; pass --yes to proceed.`), on an interrupt, and on a runtime or I/O error. Exit 2 (argparse) for `--smoke` with DIGITS, and for no DIGITS when standard input is not a terminal (`SIZE is required when stdin is not a terminal`).
+- Exit 0 on success. Exit 1 for DIGITS below 1 (`Error: Please enter a positive number of decimal places.`), for DIGITS of 1,000,001 or more without `--yes` (`Error: <n> is a large run; pass --yes to proceed.`), on an interrupt, on a runtime or I/O error, and for a stdout that goes away mid-run, as with `| head` (the file is saved first). Exit 2 (argparse) for `--smoke` with DIGITS, and for no DIGITS when standard input is not a terminal (`SIZE is required when stdin is not a terminal`).
 - With no DIGITS at a terminal the program prompts for a number; at 1,000,001 or more it also asks `Continue with <n> digits? (y/n):`; end of input at the confirmation exits 0, and at the number prompt exits 1.
 - Progress bars go to standard output and use carriage returns.
 

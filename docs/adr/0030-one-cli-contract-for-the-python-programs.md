@@ -73,3 +73,12 @@ open, `--smoke`, and a bare run with stdin not a terminal (exit 2). The never-re
 `--smoke` and exit-2 parts of the contract are unchanged; only the size-specific cases
 (`--show`, `--yes`, the large-run refusal) do not apply. The size-N path is untouched, and the
 harness now covers nine programs.
+
+## Amendment (2026-12-25): a stdout that goes away
+
+A stdout that fails once the work has begun, as with `--show | head`, no longer costs the saved file.
+`amicable.py`, `e.py`, `factorial.py`, `fib.py`, `perfect_numbers.py` and `pi.py` run their work inside
+`save_despite_stdout()`: the file is saved whole, the first error goes to stderr and the exit code is 1.
+A failure in the header still stops the run before any work. The rule is the one ADR-0058 states for
+the Rust programs. The code is copied per program and `tests/test_python_stdout_copies.py` keeps the
+copies identical.

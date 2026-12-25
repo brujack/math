@@ -40,6 +40,7 @@ on:
       - "sq/sq.py"
       - "sq/test_sq.py"
       # tests/test_rust_smoke_sizes.py compares each Rust SMOKE_SIZE with its Python twin.
+      # tests/test_python_stdout_copies.py compares code copied between the Python programs.
       - "*/*.py"
       # tests/test_pfactor_corpus_sync.py compares CORPUS in test_pfactor.py with corpus.txt.
       - "pfactor/pfactor-rs/tests/corpus.txt"

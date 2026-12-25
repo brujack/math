@@ -16,12 +16,15 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 
 import argparse
 import concurrent.futures
+import contextlib
 import math
 import multiprocessing
 import os
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from typing import TextIO, cast
 
 import mpmath
 import mpmath.libmp
@@ -759,6 +762,50 @@ def calculate_e(digits=1000):
 # ---------------------------------------------------------------------------
 
 
+class _KeepFirstError:
+    """Passes text on until a write fails, then drops the rest and keeps that first error."""
+
+    def __init__(self, inner: TextIO) -> None:
+        self.inner = inner
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        if self.error is None:
+            try:
+                self.inner.write(text)
+            except OSError as err:
+                self.error = err
+        return len(text)
+
+    def flush(self) -> None:
+        if self.error is None:
+            try:
+                self.inner.flush()
+            except OSError as err:
+                self.error = err
+
+
+@contextlib.contextmanager
+def save_despite_stdout() -> Iterator[None]:
+    """Keep a stdout that goes away, as with `| head`, from costing the saved file.
+
+    The block runs to its end. The first stdout error is then reported, with exit code 1.
+    """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
+    out = _KeepFirstError(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, out)):
+        yield
+    out.flush()
+    if out.error is not None:
+        # What is still buffered would fail again at exit, with a second message.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"Error: {out.error}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Main function to execute e calculation."""
     try:
@@ -768,6 +815,21 @@ def main(argv: list[str] | None = None) -> None:
         print("=" * 40)
 
         target_digits = get_target_digits(args)
+        _calculate_and_save(target_digits, args.show)
+    except KeyboardInterrupt:
+        print("\n\nCalculation interrupted by user.")
+        sys.exit(1)
+    except ValueError as error:
+        print(f"\nError: {error}")
+        sys.exit(1)
+    except (RuntimeError, OSError, ArithmeticError, MemoryError) as ex:
+        print(f"\nError occurred during calculation: {ex}")
+        sys.exit(1)
+
+
+def _calculate_and_save(target_digits: int, show: bool) -> None:
+    """Calculate e, show a preview and save it."""
+    with save_despite_stdout():
         e_result = calculate_e(target_digits)
 
         if target_digits <= 1_000_000:
@@ -781,19 +843,9 @@ def main(argv: list[str] | None = None) -> None:
         filename = f"e_{target_digits}_digits.txt"
         print(f"\nSaving {target_digits:,} digits to {filename}...")
         e_str = save_e_to_file(e_result, target_digits, filename)
-        if args.show:
+        if show:
             print(e_str)
         print(f"\nFull precision e saved to {filename}")
-
-    except KeyboardInterrupt:
-        print("\n\nCalculation interrupted by user.")
-        sys.exit(1)
-    except ValueError as error:
-        print(f"\nError: {error}")
-        sys.exit(1)
-    except (RuntimeError, OSError, ArithmeticError, MemoryError) as ex:
-        print(f"\nError occurred during calculation: {ex}")
-        sys.exit(1)
 
 
 if __name__ == "__main__":
