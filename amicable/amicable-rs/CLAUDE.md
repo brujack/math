@@ -30,6 +30,7 @@ make test      # lint, then cargo nextest and the CLI contract check
 
 - **Valid N range:** 1–8 (`run` checks it; out of range exits 1). Python CLI caps at 7 due to memory; Rust uses Vec<u32> so N=8 (400MB) is fine.
 - **Output file:** `amicable_1eN.txt` written to current directory, one `a b` pair per line. Pairs reach stdout only with `--show`.
+- **Stdout that fails mid-run:** once the sieve starts, output goes through `KeepFirstError`. A stdout that goes away, as with `| head`, no longer stops the run: the file is saved whole, then the run exits 1 with the first error.
 - **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
 - **Never lock stdout or stderr** in `main.rs`.
 

@@ -59,6 +59,7 @@ The `exclude_re` entries in `.cargo/mutants.toml` are anchored on line:column in
 - **Large runs:** N >= 6 is refused without `--yes` (exit 1, nothing written). A confirmed run warns on stderr before the header: `Warning: N=<v> writes more than 30 GB, and each step up in N writes about 80 times more.`
 - **Output file:** `goldbach_1e{N}.txt` in the current directory, always written — one pair per line: `n p q` with p ≤ q. A second run overwrites it. An error while writing it gives `Error: <e>` and exit 1, and the file is then partial.
 - **`--show`:** the finished, flushed file is copied to stdout before the summary; pairs are not held in memory.
+- **Stdout that fails mid-run:** once the sieve starts, output goes through `KeepFirstError`. A stdout that goes away, as with `| head`, no longer stops the run: the file is saved whole, then the run exits 1 with the first error.
 - **stdout:** names the output file, never its path. Neither stdout nor stderr is locked.
 - **Output volume:** N=5 ≈ 440 MB, N=6 ≈ 32 GiB; each further step in N writes about 80 times more.
 

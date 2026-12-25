@@ -44,6 +44,7 @@ make test             # lint, then cargo nextest and the CLI contract check
 
 - **Valid N range:** 1–54 (`run` checks it; out of range, negatives included, exits 1).
 - **Output file:** `perfect-numbers_1eN.txt` in the current directory, one number per line, created only after the scan finishes. The bare numbers reach stdout only with `--show`; the per-p lines always do.
+- **Stdout that fails mid-run:** once the scan starts, output goes through `KeepFirstError`. A stdout that goes away, as with `| head`, no longer stops the run: the file is saved whole, then the run exits 1 with the first error.
 - **`--smoke`:** runs N = 6, ignores `--show`, conflicts with SIZE.
 - **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.
 - **Never lock stdout or stderr** in `main.rs`.

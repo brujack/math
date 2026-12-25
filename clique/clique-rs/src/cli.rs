@@ -252,18 +252,20 @@ fn report<W: Write, E: Write>(
         g.edge_count(),
         words.name
     );
-    if !emit(out, err, &text) {
-        return 1;
-    }
-    if let Some(path) = svg
-        && !save_svg(problem, g, &outcome.set, path, out, err)
-    {
+    let printed = emit(out, err, &text);
+    // A stdout that failed is reported once and does not cost the drawing.
+    let saved = match svg {
+        None => true,
+        Some(path) if printed => save_svg(problem, g, &outcome.set, path, out, err),
+        Some(path) => save_svg(problem, g, &outcome.set, path, &mut std::io::sink(), err),
+    };
+    if !printed || !saved {
         return 1;
     }
     if outcome.proven { 0 } else { 3 }
 }
 
-/// Writes the drawing of `set` to `path`, then says so on stdout. The result is already printed, so a failure
+/// Writes the drawing of `set` to `path`, then says so on stdout. The result comes first, so a failure
 /// here is reported after it and gives false; the file is written before the success lines so they never
 /// describe a file that is not there.
 fn save_svg<W: Write, E: Write>(
@@ -1986,14 +1988,15 @@ mod tests {
     }
 
     #[test]
-    fn stdout_failing_on_the_first_emit_writes_no_file() {
+    fn stdout_failing_on_the_first_emit_is_reported_once_and_still_writes_the_drawing() {
         let (_d, dir) = svg_dir();
         let path = format!("{dir}/out.svg");
         let mut out = Refuses { ok: 0, taken: Vec::new() };
         let (code, err) = report_svg(&mut out, &path, true);
         assert_eq!(code, 1);
         assert_eq!(err, "Error: cannot write output: pipe closed\n");
-        assert!(listing(&dir).is_empty());
+        let want = crate::svg::draw(&path4(), Problem::Clique, &[0, 1]).text;
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
     }
 
     #[test]
