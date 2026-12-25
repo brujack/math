@@ -51,18 +51,25 @@ An unfinished number keeps its line and exit 3, followed by `  factors omitted: 
 - **Where:** `pfactor.py:_divisors` and `pfactor-rs/src/teach.rs:divisors` already build the sorted
   list. A new function beside each, `factors_text` (Python) and `factors` (Rust), returns the whole
   line. The per-number block of each program calls it for every number.
-- **Count first:** the count uses the arbitrary-precision type, since it can pass 2^64.
-- **Long factors in Python:** `_divisors` works on `int`, and `str()` of an `int` fails past 4,300
-  digits (`Exceeds the limit (4300 digits) for integer string conversion`). Today's 1000000 bound hides
-  that. 100003^900 has 901 factors, the largest with 4,501 digits, so each factor is printed as an `mpz`.
+- **Long numbers in Python:** `str()` of an `int` fails past 4,300 digits (`Exceeds the limit (4300
+  digits) for integer string conversion`), so both the factors and their count are printed as `mpz`.
+  - Factors: `_divisors` works on `int`, and today's 1000000 bound hides the problem. 100003^900 has 901
+    factors, the largest with 4,501 digits.
+  - Count: the square of the product of the 9,592 primes below 100000 has 86,586 digits and 3^9592
+    factors, a 4,577-digit count. Both programs factor it today in under a second.
+- **Size of an accepted list:** the limit bounds the count, not the length. At 80 columns 360 takes 2
+  rows, 720720 (240 factors) 17, and 30^9 (1,000 factors) 115. Prime powers with long factors are the
+  extreme: 2^999 prints 153 KB and 100003^900 prints 2.0 MB.
 - **Writing:** the line is part of the block already written and flushed once per number. Exit codes,
-  stderr, `--gcd`, `--lcm`, `--smoke` and Ctrl-C do not change.
+  stderr, `--gcd`, `--lcm` and Ctrl-C do not change. `--smoke` runs 360 through the same path, so it
+  prints the factors line too; `CONTRACT_EXPECT` stays, since the contract check looks for it inside stdout.
 
 ## Testing
 
 Each language gets the same cases: 1, a prime, 360, a prime power, exactly 1,000 factors and the first
-count above it, a count past 2^64, an unfactored cofactor, a factor longer than 4,300 digits, and the
-block order with every flag on. Existing tests that pin the exact stdout of a run gain the new line.
+count above it, a count past 2^64, a count longer than 4,300 digits, an unfactored cofactor, a factor longer than 4,300 digits, and the
+block order with every flag on. Each pins the literal line, so a list that is never computed fails.
+Existing tests that pin the exact stdout of a run gain the new line.
 
 ## Requirements
 
@@ -70,10 +77,36 @@ block order with every flag on. Existing tests that pin the exact stdout of a ru
 - **R2.** A number with more than 1000 factors prints `  factors: <count> in all, too many to list` instead, `<count>` being the exact number of factors; a number with exactly 1000 factors is listed. The count is computed from the exponents before any factor is built. 735134400 prints `  factors: 1344 in all, too many to list`.
 - **R3.** An argument with an unfactored cofactor prints `  factors omitted: factorization incomplete` instead of the list, and still exits 3.
 - **R4.** `--facts` prints the τ, σ, φ and class lines and no `divisors:` line for any n; the constants that bounded that line by n ≤ 1000000 are removed from both programs.
-- **R5.** A factor of more than 4300 decimal digits is printed in full by both programs, with no error.
+- **R5.** Factors of more than 4300 decimal digits (as in 100003^900), and a count of more than 4300 decimal digits (as in the square of the product of all primes below 100000), are printed in full by both programs, with no error.
 - **R6.** `--help` of both programs says that the factors are printed for every number, and describes `--facts` without mentioning divisors.
-- **R7.** `pfactor/README.md`, `pfactor/CLAUDE.md` and `pfactor/pfactor-rs/CLAUDE.md` describe the new line, its limit of 1000 and the omission note, their example outputs match what the programs print, and `2026-12-21-factor-design.md` carries an amendment to its R20 pointing here.
-- **V1.** Run both programs on the same arguments, including 1, 97, 360, 1000000016000000063, 735134400, 100! and an input neither finishes at `--max-level 15`; stdout is byte-identical and the exit codes agree.
+- **R7.** `pfactor/README.md`, `pfactor/CLAUDE.md` and `pfactor/pfactor-rs/CLAUDE.md` describe the new line, its limit of 1000 and the omission note, their example outputs match what the programs print, the root `README.md` no longer says `--facts` adds the divisors, and `2026-12-21-factor-design.md` carries amendments to its R4 (one line per argument) and R20 (`--facts` divisors) that point here.
+- **V1.** Run both programs on the same arguments, including 1, 97, 360, 1000000016000000063, 735134400, 100!, 100003^900, the square of the product of all primes below 100000, and an input neither finishes at `--max-level 15`; stdout is byte-identical, the exit codes agree, and the lines for 97, 360 and 735134400 are the ones in R1 and R2.
 - **N1.** No new flag, and no option to turn the list off or change the limit.
 - **N2.** The factorization line, the `--tree` and `--trace` output, the gcd and lcm lines, stderr and every exit code stay as they are.
 - **N3.** The factoring engine is not changed.
+
+## Multi-Lens Review
+
+Reviewed at commit: `7eb93504f27356b6207f8977c267db16e0dbaa12`
+
+### Goal-Fit
+
+Finding: Worth building, and no simpler path. The Design said `--smoke` does not change, but it runs 360 through the normal path and gains the line. V1 compares the programs only with each other, so both omitting the line would pass.
+Assumption: The operator wants the list on every run with no way back to one line per number. Settled by asking, with `pfactor 720720` (17 rows) as the example.
+Disposition:
+
+### Ergonomics
+
+Finding: The limit bounds the count, not the output: 30^9 (14 digits) prints 115 rows at 80 columns, 2^999 prints 153 KB, and N1 allows no off switch. Same `--smoke` error.
+Assumption: The operator accepts a hundred or more rows by default. Settled by asking whether 1,000 stays or drops.
+Disposition:
+
+### Risk
+
+Finding: A plain Python `int` count crashes past 4,300 digits, on an input that works today. Same `--smoke` error. The root README's `--facts` text and R4 of the 2026-12-21 spec also become false.
+Assumption: Nothing outside this repo reads pfactor's stdout as one line per number. `git grep -nw pfactor` in the nine other fleet repos found no code that names it (2026-12-25); a personal script outside them is the operator's to say.
+Disposition:
+
+### Adversarial Spec Review (comparison/judge designs only)
+
+N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
