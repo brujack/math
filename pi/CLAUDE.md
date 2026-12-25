@@ -72,8 +72,10 @@ Chudnovsky / gmpy2 functions (used when gmpy2 is installed):
 - `_chudnovsky_bs(a, b)`: recursive binary splitting; returns `(P, Q, T)` as `gmpy2.mpz`.
 - `_bs_chunk_worker(a, b)`: module-level subprocess worker that computes `_chudnovsky_bs(a, b)` and returns plain Python ints for pickling safety.
 - `_tree_combine(pqt_list)`: merges a list of `(P, Q, T)` results via pairwise tree reduction (more GMP-efficient than a linear fold for equal-sized chunks).
-- `_calculate_pi_gmpy2(digits)`: splits `[0, N)` into `_CPU_COUNT` chunks, dispatches them to a `ProcessPoolExecutor`, tree-combines the results, then computes the final π as `gmpy2.mpfr`; returns `(pi_mpfr, Q_int, T_int)`.
-- `_gmpy2_str_from_QT(Q_int, T_int, digits)`: recomputes π from integer accumulators and converts to decimal string (used in subprocess).
+- `_calculate_pi_gmpy2(digits)`: splits `[0, N)` into `_CPU_COUNT` chunks, dispatches them to a `ProcessPoolExecutor`, tree-combines the results, then computes π as `gmpy2.mpfr` for the preview, from Q and T cut to `_MPFR_MAX_OPERAND_BITS`; returns `(pi_mpfr, Q_int, T_int)`.
+- `_precision_bits(digits)`: working precision, log2(10) bits per digit and 100 guard bits, as pi-rs's `precision_bits`.
+- `_excess_bits(n, keep)`: low bits of `n` past its first `keep`, dropped from both Q and T. Counted on T (always 23 or 24 bits longer) for the mpfr cap and on Q for the digits, so neither passes the cap and both keep the working precision.
+- `_gmpy2_str_from_QT(Q_int, T_int, digits)`: the file's digits, in integer fixed point from Q and T (used in subprocess). Not MPFR: gmpy2 caps an mpfr's exponent at 2^30 - 1, which Q and T pass near 127,000,000 digits.
 - `_gmpy2_mpfr_to_str(pi_mpfr, digits)`: fast in-process string conversion for preview.
 
 Module-level worker functions (must stay at module level for multiprocessing pickling):
@@ -114,7 +116,7 @@ Module-level constants / state:
 
 ## Important Behavior
 
-- **gmpy2 path (fast)**: uses the Chudnovsky binary-splitting algorithm with GMP big-integer arithmetic (`gmpy2.mpz`), then MPFR for the final floating-point value. Each Chudnovsky term contributes ≈14.18 decimal digits; recursion depth is O(log N), well within Python's stack limit. The series computation is parallelised across all available CPU cores: `[0, N)` is split into `_CPU_COUNT` equal chunks (minimum 100 terms each), each chunk is computed in a subprocess, and the results are merged in the main process via `_tree_combine` (pairwise tree reduction keeps intermediate GMP multiply sizes balanced).
+- **gmpy2 path (fast)**: uses the Chudnovsky binary-splitting algorithm with GMP big-integer arithmetic (`gmpy2.mpz`), then integer fixed point for the file's digits; MPFR only computes the preview's value. Each Chudnovsky term contributes ≈14.18 decimal digits; recursion depth is O(log N), well within Python's stack limit. The series computation is parallelised across all available CPU cores: `[0, N)` is split into `_CPU_COUNT` equal chunks (minimum 100 terms each), each chunk is computed in a subprocess, and the results are merged in the main process via `_tree_combine` (pairwise tree reduction keeps intermediate GMP multiply sizes balanced).
 - **mpmath fallback**: sets precision to `digits + 50` and uses `mpmath.pi`. Large runs are dominated by converting the `mpmath` value to a string, not by the calculation itself.
 - **gmpy2.mpfr is a C extension type** and does not support arbitrary attribute assignment. The `(Q_int, T_int)` accumulator ints are stored in `_gmpy2_QT_cache` (module-level) and passed as plain Python ints to the subprocess worker, avoiding any gmpy2 pickling uncertainty.
 - String conversion runs in a `ProcessPoolExecutor` subprocess (1 worker) to bypass the GIL; the main thread polls `future.done()` to drive the progress display — no background thread is used.
@@ -186,7 +188,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestPwriteAllStall`                 | 1     | Error path — always runs                                                |
 | `TestChudnovskyBS`                   | 7     | Skipped without gmpy2                                                   |
 | `TestBsChunkWorker`                  | 3     | Skipped without gmpy2                                                   |
-| `TestGmpy2Conversions`               | 5     | Skipped without gmpy2                                                   |
+| `TestGmpy2Conversions`               | 14    | Skipped without gmpy2                                                   |
 | `TestConvertGmpy2Worker`             | 2     | Skipped without gmpy2                                                   |
 | `TestConvertMpmathWorker`            | 3     | Always runs                                                             |
 | `TestMpmathFallback`                 | 2     | Always runs                                                             |

@@ -32,7 +32,7 @@ The Rust program refuses more than `u32::MAX` digits (`u32::try_from(...).expect
 - The final step is now one big integer division instead of an MPFR division, which made the Rust 10^8 run slightly faster (26.7 s against 28.2 s).
 - Rust's limit is u32::MAX digits, about 4.3 × 10^9, so 10^10 is not runnable there.
 - The preview mpfr past about 3.2 × 10^8 digits carries about 2^30 bits rather than the full precision, which does not matter for a 100-digit preview.
-- Any other program that converts gigabit integers to MPFR has the same latent overflow. pi is the known case and has a Backlog row.
+- Any other program that converts gigabit integers to MPFR has the same latent overflow. pi was the known case: pi-rs was fixed on 2026-12-24 (math#335) and pi.py on 2026-12-25, both with integer arithmetic.
 - The cap value is easy to get wrong in the generous direction: math#294 briefly raised it to `(1 << 30) − 1`, and bug-scan showed that lets an all-ones operand round up to inf. Change it only together with the rounding test.
 
 ## Related
@@ -40,4 +40,4 @@ The Rust program refuses more than `u32::MAX` digits (`u32::try_from(...).expect
 - math#294 (merge f466640): the fix, its tests and the 10^9 measurements
 - [ADR-0004](0004-gmp-rug-crate-for-arbitrary-precision.md): GMP and MPFR through `rug`
 - [ADR-0031](0031-vendored-exact-gmpy2-type-stub.md): the gmpy2 stub that gained `mpz.bit_length` and `is_finite`
-- `docs/superpowers/README.md` Backlog: "pi: likely the same MPFR exponent-range overflow past ~3e8 digits"
+- `pi/README.md`, "Working precision": the same step in pi, with its error bound
