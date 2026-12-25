@@ -936,6 +936,37 @@ run_in_pgroup() {
     assert_no_match "tests.test_mutants_exclusions"
 }
 
+# --- Linux-only Rust check ---------------------------------------------------
+# CI runs on Linux only, so a crate test that needs /dev/full must say so.
+@test "crate tests push runs the Linux-only Rust check" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="zeta/zeta-rs/tests/cli.rs"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_linux_only_rust' "${MOCK_CALLS_FILE}")" -eq 1 ]
+}
+
+@test "a push without crate Rust sources does not run the Linux-only Rust check" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="zeta/zeta-rs/README.md"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    assert_no_match "tests.test_linux_only_rust"
+}
+
+@test "failing Linux-only Rust check refuses the push" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="zeta/zeta-rs/tests/cli.rs"
+    MOCK_PYTHON_FAIL_DIR="$(basename "${MOCK_GIT_SHOW_TOPLEVEL}")"
+    export MOCK_PYTHON_FAIL_DIR
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 1 ]
+    [[ "${output}" == *"Linux-only Rust check failed"* ]]
+}
+
 @test "failing mutants exclusion check refuses the push" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="pi/pi-rs/src/lib.rs"

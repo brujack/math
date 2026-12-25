@@ -357,27 +357,6 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
         )
 
 
-RUST_DIRS = ("src", "tests", "benches", "examples")
-ITEM = re.compile(
-    r"(?:pub(?:\([^)]*\))? )?(?:(?:async|const) )*(?:fn|const|static) (\w+)"
-)
-
-
-def unguarded_dev_full(source):
-    """Names of the functions and constants that use /dev/full and are not limited to Linux.
-
-    Only `#[cfg(target_os = "linux")]` directly on the item counts as the limit.
-    """
-    names, name, attributes = [], "<top level>", []
-    for line in map(str.strip, source.splitlines()):
-        if found := ITEM.match(line):
-            name = None if '#[cfg(target_os = "linux")]' in attributes else found[1]
-        if "/dev/full" in line and name and not line.startswith("//"):
-            names.append(name)
-        attributes = [*attributes, line] if line.startswith(("#[", "//")) else []
-    return names
-
-
 class TestCrateCliTests(unittest.TestCase):
     """R12: each crate tests its own CLI, and `make test` ends with the contract."""
 
@@ -386,34 +365,6 @@ class TestCrateCliTests(unittest.TestCase):
             with self.subTest(crate=crate):
                 path = REPO_ROOT / crate / f"{crate}-rs" / "tests" / "cli.rs"
                 self.assertTrue(path.is_file(), f"missing {path}")
-
-    def test_every_use_of_dev_full_is_linux_only(self):
-        # macOS has no /dev/full and CI runs only on Linux, so CI cannot see such a test fail.
-        for crate in rcf.CRATES:
-            root = REPO_ROOT / crate / f"{crate}-rs"
-            paths = [p for d in RUST_DIRS for p in sorted((root / d).rglob("*.rs"))]
-            self.assertIn(root / "src" / "main.rs", paths)
-            for path in paths:
-                self.assertEqual(unguarded_dev_full(path.read_text()), [], path)
-
-    def test_an_unguarded_dev_full_is_found(self):
-        guard = '#[cfg(target_os = "linux")]\n'
-        test = '#[test]\nfn full() {\n    open("/dev/full");\n}\n'
-        self.assertEqual(unguarded_dev_full(guard + test), [])
-        self.assertEqual(unguarded_dev_full(test), ["full"])
-        for item in (
-            test,
-            'pub(crate) fn full() {\n    open("/dev/full");\n}\n',
-            'async fn full() {\n    open("/dev/full");\n}\n',
-            'const full: &str = "/dev/full";\n',
-            'fn full() {\n    sh("echo >/dev/full");\n}\n',
-        ):
-            with self.subTest(item=item):
-                after_a_guarded_one = guard + "fn other() {}\n\n" + item
-                self.assertEqual(unguarded_dev_full(after_a_guarded_one), ["full"])
-                self.assertEqual(unguarded_dev_full(guard + item), [])
-        self.assertEqual(unguarded_dev_full('run!("/dev/full");\n'), ["<top level>"])
-        self.assertEqual(unguarded_dev_full("// /dev/full is Linux-only\n"), [])
 
     def test_every_crate_test_target_runs_lint_test_then_contract(self):
         recipe = (
