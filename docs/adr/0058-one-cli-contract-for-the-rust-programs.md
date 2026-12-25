@@ -28,9 +28,9 @@ in ADR-0030's amendment, and `--smoke` runs those arguments.
 **The limits are measured, not chosen.** A threshold is the smallest size whose release run
 takes more than 60 s or 8 GiB, or `None` when the program's largest size stays under both. For
 e, factorial and pi, whose size is a count, it is a size over the limit with one at most 10%
-smaller under it, so a run just below it can take a little over a minute. The measurements are in
-the spec, under R5. A program may refuse a smaller size when an option of
-its own multiplies the work: zeta does so with `--refine`.
+smaller under it, so a run just below it can take a little over a minute. pi's is scaled: it was
+timed on a faster machine. The measurements are in the spec, under R5. A program may refuse a
+smaller size when an option of its own multiplies the work: zeta does so with `--refine`.
 
 **One harness.** `scripts/cli_contract.py --rust <crate dir>` reads the constants from
 `src/lib.rs` as text, builds the debug binary and runs the cases of the Python harness against
@@ -40,19 +40,21 @@ crate's workflow. `tests/test_rust_smoke_sizes.py` compares the constants with t
 programs and the spec, and the limits with the table in the root `README.md`.
 
 **Output that cannot be written.** Once the calculation has begun, a progress or status line that
-stderr cannot take is dropped and the run goes on: hours of work must not depend on a log file or
-on the reader of a pipe. Closing the terminal of an ordinary run still ends it, by SIGHUP.
-A result that stdout or a file cannot take ends the run with an error.
+stderr cannot take is dropped and the run goes on. pfactor is the exception: in both languages its
+own documents make a failed progress line an error. A result that stdout or a file cannot take
+ends the run with an error. Closing the terminal still ends a run by SIGHUP, unless it was started
+under `nohup`, `setsid` or a terminal multiplexer. The Backlog row "Lost output still costs a
+result in some Rust programs" lists what is left.
 
 ## Consequences
 
 - Any program in the repo can run unattended. The README benchmark script passes `--yes` to
   every program that takes a size and no longer pipes answers.
 - A run at or above a limit stops at once without `--yes`, where some programs asked or only
-  warned. Below the limit nothing asks any more.
+  warned. Below the limit nothing asks for confirmation any more.
 - Exit codes are not fully uniform, because some programs' own specs set them. descartes exits 2
-  for a size out of range, as `descartes.py` does; zeta exits 4 when a write fails; clique and
-  pfactor use 3 for an unfinished answer.
+  for a size out of range, as `descartes.py` does; zeta uses 3 to 6, and 4 when a write fails;
+  clique and pfactor use 3 for an unfinished answer.
 - Most limits were measured on `claude` (48 threads), those of goldbach, pi, twin-primes and zeta
   on the 32-thread `workstation` while `claude` was busy. Another machine takes longer or
   shorter; nothing re-measures them.

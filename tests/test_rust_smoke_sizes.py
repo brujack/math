@@ -90,6 +90,7 @@ class TestRustSmokeSizes(unittest.TestCase):
         # zeta's lower limit for --refine is a private constant of its main.rs.
         source = (ROOT / "zeta/zeta-rs/src/main.rs").read_text(encoding="utf-8")
         refined = re.findall(r"REFINE_LARGE_RUN_THRESHOLD: u64 = (\d+);", source)
+        self.assertEqual(len(refined), 1)
         self.assertEqual(re.findall(r"or N = (\d+) with `--refine`", section), refined)
 
     def test_ci_runs_this_when_either_side_changes(self) -> None:

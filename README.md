@@ -302,7 +302,7 @@ Every Rust program that takes a size shares the same command line:
 <bin>                         # asks once at a terminal; exit 2 with usage if stdin is not one
 ```
 
-From these sizes on, a run took more than about a minute or 8 GiB when it was measured, and needs `--yes` (otherwise exit 1 naming `--yes`):
+From these sizes on, a run takes about a minute or more on the development machine, or more than 8 GiB, and needs `--yes` (otherwise exit 1 naming `--yes`):
 
 | Program     | needs `--yes` from                  |
 | ----------- | ----------------------------------- |
