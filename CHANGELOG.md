@@ -3,92 +3,106 @@
 
 ## Bug Fixes
 
-- judge hidden code with cargo-mutants, not proxies (#285)
+- correct wrong trailing digits and u64 overflow (#316)
 
-- write 1e9 digits past the MPFR exponent range (#294)
+- truncate the last digit without gmpy2 (#319)
 
-- pin install-action SHA per scope, not repo-wide (#297)
+- judge what a README measurement run wrote, not its exit status (#320)
 
-- stop bumping install-action tool versions (#298)
+- publish coverage badges after a human merge too (#321)
 
-- bump serde_json to 1.0.157 for RUSTSEC-2026-0649/0650 (#299)
+- ask the remote what it holds before the secret scan (#325)
 
-- hold vulnerability PRs for review (#301)
+- run --smoke at N = 3, as the CLI spec says (#336)
+
+- keep the result when stderr goes away (#343)
+
+- make two crates' tests run on macOS again (#347)
 
 
 
 ## CI
 
-- re-pin gitleaks to 8.30.1 (#307)
+- give each Rust test 75 s, not 45 (#346)
 
 
 
 ## Documentation
 
-- mark PR2 done, record fold join test gap
+- mark pfactor PR2 done
 
-- clique PR3
+- mention the pfactor teaching flags in the README
 
-- mark PR3 done, record --svg write limits
+- drop a stale test count and coverage figure
 
-- record the snyk count gap and the clique local search
+- backlog what math#320 and math#321 leave open
 
-- clique, what a stopped search gives back
+- update the Rust CLI plan's index row after math#323
 
-- clique stopped search, revised after three lenses
+- update the Rust CLI plan's index row after math#324
 
-- clique stopped search, Ctrl-C ends by SIGINT, lens round 2
+- update the Rust CLI plan's index row after math#326
 
-- clique stopped search external review round 1
+- update the Rust CLI plan's index row after math#327
 
-- approve clique stopped search
+- record perfect-numbers and two lessons in the Rust CLI plan
 
-- clique stopped search
+- update the Rust CLI plan's index row after math#331
 
-- mark the stopped-search plan done
+- update the Rust CLI plan's index row after math#332
 
-- ADR-0053 mutation badge publish job, mark #289 Done
+- update the Rust CLI plan after math#333
 
-- one alphabetical Projects section, generic command blocks
+- update the Rust CLI plan after math#334 and math#335
 
-- project README standard
+- update the Rust CLI plan after math#337 and math#338
 
-- project README standard round-1 revisions and math-to-code
+- update the Rust CLI plan after math#339 and math#340
 
-- project README standard round-2 revisions
+- ADR-0058, one CLI contract for the Rust programs (#345)
 
-- project README standard round-3 revisions
-
-- 2026-12-02-project-readme-standard-design external review round 1
-
-- approve project README standard
-
-- project README standard
-
-- one README standard for every project, with a checker (#293)
-
-- project README standard done (#293)
-
-- ADR-0054 — project READMEs follow one tested standard
-
-- ci-gate stalls on a stale non-required check-run
-
-- ADR-0055 — e's digits come from exact integer division
-
-- RH is proved in Lean 4 as of 2026-11-20
-
-- gitleaks allowlist path is an unanchored regex
+- close the uniform Rust CLI plan
 
 
 
 ## Features
 
-- independent set and vertex cover (#283)
+- scan pushed commits for secrets with gitleaks (#315)
 
-- SVG drawing of the result (#284)
+- scan commit and tag messages for secrets on push (#318)
 
-- keep a stopped search's set maximal and on Ctrl-C (#286)
+- check Rust CLIs against the shared contract (#323)
 
-- README mutation tables published from the monthly runs (#289)
+- adopt the shared CLI contract (#324)
+
+- adopt the shared CLI contract (#326)
+
+- adopt the shared CLI contract (#327)
+
+- adopt the shared CLI contract (#330)
+
+- adopt the shared CLI contract (#331)
+
+- adopt the shared CLI contract (#332)
+
+- adopt the shared CLI contract (#333)
+
+- adopt the shared CLI contract (#334)
+
+- adopt the shared CLI contract, fix NaN digits (#335)
+
+- adopt the shared CLI contract (#337)
+
+- adopt the shared CLI contract (#338)
+
+- adopt the shared CLI contract (#339)
+
+- adopt the shared CLI contract (#340)
+
+- adopt the shared CLI contract (#341)
+
+- adopt the shared CLI contract (#342)
+
+- check the CLI contract in every crate's make test (#344)
 
 
