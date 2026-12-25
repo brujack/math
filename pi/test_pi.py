@@ -402,6 +402,12 @@ class TestPwriteAllStall(unittest.TestCase):
             os.unlink(path)
 
 
+# gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context says, so
+# gm.mpfr(n) is inf for any n of 2^30 bits or more. Q and T pass that near 127,000,000
+# digits, and mpfr(Q) / mpfr(T) was inf / inf = nan.
+_OVER_EXP_LIMIT_BITS = 1 << 30
+
+
 # ---------------------------------------------------------------------------
 # _gmpy2_str_from_QT and _gmpy2_mpfr_to_str — requires gmpy2
 # ---------------------------------------------------------------------------
@@ -434,6 +440,60 @@ class TestGmpy2Conversions(unittest.TestCase):
                 result = _gmpy2_str_from_QT(self._Q, self._T, digits)
                 _, dec = result.split(".")
                 self.assertEqual(len(dec), digits)
+
+    def test_bug_str_from_qt_beyond_mpfr_exponent_limit(self):
+        big = _OVER_EXP_LIMIT_BITS
+        result = _gmpy2_str_from_QT(self._Q << big, self._T << big, 50)
+        self.assertEqual(result, PI_REF[:52])
+
+    def test_str_from_qt_one_digit(self):
+        self.assertEqual(_gmpy2_str_from_QT(self._Q, self._T, 1), "3.1")
+
+    def test_str_from_qt_ratio_below_one_keeps_leading_zeros(self):
+        # π / 1000 is not a size anyone asks for; it pins the padding.
+        self.assertEqual(_gmpy2_str_from_QT(self._Q, 1000 * self._T, 5), "0.00314")
+
+    def test_bug_calculate_ratio_beyond_mpfr_exponent_limit(self):
+        import gmpy2
+
+        big = _OVER_EXP_LIMIT_BITS
+        Q, T = gmpy2.mpz(self._Q) << big, gmpy2.mpz(self._T) << big
+        with (
+            unittest.mock.patch.object(pi_module, "_CPU_COUNT", 1),
+            unittest.mock.patch.object(
+                pi_module, "_chudnovsky_bs", return_value=(gmpy2.mpz(1), Q, T)
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            pi_mpfr, Q_int, T_int = pi_module._calculate_pi_gmpy2(50)
+        self.assertEqual(_gmpy2_mpfr_to_str(pi_mpfr, 50), PI_REF[:52])
+        self.assertEqual((Q_int, T_int), (int(Q), int(T)))
+
+    def test_cap_is_the_largest_operand_finite_under_rounding(self):
+        # All ones is the worst case: below its own width it rounds up to the next power
+        # of two, which is still finite at the cap and inf one bit wider.
+        import gmpy2
+
+        cap = pi_module._MPFR_MAX_OPERAND_BITS
+        at_cap = (gmpy2.mpz(1) << cap) - 1
+        self.assertEqual(at_cap.bit_length(), cap)
+        self.assertTrue(gmpy2.is_finite(gmpy2.mpfr(at_cap, precision=53)))
+        one_wider = (at_cap << 1) + 1
+        self.assertFalse(gmpy2.is_finite(gmpy2.mpfr(one_wider, precision=53)))
+
+    def test_excess_bits_is_zero_up_to_the_length_kept(self):
+        self.assertEqual(pi_module._excess_bits(8, 5), 0)
+        self.assertEqual(pi_module._excess_bits(16, 5), 0)
+
+    def test_excess_bits_counts_those_past_the_length_kept(self):
+        self.assertEqual(pi_module._excess_bits(32, 5), 1)
+        self.assertEqual(pi_module._excess_bits(32 << 4, 5), 5)
+
+    def test_t_is_the_longer_by_23_or_24_bits(self):
+        # Both shifts rely on it: T decides what fits in an mpfr, Q what keeps the precision.
+        for terms in (1, 2, 3, 10, 50, 200):
+            _, Q, T = pi_module._chudnovsky_bs(0, terms)
+            self.assertIn(T.bit_length() - Q.bit_length(), (23, 24), terms)
 
     def test_mpfr_to_str_correct_digits(self):
         import gmpy2

@@ -153,6 +153,23 @@ _IO_WORKERS = _io_workers(_CPU_COUNT)
 # Plain Python ints — always picklable for the subprocess worker.
 _gmpy2_QT_cache: tuple = ()
 
+# gmpy2 caps an mpfr's binary exponent at 2^30 - 1 whatever the context's emax says, and an
+# integer of 2^30 - 1 bits can still round up to 2^(2^30 - 1), which is inf. One bit fewer is
+# always finite, so an integer is shifted to at most this many bits before it becomes an mpfr
+# (as in e/e.py). Past about 127,000,000 digits Q and T are longer.
+_MPFR_MAX_OPERAND_BITS = (1 << 30) - 2
+
+
+def _excess_bits(n, keep):
+    """
+    How many low bits *n* has beyond its first *keep*.
+
+    Only Q / T matters, so the same number of bits can be dropped from both. T is
+    always the longer, by 23 or 24 bits: T / Q = 426880 √10005 / π, about 13,591,409.
+    """
+    return max(0, n.bit_length() - keep)
+
+
 # Chudnovsky series constants (plain Python ints; no gmpy2 dependency).
 # Each term contributes ≈14.1816 decimal digits of π.
 _CHU_A = 13591409
@@ -301,12 +318,17 @@ def _calculate_pi_gmpy2(digits):
     # Compute π = 426880 √10005 · Q / T in MPFR with enough binary precision.
     prec = int(digits * 3.3219280948873626) + 100  # bits ≈ digits·log₂(10) + margin
 
+    # Shift both by the same amount so neither overflows the mpfr exponent cap. Past the
+    # cap pi_mpfr keeps about 2^30 bits (3.2e8 digits); it only feeds the preview, and the
+    # file's digits come from _gmpy2_str_from_QT's integer arithmetic.
+    shift = _excess_bits(T, _MPFR_MAX_OPERAND_BITS)
     ctx = gm.get_context()
     saved_prec = ctx.precision
     ctx.precision = prec
     try:
         sqrt_10005 = gm.sqrt(gm.mpfr(10005))
-        pi_mpfr = gm.mpfr(426880) * sqrt_10005 * gm.mpfr(Q) / gm.mpfr(T)
+        ratio = gm.mpfr(Q >> shift) / gm.mpfr(T >> shift)
+        pi_mpfr = gm.mpfr(426880) * sqrt_10005 * ratio
     finally:
         ctx.precision = saved_prec
 
@@ -320,24 +342,23 @@ def _calculate_pi_gmpy2(digits):
 
 def _gmpy2_str_from_QT(Q_int, T_int, digits):
     """
-    Recompute π = 426880 √10005 · Q / T in a subprocess and return the
-    decimal string.  Accepts plain Python ints (always picklable).
+    Return π = 426880 √10005 · Q / T as a decimal string cut to *digits* places, in a
+    subprocess.  Accepts plain Python ints (always picklable).
+
+    Integer arithmetic, not MPFR: at large *digits* Q and T exceed the mpfr exponent cap
+    (_MPFR_MAX_OPERAND_BITS), so gm.mpfr(Q) / gm.mpfr(T) would be inf / inf.
     """
-    prec = int(digits * 3.3219280948873626) + 100
-
     gm = _require_gmpy2()
-    ctx = gm.get_context()
-    saved_prec = ctx.precision
-    ctx.precision = prec
-    try:
-        Q = gm.mpz(Q_int)
-        T = gm.mpz(T_int)
-        sqrt_10005 = gm.sqrt(gm.mpfr(10005))
-        pi_mpfr = gm.mpfr(426880) * sqrt_10005 * gm.mpfr(Q) / gm.mpfr(T)
-    finally:
-        ctx.precision = saved_prec
-
-    return _gmpy2_mpfr_to_str(pi_mpfr, digits)
+    # π · 2^prec, a little low; 100 guard bits, as pi-rs uses.
+    prec = int(digits * 3.3219280948873626) + 100
+    # The bits of Q and T past the working precision add time, not digits. Counted on Q,
+    # the shorter, so both keep at least prec bits.
+    excess = _excess_bits(Q_int, prec)
+    scaled = gm.isqrt(gm.mpz(10005) << (2 * prec)) * 426880
+    scaled = scaled * (gm.mpz(Q_int) >> excess) // (gm.mpz(T_int) >> excess)
+    scaled = scaled * gm.mpz(10) ** digits >> prec
+    text = scaled.digits(10).rjust(digits + 1, "0")
+    return f"{text[:-digits]}.{text[-digits:]}"
 
 
 def _gmpy2_mpfr_to_str(pi_mpfr, digits):
