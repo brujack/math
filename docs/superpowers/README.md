@@ -87,6 +87,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-21 | [pfactor-pr1](plans/2026-12-21-pfactor-pr1.md) (PR1 of 2) | [spec](specs/2026-12-21-factor-design.md) | Done (math#313) |
 | 2026-12-23 | [pfactor-pr2](plans/2026-12-23-pfactor-pr2.md) (PR2 of 2) | [spec](specs/2026-12-21-factor-design.md) | Done (math#314) |
 | 2026-12-25 | [pfactor-factor-list](plans/2026-12-25-pfactor-factor-list.md) | [spec](specs/2026-12-25-pfactor-factor-list-design.md) | Done (math#352) |
+| 2026-12-25 | zeta-theta-check (no plan yet) | [spec](specs/2026-12-25-zeta-theta-check-design.md) | Spec in review |
 
 ---
 
