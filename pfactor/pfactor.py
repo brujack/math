@@ -787,8 +787,8 @@ def format_line(f: Factorization) -> str:
 
 # Most prime factors, counted with multiplicity, that a tree is drawn for (spec R18).
 TREE_LIMIT = 64
-# Largest n whose divisors are listed (spec R20).
-DIVISOR_LIMIT = 1_000_000
+# Most factors the factors line lists; a number with more gets their count instead.
+MAX_LISTED_FACTORS = 1000
 
 
 def tree_text(f: Factorization) -> str:
@@ -839,8 +839,21 @@ def _divisors(factors: Sequence[Factor]) -> list[int]:
     return sorted(divisors)
 
 
+def factors_text(f: Factorization) -> str:
+    """The line under `f.n`'s factorization: every factor, or why there is no list."""
+    if f.unfactored:
+        return "  factors omitted: factorization incomplete\n"
+    # Counted first: the list of a number with very many factors would not fit in memory.
+    count = mpz(math.prod(factor.exponent + 1 for factor in f.factors))
+    if count > MAX_LISTED_FACTORS:
+        return f"  factors: {count} in all, too many to list\n"
+    # mpz for the same reason as in facts_text: a factor may be past 4300 digits.
+    factors = ", ".join(str(mpz(d)) for d in _divisors(f.factors))
+    return f"  factors: {factors}\n"
+
+
 def facts_text(f: Factorization) -> str:
-    """τ, σ, φ, the class and, up to DIVISOR_LIMIT, the divisors of `f.n`."""
+    """τ, σ, φ and the class of `f.n`."""
     if f.unfactored:
         return "  facts omitted: factorization incomplete\n"
     # int() because the gmpy2 stub types mpz ** int as mpz | mpfr; the results go back to
@@ -858,9 +871,6 @@ def facts_text(f: Factorization) -> str:
             sign = (sigma > 2 * f.n) - (sigma < 2 * f.n)
             kind = {-1: "deficient", 0: "perfect", 1: "abundant"}[sign]
     text = f"  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {kind}\n"
-    if f.n <= DIVISOR_LIMIT:
-        divisors = ", ".join(map(str, _divisors(f.factors)))
-        text += f"  divisors: {divisors}\n"
     return text
 
 
@@ -939,7 +949,7 @@ class UsageError(Exception):
 _FLAG_HELP = {
     "--tree": "Print each number's factor tree",
     "--trace": "Print how each prime was found",
-    "--facts": "Print τ, σ, φ, the class and, for small numbers, the divisors",
+    "--facts": "Print τ, σ, φ and the class",
     "--gcd": "Print the greatest common divisor of two or more numbers",
     "--lcm": "Print the least common multiple of two or more numbers",
 }
@@ -1034,7 +1044,8 @@ def _parser() -> argparse.ArgumentParser:
         prog="pfactor",
         # Written out to stay one line: argparse would wrap it.
         usage=f"%(prog)s [-h] [--max-level D] {flags} N [N ...]",
-        description="Prints `N = p1^e1 × …` for each positive integer argument. "
+        description="Prints `N = p1^e1 × …` and the list of factors for each positive "
+        "integer argument. "
         f"ECM runs on {default_workers()} worker processes, one per core available "
         "to this process.",
     )
@@ -1132,8 +1143,8 @@ def _print_summary(
 def _factor_all(
     numbers: Sequence[mpz], max_level: int, flags: frozenset[str], pool: WorkerPool
 ) -> int:
-    """Factors each number in order, printing its line and what `flags` adds under it in one
-    flushed write, then the closing lines; returns the exit code."""
+    """Factors each number in order, printing its line, its factors and what `flags` adds
+    under them in one flushed write, then the closing lines; returns the exit code."""
     code = 0
     done: list[Factorization] = []
     for n in numbers:
@@ -1142,7 +1153,8 @@ def _factor_all(
         except OSError as error:
             return _report(1, f"Error: {error}")
         extra = [render(f) for name, render in _TEACHING if name in flags]
-        failure = _write_stdout("".join([f"{format_line(f)}\n", *extra]))
+        block = [f"{format_line(f)}\n", factors_text(f), *extra]
+        failure = _write_stdout("".join(block))
         if failure is not None:
             return _report(1, failure)
         if f.unfactored:
