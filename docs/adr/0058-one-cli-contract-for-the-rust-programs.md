@@ -42,8 +42,8 @@ programs and the spec, and the limits with the table in the root `README.md`.
 **Output that cannot be written.** Once the calculation has begun, a progress or status line that
 stderr cannot take is dropped and the run goes on. pfactor is the exception: in both languages its
 own documents make a failed progress line an error. A result that stdout or a file cannot take
-ends the run with an error, and a finished calculation still reaches its file first: a stdout that
-fails once the work has begun, as with `| head`, is reported after the save. One that fails in the
+ends the run with an error, but a finished calculation still reaches its file: a stdout that
+fails once the work has begun, as with `| head`, does not stop the save. One that fails in the
 header stops the run before any work. Closing the terminal still ends a run by SIGHUP, unless it was started
 under `nohup`, `setsid` or a terminal multiplexer. The Backlog row "Lost output still stops
 some Rust programs" lists what is left.

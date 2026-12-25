@@ -1244,24 +1244,25 @@ mod tests {
         }
     }
 
-    /// Fails every write and flush with a new number, and counts them.
+    /// Fails every write and flush, naming the call and its number.
     #[derive(Default)]
     struct NumberedErrors(u32);
 
     impl Write for NumberedErrors {
         fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-            self.flush().map(|()| 0)
+            self.0 += 1;
+            Err(io::Error::other(format!("write {}", self.0)))
         }
 
         fn flush(&mut self) -> io::Result<()> {
             self.0 += 1;
-            Err(io::Error::other(self.0.to_string()))
+            Err(io::Error::other(format!("flush {}", self.0)))
         }
     }
 
     #[test]
     fn keep_first_error_reports_the_first_and_drops_what_follows() {
-        for flush_first in [false, true] {
+        for (flush_first, first) in [(false, "write 1"), (true, "flush 1")] {
             let mut inner = NumberedErrors::default();
             let mut out = super::KeepFirstError::new(&mut inner);
             if flush_first {
@@ -1269,7 +1270,7 @@ mod tests {
             }
             assert_eq!(out.write(b"abc").unwrap(), 3);
             out.flush().unwrap();
-            assert_eq!(out.finish().unwrap_err().to_string(), "1");
+            assert_eq!(out.finish().unwrap_err().to_string(), first);
             assert_eq!(inner.0, 1);
         }
     }

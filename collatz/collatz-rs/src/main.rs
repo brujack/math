@@ -567,24 +567,25 @@ mod tests {
         }
     }
 
-    /// Fails every write and flush with a new number, and counts them.
+    /// Fails every write and flush, naming the call and its number.
     #[derive(Default)]
     struct NumberedErrors(u32);
 
     impl Write for NumberedErrors {
         fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-            self.flush().map(|()| 0)
+            self.0 += 1;
+            Err(io::Error::other(format!("write {}", self.0)))
         }
 
         fn flush(&mut self) -> io::Result<()> {
             self.0 += 1;
-            Err(io::Error::other(self.0.to_string()))
+            Err(io::Error::other(format!("flush {}", self.0)))
         }
     }
 
     #[test]
     fn keep_first_error_reports_the_first_and_drops_what_follows() {
-        for flush_first in [false, true] {
+        for (flush_first, first) in [(false, "write 1"), (true, "flush 1")] {
             let mut inner = NumberedErrors::default();
             let mut out = super::KeepFirstError::new(&mut inner);
             if flush_first {
@@ -592,7 +593,7 @@ mod tests {
             }
             assert_eq!(out.write(b"abc").unwrap(), 3);
             out.flush().unwrap();
-            assert_eq!(out.finish().unwrap_err().to_string(), "1");
+            assert_eq!(out.finish().unwrap_err().to_string(), first);
             assert_eq!(inner.0, 1);
         }
     }
@@ -606,5 +607,32 @@ mod tests {
         out.write_all(b"de").unwrap();
         out.finish().unwrap();
         assert_eq!(inner, b"abcde");
+    }
+
+    /// Checks at every line of the scan that the earlier result is still on disk.
+    struct SeesEarlierFile<'a>(&'a Path, usize);
+
+    impl Write for SeesEarlierFile<'_> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            assert_eq!(std::fs::read_to_string(self.0).unwrap(), "earlier\n");
+            self.1 += 1;
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// So an interrupted scan never costs an earlier result.
+    #[test]
+    fn the_earlier_file_is_untouched_until_the_scan_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.txt");
+        std::fs::write(&path, "earlier\n").unwrap();
+        let mut out = SeesEarlierFile(&path, 0);
+        super::write_records(10, &path, true, &mut out).unwrap();
+        assert!(out.1 > 0);
+        assert_ne!(std::fs::read_to_string(&path).unwrap(), "earlier\n");
     }
 }
