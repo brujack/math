@@ -1,9 +1,10 @@
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufWriter, Write};
-use std::path::PathBuf;
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use clap::Parser;
+use clap::error::ErrorKind;
+use clap::{CommandFactory, Parser};
 use rug::Float;
 use rug::float::Round;
 use zeta::config::VerifyConfig;
@@ -11,18 +12,22 @@ use zeta::isolate::midpoint;
 use zeta::spacing::{refine_intervals, width_text, write_report};
 use zeta::verify::{GramSpan, PoolPolicy, RunStats, Throttle, Verdict, verify};
 use zeta::zfun::{RealZ, SELF_CHECK_PREC, ZError, ZEvaluator, ZSource, self_check};
+use zeta::{LARGE_RUN_THRESHOLD, SMOKE_SIZE};
 
 /// Smallest and largest accepted N (the height is 10^N).
 const MIN_N: u32 = 2;
 const MAX_N: u32 = 7;
+/// Bisection is far slower than verification, so a refined run is large from here.
+const REFINE_LARGE_RUN_THRESHOLD: u64 = 5;
 
 #[derive(Parser, Debug)]
 #[command(
     name = "zeta",
+    version,
     about = "Verify the Riemann Hypothesis up to height 10^N with certified interval arithmetic"
 )]
-struct Cli {
-    /// N: target height 10^N (2-7); prompted for when omitted
+pub struct Cli {
+    /// N: target height 10^N (2-7); prompted for when omitted at a terminal
     ///
     /// Kept as text, with negative numbers accepted as values, so that every invalid
     /// N exits 1 (R1), not clap's usage code 2.
@@ -32,6 +37,18 @@ struct Cli {
     /// Narrow each zero's bracket by certified bisection and print the spacing histogram
     #[arg(long)]
     refine: bool,
+
+    /// Also print the table's rows to stdout
+    #[arg(long)]
+    show: bool,
+
+    /// Confirm a large run (N from 6, or from 5 with --refine)
+    #[arg(long)]
+    yes: bool,
+
+    /// Quick check at N = 2; ignores --show
+    #[arg(long, conflicts_with_all = ["exponent", "refine"])]
+    smoke: bool,
 }
 
 /// Parses N and checks the 2-7 range.
@@ -39,36 +56,83 @@ fn parse_n(text: &str) -> Option<u32> {
     text.trim().parse::<u32>().ok().filter(|n| (MIN_N..=MAX_N).contains(n))
 }
 
-/// Prompts for N until valid. `Ok(Err(code))` means end the run with exit `code`
-/// (end of input, reported on `err`; unreadable input, reported on `err` best effort).
+/// The message for any N that is not 2-7, typed or passed.
+fn range_error<E: Write>(err: &mut E) -> io::Result<()> {
+    writeln!(err, "Error: N must be between {MIN_N} and {MAX_N}.")
+}
+
+/// Asks for N once. `Ok(Err(code))` means end the run with exit `code` (bad or no
+/// answer, reported on `err`; unreadable input, reported on `err` best effort).
 /// `Err` is a failed write to `out` or `err`.
 fn prompt_n<R: BufRead, W: Write, E: Write>(
     reader: &mut R,
     out: &mut W,
     err: &mut E,
 ) -> io::Result<Result<u32, i32>> {
-    loop {
-        write!(out, "Enter N (verifies RH up to height 10^N, {MIN_N}-{MAX_N}): ")?;
-        out.flush()?;
-        let mut line = String::new();
-        let read = match reader.read_line(&mut line) {
-            Ok(read) => read,
-            Err(e) => {
-                // Best effort: the input error is the exit-1 cause even if stderr is also broken.
-                let _ = writeln!(err, "Error: cannot read input: {e}");
-                return Ok(Err(1));
-            }
-        };
-        if read == 0 {
-            writeln!(out)?;
-            writeln!(err, "Error: no input; pass SIZE as an argument (e.g. zeta 3).")?;
+    write!(out, "Enter N (verifies RH up to height 10^N, {MIN_N}-{MAX_N}): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    let read = match reader.read_line(&mut line) {
+        Ok(read) => read,
+        Err(e) => {
+            // Best effort: the input error is the exit-1 cause even if stderr is also broken.
+            let _ = writeln!(err, "Error: cannot read input: {e}");
             return Ok(Err(1));
         }
-        match parse_n(&line) {
-            Some(n) => return Ok(Ok(n)),
-            None => writeln!(out, "N must be between {MIN_N} and {MAX_N}.")?,
+    };
+    if read == 0 {
+        writeln!(out)?;
+        out.flush()?;
+        writeln!(err, "Error: no input; pass SIZE as an argument (e.g. zeta {SMOKE_SIZE}).")?;
+        return Ok(Err(1));
+    }
+    match parse_n(&line) {
+        Some(n) => Ok(Ok(n)),
+        None => {
+            range_error(err)?;
+            Ok(Err(1))
         }
     }
+}
+
+/// N from `--smoke`, the argument or the terminal prompt, range checked.
+/// `Ok(Err(code))` means end the run with exit `code`.
+fn resolve_n<R: BufRead, W: Write, E: Write>(
+    cli: &Cli,
+    stdin_is_tty: bool,
+    reader: &mut R,
+    out: &mut W,
+    err: &mut E,
+) -> io::Result<Result<u32, i32>> {
+    if cli.smoke {
+        return Ok(Ok(SMOKE_SIZE as u32));
+    }
+    match &cli.exponent {
+        Some(text) => match parse_n(text) {
+            Some(n) => Ok(Ok(n)),
+            None => {
+                range_error(err)?;
+                Ok(Err(1))
+            }
+        },
+        None if stdin_is_tty => prompt_n(reader, out, err),
+        None => {
+            let message = "N is required when stdin is not a terminal";
+            let usage = Cli::command().error(ErrorKind::MissingRequiredArgument, message);
+            write!(err, "{usage}")?;
+            Ok(Err(2))
+        }
+    }
+}
+
+/// The smallest N that needs `--yes`, which `--refine` lowers.
+fn large_run_threshold(refine: bool) -> Option<u64> {
+    if refine { Some(REFINE_LARGE_RUN_THRESHOLD) } else { LARGE_RUN_THRESHOLD }
+}
+
+/// Whether this run must be refused for lack of `--yes`.
+fn refuse_large_run(n: u32, refine: bool, yes: bool) -> bool {
+    !yes && large_run_threshold(refine).is_some_and(|threshold| u64::from(n) >= threshold)
 }
 
 /// Where the output table goes. A trait so tests can fail each step; production
@@ -133,30 +197,41 @@ struct Env<'a, Z, S> {
     policy: PoolPolicy,
     /// How often progress lines go to stderr (R21): production paces them, tests print every block.
     throttle: Throttle,
+    /// Whether a missing N may be asked for.
+    stdin_is_tty: bool,
     /// Test-only (R24): production always runs the self-check.
     #[cfg(test)]
     skip_self_check: bool,
 }
 
 /// Runs the CLI against injectable streams with the real Z, self-check and pool,
-/// writing the table into the current directory.
-fn run<R: BufRead, W: Write, E: Write + Send>(
+/// writing the table into `dir`; returns the exit code. A failed write to `out` or
+/// of an error message is exit 4.
+pub fn run<R: BufRead, W: Write, E: Write + Send>(
     cli: &Cli,
-    reader: &mut R,
-    out: &mut W,
-    err: &mut E,
-) -> io::Result<i32> {
+    stdin_is_tty: bool,
+    mut input: R,
+    mut out: W,
+    mut err: E,
+    dir: &Path,
+) -> i32 {
     let cfg = VerifyConfig::default();
     let env = Env {
         z: RealZ::new(&cfg),
         cfg: &cfg,
-        store: &DirStore(PathBuf::from(".")),
+        store: &DirStore(dir.to_path_buf()),
         policy: PoolPolicy::Parallel,
         throttle: Throttle::PRODUCTION,
+        stdin_is_tty,
         #[cfg(test)]
         skip_self_check: false,
     };
-    run_core(cli, reader, out, err, env)
+    let result = run_core(cli, &mut input, &mut out, &mut err, env);
+    if let Err(e) = &result {
+        // Best effort: stderr may be what failed.
+        let _ = writeln!(err, "Error: {e}");
+    }
+    exit_code(result)
 }
 
 /// `run` with injected configuration, Z source, store, pool and self-check skip.
@@ -193,24 +268,20 @@ where
     Z: ZSource + Sync,
     S: OutputStore,
 {
-    let n = match &cli.exponent {
-        Some(text) => match parse_n(text) {
-            Some(n) => n,
-            None => {
-                writeln!(err, "Error: N must be between {MIN_N} and {MAX_N}.")?;
-                return Ok(1);
-            }
-        },
-        None => match prompt_n(reader, out, err)? {
-            Ok(n) => n,
-            Err(code) => return Ok(code),
-        },
+    let n = match resolve_n(cli, env.stdin_is_tty, reader, out, err)? {
+        Ok(n) => n,
+        Err(code) => return Ok(code),
     };
+    if refuse_large_run(n, cli.refine, cli.yes) {
+        writeln!(err, "Error: {n} is a large run; pass --yes to proceed.")?;
+        return Ok(1);
+    }
     if n == MAX_N {
-        writeln!(
+        // Best effort: a status line never decides a run.
+        let _ = writeln!(
             err,
             "Warning: N=7 writes about 1.5 GB (about 2.2 GB with --refine) and may take many hours."
-        )?;
+        );
     }
     // A stale temporary file from an interrupted run goes first (R9), before any
     // work that could end the run.
@@ -244,7 +315,7 @@ where
     // here is an internal error (exit 6) and leaves no table behind.
     let refined = match (&verdict, cli.refine) {
         (Verdict::Verified { intervals, .. }, true) => {
-            match refine_intervals(&z, env.cfg, intervals, env.policy, err)? {
+            match refine_intervals(&z, env.cfg, intervals, env.policy, err) {
                 Ok(refined) => Some(refined),
                 Err(e) => {
                     writeln!(err, "internal error: {e}")?;
@@ -254,7 +325,12 @@ where
         }
         _ => None,
     };
-    let summary = Summary { n, self_checked, elapsed: started.elapsed().as_secs_f64() };
+    let summary = Summary {
+        n,
+        self_checked,
+        show: cli.show && !cli.smoke,
+        elapsed: started.elapsed().as_secs_f64(),
+    };
     report(verdict, &summary, refined.as_deref(), env.store, out, err)
 }
 
@@ -280,6 +356,8 @@ const BLOCK_REASON: &str = "Rosser's count not reached after the neighbour searc
 struct Summary {
     n: u32,
     self_checked: bool,
+    /// `--show`: print the saved table's rows before the summary.
+    show: bool,
     elapsed: f64,
 }
 
@@ -295,7 +373,7 @@ fn report<W: Write, E: Write, S: OutputStore>(
     out: &mut W,
     err: &mut E,
 ) -> io::Result<i32> {
-    let Summary { n, self_checked, elapsed } = *summary;
+    let Summary { n, self_checked, show, elapsed } = *summary;
     let height = 10u64.pow(n);
     match verdict {
         Verdict::Verified { count, intervals, stats } => {
@@ -306,6 +384,9 @@ fn report<W: Write, E: Write, S: OutputStore>(
             if let Err(e) = save_table(store, n, brackets, shape) {
                 writeln!(err, "Error: cannot write {}: {e}", table_name(n))?;
                 return Ok(4);
+            }
+            if show {
+                write_table(&mut *out, brackets, shape)?;
             }
             if self_checked {
                 writeln!(out, "{SELF_CHECK_LINE}")?;
@@ -331,10 +412,6 @@ fn report<W: Write, E: Write, S: OutputStore>(
         Verdict::Fault { reason } => {
             writeln!(err, "internal error: {reason}")?;
             Ok(6)
-        }
-        Verdict::WriteFailed { error } => {
-            writeln!(err, "Error: cannot write to stderr: {error}")?;
-            Ok(4)
         }
     }
 }
@@ -444,8 +521,8 @@ fn self_check_with(cfg: &VerifyConfig) -> Result<(), String> {
     self_check(&z).map_err(|e| e.to_string())
 }
 
-/// Maps a `run` outcome to a process exit code. `run` returns `Err` only when a
-/// write to stdout or stderr fails (a closed pipe, a full disk), which is exit 4.
+/// Maps a `run_core` outcome to a process exit code. It returns `Err` only when a
+/// write to stdout or of an error message fails (a closed pipe, a full disk), which is exit 4.
 /// Bad input is exit 1, except that a failure to write its error report is exit 4;
 /// an unreadable prompt answer stays exit 1 because that report is best effort.
 fn exit_code(result: std::io::Result<i32>) -> i32 {
@@ -455,10 +532,11 @@ fn exit_code(result: std::io::Result<i32>) -> i32 {
 #[cfg(not(tarpaulin_include))]
 fn main() {
     let cli = Cli::parse();
-    let (stdin, stdout) = (io::stdin(), io::stdout());
-    // `Stderr`, not its lock: the progress lines are written from the pool's workers.
-    let result = run(&cli, &mut stdin.lock(), &mut stdout.lock(), &mut io::stderr());
-    std::process::exit(exit_code(result));
+    let stdin = io::stdin();
+    let stdin_is_tty = stdin.is_terminal();
+    // Unlocked handles: the progress lines are written from the pool's workers.
+    let (out, err) = (io::stdout(), io::stderr());
+    std::process::exit(run(&cli, stdin_is_tty, stdin.lock(), out, err, Path::new(".")));
 }
 
 #[cfg(test)]
@@ -679,6 +757,7 @@ mod tests {
             store,
             policy: PoolPolicy::Serial,
             throttle: Throttle::NONE,
+            stdin_is_tty: true,
             skip_self_check: true,
         }
     }
@@ -718,29 +797,9 @@ mod tests {
     const PROMPT: &str = "Enter N (verifies RH up to height 10^N, 2-7): ";
 
     #[test]
-    fn end_of_input_at_prompt_prints_newline_and_exits_1() {
-        let (code, out, err) = drive(&[], "");
-        assert_eq!(code, 1);
-        assert_eq!(out, format!("{PROMPT}\n"));
-        assert_eq!(err, "Error: no input; pass SIZE as an argument (e.g. zeta 3).\n");
-    }
-
-    #[test]
-    fn prompt_reprompts_on_invalid_input_then_accepts() {
-        let (code, out, err) = drive(&[], "abc\n8\n1\n 3 \n");
-        assert_eq!(code, 3);
-        let expected_prefix = format!(
-            "{PROMPT}N must be between 2 and 7.\n{PROMPT}N must be between 2 and 7.\n\
-             {PROMPT}N must be between 2 and 7.\n{PROMPT}"
-        );
-        assert!(out.starts_with(&expected_prefix), "{out:?}");
-        assert!(!err.contains("no input"), "{err:?}");
-    }
-
-    #[test]
     fn prompt_accepts_both_range_ends() {
         for n in ["2", "7"] {
-            let (code, out, _) = drive(&[], &format!("{n}\n"));
+            let (code, out, _) = drive(&["--yes"], &format!("{n}\n"));
             assert_eq!(code, 3, "{n}");
             assert!(out.starts_with(PROMPT), "{n}");
         }
@@ -757,12 +816,12 @@ mod tests {
 
     #[test]
     fn n_7_warns_on_stderr_and_other_n_do_not() {
-        let (_, _, err) = drive(&["7"], "");
+        let (_, _, err) = drive(&["7", "--yes"], "");
         assert_eq!(err, WARNING);
-        let (_, _, err) = drive(&[], "7\n");
+        let (_, _, err) = drive(&["--yes"], "7\n");
         assert_eq!(err, WARNING, "prompted N=7 also warns");
         for n in ["2", "3", "4", "5", "6"] {
-            let (_, _, err) = drive(&[n], "");
+            let (_, _, err) = drive(&[n, "--yes"], "");
             assert!(err.is_empty(), "{n}: {err:?}");
         }
     }
@@ -772,7 +831,7 @@ mod tests {
         for (n, t) in [("2", "100"), ("3", "1000"), ("6", "1000000"), ("7", "10000000")] {
             let cfg = VerifyConfig::default();
             let store = MemStore::new(Break::Nothing);
-            let (code, out, _) = drive_with(&[n], "", env(&cfg, RefusingZ, &store));
+            let (code, out, _) = drive_with(&[n, "--yes"], "", env(&cfg, RefusingZ, &store));
             assert_eq!(code, 3, "{n}");
             assert!(
                 out.starts_with(&format!(
@@ -850,6 +909,7 @@ mod tests {
             store: &store,
             policy: PoolPolicy::Serial,
             throttle: Throttle::NONE,
+            stdin_is_tty: true,
             skip_self_check: true,
         };
         let (code, _, err) = drive_with(&["3"], "", e);
@@ -901,14 +961,14 @@ mod tests {
     }
 
     #[test]
-    fn stderr_failure_while_reporting_the_pool_fallback_exits_4() {
+    fn a_pool_fallback_notice_that_cannot_be_written_does_not_change_the_exit_code() {
         let cfg = VerifyConfig::default();
         let store = MemStore::new(Break::Nothing);
         let mut e = env(&cfg, RefusingZ, &store);
         e.policy = PoolPolicy::FailBuild;
         let result =
             run_with(&cli(&["2"]), &mut "".as_bytes(), &mut Vec::new(), &mut FailingWriter, e);
-        assert_eq!(exit_code(result), 4);
+        assert_eq!(exit_code(result), 3);
     }
 
     fn exit_with<W: Write, E: Write + Send>(args: &[&str], out: &mut W, err: &mut E) -> i32 {
@@ -938,8 +998,8 @@ mod tests {
     }
 
     #[test]
-    fn stderr_failure_on_the_n_7_warning_exits_4_before_the_self_check() {
-        assert_eq!(exit_with(&["7"], &mut Vec::new(), &mut FailingWriter), 4);
+    fn stderr_failure_on_the_self_check_report_after_the_n_7_warning_exits_4() {
+        assert_eq!(exit_with(&["7", "--yes"], &mut Vec::new(), &mut FailingWriter), 4);
     }
 
     #[test]
@@ -998,6 +1058,161 @@ mod tests {
             env(&cfg, RefusingZ, &store),
         );
         assert_eq!(exit_code(result), 1);
+    }
+
+    #[test]
+    fn large_runs_need_yes_from_6_and_from_5_with_refine() {
+        for (n, refine, refused) in
+            [(5, false, false), (6, false, true), (4, true, false), (5, true, true)]
+        {
+            assert_eq!(refuse_large_run(n, refine, false), refused, "{n} {refine}");
+            assert!(!refuse_large_run(n, refine, true), "{n} {refine} --yes");
+        }
+    }
+
+    #[test]
+    fn a_refused_run_touches_nothing_and_names_yes() {
+        for args in [vec!["6"], vec!["7"], vec!["5", "--refine"]] {
+            let cfg = widened();
+            let store = MemStore::new(Break::Nothing);
+            let mut e = env(&cfg, RefusingZ, &store);
+            e.skip_self_check = false;
+            let (code, out, err) = drive_with(&args, "", e);
+            assert_eq!(code, 1, "{args:?}");
+            let n = args[0];
+            assert_eq!(err, format!("Error: {n} is a large run; pass --yes to proceed.\n"));
+            assert!(out.is_empty(), "{out:?}");
+            assert!(store.removed.borrow().is_empty(), "{args:?}: touched a file");
+        }
+    }
+
+    // The widened config stops a run that passed the refusal at its self-check (exit 5),
+    // so nothing large is ever computed.
+    #[test]
+    fn yes_and_the_sizes_below_each_limit_get_past_the_refusal() {
+        for args in
+            [vec!["6", "--yes"], vec!["5"], vec!["4", "--refine"], vec!["5", "--refine", "--yes"]]
+        {
+            assert_eq!(exit_with(&args, &mut Vec::new(), &mut Vec::new()), 5, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn a_warning_that_cannot_be_written_does_not_stop_the_run() {
+        let mut err = FailOnWarning;
+        assert_eq!(exit_with(&["7", "--yes"], &mut Vec::new(), &mut err), 5);
+    }
+
+    /// Fails only the N = 7 warning.
+    struct FailOnWarning;
+
+    impl Write for FailOnWarning {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            if buf.starts_with(b"Warning") {
+                return Err(io::Error::other("closed"));
+            }
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// Runs `run` itself in a scratch directory; returns (code, stdout, stderr, files).
+    fn run_real(args: &[&str], tty: bool, input: &str) -> (i32, String, String, usize) {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = run(&cli(args), tty, input.as_bytes(), &mut out, &mut err, dir.path());
+        let files = std::fs::read_dir(dir.path()).unwrap().count();
+        (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap(), files)
+    }
+
+    #[test]
+    fn without_n_or_a_terminal_the_run_is_a_usage_error_and_reads_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut input = "2\n".as_bytes();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = run(&cli(&[]), false, &mut input, &mut out, &mut err, dir.path());
+        assert_eq!(code, 2);
+        assert_eq!(input, b"2\n");
+        assert!(out.is_empty());
+        let err = String::from_utf8(err).unwrap();
+        assert!(err.contains("Usage: zeta"), "{err:?}");
+    }
+
+    #[test]
+    fn the_prompt_is_asked_once_and_a_bad_answer_exits_1() {
+        let (code, out, err, files) = run_real(&[], true, "9\n2\n");
+        assert_eq!(code, 1);
+        assert_eq!(out, "Enter N (verifies RH up to height 10^N, 2-7): ");
+        assert_eq!(err, "Error: N must be between 2 and 7.\n");
+        assert_eq!(files, 0);
+    }
+
+    #[test]
+    fn end_of_input_at_the_prompt_ends_the_line_and_hints_the_smoke_size() {
+        let (code, out, err, files) = run_real(&[], true, "");
+        assert_eq!(code, 1);
+        assert_eq!(out, "Enter N (verifies RH up to height 10^N, 2-7): \n");
+        assert_eq!(err, "Error: no input; pass SIZE as an argument (e.g. zeta 2).\n");
+        assert_eq!(files, 0);
+    }
+
+    #[test]
+    fn an_answer_at_the_prompt_runs() {
+        let (code, out, _, files) = run_real(&[], true, "2\n");
+        assert_eq!((code, files), (0, 1), "{out}");
+    }
+
+    // The widened config stops a run that is not refused at its self-check, so a broken
+    // refusal cannot start an N = 6 computation here.
+    #[test]
+    fn a_large_answer_at_the_prompt_is_refused_too() {
+        let cfg = widened();
+        let store = MemStore::new(Break::Nothing);
+        let mut e = env(&cfg, RefusingZ, &store);
+        e.skip_self_check = false;
+        let (code, _, err) = drive_with(&[], "6\n", e);
+        assert_eq!(code, 1);
+        assert_eq!(err, "Error: 6 is a large run; pass --yes to proceed.\n");
+    }
+
+    #[test]
+    fn smoke_verifies_n_2_without_reading_and_ignores_show() {
+        let (code, out, _, files) = run_real(&["--smoke", "--show"], false, "");
+        assert_eq!((code, files), (0, 1), "{out}");
+        assert!(out.contains("RH verified: all 29 "), "{out}");
+        assert!(!out.contains("# n a b"), "{out}");
+    }
+
+    #[test]
+    fn smoke_conflicts_with_n_and_with_refine() {
+        for args in [["zeta", "--smoke", "2"], ["zeta", "--smoke", "--refine"]] {
+            let e = Cli::try_parse_from(args).unwrap_err();
+            assert_eq!(e.kind(), ErrorKind::ArgumentConflict, "{args:?}");
+        }
+    }
+
+    #[test]
+    fn show_prints_the_table_rows_before_the_summary() {
+        let (code, out, _, _) = run_real(&["2", "--show"], false, "");
+        assert_eq!(code, 0);
+        assert!(out.starts_with("# n a b\n1 "), "{out}");
+        assert!(out.find("\n29 ").unwrap() < out.find("Self-check:").unwrap(), "{out}");
+        let (_, plain, _, _) = run_real(&["2"], false, "");
+        assert!(plain.starts_with("Self-check:"), "{plain}");
+    }
+
+    #[test]
+    fn a_failed_stdout_write_exits_4_and_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut err = Vec::new();
+        let code =
+            run(&cli(&["2"]), false, "".as_bytes(), WriteFailingWriter, &mut err, dir.path());
+        assert_eq!(code, 4);
+        let err = String::from_utf8(err).unwrap();
+        assert!(err.ends_with("Error: write failed\n"), "{err:?}");
     }
 
     #[test]
@@ -1162,7 +1377,14 @@ mod tests {
         out: &mut W,
         err: &mut E,
     ) -> io::Result<i32> {
-        report(verdict, &Summary { n, self_checked: true, elapsed: 1.25 }, None, store, out, err)
+        report(
+            verdict,
+            &Summary { n, self_checked: true, show: false, elapsed: 1.25 },
+            None,
+            store,
+            out,
+            err,
+        )
     }
 
     #[test]
@@ -1225,7 +1447,7 @@ mod tests {
         let mut out = Vec::new();
         report(
             verdict,
-            &Summary { n: 2, self_checked: true, elapsed: 0.0 },
+            &Summary { n: 2, self_checked: true, show: false, elapsed: 0.0 },
             None,
             &store,
             &mut out,
@@ -1258,7 +1480,7 @@ mod tests {
         let mut out = Vec::new();
         report(
             verified(),
-            &Summary { n: 2, self_checked: false, elapsed: 0.04 },
+            &Summary { n: 2, self_checked: false, show: false, elapsed: 0.04 },
             None,
             &store,
             &mut out,
@@ -1312,21 +1534,11 @@ mod tests {
     }
 
     #[test]
-    fn write_failed_verdict_exits_4() {
-        let store = MemStore::new(Break::Nothing);
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let verdict = Verdict::WriteFailed { error: "pipe".into() };
-        assert_eq!(report_for(verdict, 3, &store, &mut out, &mut err).unwrap(), 4);
-        assert_eq!(String::from_utf8(err).unwrap(), "Error: cannot write to stderr: pipe\n");
-    }
-
-    #[test]
     fn no_failing_path_claims_verification() {
         let store = MemStore::new(Break::Nothing);
         for verdict in [
             Verdict::NotVerified { reason: NotVerifiedReason::NoBlocks, blocks: Vec::new() },
             Verdict::Fault { reason: Fault::WorkerPanicked },
-            Verdict::WriteFailed { error: "x".into() },
         ] {
             let (mut out, mut err) = (Vec::new(), Vec::new());
             report_for(verdict, 3, &store, &mut out, &mut err).unwrap();
@@ -1389,6 +1601,7 @@ mod tests {
             store: &store,
             policy: PoolPolicy::Parallel,
             throttle: Throttle::NONE,
+            stdin_is_tty: true,
             skip_self_check: skip,
         };
         let (code, out, err) = drive_with(&[n], "", e);
@@ -1422,6 +1635,7 @@ mod tests {
             store: &store,
             policy: PoolPolicy::Parallel,
             throttle,
+            stdin_is_tty: true,
             skip_self_check: true,
         };
         let mut out = Vec::new();
@@ -1459,11 +1673,16 @@ mod tests {
     }
 
     #[test]
-    fn e2e_a_progress_line_that_cannot_be_written_exits_4_without_a_claim() {
+    fn e2e_progress_lines_that_cannot_be_written_change_nothing() {
+        let without_elapsed = |out: String| {
+            out.lines().filter(|l| !l.starts_with("Elapsed: ")).collect::<Vec<_>>().join("\n")
+        };
         let (code, out, table) = run_n2_under(Throttle::NONE, &mut FailingWriter);
-        assert_eq!(code, 4);
-        assert!(!out.contains("RH verified"), "{out}");
-        assert!(table.is_empty(), "no table is saved after a failed progress write");
+        let (_, expected, expected_table) = run_n2_under(Throttle::NONE, &mut Vec::new());
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(without_elapsed(out), without_elapsed(expected));
+        assert!(!table.is_empty());
+        assert_eq!(table, expected_table);
     }
 
     #[test]
@@ -1541,7 +1760,7 @@ mod tests {
         let store = MemStore::new(Break::Nothing);
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let refined = [(14.1, 14.2), (21.0, 21.001)];
-        let summary = Summary { n: 2, self_checked: false, elapsed: 0.5 };
+        let summary = Summary { n: 2, self_checked: false, show: false, elapsed: 0.5 };
         let code =
             report(verified(), &summary, Some(&refined), &store, &mut out, &mut err).unwrap();
         assert_eq!(code, 0);
@@ -1595,6 +1814,7 @@ mod tests {
             store: &store,
             policy: PoolPolicy::Parallel,
             throttle: Throttle::NONE,
+            stdin_is_tty: true,
             skip_self_check: true,
         };
         let (code, out, _) = drive_with(&["3", "--refine"], "", env);
@@ -1667,6 +1887,7 @@ mod tests {
                 store: &store,
                 policy: PoolPolicy::Serial,
                 throttle: Throttle::NONE,
+                stdin_is_tty: true,
                 skip_self_check: true,
             };
             let result = drive_with(args, "", e);
@@ -1715,6 +1936,7 @@ mod tests {
                 store: &store,
                 policy: PoolPolicy::Serial,
                 throttle: Throttle::NONE,
+                stdin_is_tty: true,
                 skip_self_check: true,
             };
             let (code, out, _) = drive_with(&["2", "--refine"], "", e);
@@ -1737,6 +1959,7 @@ mod tests {
                 store: &store,
                 policy: PoolPolicy::Serial,
                 throttle: Throttle::NONE,
+                stdin_is_tty: true,
                 skip_self_check: true,
             };
             assert_eq!(drive_with(&["2"], "", e).0, 0);

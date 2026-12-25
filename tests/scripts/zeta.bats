@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-# Input-error failure modes of the zeta Rust CLI (spec R1, R13). scripts.yml builds
+# Input-error failure modes of the zeta Rust CLI (spec R1, R13; CLI contract R6, R7). scripts.yml builds
 # no crate, so CI's gate for the CLI is zeta/zeta-rs/tests/cli.rs (as descartes.bats
 # explains); these tests run only where `make test` in zeta-rs has built the debug
 # binary, and skip when it is missing or older than any source file.
@@ -19,10 +19,20 @@ setup() {
     mkdir -p "${WORK_DIR}"
 }
 
-@test "missing N with closed stdin exits 1 naming the problem" {
+@test "missing N without a terminal exits 2 with usage and writes nothing" {
     run --separate-stderr bash -c "cd '${WORK_DIR}' && '${RUST_BIN}' </dev/null"
-    [ "${status}" -eq 1 ]
-    [[ "${stderr}" == *"Error: no input; pass SIZE as an argument (e.g. zeta 3)."* ]]
+    [ "${status}" -eq 2 ]
+    [[ "${stderr}" == *"Usage: zeta"* ]]
+    [ -z "${output}" ]
+    [ -z "$(ls -A "${WORK_DIR}")" ]
+}
+
+@test "a large run without --yes exits 1 naming --yes and writes nothing" {
+    for args in "6" "7" "5 --refine"; do
+        run --separate-stderr bash -c "cd '${WORK_DIR}' && timeout 10 '${RUST_BIN}' ${args} </dev/null"
+        [ "${status}" -eq 1 ]
+        [[ "${stderr}" == *"is a large run; pass --yes to proceed."* ]]
+    done
     [ -z "$(ls -A "${WORK_DIR}")" ]
 }
 

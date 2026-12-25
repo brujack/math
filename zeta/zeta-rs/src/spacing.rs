@@ -91,20 +91,20 @@ where
 
 /// The narrowest certified bracket found for each `(a, b)`, in the same order, on
 /// a private pool built by `verify::Runner` under the same `policy` (a pool that cannot be built is
-/// announced on `stderr` and the work runs serially). The outer `Err` is a failed
-/// write to `stderr`; the inner one a Z fault or a worker panic.
+/// announced on `stderr`, best effort, and the work runs serially). `Err` is a Z fault or a
+/// worker panic.
 pub fn refine_intervals<Z: ZSource + Sync, E: Write>(
     z: &Z,
     cfg: &VerifyConfig,
     intervals: &[(f64, f64)],
     policy: PoolPolicy,
     stderr: &mut E,
-) -> io::Result<Result<Vec<(f64, f64)>, Fault>> {
-    let runner = Runner::new(policy, stderr)?;
-    Ok(runner.try_map(intervals.len(), |i| {
+) -> Result<Vec<(f64, f64)>, Fault> {
+    let runner = Runner::new(policy, stderr);
+    runner.try_map(intervals.len(), |i| {
         let (a, b) = intervals[i];
         refine_one(a, b, |t| certified_sign_ladder(cfg, |prec| z.z(t, prec))).map_err(Fault::Z)
-    }))
+    })
 }
 
 /// delta_n = (t_{n+1} - t_n) * ln(t_n / 2 pi) / 2 pi for every consecutive pair.
@@ -415,7 +415,7 @@ mod tests {
     }
 
     fn refine(z: &StepZ, ivs: &[(f64, f64)], policy: PoolPolicy) -> Result<Vec<(f64, f64)>, Fault> {
-        refine_intervals(z, &VerifyConfig::default(), ivs, policy, &mut Vec::new()).unwrap()
+        refine_intervals(z, &VerifyConfig::default(), ivs, policy, &mut Vec::new())
     }
 
     #[test]
@@ -449,7 +449,6 @@ mod tests {
             (32..72).map(|k| (k as f64 * PI - 0.3, k as f64 * PI + 0.3)).collect();
         let run = |policy| {
             refine_intervals(&SineZ, &VerifyConfig::default(), &ivs, policy, &mut Vec::new())
-                .unwrap()
                 .unwrap()
         };
         let serial = run(PoolPolicy::Serial);
@@ -494,8 +493,7 @@ mod tests {
                 &[(100.0, 101.0)],
                 policy,
                 &mut Vec::new(),
-            )
-            .unwrap();
+            );
             assert_eq!(r, Err(Fault::WorkerPanicked), "{policy:?}");
         }
     }
@@ -511,7 +509,6 @@ mod tests {
             PoolPolicy::FailBuild,
             &mut err,
         )
-        .unwrap()
         .unwrap();
         assert_eq!(r.len(), 1);
         let msg = String::from_utf8(err).unwrap();
@@ -520,7 +517,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failing_stderr_surfaces_from_the_fallback_message() {
+    fn a_failing_stderr_gives_the_same_intervals_as_a_working_one() {
         struct Failing;
         impl Write for Failing {
             fn write(&mut self, _: &[u8]) -> io::Result<usize> {
@@ -531,14 +528,13 @@ mod tests {
             }
         }
         let z = StepZ(100.3);
-        let r = refine_intervals(
-            &z,
-            &VerifyConfig::default(),
-            &[],
-            PoolPolicy::FailBuild,
-            &mut Failing,
-        );
-        assert!(r.is_err());
+        let cfg = VerifyConfig::default();
+        let brackets = [(100.0, 101.0)];
+        let lost = refine_intervals(&z, &cfg, &brackets, PoolPolicy::FailBuild, &mut Failing);
+        let kept = refine_intervals(&z, &cfg, &brackets, PoolPolicy::FailBuild, &mut Vec::new());
+        let lost = lost.unwrap();
+        assert!(!lost.is_empty());
+        assert_eq!(lost, kept.unwrap());
     }
 
     // ---- statistics ----

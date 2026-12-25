@@ -814,7 +814,7 @@ parallel_group: cli-rust
 
 N stays an `Option<String>`, so an invalid N still exits 1 (zeta spec R1). Add `--show`, `--yes` and `--smoke`; keep `--refine`. The prompt becomes the single terminal prompt, and no N without a terminal exits 2.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(zeta-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(zeta-rs): adopt the CLI contract`).
 
 Orchestrator after each crate PR's branch is ready: uncontended `make test`, the crate's `make test` and `rust-check.sh contract` (`cli_contract: <crate>: all cases pass`), `python3 scripts/render_crate_files.py --check`. A red result is a wave defect: re-dispatch the owning task with the log.
 

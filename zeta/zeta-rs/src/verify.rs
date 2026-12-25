@@ -89,9 +89,6 @@ pub enum Fault {
     TooManySignChanges { found: usize, bound: usize },
     /// A panic in a worker, in choosing M or in the straddle step (spec text: "worker panicked").
     WorkerPanicked,
-    /// A progress line could not be written: stops the pass; `verify` reports it as
-    /// `Verdict::WriteFailed`, so it never reaches the user as a fault.
-    ProgressWrite,
 }
 
 impl std::fmt::Display for Fault {
@@ -105,7 +102,6 @@ impl std::fmt::Display for Fault {
                 write!(f, "L > M+1 (L = {found}, M+1 = {bound})")
             }
             Self::WorkerPanicked => f.write_str("worker panicked"),
-            Self::ProgressWrite => f.write_str("progress write failed"),
         }
     }
 }
@@ -169,9 +165,6 @@ pub enum Verdict {
     NotVerified { reason: NotVerifiedReason, blocks: Vec<GramSpan> },
     /// An implementation fault.
     Fault { reason: Fault },
-    /// The fallback notice or a progress line could not be written to the caller's
-    /// stderr (exit 4).
-    WriteFailed { error: String },
 }
 
 /// How `verify` runs its blocks.
@@ -215,12 +208,16 @@ fn build_pool(policy: PoolPolicy) -> Result<Option<ThreadPool>, ThreadPoolBuildE
 
 impl Runner {
     /// Builds the pool; when it cannot be built, says so on `stderr` and goes serial.
-    pub(crate) fn new<E: Write>(policy: PoolPolicy, stderr: &mut E) -> io::Result<Runner> {
+    pub(crate) fn new<E: Write>(policy: PoolPolicy, stderr: &mut E) -> Runner {
         match build_pool(policy) {
-            Ok(pool) => Ok(Runner { pool }),
+            Ok(pool) => Runner { pool },
             Err(error) => {
-                writeln!(stderr, "Parallel mode unavailable ({error}); falling back to serial.")?;
-                Ok(Runner { pool: None })
+                // Best effort: a status line never decides a run.
+                let _ = writeln!(
+                    stderr,
+                    "Parallel mode unavailable ({error}); falling back to serial."
+                );
+                Runner { pool: None }
             }
         }
     }
@@ -293,8 +290,6 @@ struct ProgressState<'a> {
     frontier: usize,
     printed_done: Option<usize>,
     last_print: Instant,
-    /// The first failed write; nothing is written after it.
-    error: Option<String>,
 }
 
 impl<'a> Progress<'a> {
@@ -314,13 +309,12 @@ impl<'a> Progress<'a> {
             frontier: 0,
             printed_done: None,
             last_print: Instant::now(),
-            error: None,
         };
         Progress { noun, left, throttle, state: Mutex::new(state) }
     }
 
     /// Records item `i`'s height, then that it finished.
-    fn finished_at(&self, i: usize, t: f64) -> bool {
+    fn finished_at(&self, i: usize, t: f64) {
         if let Some(end) = self.lock().ends.get_mut(i) {
             *end = t;
         }
@@ -332,12 +326,11 @@ impl<'a> Progress<'a> {
     }
 
     /// Records item `i` as finished (once) and prints a line when the throttle allows.
-    /// False once a write has failed, so the caller can stop the pass.
-    fn finished(&self, i: usize) -> bool {
+    fn finished(&self, i: usize) {
         let mut st = self.lock();
         match st.finished.get_mut(i) {
             Some(flag) if !*flag => *flag = true,
-            _ => return st.error.is_none(),
+            _ => return,
         }
         st.done += 1;
         let run = st.finished[st.frontier..].iter().take_while(|&&f| f).count();
@@ -346,25 +339,20 @@ impl<'a> Progress<'a> {
         if self.throttle.allows(gained, st.ends.len(), st.last_print.elapsed()) {
             self.print(&mut st);
         }
-        st.error.is_none()
     }
 
-    /// Prints the final line unless the last line already shows every finished item;
-    /// returns the first write error. No items, no line: there is no height to name.
-    fn finish(&self) -> Option<String> {
+    /// Prints the final line unless the last line already shows every finished item.
+    /// No items, no line: there is no height to name.
+    fn finish(&self) {
         let mut st = self.lock();
         if !st.ends.is_empty() && st.printed_done != Some(st.done) {
             self.print(&mut st);
         }
-        st.error.take()
     }
 
     fn print(&self, st: &mut ProgressState<'_>) {
         st.printed_done = Some(st.done);
         st.last_print = Instant::now();
-        if st.error.is_some() {
-            return;
-        }
         let t = st.ends[..st.frontier].iter().rev().find(|t| !t.is_nan()).copied();
         let line = format!(
             "progress: {}/{} {}, t = {:.3}",
@@ -373,9 +361,8 @@ impl<'a> Progress<'a> {
             self.noun,
             t.unwrap_or(self.left)
         );
-        if let Err(e) = writeln!(st.out, "{line}") {
-            st.error = Some(e.to_string());
-        }
+        // Best effort: an hours-long run must not die with its terminal.
+        let _ = writeln!(st.out, "{line}");
     }
 }
 
@@ -434,8 +421,6 @@ struct Isolated {
     unresolved: Vec<GramSpan>,
     /// Blocks short of Rosser's count that the neighbour search resolved.
     exceptions: usize,
-    /// The first failed progress write on stderr, if any.
-    write_error: Option<String>,
 }
 
 /// Rosser neighbour search for block `i`: merge it with its neighbours (expected
@@ -476,17 +461,10 @@ fn isolate_all<Z: ZSource + Sync>(
 ) -> Result<Isolated, Fault> {
     let first_pass = runner.try_map(planned.len(), |i| {
         let found = isolate_block(&planned[i].block, z, cfg).map_err(Fault::Isolate)?;
-        if progress.finished(i) { Ok(found) } else { Err(Fault::ProgressWrite) }
+        progress.finished(i);
+        Ok(found)
     });
-    let write_error = progress.finish();
-    if write_error.is_some() {
-        return Ok(Isolated {
-            points: Vec::new(),
-            unresolved: Vec::new(),
-            exceptions: 0,
-            write_error,
-        });
-    }
+    progress.finish();
     let first_pass = first_pass?;
     let mut results = Vec::with_capacity(planned.len());
     for (block, mut found) in planned.iter().zip(first_pass) {
@@ -511,15 +489,11 @@ fn isolate_all<Z: ZSource + Sync>(
     for (fresh, _) in searched {
         points.extend(fresh);
     }
-    Ok(Isolated { points, unresolved, exceptions, write_error })
+    Ok(Isolated { points, unresolved, exceptions })
 }
 
-/// The usable Gram points by index, and the first failed progress write if any.
-type Certified = (Vec<(i64, Boundary)>, Option<String>);
-
 /// Certifies g_-1 .. g_(m-1) on the pool; g_m is `last`, the boundary Turing's
-/// method already holds. Unusable Gram points are absent from the result. The
-/// second value is the first failed progress write, which stops the pass.
+/// method already holds. Unusable Gram points are absent from the result.
 fn certify_gram_points<Z: ZSource + Sync>(
     m: i64,
     last: Boundary,
@@ -527,22 +501,19 @@ fn certify_gram_points<Z: ZSource + Sync>(
     cfg: &VerifyConfig,
     runner: &Runner,
     progress: &Progress<'_>,
-) -> Result<Certified, Fault> {
+) -> Result<Vec<(i64, Boundary)>, Fault> {
     let count = usize::try_from(m + 1).expect("m >= -1");
     // g_m is already certified: it is the last item, finished before the pool starts.
     progress.finished_at(count, last.point().t);
     let certified = runner.try_map(count, |i| {
         let boundary = certify_boundary(i as i64 - 1, z, cfg).map_err(Fault::Z)?;
-        let alive = match &boundary {
+        match &boundary {
             Some(b) => progress.finished_at(i, b.point().t),
             None => progress.finished(i),
-        };
-        if alive { Ok(boundary) } else { Err(Fault::ProgressWrite) }
+        }
+        Ok(boundary)
     });
-    let write_error = progress.finish();
-    if write_error.is_some() {
-        return Ok((Vec::new(), write_error));
-    }
+    progress.finish();
     let mut usable = Vec::with_capacity(count + 1);
     for (i, boundary) in certified?.into_iter().enumerate() {
         if let Some(boundary) = boundary {
@@ -550,7 +521,7 @@ fn certify_gram_points<Z: ZSource + Sync>(
         }
     }
     usable.push((m, last));
-    Ok((usable, None))
+    Ok(usable)
 }
 
 /// The sign-change intervals whose zero lies at or below `t`; `None` when the
@@ -595,12 +566,8 @@ fn verify_with_bound<Z: ZSource + Sync>(
         throttle,
         &mut *out,
     );
-    let (usable, write_error) =
-        certify_gram_points(bound.m, bound.boundary, z, cfg, runner, &points)?;
+    let usable = certify_gram_points(bound.m, bound.boundary, z, cfg, runner, &points)?;
     drop(points);
-    if let Some(error) = write_error {
-        return Ok(Verdict::WriteFailed { error });
-    }
     let (first_n, left) = usable[0];
     if first_n != -1 {
         return Ok(not_verified(NotVerifiedReason::NoLeftBoundary, Vec::new()));
@@ -615,9 +582,6 @@ fn verify_with_bound<Z: ZSource + Sync>(
     let ends = planned.iter().map(|p| p.block.hi.t).collect();
     let progress = Progress::new("Gram blocks", left_t, ends, throttle, out);
     let isolated = isolate_all(planned, z, cfg, runner, &progress)?;
-    if let Some(error) = isolated.write_error {
-        return Ok(Verdict::WriteFailed { error });
-    }
     let points = points_in_range(isolated.points, left_t, bound.boundary.point().t)
         .map_err(Fault::Points)?;
     let found = sign_changes(&points).count();
@@ -668,6 +632,7 @@ fn run<Z: ZSource + Sync>(
 /// `stderr` receives the serial-fallback notice when the pool cannot be built and the
 /// progress lines (R21) paced by `throttle`; it is written from the pool's workers,
 /// one at a time, so it must be `Send`.
+/// Both are best effort: a failed write is dropped and never changes the verdict.
 pub fn verify<Z: ZSource + Sync, E: Write + Send>(
     t: f64,
     z: &Z,
@@ -676,10 +641,7 @@ pub fn verify<Z: ZSource + Sync, E: Write + Send>(
     throttle: Throttle,
     stderr: &mut E,
 ) -> Verdict {
-    let runner = match Runner::new(policy, stderr) {
-        Ok(runner) => runner,
-        Err(error) => return Verdict::WriteFailed { error: error.to_string() },
-    };
+    let runner = Runner::new(policy, stderr);
     run(t, z, cfg, &runner, (stderr, throttle)).unwrap_or_else(|reason| Verdict::Fault { reason })
 }
 
@@ -975,7 +937,7 @@ mod tests {
         let z = fake(wave);
         let boundary = certify_boundary(-1, &z, &cfg()).unwrap().unwrap();
         let bound = TuringBound { m: -1, blocks: 1, last_index: 0, upper: 20.0, boundary };
-        let runner = Runner::new(PoolPolicy::Serial, &mut Vec::new()).unwrap();
+        let runner = Runner::new(PoolPolicy::Serial, &mut Vec::new());
         let probe = PrecisionProbe { inner: &z, max: AtomicU32::new(0) };
         let mut sink = Vec::new();
         let verdict =
@@ -1085,7 +1047,6 @@ mod tests {
             "L > M+1 (L = 7, M+1 = 5)"
         );
         assert_eq!(Fault::WorkerPanicked.to_string(), "worker panicked");
-        assert_eq!(Fault::ProgressWrite.to_string(), "progress write failed");
         assert!(Fault::Z(ZFault::NanHeight).to_string().starts_with("Z fault: "));
         assert!(Fault::Points(PointsFault::SignConflict).to_string().contains("two"));
         let turing = Fault::Turing(TuringFailure::BelowRange);
@@ -1204,7 +1165,7 @@ mod tests {
 
     fn isolate_range(f: impl Fn(f64) -> f64 + Sync, from: i64, to: i64) -> Isolated {
         let planned = plan_blocks(&usable_range(&f, from, to));
-        let runner = Runner::new(PoolPolicy::Serial, &mut Vec::new()).unwrap();
+        let runner = Runner::new(PoolPolicy::Serial, &mut Vec::new());
         let mut sink = Vec::new();
         let progress =
             Progress::new("Gram blocks", 0.0, vec![0.0; planned.len()], Throttle::NONE, &mut sink);
@@ -1526,16 +1487,69 @@ mod tests {
         }
     }
 
+    /// Accepts `room` bytes, then fails every write; counts the writes it refused.
+    struct FailAfter {
+        room: usize,
+        refused: usize,
+    }
+
+    impl Write for FailAfter {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            if self.room == 0 {
+                self.refused += 1;
+                return Err(io::Error::other("stderr is full"));
+            }
+            let taken = buf.len().min(self.room);
+            self.room -= taken;
+            Ok(taken)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// The verdict with a working stderr, which must be a verified table.
+    fn verified(policy: PoolPolicy) -> Verdict {
+        let (verdict, _) = go(&fake(wave), 100.0, &cfg(), policy);
+        assert!(matches!(verdict, Verdict::Verified { .. }), "{verdict:?}");
+        verdict
+    }
+
     #[test]
-    fn a_notice_that_cannot_be_written_is_reported() {
-        let verdict =
-            verify(100.0, &fake(wave), &cfg(), PoolPolicy::FailBuild, Throttle::NONE, &mut Broken);
-        assert_eq!(verdict, Verdict::WriteFailed { error: "stderr is closed".to_string() });
+    fn a_notice_that_cannot_be_written_changes_nothing() {
+        let policy = PoolPolicy::FailBuild;
+        let verdict = verify(100.0, &fake(wave), &cfg(), policy, Throttle::NONE, &mut Broken);
+        assert_eq!(verdict, verified(policy));
+    }
+
+    #[test]
+    fn a_stderr_that_fails_after_some_bytes_changes_nothing() {
+        // Cuts inside the notice, the first points line and a later line.
+        for room in [0, 10, 100, 1000] {
+            let mut sink = FailAfter { room, refused: 0 };
+            let policy = PoolPolicy::FailBuild;
+            let verdict = verify(100.0, &fake(wave), &cfg(), policy, Throttle::NONE, &mut sink);
+            assert_eq!(verdict, verified(policy), "{room}");
+            assert!(sink.refused > 1, "{room}: later lines are still tried");
+        }
+    }
+
+    #[test]
+    fn a_refinement_notice_that_cannot_be_written_changes_nothing() {
+        let Verdict::Verified { intervals, .. } = verified(PoolPolicy::Serial) else { panic!() };
+        let refine = |stderr: &mut dyn Write| {
+            let mut stderr = stderr;
+            let policy = PoolPolicy::FailBuild;
+            crate::spacing::refine_intervals(&fake(wave), &cfg(), &intervals, policy, &mut stderr)
+                .unwrap()
+        };
+        assert_eq!(refine(&mut Broken), refine(&mut Vec::new()));
     }
 
     #[test]
     fn the_runner_uses_its_own_pool_in_order_and_catches_a_panic() {
-        let runner = Runner::new(PoolPolicy::Threads(3), &mut Vec::new()).unwrap();
+        let runner = Runner::new(PoolPolicy::Threads(3), &mut Vec::new());
         let sizes = runner.try_map(8, |_| Ok(rayon::current_num_threads())).unwrap();
         assert_eq!(sizes, vec![3; 8]);
         let doubled = runner.try_map(100, |i| Ok(i * 2)).unwrap();
@@ -1546,7 +1560,7 @@ mod tests {
             Ok(i)
         });
         assert_eq!(panicked, Err(Fault::WorkerPanicked));
-        let serial = Runner::new(PoolPolicy::Serial, &mut Vec::new()).unwrap();
+        let serial = Runner::new(PoolPolicy::Serial, &mut Vec::new());
         assert_eq!(serial.try_map(3, |i| Ok(i + 1)).unwrap(), vec![1, 2, 3]);
         let panicked = serial.try_map(2, |i| {
             assert!(i != 1, "boom");
@@ -1558,7 +1572,7 @@ mod tests {
     #[test]
     fn the_first_error_stops_the_remaining_work_on_either_runner() {
         for policy in [PoolPolicy::Serial, PoolPolicy::Threads(2)] {
-            let runner = Runner::new(policy, &mut Vec::new()).unwrap();
+            let runner = Runner::new(policy, &mut Vec::new());
             let ran = AtomicUsize::new(0);
             let out = runner.try_map(100_000, |i| {
                 ran.fetch_add(1, Ordering::SeqCst);
@@ -1575,17 +1589,17 @@ mod tests {
 
     #[test]
     fn zero_threads_means_no_workers_and_runs_serially() {
-        let runner = Runner::new(PoolPolicy::Threads(0), &mut Vec::new()).unwrap();
+        let runner = Runner::new(PoolPolicy::Threads(0), &mut Vec::new());
         assert!(runner.pool.is_none());
-        assert!(Runner::new(PoolPolicy::Threads(1), &mut Vec::new()).unwrap().pool.is_some());
+        assert!(Runner::new(PoolPolicy::Threads(1), &mut Vec::new()).pool.is_some());
     }
 
     #[test]
     fn the_default_policy_is_a_private_parallel_pool() {
         assert_eq!(PoolPolicy::default(), PoolPolicy::Parallel);
-        let runner = Runner::new(PoolPolicy::Parallel, &mut Vec::new()).unwrap();
+        let runner = Runner::new(PoolPolicy::Parallel, &mut Vec::new());
         assert!(runner.pool.is_some());
-        assert!(Runner::new(PoolPolicy::Serial, &mut Vec::new()).unwrap().pool.is_none());
+        assert!(Runner::new(PoolPolicy::Serial, &mut Vec::new()).pool.is_none());
     }
     // ---- progress (R21) ----
 
@@ -1617,7 +1631,7 @@ mod tests {
         for i in 0..4 {
             progress.finished(i);
         }
-        assert_eq!(progress.finish(), None);
+        progress.finish();
         assert_eq!(
             lines_of(&sink),
             [
@@ -1656,8 +1670,8 @@ mod tests {
         for i in 0..4 {
             progress.finished(i);
         }
-        assert_eq!(progress.finish(), None);
-        assert_eq!(progress.finish(), None);
+        progress.finish();
+        progress.finish();
         assert_eq!(lines_of(&sink), ["progress: 4/4 Gram blocks, t = 40.000"]);
     }
 
@@ -1700,7 +1714,7 @@ mod tests {
         let mut sink = Vec::new();
         let progress = Progress::new("Gram blocks", 0.0, Vec::new(), Throttle::NONE, &mut sink);
         progress.finished(0);
-        assert_eq!(progress.finish(), None);
+        progress.finish();
         assert!(sink.is_empty());
     }
 
@@ -1716,32 +1730,21 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_progress_write_is_reported_and_stops_further_writes() {
-        /// Fails every write, naming how many were attempted.
-        struct Counting(usize);
-        impl Write for Counting {
-            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
-                self.0 += 1;
-                Err(io::Error::other(format!("write {}", self.0)))
-            }
-            fn flush(&mut self) -> io::Result<()> {
-                Ok(())
-            }
-        }
-        let mut sink = Counting(0);
+    fn a_failed_progress_write_is_dropped_and_the_next_line_is_still_tried() {
+        let mut sink = FailAfter { room: 0, refused: 0 };
         let progress = Progress::new("Gram blocks", 0.0, vec![1.0, 2.0], Throttle::NONE, &mut sink);
         progress.finished(0);
         progress.finished(1);
-        assert_eq!(progress.finish(), Some("write 1".to_string()));
+        progress.finish();
         drop(progress);
-        assert_eq!(sink.0, 1, "nothing is written after the first failure");
+        assert_eq!(sink.refused, 2);
     }
 
     #[test]
-    fn a_progress_line_that_cannot_be_written_is_a_write_failure() {
-        let verdict =
-            verify(100.0, &fake(wave), &cfg(), PoolPolicy::Serial, Throttle::NONE, &mut Broken);
-        assert_eq!(verdict, Verdict::WriteFailed { error: "stderr is closed".to_string() });
+    fn a_stderr_that_always_fails_changes_neither_the_verdict_nor_the_intervals() {
+        let z = fake(wave);
+        let verdict = verify(100.0, &z, &cfg(), PoolPolicy::Serial, Throttle::NONE, &mut Broken);
+        assert_eq!(verdict, verified(PoolPolicy::Serial));
     }
 
     #[test]
@@ -1782,7 +1785,7 @@ mod tests {
             Throttle::NONE,
             &mut sink,
         );
-        let runner = Runner::new(PoolPolicy::Threads(n), &mut Vec::new()).unwrap();
+        let runner = Runner::new(PoolPolicy::Threads(n), &mut Vec::new());
         // Block i sleeps longer the earlier it is, so the pool finishes the last block first.
         runner
             .try_map(n, |i| {
@@ -1791,7 +1794,7 @@ mod tests {
                 Ok(())
             })
             .unwrap();
-        assert_eq!(progress.finish(), None);
+        progress.finish();
         let lines = lines_of(&sink);
         assert_eq!(lines.len(), n);
         let t_of = |l: &String| l.rsplit("t = ").next().unwrap().parse::<f64>().unwrap();
@@ -1810,7 +1813,7 @@ mod tests {
         p.finished_at(2, 30.0);
         p.finished_at(0, 10.0);
         p.finished_at(1, 20.0);
-        assert_eq!(p.finish(), None);
+        p.finish();
         assert_eq!(
             lines_of(&sink),
             [
@@ -1864,41 +1867,19 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_progress_write_stops_certification_and_never_starts_isolation() {
-        struct Counting(usize);
-        impl Write for Counting {
-            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
-                self.0 += 1;
-                Err(io::Error::other("closed"))
-            }
-            fn flush(&mut self) -> io::Result<()> {
-                Ok(())
-            }
-        }
-        let mut sink = Counting(0);
-        let z = fake(wave);
-        let verdict = verify(100.0, &z, &cfg(), PoolPolicy::Serial, Throttle::NONE, &mut sink);
-        assert_eq!(verdict, Verdict::WriteFailed { error: "closed".to_string() });
-        assert_eq!(sink.0, 1, "one failed write, and no later stage started");
-        let calls_failing = z.over_calls.load(Ordering::SeqCst);
-        let z = fake(wave);
-        verify(100.0, &z, &cfg(), PoolPolicy::Serial, Throttle::NONE, &mut Vec::new());
-        assert!(calls_failing < z.over_calls.load(Ordering::SeqCst) / 2, "{calls_failing}");
-    }
-
-    #[test]
-    fn a_failed_progress_write_stops_the_block_pass_early() {
-        let z = fake(wave);
-        let planned = plan_blocks(&usable_range(wave, -1, 20));
-        let n = planned.len();
-        let runner = Runner::new(PoolPolicy::Serial, &mut Vec::new()).unwrap();
-        let mut broken = Broken;
-        let ends = planned.iter().map(|p| p.block.hi.t).collect();
-        let progress = Progress::new("Gram blocks", 0.0, ends, Throttle::NONE, &mut broken);
-        let found = isolate_all(planned, &z, &shallow(), &runner, &progress).unwrap();
-        assert_eq!(found.write_error.as_deref(), Some("stderr is closed"));
-        assert!(found.points.is_empty() && n > 1);
-        assert!(z.over_calls.load(Ordering::SeqCst) < 3 * n, "stopped after the first block");
+    fn a_failed_progress_write_leaves_the_block_pass_complete() {
+        let isolate = |stderr: &mut (dyn Write + Send)| {
+            let mut stderr = stderr;
+            let z = fake(wave);
+            let planned = plan_blocks(&usable_range(wave, -1, 20));
+            let runner = Runner::new(PoolPolicy::Serial, &mut Vec::new());
+            let ends = planned.iter().map(|p| p.block.hi.t).collect();
+            let progress = Progress::new("Gram blocks", 0.0, ends, Throttle::NONE, &mut stderr);
+            isolate_all(planned, &z, &shallow(), &runner, &progress).unwrap()
+        };
+        let found = isolate(&mut Broken);
+        assert_eq!(found, isolate(&mut Vec::new()));
+        assert!(!found.points.is_empty());
     }
 
     /// Accepts every write except one carrying `needle`.
@@ -1907,7 +1888,7 @@ mod tests {
     impl Write for FailOn {
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             if String::from_utf8_lossy(buf).contains(self.0) {
-                return Err(io::Error::other("blocks line refused"));
+                return Err(io::Error::other("line refused"));
             }
             Ok(buf.len())
         }
@@ -1918,7 +1899,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_block_stage_write_is_a_write_failure_not_a_short_count() {
+    fn a_failed_block_stage_write_changes_nothing() {
         let verdict = verify(
             100.0,
             &fake(wave),
@@ -1927,7 +1908,7 @@ mod tests {
             Throttle::NONE,
             &mut FailOn("Gram blocks"),
         );
-        assert_eq!(verdict, Verdict::WriteFailed { error: "blocks line refused".to_string() });
+        assert_eq!(verdict, verified(PoolPolicy::Serial));
     }
 
     #[test]
