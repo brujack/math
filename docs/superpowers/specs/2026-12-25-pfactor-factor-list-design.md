@@ -3,7 +3,8 @@
 - **Date:** 2026-12-25
 - **Status:** In review
 - **Sub-project:** `pfactor/` (Python + Rust pair)
-- **Changes:** R20 of `2026-12-21-factor-design.md` (`--facts` lists the divisors for n ≤ 1000000)
+- **Changes:** R1, R2 and R4 (a number prints one line) and R20 (`--facts` lists the divisors for n ≤ 1000000)
+  of `2026-12-21-factor-design.md`
 
 ## Problem
 
@@ -60,15 +61,19 @@ An unfinished number keeps its line and exit 3, followed by `  factors omitted: 
 - **Size of an accepted list:** the limit bounds the count, not the length. At 80 columns 360 takes 2
   rows, 720720 (240 factors) 17, and 30^9 (1,000 factors) 115. Prime powers with long factors are the
   extreme: 2^999 prints 153 KB and 100003^900 prints 2.0 MB.
-- **Writing:** the line is part of the block already written and flushed once per number. Exit codes,
-  stderr, `--gcd`, `--lcm` and Ctrl-C do not change. `--smoke` runs 360 through the same path, so it
+- **Writing:** the line is part of the block already written and flushed once per number. Exit codes for the numbers themselves,
+  `--gcd`, `--lcm` and Ctrl-C do not change, and neither does the rule for a write that fails (exit 1 with
+  the error). A list longer than the pipe buffer can now meet that rule: `pfactor <2^999> | head -1` exits
+  1 with `Broken pipe` where it exited 0, while 360 and 720720 still exit 0. `--smoke` runs 360 through the same path, so it
   prints the factors line too; `CONTRACT_EXPECT` stays, since the contract check looks for it inside stdout.
 
 ## Testing
 
 Each language gets the same cases: 1, a prime, 360, a prime power, exactly 1,000 factors and the first
 count above it, a count past 2^64, a count longer than 4,300 digits, an unfactored cofactor, a factor longer than 4,300 digits, and the
-block order with every flag on. Each pins the literal line, so a list that is never computed fails.
+block order with every flag on. Each pins the literal line, so a list that is never computed fails;
+for 100003^900 and the 4,577-digit count the test builds the expected text from known values (the powers of
+100003, and 3^9592), not with the function under test.
 Existing tests that pin the exact stdout of a run gain the new line.
 
 ## Requirements
@@ -79,10 +84,10 @@ Existing tests that pin the exact stdout of a run gain the new line.
 - **R4.** `--facts` prints the τ, σ, φ and class lines and no `divisors:` line for any n; the constants that bounded that line by n ≤ 1000000 are removed from both programs.
 - **R5.** Factors of more than 4300 decimal digits (as in 100003^900), and a count of more than 4300 decimal digits (as in the square of the product of all primes below 100000), are printed in full by both programs, with no error.
 - **R6.** `--help` of both programs says that the factors are printed for every number, and describes `--facts` without mentioning divisors.
-- **R7.** `pfactor/README.md`, `pfactor/CLAUDE.md` and `pfactor/pfactor-rs/CLAUDE.md` describe the new line, its limit of 1000 and the omission note, their example outputs match what the programs print, the root `README.md` no longer says `--facts` adds the divisors, and `2026-12-21-factor-design.md` carries amendments to its R4 (one line per argument) and R20 (`--facts` divisors) that point here.
+- **R7.** `pfactor/README.md`, `pfactor/CLAUDE.md` and `pfactor/pfactor-rs/CLAUDE.md` describe the new line, its limit of 1000 and the omission note, their example outputs match what the programs print, the root `README.md` no longer says `--facts` adds the divisors, and `2026-12-21-factor-design.md` carries amendments to its R1, R2 and R4 (a number prints one line) and R20 (`--facts` divisors) that point here.
 - **V1.** Run both programs on the same arguments, including 1, 97, 360, 1000000016000000063, 735134400, 100!, 100003^900, the square of the product of all primes below 100000, and an input neither finishes at `--max-level 15`; stdout is byte-identical, the exit codes agree, and the lines for 97, 360 and 735134400 are the ones in R1 and R2.
 - **N1.** No new flag, and no option to turn the list off or change the limit.
-- **N2.** The factorization line, the `--tree` and `--trace` output, the gcd and lcm lines, stderr and every exit code stay as they are.
+- **N2.** The factorization line, the `--tree` and `--trace` output, the gcd and lcm lines, the exit code a number leads to (0 or 3) and the rule for a failed write (exit 1 with the error on stderr) stay as they are.
 - **N3.** The factoring engine is not changed.
 
 ## Multi-Lens Review
@@ -110,3 +115,20 @@ Disposition:
 ### Adversarial Spec Review (comparison/judge designs only)
 
 N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
+
+## External Review
+
+### Round 1 (reviewed at `13f3e669a1699765a21404693e62fe0f728f91f2`)
+
+Report: [round1.md](2026-12-25-pfactor-factor-list-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | Design (Writing) and N2 now say the failed-write rule is unchanged and a long list can meet it | unjudged | |
+| F1.2 | Fixed | R7 and the `Changes:` header name R1, R2, R4 and R20 | unjudged | |
+| F1.3 | Fixed | Testing says the two long cases build their expected text from known values | unjudged | |
+| F1.4 | Fixed | The row counts are in the Design section and are put to the operator with the approval request | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
