@@ -37,7 +37,8 @@ is readable from every PR.
 - A failed warm run is not notified, by design. Its effect is a cold build in crate jobs,
   which is slower and not wrong.
 - Crate jobs cannot poison the cache, because they never save it.
-- The weekly key costs one rebuild per week and one cache entry per week until eviction.
+- The weekly key costs one rebuild and one cache entry per week until eviction, for each runner OS
+  (macOS since [ADR-0059](0059-every-crate-is-tested-on-macos.md)).
 
 ## Rejected alternatives
 

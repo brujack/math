@@ -150,7 +150,7 @@ _assert_fails_closed() {
     [ "${stderr}" = "::warning::gmp-cache-key: not inside a git repository" ]
 }
 
-# macOS ships bash 3.2, which has no mapfile; there the key step printed enabled=false.
+# macOS ships bash 3.2, which has no mapfile; the script printed enabled=false there.
 @test "works without the bash 4 builtins mapfile and readarray" {
     printf 'enable -n mapfile readarray\n' >"${BATS_TEST_TMPDIR}/old-bash"
     BASH_ENV="${BATS_TEST_TMPDIR}/old-bash" _run_in_fixture --strict

@@ -130,8 +130,8 @@ jobs:
           NEXTEST_PROFILE: ci
         run: make test
 
-      # `make test` once passed here without running anything (math#354), so its exit
-      # status alone does not count: the report must name at least one test.
+      # `make test` once passed here without running clippy or a test (math#354), so its
+      # exit status alone does not count: the report must name at least one test.
       - name: Check that tests ran
         run: grep -oE '<testsuites [^>]*tests="[1-9][0-9]*"[^>]*' target/nextest/ci/junit.xml
 

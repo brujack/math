@@ -11,7 +11,7 @@ A trial of all 15 crates on GitHub's macOS runners (math#354) measured three thi
 
 - With `scripts/rust-check.sh` fixed, every crate passes there: clippy is clean and 2169 tests run.
 - Before that fix all 15 were green without running clippy or a test, because macOS ships bash 3.2 and the script died in it with exit 0.
-- Nine crates take 1 to 3 minutes. The six that use GMP take 6 to 10, nearly all of it building GMP from source.
+- The eight crates without GMP take 1 to 2 minutes. Of the seven that use it, pfactor takes 3 and the others 6 to 10, nearly all of it building GMP from source.
 
 ## Decision
 
@@ -20,12 +20,12 @@ A trial of all 15 crates on GitHub's macOS runners (math#354) measured three thi
 - **The job proves its tests ran.** Its last step fails unless the nextest report counts at least one test. An exit status of 0 was not enough in the trial.
 - **`gmp-cache.yml` saves GMP for both runners.** The key already carries the runner's OS and image. `scripts/gmp-cache-key.sh` no longer uses `mapfile`, which bash 3.2 lacks; there it would have printed `enabled=false` and left every macOS job building GMP from source.
 - **A change to `scripts/rust-check.sh` runs every crate workflow**, as a change to `scripts/cli_contract.py` already did. Before, a broken wrapper could merge with no crate tested.
-- **Only tests run on macOS.** Coverage and mutation testing stay on Linux: they judge the tests, and the tests are the same.
+- **Only tests run on macOS.** Coverage and mutation testing stay on Linux: they judge the tests, and Linux runs every test macOS does.
 
 ## Consequences
 
 - GitHub runs few macOS jobs at once for one account. In the trial, all 15 crates took 17 minutes with no saved GMP, so a change that touches every crate waits longest here.
-- When GitHub moves `macos-latest` to a new image, the six GMP crates build it from source until the next weekly `gmp-cache.yml` run or a manual dispatch.
+- When GitHub moves `macos-latest` to a new image, the seven GMP crates build it from source until the next weekly `gmp-cache.yml` run or a manual dispatch.
 - Scripts that crate jobs call on macOS must work in bash 3.2. No other script needs to.
 - The runners are arm64. Intel Macs are not tested.
 
