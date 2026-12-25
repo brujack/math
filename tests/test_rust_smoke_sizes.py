@@ -1,4 +1,4 @@
-"""Each Rust crate on the CLI contract has the constants that the contract gives it.
+"""Each Rust crate has the constants that the shared CLI contract gives it.
 
 A crate whose program takes a SIZE declares SMOKE_SIZE, the others CONTRACT_ARGS and
 CONTRACT_EXPECT. A crate with a Python twin uses the twin's values (ADR-0030). A Rust-only crate
@@ -18,9 +18,14 @@ ROOT = Path(__file__).resolve().parent.parent
 RUST_ONLY = {"goldbach": 3, "prime": 3, "twin-primes": 3, "zeta": 2}
 # Crates whose program takes no SIZE declare CONTRACT_ARGS and CONTRACT_EXPECT (spec R22).
 CLOSED_FORM = {"clique", "pfactor"}
-CLOSED_FORM_RUST_ONLY = {"clique"}
-# Crates without the contract's constants in lib.rs. The PR that converts one removes its name.
-NOT_YET = {"clique"}
+# A Rust-only one has no twin, so its values are written here (clique: an exhaustive search
+# finds a largest clique of 7 in this graph).
+CLOSED_FORM_RUST_ONLY = {
+    "clique": (
+        ["--random", "30", "--density", "50", "--seed", "1"],
+        "Size: 7 (proven optimal)",
+    )
+}
 
 
 def twin_constant(project: str, name: str) -> object:
@@ -47,7 +52,9 @@ class TestRustSmokeSizes(unittest.TestCase):
         }
 
     def test_each_crate_has_its_contract_value(self) -> None:
-        for crate in sorted(set(self.crates) - NOT_YET):
+        # Without this, a search that finds no crate would pass.
+        self.assertLessEqual(CLOSED_FORM | set(RUST_ONLY), set(self.crates))
+        for crate in sorted(self.crates):
             with self.subTest(crate=crate):
                 contract = cli_contract.load_rust_contract(self.crates[crate])
                 if crate not in CLOSED_FORM:
@@ -56,24 +63,12 @@ class TestRustSmokeSizes(unittest.TestCase):
                     self.assertEqual(contract.smoke, size)
                     continue
                 assert isinstance(contract, cli_contract.ClosedFormContract)
-                if crate not in CLOSED_FORM_RUST_ONLY:
-                    self.assertEqual(
-                        contract.args, twin_constant(crate, "CONTRACT_ARGS")
-                    )
-                    self.assertEqual(
-                        contract.expect, twin_constant(crate, "CONTRACT_EXPECT")
-                    )
-
-    def test_not_yet_names_only_crates_without_the_constants(self) -> None:
-        self.assertLessEqual(NOT_YET, set(self.crates))
-        for crate in sorted(NOT_YET):
-            with (
-                self.subTest(crate=crate),
-                self.assertRaisesRegex(
-                    cli_contract.ContractConfigError, "SMOKE_SIZE is not declared"
-                ),
-            ):
-                cli_contract.load_rust_contract(self.crates[crate])
+                args, expect = CLOSED_FORM_RUST_ONLY.get(crate) or (
+                    twin_constant(crate, "CONTRACT_ARGS"),
+                    twin_constant(crate, "CONTRACT_EXPECT"),
+                )
+                self.assertEqual(contract.args, args)
+                self.assertEqual(contract.expect, expect)
 
     def test_ci_runs_this_when_either_side_changes(self) -> None:
         workflow = ROOT / ".github/workflows/scripts.yml"

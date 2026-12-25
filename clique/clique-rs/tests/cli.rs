@@ -307,3 +307,46 @@ fn sigint_twice_while_the_svg_blocks_ends_at_once_by_the_signal() {
     let status = child.wait_bounded();
     assert_eq!(status.signal(), Some(2), "{status:?}");
 }
+
+// The shared CLI contract. These runs take the default thread count, which no option may set beside
+// `--smoke`; the graph has 30 vertices.
+
+/// `--smoke` prints what the contract's arguments typed out print, and writes no file.
+#[test]
+fn smoke_prints_what_the_typed_contract_arguments_print_and_writes_no_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_clique"))
+            .args(args)
+            .current_dir(dir.path())
+            .output()
+            .unwrap()
+    };
+    let smoke = run(&["--smoke"]);
+    let typed = run(&["--random", "30", "--density", "50", "--seed", "1"]);
+    assert_eq!(smoke.status.code(), Some(0), "{}", text(&smoke.stderr));
+    assert!(text(&smoke.stdout).contains("Size: 7 (proven optimal)\n"), "{}", text(&smoke.stdout));
+    assert_eq!(text(&smoke.stdout), text(&typed.stdout));
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn help_names_smoke_on_one_line() {
+    let out = clique(&["--help"]);
+    let help = text(&out.stdout);
+    assert!(help.lines().any(|l| l.contains("--smoke") && l.contains("Quick check")), "{help}");
+}
+
+/// stdin is a pipe held open: a program that read it would not end.
+#[test]
+fn no_argument_exits_2_without_reading_stdin() {
+    let mut child = Guard(
+        Command::new(env!("CARGO_BIN_EXE_clique"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    assert_eq!(child.wait_bounded().code(), Some(2));
+}
