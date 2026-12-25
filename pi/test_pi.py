@@ -481,6 +481,13 @@ class TestGmpy2Conversions(unittest.TestCase):
         one_wider = (at_cap << 1) + 1
         self.assertFalse(gmpy2.is_finite(gmpy2.mpfr(one_wider, precision=53)))
 
+    def test_precision_is_log2_10_bits_per_digit_and_100_guard_bits(self):
+        # As pi-rs's precision_bits. The digits cannot show a change here: more bits give
+        # the same ones, and fewer fail only where a long run of nines or zeros follows.
+        for digits, bits in ((1, 103), (3, 109), (1000, 3421), (10**9, 3_321_928_194)):
+            with self.subTest(digits=digits):
+                self.assertEqual(pi_module._precision_bits(digits), bits)
+
     def test_excess_bits_is_zero_up_to_the_length_kept(self):
         self.assertEqual(pi_module._excess_bits(8, 5), 0)
         self.assertEqual(pi_module._excess_bits(16, 5), 0)

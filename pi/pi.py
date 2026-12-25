@@ -160,6 +160,11 @@ _gmpy2_QT_cache: tuple = ()
 _MPFR_MAX_OPERAND_BITS = (1 << 30) - 2
 
 
+def _precision_bits(digits):
+    """Working precision for *digits* decimals: log2(10) bits each and 100 guard bits."""
+    return int(digits * 3.3219280948873626) + 100
+
+
 def _excess_bits(n, keep):
     """
     How many low bits *n* has beyond its first *keep*.
@@ -316,7 +321,7 @@ def _calculate_pi_gmpy2(digits):
         _, Q, T = _chudnovsky_bs(0, N)
 
     # Compute π = 426880 √10005 · Q / T in MPFR with enough binary precision.
-    prec = int(digits * 3.3219280948873626) + 100  # bits ≈ digits·log₂(10) + margin
+    prec = _precision_bits(digits)
 
     # Shift both by the same amount so neither overflows the mpfr exponent cap. pi_mpfr
     # is then good to at most about 2^30 bits (3.2e8 digits), which is plenty: it only feeds
@@ -349,8 +354,8 @@ def _gmpy2_str_from_QT(Q_int, T_int, digits):
     (_MPFR_MAX_OPERAND_BITS), so gm.mpfr(Q) / gm.mpfr(T) would be inf / inf.
     """
     gm = _require_gmpy2()
-    # π · 2^prec, a little low; 100 guard bits, as pi-rs uses.
-    prec = int(digits * 3.3219280948873626) + 100
+    # The value is π · 2^prec, a little low.
+    prec = _precision_bits(digits)
     # The bits of Q and T past the working precision add time, not digits. Counted on Q,
     # the shorter, so both keep at least prec bits.
     excess = _excess_bits(Q_int, prec)
