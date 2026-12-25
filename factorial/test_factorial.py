@@ -744,7 +744,7 @@ class TestStdoutThatGoesAway(unittest.TestCase):
         out = io.StringIO()
         with (
             patch.object(
-                factorial_module.time, "time", side_effect=[100.0, 107.5, 0.0, 0.0]
+                factorial_module.time, "time", side_effect=[3.0, 10.5, 0.0, 0.0]
             ),
         ):
             self._run(["5"], out)
