@@ -1,5 +1,7 @@
 # Uniform Rust CLI Contract and Cargo.toml Shape Implementation Plan
 
+> **Status: DONE** — merged 2026-12-25; the closing checks are recorded under "Orchestrator after Task 22".
+
 spec: docs/superpowers/specs/2026-10-25-uniform-rust-cli-and-cargo-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -899,15 +901,24 @@ depends_on: [22]
 
 Paths are relative to an ai-config worktree, not math. The orchestrator first messages the ai-config session (`ListAgents`, `SendMessage`, git-workflow-020) naming this one file, then `git -C ~/git-repos/personal/ai-config worktree add .worktrees/math-new-cli-rust-contract -b docs/math-new-cli-rust-contract`, and dispatches with that path. Step 5's `main.rs` template becomes the Global Constraints shape; Step 3 says crate files come from `scripts/crate_templates/` via `render_crate_files.py --write` (add the crate to `CRATES`); list every hardcoded project list, derived by `git -C <math> grep -lE 'twin-primes|\b11\b' -- scripts tests .github Makefile AGENTS.md README.md CLAUDE.md` (at `a280493`: `scripts/pre-commit`, `scripts/pre-push`, `scripts/render_crate_files.py`, `tests/test_crate_uniformity.py`, `tests/test_rust_ci_jobs.py`, `tests/test_release_workflows.py`, `tests/test_tool_pins.py`, `tests/scripts/makefile.bats`, `tests/scripts/crate_build_target.bats`, `tests/test_release_sbom_monitor.py`, `.github/workflows/benchmarks.yml`, `.github/workflows/release-sbom-monitor-schedule.yml`, `AGENTS.md`).
 
-- [ ] Edit, run acceptance, commit; ai-config PR with its own Phase 3, after P2 merges.
+- [x] Edit, run acceptance, commit; ai-config PR with its own Phase 3, after P2 merges. (ai-config#440)
 
 Orchestrator after Task 22 (math):
 
-- [ ] Uncontended `make test`, `make test-rust`; `gh pr create --draft`; Phase 3; `gh pr ready`; `gh pr checks <n> --watch` until green.
-- [ ] V1: each of the 11 `<crate>-rs` test-job logs contains `cli_contract: <crate>: all cases pass` (`gh run view <id> --log | command grep -c 'all cases pass'`). V3: each coverage log at least 90%.
-- [ ] R20 re-measure: `gh run download <id> -n test-metrics-<crate>-rs` for all 11; if any test's time exceeds 15 s, widen per R20 (3× headroom) with an amendment before merge.
-- [ ] Merge; clean up. V4: `d=/tmp/claude-1000/v4 && rm -rf -- "$d" && git clone -q "$(git remote get-url origin)" "$d" && make -C "$d" test-rust </dev/null` exits 0; delete `$d`. V6: the V5 script again.
-- [ ] On master: delete the Backlog row "Uniform CLI contract for the 11 Rust binaries"; add a Backlog row that `mutation-pr.yml` and the `mutation-pr` skill call `cargo mutants` directly and so skip the anchor pre-flight; mark this plan Done in `docs/superpowers/README.md`; then Task 23.
+- [x] Uncontended `make test`, `make test-rust`; `gh pr create --draft`; Phase 3; `gh pr ready`; `gh pr checks <n> --watch` until green.
+- [x] V1: each of the 11 `<crate>-rs` test-job logs contains `cli_contract: <crate>: all cases pass` (`gh run view <id> --log | command grep -c 'all cases pass'`). V3: each coverage log at least 90%.
+- [x] R20 re-measure: `gh run download <id> -n test-metrics-<crate>-rs` for all 11; if any test's time exceeds 15 s, widen per R20 (3× headroom) with an amendment before merge.
+- [x] Merge; clean up. V4: `d=/tmp/claude-1000/v4 && rm -rf -- "$d" && git clone -q "$(git remote get-url origin)" "$d" && make -C "$d" test-rust </dev/null` exits 0; delete `$d`. V6: the V5 script again.
+- [x] On master: delete the Backlog row "Uniform CLI contract for the 11 Rust binaries"; add a Backlog row that `mutation-pr.yml` and the `mutation-pr` skill call `cargo mutants` directly and so skip the anchor pre-flight; mark this plan Done in `docs/superpowers/README.md`; then Task 23.
+
+Results, 2026-12-25:
+
+- V1: the newest CI run of all 15 crates shows `cli_contract: <crate>: all cases pass`.
+- V3: coverage in CI is 95.83% to 100% for all 15 crates.
+- V4: `make test-rust` in a clean clone on `claude` passes for all 15 crates in 79 s.
+- V6: the first run on the Mac Studio failed for perfect-numbers-rs and zeta-rs, in tests only (repaired in math#347). The rerun at e287601 passes for all 15 crates and all 11 Python projects.
+- R20: zeta-rs had a test over 15 s, so the limit went from 45 s to 75 s (math#346).
+- The Backlog note about the anchor pre-flight was not added: `mutation-pr.yml` now runs `scripts/mutation-pr-run.sh`. The `mutation-pr` skill still calls `cargo mutants` directly, which is a row in ai-config's Backlog.
 
 ## Non-goal check
 
