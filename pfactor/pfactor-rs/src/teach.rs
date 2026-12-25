@@ -1,5 +1,5 @@
-//! Teaching text of a factorization (factor tree, method trace, arithmetic facts) and the gcd
-//! and lcm lines of several.
+//! Text built from a factorization (its factor list, factor tree, method trace, arithmetic
+//! facts) and the gcd and lcm lines of several.
 
 use crate::format::term;
 use crate::record::{Factor, Factorization, Param, Proof};
@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 /// R18: a tree is drawn for at most this many prime factors, counted with multiplicity.
 const MAX_TREE_FACTORS: u64 = 64;
 
-/// R20: the divisors of `n` are listed only up to this `n`.
-const MAX_LISTED_N: u32 = 1_000_000;
+/// The factors of a number are listed only when there are at most this many of them.
+const MAX_LISTED_FACTORS: u32 = 1000;
 
 /// `gcd = <factored form> = <value>` of the numbers of `fs`, from their factorizations.
 pub fn gcd_line(fs: &[Factorization]) -> Result<String, String> {
@@ -143,7 +143,22 @@ fn divisors(factors: &[Factor]) -> Vec<Integer> {
     all
 }
 
-/// The divisor count, divisor sum, totient, class and (for small `n`) divisors of `f.n`.
+/// The line listing every factor of `f.n`, ascending. The count comes from the exponents, so a
+/// list that is too long is refused before any of it is built.
+pub fn factors(f: &Factorization) -> String {
+    if !f.unfactored.is_empty() {
+        return "  factors omitted: factorization incomplete\n".to_string();
+    }
+    let count =
+        f.factors.iter().fold(Integer::from(1), |all, x| all * (Integer::from(x.exponent) + 1));
+    if count > MAX_LISTED_FACTORS {
+        return format!("  factors: {count} in all, too many to list\n");
+    }
+    let listed: Vec<String> = divisors(&f.factors).iter().map(ToString::to_string).collect();
+    format!("  factors: {}\n", listed.join(", "))
+}
+
+/// The divisor count, divisor sum, totient and class of `f.n`.
 pub fn facts(f: &Factorization) -> String {
     if !f.unfactored.is_empty() {
         return "  facts omitted: factorization incomplete\n".to_string();
@@ -167,12 +182,7 @@ pub fn facts(f: &Factorization) -> String {
             Ordering::Greater => "abundant",
         },
     };
-    let mut text = format!("  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {class}\n");
-    if f.n <= MAX_LISTED_N {
-        let listed: Vec<String> = divisors(&f.factors).iter().map(ToString::to_string).collect();
-        text.push_str(&format!("  divisors: {}\n", listed.join(", ")));
-    }
-    text
+    format!("  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {class}\n")
 }
 
 #[cfg(test)]
@@ -348,62 +358,109 @@ mod tests {
     }
 
     #[test]
+    fn factors_of_one_is_just_one() {
+        assert_eq!(factors(&fact("1", &[])), "  factors: 1\n");
+    }
+
+    #[test]
+    fn factors_of_a_prime() {
+        assert_eq!(factors(&fact("97", &[("97", 1)])), "  factors: 1, 97\n");
+    }
+
+    #[test]
+    fn factors_of_360_are_ascending() {
+        let expected = "  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, \
+            60, 72, 90, 120, 180, 360\n";
+        assert_eq!(factors(&of_360()), expected);
+    }
+
+    #[test]
+    fn factors_of_a_prime_power() {
+        let expected = "  factors: 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024\n";
+        assert_eq!(factors(&fact("1024", &[("2", 10)])), expected);
+    }
+
+    #[test]
+    fn factors_exactly_a_thousand_are_listed() {
+        let line = factors(&fact("19683000000000", &[("2", 9), ("3", 9), ("5", 9)]));
+        assert!(line.starts_with("  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, "), "{line}");
+        assert!(line.ends_with(", 9841500000000, 19683000000000\n"), "{line}");
+        assert_eq!(line.matches(", ").count(), 999);
+    }
+
+    #[test]
+    fn factors_above_a_thousand_are_only_counted() {
+        let n = Integer::from(Integer::u_pow_u(2, 1000)).to_string();
+        let line = factors(&fact(&n, &[("2", 1000)]));
+        assert_eq!(line, "  factors: 1001 in all, too many to list\n");
+    }
+
+    #[test]
+    fn factors_count_past_64_bits_is_exact() {
+        let primes: Vec<Factor> = (0..65).map(|i| known(&(1000 + i).to_string(), 1)).collect();
+        let f = Factorization { factors: primes, ..fact("1", &[]) };
+        assert_eq!(factors(&f), "  factors: 36893488147419103232 in all, too many to list\n");
+    }
+
+    #[test]
+    fn factors_count_past_4300_digits_is_printed_in_full() {
+        let primes: Vec<Factor> = (0..9592).map(|i| known(&(2 + i).to_string(), 2)).collect();
+        let f = Factorization { factors: primes, ..fact("1", &[]) };
+        let count = Integer::from(Integer::u_pow_u(3, 9592)).to_string();
+        assert_eq!(count.len(), 4577);
+        assert_eq!(factors(&f), format!("  factors: {count} in all, too many to list\n"));
+    }
+
+    #[test]
+    fn factors_of_an_incomplete_factorization_are_omitted() {
+        let f = partial("20002", &[("2", 1)], "10001");
+        assert_eq!(factors(&f), "  factors omitted: factorization incomplete\n");
+    }
+
+    #[test]
+    fn factors_longer_than_4300_digits_are_printed_in_full() {
+        let powers: Vec<String> =
+            (0..=900).map(|e| Integer::from(Integer::u_pow_u(100003, e)).to_string()).collect();
+        assert_eq!(powers[900].len(), 4501);
+        let line = factors(&fact(&powers[900], &[("100003", 900)]));
+        assert_eq!(line, format!("  factors: {}\n", powers.join(", ")));
+    }
+
+    #[test]
     fn facts_of_360() {
         let expected = "  τ(n) = 24\n\
             \x20 σ(n) = 1170\n\
             \x20 φ(n) = 96\n\
-            \x20 class: abundant\n\
-            \x20 divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, \
-            90, 120, 180, 360\n";
+            \x20 class: abundant\n";
         assert_eq!(facts(&of_360()), expected);
     }
 
     #[test]
     fn facts_of_one_is_a_unit() {
-        let expected = "  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n  divisors: 1\n";
+        let expected = "  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n";
         assert_eq!(facts(&fact("1", &[])), expected);
     }
 
     #[test]
     fn facts_of_a_prime() {
-        let expected = "  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n";
+        let expected = "  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n";
         assert_eq!(facts(&fact("97", &[("97", 1)])), expected);
     }
 
     #[test]
     fn facts_of_a_prime_square_is_not_prime() {
-        let expected =
-            "  τ(n) = 3\n  σ(n) = 7\n  φ(n) = 2\n  class: deficient\n  divisors: 1, 2, 4\n";
+        let expected = "  τ(n) = 3\n  σ(n) = 7\n  φ(n) = 2\n  class: deficient\n";
         assert_eq!(facts(&fact("4", &[("2", 2)])), expected);
     }
 
     #[test]
     fn facts_classifies_perfect_deficient_and_abundant() {
-        let six = "  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n  \
-            divisors: 1, 2, 3, 6\n";
+        let six = "  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n";
         assert_eq!(facts(&fact("6", &[("2", 1), ("3", 1)])), six);
-        let eight = "  τ(n) = 4\n  σ(n) = 15\n  φ(n) = 4\n  class: deficient\n  \
-            divisors: 1, 2, 4, 8\n";
+        let eight = "  τ(n) = 4\n  σ(n) = 15\n  φ(n) = 4\n  class: deficient\n";
         assert_eq!(facts(&fact("8", &[("2", 3)])), eight);
-        let twelve = "  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n  \
-            divisors: 1, 2, 3, 4, 6, 12\n";
+        let twelve = "  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n";
         assert_eq!(facts(&fact("12", &[("2", 2), ("3", 1)])), twelve);
-    }
-
-    #[test]
-    fn facts_lists_divisors_up_to_a_million() {
-        let expected = "  τ(n) = 49\n  σ(n) = 2480437\n  φ(n) = 400000\n  class: abundant\n  \
-            divisors: 1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, \
-            320, 400, 500, 625, 800, 1000, 1250, 1600, 2000, 2500, 3125, 4000, 5000, 6250, 8000, \
-            10000, 12500, 15625, 20000, 25000, 31250, 40000, 50000, 62500, 100000, 125000, \
-            200000, 250000, 500000, 1000000\n";
-        assert_eq!(facts(&fact("1000000", &[("2", 6), ("5", 6)])), expected);
-    }
-
-    #[test]
-    fn facts_omits_divisors_above_a_million() {
-        let expected = "  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n";
-        assert_eq!(facts(&fact("1000001", &[("101", 1), ("9901", 1)])), expected);
     }
 
     #[test]
@@ -550,16 +607,17 @@ mod tests {
         fn facts_match_counting_by_trial(exponents in proptest::array::uniform4(0u32..3)) {
             let f = from_exponents(exponents);
             let n = f.n.to_u64().unwrap();
-            let divisors: Vec<u64> = (1..=n).filter(|&d| n.is_multiple_of(d)).collect();
-            let shares_a_factor = |k: u64| divisors[1..].iter().any(|&d| k.is_multiple_of(d));
+            let every: Vec<u64> = (1..=n).filter(|&d| n.is_multiple_of(d)).collect();
+            let shares_a_factor = |k: u64| every[1..].iter().any(|&d| k.is_multiple_of(d));
             let coprime = (1..=n).filter(|&k| !shares_a_factor(k)).count();
-            let listed: Vec<String> = divisors.iter().map(u64::to_string).collect();
+            let listed: Vec<String> = every.iter().map(u64::to_string).collect();
             let text = facts(&f);
             let lines: Vec<&str> = text.lines().collect();
-            proptest::prop_assert_eq!(lines[0], format!("  τ(n) = {}", divisors.len()));
-            proptest::prop_assert_eq!(lines[1], format!("  σ(n) = {}", divisors.iter().sum::<u64>()));
+            proptest::prop_assert_eq!(lines[0], format!("  τ(n) = {}", every.len()));
+            proptest::prop_assert_eq!(lines[1], format!("  σ(n) = {}", every.iter().sum::<u64>()));
             proptest::prop_assert_eq!(lines[2], format!("  φ(n) = {coprime}"));
-            proptest::prop_assert_eq!(lines[4], format!("  divisors: {}", listed.join(", ")));
+            proptest::prop_assert_eq!(lines.len(), 4);
+            proptest::prop_assert_eq!(factors(&f), format!("  factors: {}\n", listed.join(", ")));
         }
 
         #[test]

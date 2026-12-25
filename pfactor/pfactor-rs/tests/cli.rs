@@ -25,7 +25,7 @@ fn stderr(out: &Output) -> String {
 #[test]
 fn r1_prints_the_factorization_of_360() {
     let out = pfactor(&["360"]);
-    assert_eq!(stdout(&out), "360 = 2^3 × 3^2 × 5\n");
+    assert_eq!(stdout(&out), FACTORED_360);
     assert_eq!(stderr(&out), "");
     assert_eq!(out.status.code(), Some(0));
 }
@@ -33,7 +33,7 @@ fn r1_prints_the_factorization_of_360() {
 #[test]
 fn r2_a_prime_and_the_unit() {
     let out = pfactor(&["97", "1"]);
-    assert_eq!(stdout(&out), "97 = 97 (prime)\n1 = 1 (unit)\n");
+    assert_eq!(stdout(&out), "97 = 97 (prime)\n  factors: 1, 97\n1 = 1 (unit)\n  factors: 1\n");
     assert_eq!(out.status.code(), Some(0));
 }
 
@@ -42,8 +42,11 @@ fn r4_several_arguments_print_in_argument_order() {
     let out = pfactor(&["360", "97", "1", "18446744073709551617"]);
     assert_eq!(
         stdout(&out),
-        "360 = 2^3 × 3^2 × 5\n97 = 97 (prime)\n1 = 1 (unit)\n\
-         18446744073709551617 = 274177 × 67280421310721\n"
+        format!(
+            "{FACTORED_360}97 = 97 (prime)\n  factors: 1, 97\n1 = 1 (unit)\n  factors: 1\n\
+             18446744073709551617 = 274177 × 67280421310721\n  \
+             factors: 1, 274177, 67280421310721, 18446744073709551617\n"
+        )
     );
     assert_eq!(out.status.code(), Some(0));
 }
@@ -51,7 +54,7 @@ fn r4_several_arguments_print_in_argument_order() {
 #[test]
 fn r3_leading_zeros_print_the_canonical_value() {
     let out = pfactor(&["012"]);
-    assert_eq!(stdout(&out), "12 = 2^2 × 3\n");
+    assert_eq!(stdout(&out), "12 = 2^2 × 3\n  factors: 1, 2, 3, 4, 6, 12\n");
     assert_eq!(out.status.code(), Some(0));
 }
 
@@ -84,7 +87,7 @@ fn r3_a_non_utf8_argument_gets_the_message_with_a_lossy_rendering() {
     assert_eq!(stderr(&out), "Error: N must be a positive integer, got '12\u{fffd}'\n");
 }
 
-const FACTORED_360: &str = "360 = 2^3 × 3^2 × 5\n";
+const FACTORED_360: &str = "360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n";
 
 #[test]
 fn max_level_may_appear_before_between_or_after_the_numbers() {
@@ -99,7 +102,7 @@ fn max_level_may_appear_before_between_or_after_the_numbers() {
         assert_eq!(out.status.code(), Some(0), "{args:?}");
     }
     let out = pfactor(&["360", "--max-level=20", "97"]);
-    assert_eq!(stdout(&out), format!("{FACTORED_360}97 = 97 (prime)\n"));
+    assert_eq!(stdout(&out), format!("{FACTORED_360}97 = 97 (prime)\n  factors: 1, 97\n"));
     assert_eq!(out.status.code(), Some(0));
 }
 
@@ -218,7 +221,7 @@ fn r12_every_schedule_level_is_accepted() {
     for level in ["15", "20", "25", "30", "35"] {
         let out = pfactor(&["--max-level", level, "360"]);
         assert_eq!(out.status.code(), Some(0), "level {level}");
-        assert_eq!(stdout(&out), "360 = 2^3 × 3^2 × 5\n", "level {level}");
+        assert_eq!(stdout(&out), FACTORED_360, "level {level}");
     }
 }
 
@@ -227,6 +230,9 @@ fn help_goes_to_stdout_and_exits_0() {
     let out = pfactor(&["--help"]);
     assert_eq!(out.status.code(), Some(0));
     assert!(stdout(&out).contains("--max-level"));
+    assert!(stdout(&out).contains("and the list of factors for each positive integer argument"));
+    assert!(stdout(&out).contains("Print τ, σ, φ and the class\n"));
+    assert!(!stdout(&out).contains("divisors"));
     assert_eq!(stderr(&out), "");
 }
 
@@ -237,9 +243,11 @@ fn r12_an_unfactored_cofactor_exits_3_beside_a_factored_line() {
     let out = pfactor(&["--max-level", "15", "360", semiprime, "97"]);
     assert_eq!(
         stdout(&out),
-        "360 = 2^3 × 3^2 × 5\n\
-         10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n\
-         97 = 97 (prime)\n"
+        format!(
+            "{FACTORED_360}\
+             10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n  \
+             factors omitted: factorization incomplete\n97 = 97 (prime)\n  factors: 1, 97\n"
+        )
     );
     assert_eq!(stderr(&out), "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n");
     assert_eq!(out.status.code(), Some(3));
@@ -345,8 +353,11 @@ fn r21_gcd_and_lcm_follow_the_factorization_lines() {
     let out = pfactor(&["--gcd", "--lcm", "360", "84"]);
     assert_eq!(
         stdout(&out),
-        "360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\n\
-         gcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n"
+        format!(
+            "{FACTORED_360}84 = 2^2 × 3 × 7\n  \
+             factors: 1, 2, 3, 4, 6, 7, 12, 14, 21, 28, 42, 84\n\
+             gcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n"
+        )
     );
     assert_eq!(stderr(&out), "");
     assert_eq!(out.status.code(), Some(0));
@@ -381,8 +392,8 @@ fn r17_r19_r20_tree_trace_and_facts_of_a_prime() {
     let out = pfactor(&["97", "--facts", "--trace", "--tree"]);
     assert_eq!(
         stdout(&out),
-        "97 = 97 (prime)\n97\n  97: found by trial division (no divisor up to √97)\n  \
-         τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n"
+        "97 = 97 (prime)\n  factors: 1, 97\n97\n  97: found by trial division (no divisor up to √97)\n  \
+         τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n"
     );
     assert_eq!(out.status.code(), Some(0));
 }
@@ -394,8 +405,10 @@ fn r21_lcm_alone_is_omitted_for_an_unfactored_number_in_the_middle() {
     assert_eq!(
         stdout(&out),
         format!(
-            "360 = 2^3 × 3^2 × 5\n{semiprime} = c41 (composite, unfactored)\n\
-             84 = 2^2 × 3 × 7\ngcd/lcm omitted: factorization incomplete\n"
+            "{FACTORED_360}{semiprime} = c41 (composite, unfactored)\n  \
+             factors omitted: factorization incomplete\n84 = 2^2 × 3 × 7\n  \
+             factors: 1, 2, 3, 4, 6, 7, 12, 14, 21, 28, 42, 84\n\
+             gcd/lcm omitted: factorization incomplete\n"
         )
     );
     assert_eq!(out.status.code(), Some(3));

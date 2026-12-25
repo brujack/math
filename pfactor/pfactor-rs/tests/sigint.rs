@@ -106,7 +106,10 @@ fn sigint_exits_130_with_only_completed_lines() {
     stdout.read_to_string(&mut out).expect("stdout is UTF-8");
 
     assert_eq!(status.code(), Some(130), "stderr: {stderr_text:?}");
-    assert_eq!(out, "360 = 2^3 × 3^2 × 5\n");
+    assert_eq!(
+        out,
+        "360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n"
+    );
     assert!(!stderr_text.contains("panicked"), "{stderr_text:?}");
     assert!(!stderr_text.contains("backtrace"), "{stderr_text:?}");
 }
