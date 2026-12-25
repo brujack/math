@@ -113,3 +113,16 @@ setup() {
     [[ "${stderr}" == *"Interrupted; the set is the best found so far."* ]]
     [[ "${stderr}" != *"time limit"* ]]
 }
+
+@test "--smoke exits 0 with the contract's line" {
+    run --separate-stderr "${RUST_BIN}" --smoke </dev/null
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Size: 7 (proven optimal)"* ]]
+}
+
+@test "--smoke with another option exits 2 with empty stdout" {
+    run --separate-stderr "${RUST_BIN}" --smoke --time-limit 60 </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"cannot be used with"* ]]
+}

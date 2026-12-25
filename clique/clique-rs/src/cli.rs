@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use clap::{ArgGroup, Parser, value_parser};
 use rayon::{ThreadPool, ThreadPoolBuildError};
 
+use crate::CONTRACT_ARGS;
 use crate::check::{is_clique, is_independent_set, is_vertex_cover};
 use crate::dimacs::{escape, parse};
 use crate::graph::Graph;
@@ -23,9 +24,9 @@ use crate::svg::draw;
 const MAX_THREADS: usize = 1024;
 const FALLBACK_HINT: &str = "Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode.";
 
-/// Arguments. Exactly one of `file` and `--random` is required (the group); `--density` and `--seed` are refused
-/// with a file (clap's `requires` does not fire beside a positional in the group); every value is range checked
-/// by clap so each violation exits 2.
+/// Arguments. Exactly one of `file`, `--random` and `--smoke` is required (the group); `--smoke` takes no other
+/// option; `--density` and `--seed` are refused with a file (clap's `requires` does not fire beside a positional
+/// in the group); every value is range checked by clap so each violation exits 2.
 #[derive(Parser, Debug)]
 #[command(
     version,
@@ -36,7 +37,7 @@ const FALLBACK_HINT: &str = "Raise the process or thread limit (ulimit -u, a con
                   unless it is already proven. An unproven clique or independent set reads \
                   'best found, at most <bound>' (it cannot be larger); an unproven vertex cover reads \
                   'best found, at least <bound>' (it cannot be smaller).",
-    group(ArgGroup::new("source").required(true).args(["file", "random"]))
+    group(ArgGroup::new("source").required(true).args(["file", "random", "smoke"]))
 )]
 struct Cli {
     /// DIMACS graph file (text or binary)
@@ -67,6 +68,21 @@ struct Cli {
     /// Write an SVG drawing of the graph and the printed set to PATH
     #[arg(long, value_name = "PATH")]
     svg: Option<PathBuf>,
+    /// Quick check: search a fixed seeded graph of 30 vertices; takes no other option
+    #[arg(
+        long,
+        conflicts_with_all = ["file", "random", "density", "seed", "threads", "time_limit", "problem", "svg"]
+    )]
+    smoke: bool,
+}
+
+/// The arguments as given, or `CONTRACT_ARGS` in place of `--smoke`.
+fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, clap::Error> {
+    let cli = Cli::try_parse_from(args)?;
+    if !cli.smoke {
+        return Ok(cli);
+    }
+    Cli::try_parse_from(std::iter::once("clique").chain(CONTRACT_ARGS.iter().copied()))
 }
 
 /// Source of the current instant, injected so no test depends on wall-clock speed.
@@ -350,7 +366,7 @@ fn run_timed<W: Write, E: Write + Send>(
     clock: Option<&dyn Clock>,
     timer_now: &dyn Now,
 ) -> i32 {
-    let cli = match Cli::try_parse_from(args) {
+    let cli = match parse_args(args) {
         Ok(cli) => cli,
         Err(e) => return show_clap_error(&e, out, err),
     };
@@ -2103,5 +2119,45 @@ mod tests {
             check_svg_path(Path::new(&link)),
             Err(format!("cannot write SVG '{link}': it is a directory"))
         );
+    }
+
+    /// The pool the arguments ask for, never above 4 threads: `--smoke` takes the default thread count.
+    fn capped_pool(threads: usize) -> Result<ThreadPool, ThreadPoolBuildError> {
+        build_pool(threads.min(4))
+    }
+
+    #[test]
+    fn smoke_prints_what_the_typed_contract_arguments_print() {
+        let (code, stdout, stderr) = go_with(&["--smoke"], capped_pool, None);
+        assert_eq!(code, 0, "{stderr}");
+        assert!(stdout.lines().any(|l| l == crate::CONTRACT_EXPECT), "{stdout}");
+        assert!(stderr.starts_with("Random graph: n=30 density=50 seed=1\n"), "{stderr}");
+        let (typed_code, typed_stdout, _) = go_with(crate::CONTRACT_ARGS, capped_pool, None);
+        assert_eq!((code, stdout), (typed_code, typed_stdout));
+    }
+
+    #[test]
+    fn smoke_takes_no_other_option_even_one_at_its_default_value() {
+        let (_d, dir) = svg_dir();
+        let svg = format!("{dir}/a.svg");
+        let others: [&[&str]; 8] = [
+            &["graph.col"],
+            &["--random", "30"],
+            &["--density", "50"],
+            &["--seed", "1"],
+            &["--threads", "1"],
+            &["--time-limit", "60"],
+            &["--problem", "clique"],
+            &["--svg", &svg],
+        ];
+        for other in others {
+            for args in [[&["--smoke"], other].concat(), [other, &["--smoke"]].concat()] {
+                let (code, stdout, stderr) = go(&args);
+                assert_eq!(code, 2, "{args:?}: {stderr}");
+                assert_eq!(stdout, "", "{args:?}");
+                assert!(stderr.contains("cannot be used with"), "{args:?}: {stderr}");
+            }
+        }
+        assert!(!Path::new(&svg).exists());
     }
 }

@@ -738,7 +738,7 @@ parallel_group: cli-rust
 
 `CONTRACT_ARGS` is a small seeded `--random` search and `CONTRACT_EXPECT` its `Size: <n> (proven optimal)` line; take the value from a run, then confirm the size with a second method (`src/check.rs`). `--smoke` joins the `source` argument group and conflicts with every other option. No argument already exits 2.
 
-- [ ] Failing tests, implement, run acceptance, commit (`feat(clique-rs): adopt the CLI contract`).
+- [x] Failing tests, implement, run acceptance, commit (`feat(clique-rs): adopt the CLI contract`).
 
 ### Task 25: descartes on the contract
 

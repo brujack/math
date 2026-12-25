@@ -18,9 +18,16 @@ ROOT = Path(__file__).resolve().parent.parent
 RUST_ONLY = {"goldbach": 3, "prime": 3, "twin-primes": 3, "zeta": 2}
 # Crates whose program takes no SIZE declare CONTRACT_ARGS and CONTRACT_EXPECT (spec R22).
 CLOSED_FORM = {"clique", "pfactor"}
-CLOSED_FORM_RUST_ONLY = {"clique"}
+# A Rust-only one has no twin, so its values are written here (clique: an exhaustive search
+# finds a largest clique of 7 in this graph).
+CLOSED_FORM_RUST_ONLY = {
+    "clique": (
+        ["--random", "30", "--density", "50", "--seed", "1"],
+        "Size: 7 (proven optimal)",
+    )
+}
 # Crates without the contract's constants in lib.rs. The PR that converts one removes its name.
-NOT_YET = {"clique", "zeta"}
+NOT_YET = {"zeta"}
 
 
 def twin_constant(project: str, name: str) -> object:
@@ -56,13 +63,12 @@ class TestRustSmokeSizes(unittest.TestCase):
                     self.assertEqual(contract.smoke, size)
                     continue
                 assert isinstance(contract, cli_contract.ClosedFormContract)
-                if crate not in CLOSED_FORM_RUST_ONLY:
-                    self.assertEqual(
-                        contract.args, twin_constant(crate, "CONTRACT_ARGS")
-                    )
-                    self.assertEqual(
-                        contract.expect, twin_constant(crate, "CONTRACT_EXPECT")
-                    )
+                args, expect = CLOSED_FORM_RUST_ONLY.get(crate) or (
+                    twin_constant(crate, "CONTRACT_ARGS"),
+                    twin_constant(crate, "CONTRACT_EXPECT"),
+                )
+                self.assertEqual(contract.args, args)
+                self.assertEqual(contract.expect, expect)
 
     def test_not_yet_names_only_crates_without_the_constants(self) -> None:
         self.assertLessEqual(NOT_YET, set(self.crates))
