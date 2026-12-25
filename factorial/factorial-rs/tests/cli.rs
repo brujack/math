@@ -163,3 +163,21 @@ fn cli_unwritable_output_dir_exits_1_with_the_error() {
     assert!(text(&out.stderr).contains("\nError: "), "{}", text(&out.stderr));
     assert!(out.stdout.is_empty());
 }
+
+/// A terminal that goes away during a long run must not cost the result.
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_a_full_stderr_loses_only_the_progress_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_factorial"))
+        .args(["20"])
+        .current_dir(dir.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(full)
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(0));
+    assert_eq!(saved(dir.path(), 20), "2432902008176640000");
+}

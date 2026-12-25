@@ -31,7 +31,7 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/factorial
 - `--show` also prints the digits and one newline to stdout, after the file is written. Without it, stdout holds only the prompt.
 - `--yes` is needed from `LARGE_RUN_THRESHOLD` (37000000) up; without it the run is refused with exit 1 before anything is computed or written. At 20000000 a run takes 27.35 s, 448 MB and a 137 MB file; 37000000 does not finish in 60 s. **Never run or test at or above the threshold with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (1000) without `--show`; it conflicts with SIZE.
-- Progress lines go to stderr and name the file, not its path. An I/O error prints `Error: <e>` and exits 1.
+- Progress lines go to stderr and name the file, not its path; one that cannot be written is dropped (`status`) and the run goes on. An I/O error prints `Error: <e>` and exits 1.
 
 ## rug Arithmetic Note
 
@@ -73,7 +73,7 @@ This pattern appears in `factorial_rec` where the squared half-factorial is mate
 
 - `fn write_digits(digits, path, show, out, err) -> io::Result<()>` — writes the finished digits to `path`, echoes them to `out` when `show` is set, then writes the summary line to `err`. The file comes first, so a failing stdout never costs it.
 
-- `fn compute_digits(n, err) -> io::Result<String>` — computes `n!`, reports progress on `err`, returns the decimal string.
+- `fn compute_digits(n, err) -> String` — computes `n!`, reports progress on `err`, returns the decimal string.
 
 - `fn prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once for SIZE; `None` means the problem was already reported.
 
