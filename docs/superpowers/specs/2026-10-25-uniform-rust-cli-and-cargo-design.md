@@ -1029,6 +1029,8 @@ edit runs only the crate suite, and `scripts.yml` does not install cargo-mutants
 - R22 reviewed: done for pfactor in this PR; clique follows, Task 24 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md
 - finding N6 (2026-12-24, reviewer both): VIOLATED — pfactor/pfactor.py is a <project>/<module>.py program file and the diff changes it; only main()'s docstring changes, with no behaviour change, but the non-goal has no exception for that.
 - N6 reviewed: only a docstring sentence that this PR makes false changes, which N6 as amended above allows
+- R5 reviewed: zeta measured 2026-12-24 on `workstation` (`claude` was busy), release build of the rewritten binary, 32 threads: LARGE_RUN_THRESHOLD is `Some(6)`. SIZE, wall-clock, max RSS, CPU time: 5, 6.47 s, 43 MB, 172 s; 6, stopped by `timeout 61` after 1,671 s of CPU time, and in full 191 s, 415 MB, 3,600 s of CPU time with another job on the machine. `claude` had 6.42 s and 130.82 s on 2026-12-03 (`zeta/README.md`)
+- R5 reviewed: zeta's `--refine` multiplies the work, so a refined run has its own limit, 5, a private constant beside the public one: `zeta 4 --refine` took 6.79 s, and `zeta 5 --refine` was stopped by `timeout 61` after 1,288 s of CPU time. `cli_contract.py` checks only the public constant; the crate's tests check both
 
 ## Multi-Lens Review
 
