@@ -146,3 +146,60 @@ printf "home=%s\n" "${CARGO_HOME}"; printf "offline=%s\n" "${CARGO_NET_OFFLINE:-
     [ "$status" -eq 2 ]
     [[ "$output" == *"<lint|test|contract>"* ]]
 }
+
+@test "lint runs fmt, clippy and machete, and test runs nextest" {
+    local fake_cargo calls="${BATS_TEST_TMPDIR}/cargo-calls"
+    fake_cargo="$(_write_fake_cargo "printf '%s\n' \"\$*\" >> '${calls}'")"
+    RUST_CHECK_CARGO_BIN="${fake_cargo}" bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    RUST_CHECK_CARGO_BIN="${fake_cargo}" bash "${REPO_ROOT}/scripts/rust-check.sh" test
+    [ "$(cat "${calls}")" = "fmt --all -- --check
+clippy --all-targets -- -D warnings
+machete
+nextest --version
+nextest run" ]
+}
+
+# bash 3.2, which macOS ships, exits 0 when an unbound variable ends a script whose EXIT trap
+# succeeds. Newer versions exit 1 there, so a shell function that exits 0 stands in for it.
+@test "a run that stops before cargo's result is known fails, says so and shows its output" {
+    cargo() {
+        printf 'last words of cargo %s\n' "$1"
+        exit 0
+    }
+    export -f cargo
+    local mode
+    for mode in lint test; do
+        run env -u RUST_CHECK_CARGO_BIN bash "${REPO_ROOT}/scripts/rust-check.sh" "${mode}"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"rust-check: stopped before cargo ${mode} finished"* ]]
+    done
+    run env -u RUST_CHECK_CARGO_BIN bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    [[ "$output" == *"last words of cargo fmt"* ]]
+}
+
+@test "the output file is removed after a pass, a failure and an early stop" {
+    local tmp="${BATS_TEST_TMPDIR}/tmp" rc
+    mkdir -p "${tmp}"
+    for rc in 0 1; do
+        run env TMPDIR="${tmp}" RUST_CHECK_CARGO_BIN="$(_write_fake_cargo "exit ${rc}")" \
+            bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+        [ "$status" -eq "${rc}" ]
+        [ -z "$(ls -A "${tmp}")" ]
+    done
+    cargo() { exit 0; }
+    export -f cargo
+    run env -u RUST_CHECK_CARGO_BIN TMPDIR="${tmp}" bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    [ "$status" -eq 1 ]
+    [ -z "$(ls -A "${tmp}")" ]
+}
+
+# No bash 3.2 here to run, so this pins the form it needs: a plain "${A[@]}" is an unbound
+# variable there when A is empty and `set -u` is on.
+@test "every array expansion is safe when the array is empty in bash 3.2" {
+    local bare
+    bare="$(sed -E 's/\$\{([A-Z_]+)\[@\]\+"\$\{\1\[@\]\}"\}//g' "${REPO_ROOT}/scripts/rust-check.sh" \
+        | command grep -vE '^[[:space:]]*#' | command grep -F '[@]' || true)"
+    printf '%s\n' "${bare}"
+    [ -z "${bare}" ]
+    command grep -qF '${OFFLINE_ARGS[@]+"${OFFLINE_ARGS[@]}"}' "${REPO_ROOT}/scripts/rust-check.sh"
+}

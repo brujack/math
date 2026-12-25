@@ -22,19 +22,37 @@ fi
 mkdir -p "${CARGO_HOME}"
 
 CARGO_BIN="${RUST_CHECK_CARGO_BIN:-cargo}"
+# Expanded below as ${OFFLINE_ARGS[@]+...}: in bash 3.2, which macOS ships, an empty array under
+# `set -u` is an unbound variable.
 OFFLINE_ARGS=()
 if [[ "${RUST_CHECK_OFFLINE:-0}" == "1" ]]; then
     OFFLINE_ARGS+=(--offline)
 fi
 
 TMP_OUTPUT="$(mktemp)"
-trap 'rm -f "${TMP_OUTPUT}"' EXIT
+# bash 3.2 exits 0 when an error ends the script and the EXIT trap succeeds, so the trap itself
+# fails a run that stopped before cargo's result was known. It writes to fd 3, the script's own
+# stderr, because an exit inside run_cargo leaves stdout and stderr on TMP_OUTPUT.
+FINISHED=0
+exec 3>&2
+# shellcheck disable=SC2329  # called by the trap below
+on_exit() {
+    local code=$?
+    if [[ "${FINISHED}" -ne 1 ]]; then
+        cat "${TMP_OUTPUT}" >&3
+        printf "rust-check: stopped before cargo %s finished\n" "${MODE}" >&3
+        [[ "${code}" -ne 0 ]] || code=1
+    fi
+    rm -f "${TMP_OUTPUT}"
+    exit "${code}"
+}
+trap on_exit EXIT
 
 run_cargo() {
     case "${MODE}" in
     lint)
         "${CARGO_BIN}" fmt --all -- --check \
-            && "${CARGO_BIN}" clippy --all-targets "${OFFLINE_ARGS[@]}" -- -D warnings \
+            && "${CARGO_BIN}" clippy --all-targets ${OFFLINE_ARGS[@]+"${OFFLINE_ARGS[@]}"} -- -D warnings \
             && "${CARGO_BIN}" machete
         ;;
     test)
@@ -42,7 +60,7 @@ run_cargo() {
             printf "cargo-nextest not found. Install with: cargo install cargo-nextest --locked\n" >&2
             return 1
         fi
-        "${CARGO_BIN}" nextest run "${OFFLINE_ARGS[@]}"
+        "${CARGO_BIN}" nextest run ${OFFLINE_ARGS[@]+"${OFFLINE_ARGS[@]}"}
         ;;
     contract)
         # The harness runs `cargo build` itself, so offline goes by environment.
@@ -59,10 +77,12 @@ run_cargo() {
 }
 
 if run_cargo >"${TMP_OUTPUT}" 2>&1; then
+    FINISHED=1
     cat "${TMP_OUTPUT}"
     exit 0
 else
     EXIT_CODE=$?
+    FINISHED=1
 fi
 OUTPUT_CONTENT="$(<"${TMP_OUTPUT}")"
 printf "%s\n" "${OUTPUT_CONTENT}" >&2
