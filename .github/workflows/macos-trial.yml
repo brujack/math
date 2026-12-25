@@ -1,0 +1,39 @@
+name: macos-trial
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - ".github/workflows/macos-trial.yml"
+
+permissions: {}
+
+jobs:
+  test:
+    name: macOS trial ${{ matrix.crate }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [amicable, clique, collatz, descartes, e, factorial, fib, goldbach, perfect-numbers, pfactor, pi, prime, sq, twin-primes, zeta]
+    defaults:
+      run:
+        working-directory: ${{ matrix.crate }}/${{ matrix.crate }}-rs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sw_vers; uname -m; sysctl -n hw.ncpu; python3 --version; make --version | head -1; which m4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: cargo-nextest@0.9.148,cargo-machete@0.9.2
+          fallback: none
+      - name: Lint
+        run: make lint
+      - name: Tests and contract
+        env:
+          NEXTEST_PROFILE: ci
+        run: make test
