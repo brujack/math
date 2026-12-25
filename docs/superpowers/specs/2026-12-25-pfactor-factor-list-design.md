@@ -1,7 +1,8 @@
 # pfactor: print every factor of each number — design
 
 - **Date:** 2026-12-25
-- **Status:** In review
+- **Status:** Approved
+- **Approved:** 2026-12-25
 - **Sub-project:** `pfactor/` (Python + Rust pair)
 - **Changes:** R1, R2 and R4 (a number prints one line) and R20 (`--facts` lists the divisors for n ≤ 1000000)
   of `2026-12-21-factor-design.md`
@@ -98,19 +99,19 @@ Reviewed at commit: `7eb93504f27356b6207f8977c267db16e0dbaa12`
 
 Finding: Worth building, and no simpler path. The Design said `--smoke` does not change, but it runs 360 through the normal path and gains the line. V1 compares the programs only with each other, so both omitting the line would pass.
 Assumption: The operator wants the list on every run with no way back to one line per number. Settled by asking, with `pfactor 720720` (17 rows) as the example.
-Disposition:
+Disposition: Addressed — operator, 2026-12-25: "Approved", asked with the limit at 1,000, the list always on and all findings marked as addressed.
 
 ### Ergonomics
 
 Finding: The limit bounds the count, not the output: 30^9 (14 digits) prints 115 rows at 80 columns, 2^999 prints 153 KB, and N1 allows no off switch. Same `--smoke` error.
 Assumption: The operator accepts a hundred or more rows by default. Settled by asking whether 1,000 stays or drops.
-Disposition:
+Disposition: Addressed — operator, 2026-12-25: "Approved", asked with the limit at 1,000, the list always on and all findings marked as addressed.
 
 ### Risk
 
 Finding: A plain Python `int` count crashes past 4,300 digits, on an input that works today. Same `--smoke` error. The root README's `--facts` text and R4 of the 2026-12-21 spec also become false.
 Assumption: Nothing outside this repo reads pfactor's stdout as one line per number. `git grep -nw pfactor` in the nine other fleet repos found no code that names it (2026-12-25); a personal script outside them is the operator's to say.
-Disposition:
+Disposition: Addressed — operator, 2026-12-25: "Approved", asked with the limit at 1,000, the list always on and all findings marked as addressed.
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -126,9 +127,9 @@ Report: [round1.md](2026-12-25-pfactor-factor-list-design.external-review/round1
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | Design (Writing) and N2 now say the failed-write rule is unchanged and a long list can meet it | unjudged | |
-| F1.2 | Fixed | R7 and the `Changes:` header name R1, R2, R4 and R20 | unjudged | |
-| F1.3 | Fixed | Testing says the two long cases build their expected text from known values | unjudged | |
-| F1.4 | Fixed | The row counts are in the Design section and are put to the operator with the approval request | unjudged | |
+| F1.1 | Fixed | Design (Writing) and N2 now say the failed-write rule is unchanged and a long list can meet it | unjudged | approved 2026-12-25 ("Approved") |
+| F1.2 | Fixed | R7 and the `Changes:` header name R1, R2, R4 and R20 | unjudged | approved 2026-12-25 ("Approved") |
+| F1.3 | Fixed | Testing says the two long cases build their expected text from known values | unjudged | approved 2026-12-25 ("Approved") |
+| F1.4 | Fixed | The row counts are in the Design section and are put to the operator with the approval request | unjudged | approved 2026-12-25 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
