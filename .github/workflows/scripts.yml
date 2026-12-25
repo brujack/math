@@ -86,7 +86,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements-dev.txt ruff==0.17.4 pip-audit==2.10.1 cosmic-ray==8.7.0 hypothesis==6.168.5
       - name: Install cargo-deny and cargo-mutants
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
           tool: cargo-deny@0.20.2,cargo-mutants@27.1.0
           fallback: none
