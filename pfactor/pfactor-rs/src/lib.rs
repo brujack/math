@@ -584,8 +584,8 @@ mod tests {
 
     #[test]
     fn each_line_is_written_before_the_next_argument_is_factored() {
-        // out accepts one write (the first line, which is one write_all), then fails: the
-        // second line's failure must not undo the first, and no third line is attempted.
+        // out accepts one write (the first argument's block, which is one write_all), then
+        // fails: the second block's failure must not undo the first, and no third is attempted.
         let mut out = Flaky { ok_writes: 1, written: Vec::new() };
         let mut err = Vec::new();
         assert_eq!(run(["pfactor", "6", "10", "15"], &mut out, &mut err), 1);
