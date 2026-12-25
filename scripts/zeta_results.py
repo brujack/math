@@ -36,7 +36,7 @@ _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 # A run id names its run-copy directory, so it must be one plain path component.
 _ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _COMMAND_RE = re.compile(
-    r'^\s*Command being timed: "(?:.*/)?zeta-([0-9a-f]{7}) ([2-7])( --refine)?"\s*$',
+    r'^\s*Command being timed: "(?:.*/)?zeta-([0-9a-f]{7}) ([2-7])( --refine)?( --yes)?"\s*$',
     re.MULTILINE,
 )
 _ELAPSED_LINE_RE = re.compile(
@@ -69,6 +69,7 @@ class ResultsError(Exception):
 class TimeReport:
     n: int
     refine: bool
+    yes: bool
     binary_hash: str
     elapsed_s: float
     peak_rss_kb: int
@@ -119,7 +120,7 @@ def _require(
 def parse_time_report(text: str, run_id: str) -> TimeReport:
     """Parse a `/usr/bin/time -v` report; the exit status must be 0."""
     command = _require(
-        _COMMAND_RE, text, run_id, "command line (zeta-<hash> <N>[ --refine])"
+        _COMMAND_RE, text, run_id, "command line (zeta-<hash> <N>[ --refine][ --yes])"
     )
     signal = _SIGNAL_RE.search(text)
     if signal is not None:
@@ -138,6 +139,7 @@ def parse_time_report(text: str, run_id: str) -> TimeReport:
     return TimeReport(
         n=int(command.group(2)),
         refine=command.group(3) is not None,
+        yes=command.group(4) is not None,
         binary_hash=command.group(1),
         elapsed_s=elapsed_s,
         peak_rss_kb=int(rss),
@@ -526,8 +528,9 @@ def _load_pyplot() -> ModuleType:
 
 
 def command_text(rep: TimeReport) -> str:
-    """The published command line, `zeta <N>[ --refine]`, without any path."""
-    return f"zeta {rep.n}" + (" --refine" if rep.refine else "")
+    """The published command line, `zeta <N>[ --refine][ --yes]`, without any path."""
+    flags = (" --refine" if rep.refine else "") + (" --yes" if rep.yes else "")
+    return f"zeta {rep.n}{flags}"
 
 
 def strip_command_path(err_text: str) -> str:

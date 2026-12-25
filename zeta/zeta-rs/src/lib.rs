@@ -10,6 +10,11 @@
 //! - `spacing`: `--refine` bracket bisection, the spacing histogram and the KS distance.
 //! - `verify`: the one-pass count of sign changes on a private rayon pool.
 
+/// N of the quick check that `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 2;
+/// Smallest N that needs `--yes`: N = 5 takes about 6 s, N = 6 over two minutes.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(6);
+
 pub mod boundary;
 pub(crate) mod complex;
 pub mod config;
@@ -20,3 +25,14 @@ pub mod theta;
 pub mod turing;
 pub mod verify;
 pub mod zfun;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn size_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 2);
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(6));
+    }
+}

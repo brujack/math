@@ -189,26 +189,30 @@ Departures from the textbook form:
 ## Usage
 
 ```bash
-./target/release/zeta [N] [--refine]
+./target/release/zeta [N] [--refine] [--show] [--yes]
+./target/release/zeta --smoke
 ```
 
-- `N`: the target height 10^N, an integer from 2 to 7. When omitted the program prompts `Enter N (verifies RH up to height 10^N, 2-7):` on stdout and reads a line from stdin; an invalid answer prints `N must be between 2 and 7.` on stdout and asks again, and the prompt path exits 1 only at end of input (`Error: no input; pass SIZE as an argument (e.g. zeta 3).` on stderr) or on a read error. An N given as an argument that is not an integer from 2 to 7 prints `Error: N must be between 2 and 7.` on stderr and exits 1 (the value is parsed as text, so negative numbers and words also exit 1, not clap's usage code 2). N = 7 also prints a warning about output size and run time to stderr.
+- `N`: the target height 10^N, an integer from 2 to 7. Without it, at a terminal, the program asks once: `Enter N (verifies RH up to height 10^N, 2-7):`. Anything that is not an integer from 2 to 7, on the command line or as the answer, prints `Error: N must be between 2 and 7.` on stderr and exits 1 (negative numbers and words too). End of input at the prompt prints `Error: no input; pass SIZE as an argument (e.g. zeta 2).` and exits 1. Without N and without a terminal the program exits 2 and reads nothing. N = 7 also prints a warning about output size and run time to stderr.
 - `--refine`: after a verified run, narrow each zero's bracket and print the spacing report (below).
-- `-h`, `--help`: print the help and exit 0. An unknown flag or extra argument is a clap usage error and exits 2.
+- `--show`: also print the table's lines on stdout, before the summary. The file is written either way.
+- `--yes`: allow a large run. N = 6 and up, and N = 5 and up with `--refine`, take more than a minute and exit 1 without it, before any file is touched.
+- `--smoke`: a quick check, the same run as N = 2. It cannot be combined with `N` or `--refine`, and it ignores `--show`.
+- `-h`, `--help` and `-V`, `--version`: print the help or the version and exit 0. An unknown flag or extra argument is a clap usage error and exits 2.
 
 **Output.** The table is written to `zeta_1eN.tmp.txt` in the current directory and renamed to `zeta_1eN.txt` on completion; it is never created on any other exit. Progress goes to stderr only, in two stages (`progress: <done>/<total> Gram points, t = <t>` and `... Gram blocks ...`), each at most once per 1 % and per 2 s, plus a final line. When the proof cannot be completed it prints `RH NOT verified up to <T>: <reason>` on stdout and exits 3.
 
 **Exit codes.**
 
-| Code | Meaning                                                                                       |
-| ---- | --------------------------------------------------------------------------------------------- |
-| 0    | verified up to T                                                                              |
-| 1    | bad input (N not an integer from 2 to 7, or no readable answer at the prompt)                                                      |
-| 2    | clap usage error (unknown flag, extra argument)                                               |
-| 3    | not verified (an uncertified Gram point, a short count, or the Turing bound not established)  |
-| 4    | a write to stdout, stderr or the output file failed                                           |
-| 5    | the self-check of the Z evaluator failed                                                      |
-| 6    | internal fault during verification (a Z fault, a NaN height, a sign conflict, a worker panic) |
+| Code | Meaning                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | verified up to T                                                                                                                                                              |
+| 1    | bad input (N not an integer from 2 to 7, or no readable answer at the prompt), or a large run without `--yes`                                                                 |
+| 2    | usage error (unknown flag, extra argument, no N and no terminal)                                                                                                              |
+| 3    | not verified (an uncertified Gram point, a short count, or the Turing bound not established)                                                                                  |
+| 4    | a write to stdout or the output file failed, or an error message could not be written (an unknown flag or extra argument keeps 2, an unreadable answer at the prompt keeps 1) |
+| 5    | the self-check of the Z evaluator failed                                                                                                                                      |
+| 6    | internal fault during verification (a Z fault, a NaN height, a sign conflict, a worker panic)                                                                                 |
 
 Only 0 claims verification, and only up to T.
 
@@ -222,7 +226,7 @@ The spacing report compares the normalised gaps δ_n with the Wigner surmise of 
 
 ### Results page
 
-The published page is at [https://brujack.github.io/math/zeta/](https://brujack.github.io/math/zeta/). It is generated locally from finished run directories and committed under `zeta/results/site/`. Each run directory holds the CLI's `out.txt` and `err.txt`, where `err.txt` must be the report from `/usr/bin/time -v`, because the generator reads provenance from it. Each `--run` id must match an `id` entry in `runs.toml`; an id is ASCII letters, digits, `-` and `_`, starting with a letter or digit, because it names the run copy's directory. To regenerate:
+The published page is at [https://brujack.github.io/math/zeta/](https://brujack.github.io/math/zeta/). It is generated locally from finished run directories and committed under `zeta/results/site/`. Each run directory holds the CLI's `out.txt` and `err.txt`, where `err.txt` must be the report from `/usr/bin/time -v`, because the generator reads provenance from it. The timed command must read `zeta-<first 7 of the commit> <N>[ --refine][ --yes]`, the flags in that order. Each `--run` id must match an `id` entry in `runs.toml`; an id is ASCII letters, digits, `-` and `_`, starting with a letter or digit, because it names the run copy's directory. To regenerate:
 
 ```bash
 python3 scripts/zeta_results.py --runs-toml zeta/results/runs.toml \
