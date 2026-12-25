@@ -44,7 +44,7 @@ A `Makefile` is provided in `prime-rs/`:
 - `make prime` — runs `cargo build --release`; the binary stays in `target/release/prime`
 - `make install` — builds, then copies the binary to `${XDG_BIN_HOME:-~/.local/bin}/prime` (created if missing)
 - `make lint` — runs `cargo clippy -- -D warnings`
-- `make test` — runs lint then `cargo test`
+- `make test` — lint, then `cargo nextest` and the CLI contract check
 - `make clean` — runs `cargo clean`
 
 No external C libraries required (unlike the pi project); only `rayon` and `clap`.
@@ -142,7 +142,7 @@ Tests live in three places:
 - `src/lib.rs` `mod tests`: pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`.
 - `tests/cli.rs`: the binary, including the stderr-lock deadlock regression (N = 8) and a `/dev/full` stderr run.
 
-Run with `make test`; `../../scripts/rust-check.sh contract` checks the shared CLI contract. No test computes above N = 8, and a test at or above the threshold must never pass `--yes` to a run that can compute.
+Run with `make test`, which also checks the shared CLI contract. No test computes above N = 8, and a test at or above the threshold must never pass `--yes` to a run that can compute.
 
 ### Mutation exclusions
 

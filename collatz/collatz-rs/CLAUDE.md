@@ -15,7 +15,7 @@ Vector memoization: `cache[n] = chain_length(n) + 1` (0 = not computed).
 make collatz   # cargo build --release (binary in target/release/collatz)
 make install   # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/collatz
 make lint      # cargo fmt --check + cargo clippy
-make test      # lint + cargo test
+make test      # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Usage

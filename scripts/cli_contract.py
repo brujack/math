@@ -419,7 +419,7 @@ def run_case(
                     f"{program[-1]}: cannot be started: {error}"
                 ) from error
             # start_new_session means Ctrl-C does not reach the children, and in
-            # run_matrix only the main thread sees KeyboardInterrupt, so a
+            # _run_contract only the main thread sees KeyboardInterrupt, so a
             # shutdown can take up to CASE_TIMEOUT before the children die.
             timed_out = False
             try:

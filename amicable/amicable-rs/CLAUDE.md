@@ -13,7 +13,7 @@ Injectable I/O pattern: `run(cli, stdin_is_tty, input, out, err, dir) -> exit co
 make amicable  # cargo build --release (binary in target/release/amicable)
 make install   # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/amicable
 make lint      # cargo fmt --check + clippy -D warnings
-make test      # lint + cargo nextest
+make test      # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Code Layout

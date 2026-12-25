@@ -87,7 +87,7 @@ Integer::from(&l.q * &r.p) + &r.q
 - `make e` -- runs `cargo build --release`; the binary stays in `target/release/e`
 - `make install` -- builds, then copies the binary to `${XDG_BIN_HOME:-~/.local/bin}/e` (created if missing)
 - `make lint` -- runs `cargo fmt --check`, then clippy with `-D warnings`
-- `make test` -- runs lint, then `cargo nextest`
+- `make test` -- lint, then `cargo nextest` and the CLI contract check
 - `make clean` -- runs `cargo clean`
 
 ## Testing

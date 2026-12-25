@@ -7,6 +7,7 @@ on:
     paths:
       - "factorial/factorial-rs/**"
       - "factorial/*.py"
+      - "scripts/cli_contract.py"
       - ".github/workflows/factorial-rs.yml"
 
 env:

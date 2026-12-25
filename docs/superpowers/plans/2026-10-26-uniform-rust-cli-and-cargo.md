@@ -845,7 +845,7 @@ depends_on: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 24, 25, 26, 27]
 
 Built and reviewed on 2026-12-23 as part of Task 8 and taken out of the harness PR. Restore the template lines, the two tests and the two doc lines from commit `173582e` (local branch `feat/uniform-rust-template-switch`; if it is gone, the diff is: `../../scripts/rust-check.sh contract` as the last `test` recipe line, `"scripts/cli_contract.py"` in the `ci.yml` `paths:`, and one assertion for each), then run `render_crate_files.py --write` for the 30 rendered files. Also fix the `run_case` comment in `scripts/cli_contract.py` that still names `run_matrix`: the thread pool is in `_run_contract` now.
 
-- [ ] Restore, render, run acceptance, commit (`feat(rust): run the CLI harness in every crate test`).
+- [x] Restore, render, run acceptance, commit (`feat(rust): run the CLI harness in every crate test`).
 
 ### Task 22: ADR-0058 and docs
 

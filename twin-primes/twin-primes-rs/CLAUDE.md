@@ -53,7 +53,7 @@ twin-primes [SIZE] [--show] [--yes] [--smoke]
 cd twin-primes/twin-primes-rs
 make twin-primes   # cargo build --release (binary in target/release/twin-primes)
 make install       # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/twin-primes
-make test          # lint + cargo test
+make test          # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Code Layout

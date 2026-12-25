@@ -22,7 +22,7 @@ cd fib/fib-rs
 make fib       # cargo build --release (binary in target/release/fib)
 make install   # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/fib
 make lint      # cargo fmt --check, then clippy -D warnings
-make test      # lint, then cargo nextest
+make test      # lint, then cargo nextest and the CLI contract check
 make clean     # cargo clean
 ```
 

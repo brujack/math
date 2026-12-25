@@ -41,7 +41,7 @@ Run: `make test`
 
 - `make goldbach` — `cargo build --release`
 - `make lint` — `cargo fmt --check`, then `cargo clippy --all-targets -- -D warnings`
-- `make test` — lint, then `cargo test`
+- `make test` — lint, then `cargo nextest` and the CLI contract check
 
 ## Implementation Notes
 
