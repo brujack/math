@@ -38,6 +38,16 @@ _write_fake_cargo() {
     [[ "$output" == *"--offline"* ]]
 }
 
+@test "passes --offline to clippy when RUST_CHECK_OFFLINE=1" {
+    local fake_cargo
+    fake_cargo="$(_write_fake_cargo 'printf "%s\n" "$*"')"
+    run env RUST_CHECK_CARGO_BIN="${fake_cargo}" \
+        RUST_CHECK_OFFLINE=1 \
+        bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"clippy --all-targets --offline -- -D warnings"* ]]
+}
+
 @test "propagates fmt failure even when clippy succeeds" {
     local fake_cargo
     fake_cargo="$(_write_fake_cargo 'if [ "$1" = "fmt" ]; then exit 1; fi; exit 0')"
@@ -161,7 +171,8 @@ nextest --version
 nextest run" ]
 }
 
-# An exported function runs in the wrapper's own process, as a shell error does.
+# An exported function runs in the shell that runs the check, not as a separate program, so its
+# exit ends that shell as a shell error does.
 @test "an error that ends the shell inside a check keeps its status and its output" {
     cargo() {
         printf 'last words of cargo %s\n' "$1"
