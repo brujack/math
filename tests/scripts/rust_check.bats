@@ -38,6 +38,16 @@ _write_fake_cargo() {
     [[ "$output" == *"--offline"* ]]
 }
 
+@test "passes --offline to clippy when RUST_CHECK_OFFLINE=1" {
+    local fake_cargo
+    fake_cargo="$(_write_fake_cargo 'printf "%s\n" "$*"')"
+    run env RUST_CHECK_CARGO_BIN="${fake_cargo}" \
+        RUST_CHECK_OFFLINE=1 \
+        bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"clippy --all-targets --offline -- -D warnings"* ]]
+}
+
 @test "propagates fmt failure even when clippy succeeds" {
     local fake_cargo
     fake_cargo="$(_write_fake_cargo 'if [ "$1" = "fmt" ]; then exit 1; fi; exit 0')"
@@ -145,4 +155,53 @@ printf "home=%s\n" "${CARGO_HOME}"; printf "offline=%s\n" "${CARGO_NET_OFFLINE:-
     run bash "${REPO_ROOT}/scripts/rust-check.sh"
     [ "$status" -eq 2 ]
     [[ "$output" == *"<lint|test|contract>"* ]]
+}
+
+@test "lint runs fmt, clippy and machete, and test runs nextest" {
+    local fake_cargo calls="${BATS_TEST_TMPDIR}/cargo-calls"
+    fake_cargo="$(_write_fake_cargo "printf '%s\n' \"\$*\" >> '${calls}'")"
+    env -u RUST_CHECK_OFFLINE RUST_CHECK_CARGO_BIN="${fake_cargo}" \
+        bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    env -u RUST_CHECK_OFFLINE RUST_CHECK_CARGO_BIN="${fake_cargo}" \
+        bash "${REPO_ROOT}/scripts/rust-check.sh" test
+    [ "$(cat "${calls}")" = "fmt --all -- --check
+clippy --all-targets -- -D warnings
+machete
+nextest --version
+nextest run" ]
+}
+
+# An exported function runs in the shell that runs the check, not as a separate program, so its
+# exit ends that shell as a shell error does.
+@test "an error that ends the shell inside a check keeps its status and its output" {
+    cargo() {
+        printf 'last words of cargo %s\n' "$1"
+        exit 7
+    }
+    export -f cargo
+    run env -u RUST_CHECK_CARGO_BIN bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+    [ "$status" -eq 7 ]
+    [[ "$output" == *"last words of cargo fmt"* ]]
+}
+
+@test "the output file is removed after a pass and after a failure" {
+    local tmp="${BATS_TEST_TMPDIR}/tmp" rc
+    mkdir -p "${tmp}"
+    for rc in 0 1; do
+        run env TMPDIR="${tmp}" RUST_CHECK_CARGO_BIN="$(_write_fake_cargo "exit ${rc}")" \
+            bash "${REPO_ROOT}/scripts/rust-check.sh" lint
+        [ "$status" -eq "${rc}" ]
+        [ -z "$(ls -A "${tmp}")" ]
+    done
+}
+
+# No bash 3.2 here to run, so this pins the form it needs: a plain "${A[@]}" is an unbound
+# variable there when A is empty and `set -u` is on.
+@test "every array expansion is safe when the array is empty in bash 3.2" {
+    local bare
+    bare="$(sed -E 's/\$\{([A-Z_]+)\[@\]\+"\$\{\1\[@\]\}"\}//g' "${REPO_ROOT}/scripts/rust-check.sh" \
+        | command grep -vE '^[[:space:]]*#' | command grep -E '\[[@*]\]' || true)"
+    printf '%s\n' "${bare}"
+    [ -z "${bare}" ]
+    command grep -qF '${OFFLINE_ARGS[@]+"${OFFLINE_ARGS[@]}"}' "${REPO_ROOT}/scripts/rust-check.sh"
 }

@@ -22,6 +22,8 @@ fi
 mkdir -p "${CARGO_HOME}"
 
 CARGO_BIN="${RUST_CHECK_CARGO_BIN:-cargo}"
+# Expanded below as ${OFFLINE_ARGS[@]+...}: in bash 3.2, which macOS ships, an empty array under
+# `set -u` is an unbound variable.
 OFFLINE_ARGS=()
 if [[ "${RUST_CHECK_OFFLINE:-0}" == "1" ]]; then
     OFFLINE_ARGS+=(--offline)
@@ -34,7 +36,7 @@ run_cargo() {
     case "${MODE}" in
     lint)
         "${CARGO_BIN}" fmt --all -- --check \
-            && "${CARGO_BIN}" clippy --all-targets "${OFFLINE_ARGS[@]}" -- -D warnings \
+            && "${CARGO_BIN}" clippy --all-targets ${OFFLINE_ARGS[@]+"${OFFLINE_ARGS[@]}"} -- -D warnings \
             && "${CARGO_BIN}" machete
         ;;
     test)
@@ -42,7 +44,7 @@ run_cargo() {
             printf "cargo-nextest not found. Install with: cargo install cargo-nextest --locked\n" >&2
             return 1
         fi
-        "${CARGO_BIN}" nextest run "${OFFLINE_ARGS[@]}"
+        "${CARGO_BIN}" nextest run ${OFFLINE_ARGS[@]+"${OFFLINE_ARGS[@]}"}
         ;;
     contract)
         # The harness runs `cargo build` itself, so offline goes by environment.
@@ -58,7 +60,10 @@ run_cargo() {
     esac
 }
 
-if run_cargo >"${TMP_OUTPUT}" 2>&1; then
+# In a subshell, an error that ends the shell is a failure like any other, with its output kept.
+# In this shell, bash 3.2 exits 0 on an unbound variable once the EXIT trap above has succeeded, so
+# lint and test passed there without running clippy or a test.
+if (run_cargo) >"${TMP_OUTPUT}" 2>&1; then
     cat "${TMP_OUTPUT}"
     exit 0
 else
