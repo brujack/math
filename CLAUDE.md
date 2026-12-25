@@ -201,7 +201,7 @@ The floor is a regression ratchet over the reachable quarter of the denominator,
 
 `scripts/ci-gate.sh <PR>` waits for each `.github/required-status-checks` context, polls the check-runs API (latest run per workflow and check name; ignores check-runs from `workflow_dispatch` and `schedule` runs) and fails on any failure except `snyk-scan`; `secret-scan` and `auto-merge` are self-checks; tested via `tests/scripts/ci_gate.bats`. → ai-config/docs/knowledge/math-ci.md § Auto-merge gate
 
-Every Rust test is bounded to 45 s (nextest `[profile.default]` `slow-timeout = { period = "15s", terminate-after = 3 }`, inherited by `ci`) and every `coverage` job to `timeout-minutes: 30` (`tests/test_rust_ci_jobs.py`); both come from the templates.
+Every Rust test is bounded to 75 s (nextest `[profile.default]` `slow-timeout = { period = "25s", terminate-after = 3 }`, inherited by `ci`) and every `coverage` job to `timeout-minutes: 30` (`tests/test_rust_ci_jobs.py`); both come from the templates.
 Every `<crate>-rs.yml` runs `make test` with `NEXTEST_PROFILE: ci` (JUnit in `target/nextest/ci/junit.xml`) and publishes `test-metrics-<crate>-rs` via `scripts/test_metrics.py`, which needs `pip install defusedxml==0.7.1` (step `Install Python dependencies`, `if: always()`) immediately before `Generate test metrics`, or CI fails with `ModuleNotFoundError`. → ai-config/docs/knowledge/math-ci.md § test_metrics.py in Rust workflows
 
 ### Renovate auto-merge policy
