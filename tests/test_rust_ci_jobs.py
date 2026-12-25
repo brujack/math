@@ -8,7 +8,9 @@ run side by side; the build job still waits only on `test` (core rule ci-020), a
 """
 
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 
 import tomllib
@@ -23,6 +25,7 @@ from scripts import render_crate_files as rcf
 # slowest test in CI (zeta, 23.3 s).
 SLOW_TIMEOUT = {"period": "25s", "terminate-after": 3}
 COVERAGE_TIMEOUT_MINUTES = 30
+MACOS_TIMEOUT_MINUTES = 30
 CI_WORKFLOWS = sorted(
     p
     for p in (REPO_ROOT / ".github" / "workflows").glob("*-rs.yml")
@@ -45,10 +48,12 @@ class TestRustCiJobSplit(unittest.TestCase):
     def test_fifteen_ci_workflows_found(self):
         self.assertEqual(len(CI_WORKFLOWS), 15)
 
-    def test_jobs_are_test_coverage_build(self):
+    def test_jobs_are_test_macos_coverage_build(self):
         for path in CI_WORKFLOWS:
             with self.subTest(workflow=path.name):
-                self.assertEqual(set(jobs_of(path)), {"test", "coverage", "build"})
+                self.assertEqual(
+                    set(jobs_of(path)), {"test", "macos", "coverage", "build"}
+                )
 
     def test_coverage_job_runs_in_parallel_with_test(self):
         for path in CI_WORKFLOWS:
@@ -86,6 +91,7 @@ class TestRustCiJobSplit(unittest.TestCase):
                 jobs = jobs_of(path)
                 self.assertEqual(jobs["coverage"]["permissions"], {"contents": "read"})
                 self.assertEqual(jobs["test"]["permissions"], {"contents": "read"})
+                self.assertEqual(jobs["macos"]["permissions"], {"contents": "read"})
 
     def test_coverage_job_has_its_own_toolchain_setup(self):
         for path in CI_WORKFLOWS:
@@ -103,15 +109,78 @@ class TestRustCiJobSplit(unittest.TestCase):
                     self.assertIn(action, uses)
 
 
+class TestMacosJob(unittest.TestCase):
+    """The same `make test` on macOS, proven to have run (ADR-0059)."""
+
+    def each(self):
+        for path in CI_WORKFLOWS:
+            with self.subTest(workflow=path.name):
+                yield path, jobs_of(path)["macos"]
+
+    def test_runs_on_macos_beside_the_linux_test_job(self):
+        for path, job in self.each():
+            self.assertEqual(job["runs-on"], "macos-latest")
+            self.assertEqual(job["name"], f"Test {path.stem} on macOS")
+            self.assertNotIn("needs", job)
+            self.assertNotIn("if", job)
+            self.assertNotIn("continue-on-error", job)
+            self.assertEqual(job["timeout-minutes"], MACOS_TIMEOUT_MINUTES)
+
+    def test_runs_the_same_command_and_tools_as_linux(self):
+        for path, job in self.each():
+            linux = jobs_of(path)["test"]
+            (mac_run,) = [s for s in job["steps"] if s.get("run") == "make test"]
+            (linux_run,) = [s for s in linux["steps"] if s.get("run") == "make test"]
+            self.assertEqual(mac_run, linux_run)
+            self.assertEqual(job["defaults"], linux["defaults"])
+            installs = [
+                [s for s in j["steps"] if "install-action@" in str(s.get("uses"))]
+                for j in (job, linux)
+            ]
+            self.assertEqual(len(installs[0]), 1)
+            self.assertEqual(installs[0], installs[1])
+
+    def test_last_step_fails_unless_the_report_counts_a_test(self):
+        """Run the step's own script on reports: none, empty, zero tests, some tests."""
+        reports = {
+            None: False,
+            "": False,
+            '<testsuites name="nextest-run" tests="0" failures="0">': False,
+            '<testsuites name="nextest-run" failures="7">': False,
+            '<testsuites name="nextest-run" tests="7" failures="0">': True,
+            '<testsuites name="nextest-run" tests="120" failures="0">': True,
+        }
+        for _, job in self.each():
+            step = job["steps"][-1]
+            self.assertNotIn("if", step)
+            self.assertNotIn("continue-on-error", step)
+            for report, passes in reports.items():
+                with (
+                    self.subTest(report=report),
+                    tempfile.TemporaryDirectory() as tmp,
+                ):
+                    if report is not None:
+                        junit = pathlib.Path(tmp, "target/nextest/ci/junit.xml")
+                        junit.parent.mkdir(parents=True)
+                        junit.write_text(report + "\n")
+                    done = subprocess.run(
+                        ["bash", "-e", "-c", step["run"]],
+                        cwd=tmp,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(done.returncode == 0, passes, done.stderr)
+
+
 class TestRustCiTriggers(unittest.TestCase):
-    def test_a_harness_change_runs_every_crate_workflow(self):
+    def test_a_harness_or_wrapper_change_runs_every_crate_workflow(self):
         for path in CI_WORKFLOWS:
             with self.subTest(workflow=path.name):
                 # YAML 1.1 reads the bare key `on` as the boolean True.
                 triggers = yaml.safe_load(path.read_text())[True]
-                self.assertIn(
-                    "scripts/cli_contract.py", triggers["pull_request"]["paths"]
-                )
+                for script in ("scripts/cli_contract.py", "scripts/rust-check.sh"):
+                    self.assertIn(script, triggers["pull_request"]["paths"])
 
 
 class TestRustTimeBounds(unittest.TestCase):
@@ -143,7 +212,7 @@ class TestRustTimeBounds(unittest.TestCase):
 
 
 CACHE_DIR = "gmp-mpfr-sys"
-CACHE_JOBS = ("test", "coverage", "build")
+CACHE_JOBS = ("test", "macos", "coverage", "build")
 RESTORE_USES = "actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
 
 
@@ -183,8 +252,8 @@ class TestGmpCacheRestore(unittest.TestCase):
             lambda s: "actions/cache/restore@" in uses_of(s),
         )
 
-    def test_fifteen_workflows_times_three_jobs(self):
-        self.assertEqual(len(cache_jobs()), 45)
+    def test_fifteen_workflows_times_four_jobs(self):
+        self.assertEqual(len(cache_jobs()), 60)
 
     def test_no_job_env_uses_runner_context(self):
         # The runner context is not available at jobs.<id>.env; GitHub rejects the file.

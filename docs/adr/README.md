@@ -62,3 +62,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0056](0056-pfactor-trial-bpsw-rho-ecm-ladder.md) | pfactor factors with trial division, BPSW, Pollard–Brent rho and ECM | 2026-12-22 | Accepted |
 | [0057](0057-coverage-badges-publish-on-every-merge.md) | Coverage badges publish on every merge, through two callers | 2026-12-23 | Accepted |
 | [0058](0058-one-cli-contract-for-the-rust-programs.md) | One CLI contract for the Rust programs, checked by the same harness | 2026-12-24 | Accepted |
+| [0059](0059-every-crate-is-tested-on-macos.md) | Every crate is tested on macOS in CI | 2026-12-25 | Accepted |

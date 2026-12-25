@@ -68,6 +68,15 @@ class WarmWorkflowTests(unittest.TestCase):
     def test_permissions_read_only(self) -> None:
         self.assertEqual(_load(WARM_PATH)["permissions"], {"contents": "read"})
 
+    def test_saves_one_cache_per_runner_the_crate_jobs_use(self) -> None:
+        (job,) = _load(WARM_PATH)["jobs"].values()
+        self.assertEqual(job["runs-on"], "${{ matrix.os }}")
+        self.assertIs(job["strategy"]["fail-fast"], False)
+        crate_jobs = _load(WARM_PATH.with_name("pi-rs.yml"))["jobs"].values()
+        self.assertEqual(
+            set(job["strategy"]["matrix"]["os"]), {j["runs-on"] for j in crate_jobs}
+        )
+
     def test_key_step_is_strict(self) -> None:
         run = str(_step_by_id("gmpkey")["run"])
         self.assertIn("scripts/gmp-cache-key.sh --strict", run)
