@@ -187,8 +187,8 @@ fake_ladder() {
     [ "$(command grep -c 'ok (output unchecked) elapsed_s=' "${MEASURE_EVIDENCE_DIR}/collatz.txt")" -eq 3 ]
 }
 
-@test "build_command: every run that takes a size passes --yes and none gets an answer on stdin" {
-    local project impl kind size
+@test "build_command: every run that takes a size passes --yes" {
+    local project impl kind size checked=0
     for project in "${PROJECTS[@]}"; do
         for impl in $(project_impls "${project}"); do
             kind="$(ladder_kind "${project}" "${impl}")"
@@ -196,10 +196,11 @@ fake_ladder() {
                 build_command "${project}" "${impl}" "${size}" "${BATS_TEST_TMPDIR}"
                 [[ "${kind}" == exp || "${kind}" == count ]] || continue
                 [[ "${CMD[*]}" == *" ${size} --yes" ]] || { echo "${CMD[*]}"; return 1; }
+                checked=$((checked + 1))
             done
         done
     done
-    [[ -z "${STDIN_FILE+set}" ]]
+    [ "${checked}" -gt 100 ]
 }
 
 @test "build_command: a run without a size gets no --yes" {
@@ -240,4 +241,11 @@ run_fake_program() {
     run_fake_program "2.${E60:0:10}"
     [ "${R_OUTCOME}" = "ok" ]
     command grep -qx 'outcome: ok' "${MEASURE_EVIDENCE_DIR}/e.txt"
+}
+
+@test "run_one: the measured program gets no answer on stdin" {
+    # The fake program expands $(cat) when it runs, so any input would spoil its digits.
+    # shellcheck disable=SC2016
+    run_fake_program "2.${E60:0:10}"'$(cat)'
+    [ "${R_OUTCOME}" = "ok" ]
 }

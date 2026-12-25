@@ -85,9 +85,12 @@ class TestRustSmokeSizes(unittest.TestCase):
             listed, {c: limit for c, limit in declared.items() if limit is not None}
         )
         unlimited = ", ".join(sorted(c for c in declared if declared[c] is None))
-        self.assertIn(
-            re.sub(r", ([a-z-]+)$", r" and \1 have no limit", unlimited), section
-        )
+        sentence = re.sub(r", ([a-z-]+)$", r" and \1 have no limit ", unlimited)
+        self.assertIn(f"\n\n{sentence}", section)
+        # zeta's lower limit for --refine is a private constant of its main.rs.
+        source = (ROOT / "zeta/zeta-rs/src/main.rs").read_text(encoding="utf-8")
+        refined = re.findall(r"REFINE_LARGE_RUN_THRESHOLD: u64 = (\d+);", source)
+        self.assertEqual(re.findall(r"or N = (\d+) with `--refine`", section), refined)
 
     def test_ci_runs_this_when_either_side_changes(self) -> None:
         workflow = ROOT / ".github/workflows/scripts.yml"

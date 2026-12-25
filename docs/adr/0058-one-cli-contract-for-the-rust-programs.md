@@ -18,16 +18,18 @@ Every Rust program that takes a size follows the shape of ADR-0030:
   before the summary.
 - `<bin> --smoke` runs at the crate's `SMOKE_SIZE`: the Python twin's value, or the one in the
   spec where there is no twin.
-- `LARGE_RUN_THRESHOLD` is the smallest size that needs `--yes`. Without it the program exits 1,
-  naming `--yes`, before it writes a file.
+- `LARGE_RUN_THRESHOLD` is the smallest size that needs `--yes`. Without the option the program
+  exits 1, naming `--yes`, before it writes a file.
 - With no size it asks once at a terminal, and otherwise exits 2 with usage.
 
 clique and pfactor take no size. They declare `CONTRACT_ARGS` and `CONTRACT_EXPECT` instead, as
 in ADR-0030's amendment, and `--smoke` runs those arguments.
 
 **The limits are measured, not chosen.** A threshold is the smallest size whose release run
-takes more than 60 s or 8 GiB, or `None` when the program's largest size stays under both. The
-measurements are in the spec, under R5. A program may refuse a smaller size when an option of
+takes more than 60 s or 8 GiB, or `None` when the program's largest size stays under both. For
+e, factorial and pi, whose size is a count, it is a size over the limit with one at most 10%
+smaller under it, so a run just below it can take a little over a minute. The measurements are in
+the spec, under R5. A program may refuse a smaller size when an option of
 its own multiplies the work: zeta does so with `--refine`.
 
 **One harness.** `scripts/cli_contract.py --rust <crate dir>` reads the constants from
@@ -35,21 +37,24 @@ its own multiplies the work: zeta does so with `--refine`.
 it. `scripts/rust-check.sh contract` calls it, and every crate's `make test` ends with that
 line, rendered from `scripts/crate_templates/Makefile`. A change to the harness runs every
 crate's workflow. `tests/test_rust_smoke_sizes.py` compares the constants with the Python
-programs and the spec.
+programs and the spec, and the limits with the table in the root `README.md`.
 
-**Output that cannot be written.** A progress or status line that stderr cannot take is dropped,
-and the run goes on. A result that stdout or a file cannot take ends the run with an error.
+**Output that cannot be written.** Once the calculation has begun, a progress or status line that
+stderr cannot take is dropped and the run goes on: hours of work must not depend on a terminal.
+A result that stdout or a file cannot take ends the run with an error.
 
 ## Consequences
 
 - Any program in the repo can run unattended. The README benchmark script passes `--yes` to
   every program that takes a size and no longer pipes answers.
-- A run that used to ask or warn now stops at once without `--yes`. The limits are listed in the
-  root `README.md`.
-- Two programs keep exit codes of their own: descartes exits 2 for a size out of range, as
-  `descartes.py` does, and zeta exits 4 when a write fails, as its spec says.
-- The limits hold for the machine they were measured on (48 threads). A slower one needs longer
-  below the limit; nothing re-measures them.
+- A run at or above a limit stops at once without `--yes`, where some programs asked or only
+  warned. Below the limit nothing asks any more.
+- Exit codes are not fully uniform, because some programs' own specs set them. descartes exits 2
+  for a size out of range, as `descartes.py` does; zeta exits 4 when a write fails; clique and
+  pfactor use 3 for an unfinished answer.
+- Most limits were measured on `claude` (48 threads), those of goldbach, pi, twin-primes and zeta
+  on the 32-thread `workstation` while `claude` was busy. Another machine takes longer or
+  shorter; nothing re-measures them.
 - Each crate has its own copy of the contract code, as in ADR-0030. The harness keeps the copies
   alike in behaviour, not in text.
 - `make test` in a crate now needs Python 3.10 or newer.
@@ -58,4 +63,4 @@ and the run goes on. A result that stdout or a file cannot take ends the run wit
 
 - [ADR-0030](0030-one-cli-contract-for-the-python-programs.md): the Python contract and harness
 - [ADR-0048](0048-pr-mutation-gates-see-test-weakening.md): the gates each crate's PR passed
-- math#323 (harness), math#324 to math#342 (one PR per crate), and the template PR after them
+- math#323 (harness), the crate PRs between math#324 and math#342, and the template PR after them
