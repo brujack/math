@@ -15,10 +15,13 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 
 import argparse
 import concurrent.futures
+import contextlib
 import multiprocessing
 import os
 import sys
 import time
+from collections.abc import Iterator
+from typing import TextIO, cast
 
 try:
     import gmpy2 as _gmpy2
@@ -259,6 +262,47 @@ def get_target_n(args: argparse.Namespace) -> int:
         return n
 
 
+class _KeepFirstError:
+    """Passes text on until a write fails, then drops the rest and keeps that first error."""
+
+    def __init__(self, inner: TextIO) -> None:
+        self.inner = inner
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        if self.error is None:
+            try:
+                self.inner.write(text)
+            except OSError as err:
+                self.error = err
+        return len(text)
+
+    def flush(self) -> None:
+        if self.error is None:
+            try:
+                self.inner.flush()
+            except OSError as err:
+                self.error = err
+
+
+@contextlib.contextmanager
+def save_despite_stdout() -> Iterator[None]:
+    """Keep a stdout that goes away, as with `| head`, from costing the saved file.
+
+    The block runs to its end. The first stdout error is then reported, with exit code 1.
+    """
+    out = _KeepFirstError(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, out)):
+        yield
+    out.flush()
+    if out.error is not None:
+        # What is still buffered would fail again at exit, with a second message.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"Error: {out.error}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Entry point: parse args, compute factorial, write to file."""
     args = parse_args(argv)
@@ -268,11 +312,12 @@ def main(argv: list[str] | None = None) -> None:
         n = get_target_n(args)
         refuse_large_run(n, args.yes)
         print(f"Computing {n:,}! ...")
-        start = time.time()
-        result = calculate_factorial(n)
-        elapsed = time.time() - start
-        _write_factorial_file(result, n, show=args.show)
-        print(f"Computed in {elapsed:.2f}s")
+        with save_despite_stdout():
+            start = time.time()
+            result = calculate_factorial(n)
+            elapsed = time.time() - start
+            _write_factorial_file(result, n, show=args.show)
+            print(f"Computed in {elapsed:.2f}s")
     except ValueError as err:
         print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)

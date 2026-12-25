@@ -41,6 +41,7 @@ python3 fib.py --smoke        # quick check at X=3
 - `get_exponent(args)` — returns validated exponent from `args.size`, or prompts interactively. Valid range: 1–5. Calls `sys.exit(1)` for out-of-range args and calls `refuse_large_run` on the argument path.
 - `ask_yes(prompt)` — y/n prompt; returns `True` only for `y`/`yes` (any case, trimmed). End of input prints a newline and reads as no.
 - `main(argv: list[str] | None = None)` — top-level entry: parses args, validates, always writes `fib_1eX.txt`, `--show` prints each number.
+- `save_despite_stdout()`: context manager around the work and the save in `main`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 
 ## Important Behavior
 

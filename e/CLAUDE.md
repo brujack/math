@@ -112,6 +112,7 @@ Main functions:
 - `show_e_preview(e_value, preview_digits)`: prints a short preview of the computed digits.
 - `save_e_to_file(e_value, digits, filename)`: two-phase save (returns the digit string) -- subprocess conversion then parallel pwrite file write.
 - `main(argv=None)`: top-level entry point; calls `parse_args()`, `get_target_digits()`, `calculate_e()`, `show_e_preview()`, then always `save_e_to_file()` (returns the digit string, printed with `--show`).
+- `save_despite_stdout()`: context manager around the work and the save in `main`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 
 Module-level constants / state:
 
@@ -223,6 +224,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestRequireGmpy2`                   | 3     | `_require_gmpy2` raises without gmpy2, returns the module with it       |
 | `TestSaveEToFileWithoutGmpy2`        | 2     | `save_e_to_file` takes the mpmath path when `_gmpy2` is None (incl. spawn-context precision)|
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when creating output file         |
+| `TestStdoutThatGoesAway`             | 4     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden |
 
 #### Type checking
 

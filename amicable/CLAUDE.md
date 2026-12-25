@@ -29,6 +29,7 @@ make coverage  # pytest --cov, fails under 90%
 
 - **Valid N range:** Python 1–7; Rust allows N up to 8. Python exits with an error for N>7 because the sieve at N=8 (100M entries) is marginal in pure Python (~800MB list overhead). Rust handles N=8 comfortably (~400MB Vec<u32>).
 - **Output file:** `amicable_1eN.txt` — one pair per line, `a b` format. Pairs reach stdout only with `--show`; `make test` runs `scripts/cli_contract.py` against the CLI.
+- **Stdout that fails mid-run:** `main` works inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1.
 - **No pairs for N≤2:** The smallest pair is (220, 284), so b=284 > 10^2=100.
 
 ## Testing

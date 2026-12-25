@@ -10,7 +10,11 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 """
 
 import argparse
+import contextlib
+import os
 import sys
+from collections.abc import Iterator
+from typing import TextIO, cast
 
 SMOKE_SIZE = 6
 LARGE_RUN_THRESHOLD: int | None = None
@@ -130,6 +134,47 @@ def get_exponent(args: argparse.Namespace) -> int:
             sys.exit(1)
 
 
+class _KeepFirstError:
+    """Passes text on until a write fails, then drops the rest and keeps that first error."""
+
+    def __init__(self, inner: TextIO) -> None:
+        self.inner = inner
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        if self.error is None:
+            try:
+                self.inner.write(text)
+            except OSError as err:
+                self.error = err
+        return len(text)
+
+    def flush(self) -> None:
+        if self.error is None:
+            try:
+                self.inner.flush()
+            except OSError as err:
+                self.error = err
+
+
+@contextlib.contextmanager
+def save_despite_stdout() -> Iterator[None]:
+    """Keep a stdout that goes away, as with `| head`, from costing the saved file.
+
+    The block runs to its end. The first stdout error is then reported, with exit code 1.
+    """
+    out = _KeepFirstError(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, out)):
+        yield
+    out.flush()
+    if out.error is not None:
+        # What is still buffered would fail again at exit, with a second message.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"Error: {out.error}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     n = get_exponent(args)
@@ -142,44 +187,45 @@ def main(argv: list[str] | None = None) -> None:
     print()
 
     try:
-        results = []
-        max_p = (limit.bit_length() // 2) + 3
-        for p in range(2, max_p + 1):
-            if not is_prime(p):
-                continue
-            mp = (1 << p) - 1
-            if not lucas_lehmer(p):
-                print(f"p={p}: M_{p}={mp} [not prime]")
-                continue
-            pn = (1 << (p - 1)) * mp
-            digits = len(str(pn))
-            s = "digit" if digits == 1 else "digits"
-            if pn > limit:
+        with save_despite_stdout():
+            results = []
+            max_p = (limit.bit_length() // 2) + 3
+            for p in range(2, max_p + 1):
+                if not is_prime(p):
+                    continue
+                mp = (1 << p) - 1
+                if not lucas_lehmer(p):
+                    print(f"p={p}: M_{p}={mp} [not prime]")
+                    continue
+                pn = (1 << (p - 1)) * mp
+                digits = len(str(pn))
+                s = "digit" if digits == 1 else "digits"
+                if pn > limit:
+                    print(
+                        f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, exceeds limit)"
+                    )
+                    break
+                verified = verify_perfect(p)
+                status = "verified" if verified else "FAILED"
                 print(
-                    f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, exceeds limit)"
+                    f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, {status})"
                 )
-                break
-            verified = verify_perfect(p)
-            status = "verified" if verified else "FAILED"
-            print(
-                f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, {status})"
-            )
-            results.append(pn)
+                results.append(pn)
 
-        count = len(results)
-        if args.show:
-            for pn in results:
-                print(pn)
-        print()
-        s = "number" if count == 1 else "numbers"
-        print(f"Found {count} perfect {s} up to 10^{n}")
+            count = len(results)
+            if args.show:
+                for pn in results:
+                    print(pn)
+            print()
+            s = "number" if count == 1 else "numbers"
+            print(f"Found {count} perfect {s} up to 10^{n}")
 
-        filename = f"perfect-numbers_1e{n}.txt"
-        with open(filename, "w") as f:
-            for pn in results:
-                f.write(str(pn))
-                f.write("\n")
-        print(f"Saved to {filename}")
+            filename = f"perfect-numbers_1e{n}.txt"
+            with open(filename, "w") as f:
+                for pn in results:
+                    f.write(str(pn))
+                    f.write("\n")
+            print(f"Saved to {filename}")
 
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")

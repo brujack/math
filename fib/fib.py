@@ -7,8 +7,12 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 """
 
 import argparse
+import contextlib
 import io
+import os
 import sys
+from collections.abc import Iterator
+from typing import TextIO, cast
 
 
 def generate_fibonacci(max_digits: int):
@@ -109,6 +113,47 @@ def ask_yes(prompt: str) -> bool:
     return answer.strip().lower() in ("y", "yes")
 
 
+class _KeepFirstError:
+    """Passes text on until a write fails, then drops the rest and keeps that first error."""
+
+    def __init__(self, inner: TextIO) -> None:
+        self.inner = inner
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        if self.error is None:
+            try:
+                self.inner.write(text)
+            except OSError as err:
+                self.error = err
+        return len(text)
+
+    def flush(self) -> None:
+        if self.error is None:
+            try:
+                self.inner.flush()
+            except OSError as err:
+                self.error = err
+
+
+@contextlib.contextmanager
+def save_despite_stdout() -> Iterator[None]:
+    """Keep a stdout that goes away, as with `| head`, from costing the saved file.
+
+    The block runs to its end. The first stdout error is then reported, with exit code 1.
+    """
+    out = _KeepFirstError(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, out)):
+        yield
+    out.flush()
+    if out.error is not None:
+        # What is still buffered would fail again at exit, with a second message.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"Error: {out.error}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     x = get_exponent(args)
@@ -139,38 +184,39 @@ def main(argv: list[str] | None = None) -> None:
         print(
             f"Generating all Fibonacci numbers with up to 10^{x} = {max_digits:,} digits"
         )
-        filename = f"fib_1e{x}.txt"
+        with save_despite_stdout():
+            filename = f"fib_1e{x}.txt"
 
-        if x <= 2:
-            # Small result: buffer in memory, then write the file.
-            buf = io.StringIO()
-            count = 0
-            for fib in generate_fibonacci(max_digits):
-                buf.write(str(fib))
-                buf.write("\n")
-                count += 1
-
-            with open(filename, "w") as f:
-                f.write(buf.getvalue())
-            if args.show:
-                print(buf.getvalue(), end="")
-            print(f"\nFound {count:,} Fibonacci numbers with up to 10^{x} digits")
-            print(f"Saved to {filename}")
-        else:
-            # Large result: stream directly to file.
-            print(f"\nSaving to {filename}...")
-            count = 0
-            with open(filename, "w", buffering=8 * 1024 * 1024) as f:
+            if x <= 2:
+                # Small result: buffer in memory, then write the file.
+                buf = io.StringIO()
+                count = 0
                 for fib in generate_fibonacci(max_digits):
-                    line = str(fib)
-                    f.write(line)
-                    f.write("\n")
-                    if args.show:
-                        print(line)
+                    buf.write(str(fib))
+                    buf.write("\n")
                     count += 1
 
-            print(f"Found {count:,} Fibonacci numbers with up to 10^{x} digits")
-            print(f"Saved to {filename}")
+                with open(filename, "w") as f:
+                    f.write(buf.getvalue())
+                if args.show:
+                    print(buf.getvalue(), end="")
+                print(f"\nFound {count:,} Fibonacci numbers with up to 10^{x} digits")
+                print(f"Saved to {filename}")
+            else:
+                # Large result: stream directly to file.
+                print(f"\nSaving to {filename}...")
+                count = 0
+                with open(filename, "w", buffering=8 * 1024 * 1024) as f:
+                    for fib in generate_fibonacci(max_digits):
+                        line = str(fib)
+                        f.write(line)
+                        f.write("\n")
+                        if args.show:
+                            print(line)
+                        count += 1
+
+                print(f"Found {count:,} Fibonacci numbers with up to 10^{x} digits")
+                print(f"Saved to {filename}")
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")
         sys.exit(1)

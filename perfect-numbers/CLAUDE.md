@@ -48,6 +48,7 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` past the threshold (none for this program)
 - `get_exponent(args)` — validates `args.size` in [1, 54]; interactive prompt if none; EOF at the prompt exits 1
 - `main(argv)` — entry point: prints each p tested, saves to `perfect-numbers_1eN.txt`; `--show` prints each perfect number after the summary
+- `save_despite_stdout()`: context manager around the work and the save in `main`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 
 ## Important Behavior
 
@@ -84,6 +85,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestMain`                     | 4     | N=1 file, N=4 file, KeyboardInterrupt exits 1, PermissionError exits 1                       |
 | `TestPerfectNumbersProperties` | 3     | property tests: positive, below limit, even-composites not prime                             |
 | `TestEntryPointGuard`          | 1     | module runs via subprocess                                                                   |
+| `TestStdoutThatGoesAway`       | 4     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden |
 
 ## Equivalent mutants
 
