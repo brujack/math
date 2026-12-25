@@ -1,17 +1,11 @@
-# zeta: check the Gram points a "verified" rests on
+# zeta: never print "verified" with a wrong count
 
 - **Date:** 2026-12-25
-- **Scope:** `zeta/zeta-rs/src/boundary.rs`, `turing.rs`, `zfun.rs`, `theta.rs` (visibility only), the wording that describes the self-check, and the Backlog row "zeta self-check shares theta"
+- **Scope:** `zeta/zeta-rs/src/main.rs`, one root test, the wording that describes the self-check, and the Backlog row "zeta self-check shares theta"
 
 ## Problem
 
-`RH verified: all K` rests on three facts:
-
-1. K sign changes of Z were found at certified heights, so at least K zeros exist.
-2. Turing's method shows that at most M + 1 zeros lie below the Gram point g_M. It reads the labels of g_M and of the Gram points after it.
-3. g_M is not below T.
-
-A sign change cannot be invented by a wrong label, so the count can only come out too low. If a label or the end point is wrong, facts 2 and 3 are about the wrong height, zeros are missed, and the program still prints `RH verified` and exits 0. Nothing at run time checks either fact.
+`RH verified: all K nontrivial zeros` can be false after a single programming fault, with exit 0. Each zero the program finds is certified, so a fault cannot invent one. It can miss some, and lower the number it expects by the same amount.
 
 Measured 2026-12-25 on a scratch copy with one injected fault at a time. The correct counts are 649 at N = 3 and 10142 at N = 4.
 
@@ -19,65 +13,62 @@ Measured 2026-12-25 on a scratch copy with one injected fault at a time. The cor
 | --- | --- | --- |
 | theta too low by 2 pi, everywhere or above 301 | 3 | `all 647` |
 | theta too low by 2 pi above 9990 | 4 | `all 10140` |
-| theta too low by 2 pi only within 0.1 of T | 3 | `all 647` |
-| each Gram point is really the one two places on, from g_200 | 3 | `all 647` |
-| the same, from g_10100 | 4 | `all 10140` |
-| M three places too low | 3 | `all 646` |
-| M ten places too low | 3 | `all 639` |
+| Gram points two places off, from g_200 | 3 | `all 647` |
+| Gram points two places off, from g_10100 | 4 | `all 10140` |
+| end point M chosen ten places too low | 3 | `all 639` |
+| M's label four too low, its height right | 4 | `all 10140` |
+| Turing's method given 0.99 T | 3 | `all 641` |
+| the whole run given 0.99 T | 4 | `all 10025` |
+| one zero dropped from the result | 4 | `all 10141` |
 
-The program is correct today, and no published result is affected. The existing tests catch some of these faults and not others: with theta low by 2 pi from 9990 up, or Gram points two places off from g_10100 up, every `theta.rs` test passes, because the highest height they compare with mpmath is about 1421.
+The program is correct today, and no published result is affected: the recorded runs at N = 5, 6 and 7 have the published counts. The existing tests catch several of these faults, but not all. With theta low by 2 pi from 9990 up, or Gram points two places off from g_10100 up, every `theta.rs` test passes.
 
-The Backlog row that started this says something else, and it is mostly wrong. It says a theta error is invisible to the self-check because both of its paths share theta. `hardy_z` stops the run when the imaginary part of e^(i theta) zeta(1/2 + it) excludes 0, and that zeta never reads theta. Injected errors of 1e-15 to 0.1, and of pi, all fail the self-check with exit 5. Only a multiple of 2 pi passes it.
+The Backlog row that started this blames the self-check for not seeing theta errors. That is mostly wrong. `hardy_z` stops the run when the imaginary part of e^(i theta) zeta(1/2 + it) excludes 0, and that zeta never reads theta. Injected errors of 1e-15 to 0.1, and of pi, all fail the self-check with exit 5. Only a multiple of 2 pi passes it.
 
 ## Design
 
-Two checks, each at the one place where the fact enters.
+The CLI accepts six sizes, N = 2 to 7, and the number of zeros up to 10^N is published for each (OEIS A072080): 29, 649, 10142, 138069, 1747146, 21136125.
 
-**A. A Gram point is where its label says.** `certify_boundary(n)` is the only production source of Gram points. After `gram_bracket` returns (lo, hi), it requires
+When `verify` returns `Verified`, the program compares the count with the published one. If they differ, it prints
 
-|asymptotic_theta(lo) - n pi| <= 1e-4
+    internal error: found 647 zeros up to 1000, but the published count is 649 (OEIS A072080)
 
-and otherwise returns a fault that names n and lo. `asymptotic_theta` is the f64 expansion (t/2) ln(t / 2 pi) - t/2 - pi/8 + 1/(48 t) + 7/(5760 t^3) + 31/(80640 t^5). It shares no code with the certified theta: no complex logarithm, no recurrence, no Bernoulli table, no interval arithmetic. It already seeds the Gram-point search. That does not weaken the check, because the search ends where the certified theta crosses n pi, and the check then asks the expansion about that height.
+to stderr and exits 6. It does so before refinement and before the table is written, so there is no verdict line and no table.
 
-Consecutive Gram points differ by pi in theta, so a wrong label is wrong by at least 3.14. The expansion was within 2.2e-9 of theta from 2 pi to 14 and 2.3e-5 at 1e10, the largest height Z accepts; at the CLI's largest height, 1e7, it was within 2.2e-8.
+The check only takes a claim away. The published count is never used to find, count or certify a zero, and a run that agrees prints what it prints today. A `Verified` verdict still means that the program proved it.
 
-**B. The end point reaches T.** `choose_m` requires that the upper end of g_M's bracket is not below T, and otherwise returns an internal fault. This is an exact comparison of two f64 values. The upper end is the right one, because T may lie inside the bracket.
-
-Both faults leave through the existing paths and end in exit 6 with `internal error: ...`. No verdict is printed.
-
-With both checks in the scratch copy, every row of the table above exits 6. So do theta too high by 2 pi, and an error of 1 above 301, which ran for more than 100 s without a result before. All 494 existing tests pass. At N = 5, three runs each: 7.35, 7.48 and 7.58 s without, 7.49, 7.49 and 7.58 s with.
+With the check in the scratch copy, 33 fault cases gave no false `RH verified`; without it, 22 did. All 494 existing tests pass. The cost is one integer comparison per run.
 
 ## What this does not do
 
-- A theta error confined to a narrow window can leave the search with no certified bracket. The run then says `RH NOT verified ... has no certified bracket` with exit 3, as today. It names the Gram point but not theta. It makes no false claim.
-- It does not check theta between Gram points. Z depends on theta there only through e^(i theta), which a multiple of 2 pi leaves alone. Errors of 1e-9 to 1e-3 above 301 left the counts right.
-- It does not detect the same mistake made in both theta and the expansion.
-- A sign of Z that is wrong at a certified height is out of scope. The enclosures and the self-check cover it.
+- It does not say which part is broken, only that one is.
+- It speaks at the end of a run, so at N = 7 the time is lost. It fires only when the program has a bug.
+- It does not cover a right count reached by a broken proof, such as Turing's method using too few blocks. The tests cover that.
+- It does not cover library callers of `verify` at other heights. There are none outside the tests.
 
 ## Rejected alternatives
 
-- **Compare theta with the expansion inside `ThetaContext::theta`** (the first version of this spec). It misses wrong labels and a low M, and its error is swallowed on the way out of `gram_bracket`, so the run reports exit 3 without naming theta.
-- **Only a test that compares theta with the expansion up to 1e7.** It needs no production code and catches a theta error, but not a wrong label or a low M, and not an error between its sample heights.
-- **Compare K with the expansion's estimate of N(T).** The true count differs from it by S(T), which jumps by 1 at every zero, so it cannot see a miss of 1.
-- **A second certified theta.** It would be about as much code as theta itself and would catch only errors that change no verdict.
+- **Compare theta with its asymptotic expansion** (the first version of this spec). It misses wrong labels and a low end point, and its error was swallowed on the way out of `gram_bracket`.
+- **Check each Gram point's label and that the end point reaches T** (the second version). Two checks instead of one. Four further single faults got past them, each needing another check.
+- **Only more tests.** They cover the heights and faults someone thought of. The count covers the run that was made.
+- **Compare with an estimate of N(T).** The true count differs from it by S(T), which jumps by 1 at every zero, so it cannot see a miss of 1.
 
 ## Requirements
 
-- **R1.** `certify_boundary(n)` returns `Err` with a new `ZFault` variant holding n and lo when `gram_bracket(n)` gives (lo, hi) and `|asymptotic_theta(lo) - n pi| > 1e-4`.
-- **R2.** The `ZFault` variant of R1 displays `Gram point g_<n> was placed at t = <lo>, where theta is not <n> pi`.
-- **R3.** `choose_m` returns `Err` with a new `InternalFault` variant holding M, the upper end of g_M's bracket and T when that upper end is below T.
-- **R4.** The `InternalFault` variant of R3 displays `Turing's end point g_<M> ends at <hi>, below T = <T>`.
-- **R5.** Both faults end the run with exit 6 and print no verdict line and write no table.
-- **R6.** Each comparison is a function of its own, taking numbers, so a test can give it wrong ones. Tests cover: R1 with the height of g_(n-2), g_(n+2) and g_(n+1), just inside and just outside 1e-4 on each side, and n = -1; R3 with the upper end one f64 below T, equal to T and one f64 above T.
-- **R7.** A test compares `theta` with `asymptotic_theta` at heights spaced by at most 1 % from 2 pi to 1e7 and requires a difference of at most 1e-6.
-- **R8.** `zeta/README.md`, the doc comment of `self_check` in `zfun.rs` and `zeta/zeta-rs/CLAUDE.md` say which theta errors the self-check catches and what the two checks add; no text says that a theta error is invisible.
-- **R9.** The Backlog row "zeta self-check shares theta" is removed.
-- **V1.** On a scratch copy of the finished code, each row of the Problem table, injected on its own, exits 6 and prints no `RH verified`; with no fault injected the same copy prints 649 at N = 3 and 10142 at N = 4.
+- **R1.** When `verify` returns `Verified` at size N with a count that differs from the published count for N, the run writes `internal error: found <count> zeros up to <10^N>, but the published count is <published> (OEIS A072080)` to stderr and exits 6.
+- **R2.** In that case nothing is written to stdout, no refinement runs, and neither the table nor its temporary file is left.
+- **R3.** The published counts are 29, 649, 10142, 138069, 1747146 and 21136125 for N = 2 to 7, in one constant in `main.rs` with one entry for each accepted N.
+- **R4.** A Rust test runs the program at N = 2 with an injected published count one above and one below 29 and asserts R1 and R2, and with 29 asserts exit 0. It fails if the comparison is removed from the run.
+- **R5.** A root Python test asserts that the constant in `main.rs` equals `PUBLISHED_COUNTS` in `scripts/zeta_results.py`.
+- **R6.** `zeta/README.md` and `zeta/zeta-rs/CLAUDE.md` describe the check, its exit code and that it can only withdraw a claim. They and the doc comment of `self_check` in `zfun.rs` say which theta errors the self-check catches; no text says that a theta error is invisible.
+- **R7.** The Backlog row "zeta self-check shares theta" is removed.
+- **V1.** On a scratch copy of the finished code, each row of the Problem table, injected on its own, exits 6 and prints no `RH verified`; with no fault injected the same copy prints 29, 649 and 10142 at N = 2, 3 and 4.
 - **V2.** N = 6 gives 1747146 zeros and a byte-identical table before and after, on the same machine.
 - **V3.** `mutation-rs` reports at least one caught and no missed mutant for `zeta-rs`.
-- **N1.** No change to any printed line, exit code or file of a run without a fault.
+- **N1.** No change to any printed line, exit code or file of a run whose count is right.
 - **N2.** No new dependency.
-- **N3.** No change to how theta, a Gram bracket or M is computed.
+- **N3.** No change outside `main.rs` to any Rust code, comments excepted.
+- **N4.** The published count is not used anywhere except in this comparison.
 
 ## Multi-Lens Review
 
@@ -89,6 +80,14 @@ With both checks in the scratch copy, every row of the table above exits 6. So d
 
 All of these are answered by moving the check to `certify_boundary`, adding check B and R7, and rewriting V1. The low M was found while testing that move.
 
-### Round 2
+### Round 2 (reviewed at `3f62fb630bbb918816673d0ef4f6de5c0eb2eb56`, the second version)
+
+- **Goal-fit.** The claim that a verdict rests on three facts was false: assigning zeros to the wrong side of T gives a false count too. Proposed comparing the count with the published one.
+- **Ergonomics.** No required test failed if the two checks were never called, and one message stated a disagreement as a fact.
+- **Risk.** With both checks in place, four further single faults still printed a false count.
+
+Answered by replacing both checks with the count comparison, and by R4, which tests the call and not only the comparison.
+
+### Round 3
 
 (pending)
