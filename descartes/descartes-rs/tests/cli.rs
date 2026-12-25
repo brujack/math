@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+use std::process::Stdio;
 use std::process::{Command, Output};
 
 /// Run the binary in `dir` with stdin closed (so it is not a terminal) and stdout piped.
@@ -187,4 +189,80 @@ fn rayon_num_threads_one_runs_serial_without_a_report() {
     let stderr = text(&out.stderr);
     assert!(!stderr.contains("Workers:") && !stderr.contains("Parallel mode"), "{stderr}");
     assert_eq!(stderr.lines().count(), 1, "{stderr}");
+}
+
+#[test]
+fn version_flag_prints_the_crate_version() {
+    for flag in ["-V", "--version"] {
+        let dir = tempfile::tempdir().unwrap();
+        let out = run_in(&dir, &[flag]);
+        assert_eq!(out.status.code(), Some(0), "{flag}");
+        assert_eq!(text(&out.stdout), format!("descartes {}\n", env!("CARGO_PKG_VERSION")));
+        assert!(no_files(&dir));
+    }
+}
+
+/// Run the binary with one of its output streams on `/dev/full`, where every write fails.
+#[cfg(target_os = "linux")]
+fn run_with_full(dir: &tempfile::TempDir, args: &[&str], full_stderr: bool) -> Output {
+    let full = std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_descartes"));
+    command.args(args).current_dir(dir.path()).stdin(Stdio::null());
+    if full_stderr {
+        command.stderr(full);
+    } else {
+        command.stdout(full);
+    }
+    command.output().unwrap()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_unwritable_stderr_loses_only_the_status_lines() {
+    // K = 5 is the first K that also prints a Workers line.
+    let dir = tempfile::tempdir().unwrap();
+    let full = run_with_full(&dir, &["5"], true);
+    assert_eq!(full.status.code(), Some(0));
+    let normal = run_in(&dir, &["5"]);
+    assert_eq!(text(&full.stdout), text(&normal.stdout));
+    assert!(text(&full.stdout).contains("braille draws"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_unwritable_stderr_still_fails_a_bad_k() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(run_with_full(&dir, &["0"], true).status.code(), Some(1));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_unwritable_stdout_exits_1_without_a_panic() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_with_full(&dir, &["1", "--no-draw"], false);
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = text(&out.stderr);
+    assert!(stderr.contains("Error: No space left on device"), "{stderr}");
+    assert!(!stderr.contains("panicked"), "{stderr}");
+}
+
+#[test]
+fn smoke_is_k_2_and_ignores_show() {
+    let (smoke, plain) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let a = run_in(&smoke, &["--smoke", "--show", "--no-draw"]);
+    let b = run_in(&plain, &["2", "--no-draw"]);
+    assert_eq!(a.status.code(), Some(0));
+    assert_eq!(a.stdout, b.stdout);
+    let file =
+        |dir: &tempfile::TempDir| std::fs::read(dir.path().join("descartes_1e2.txt")).unwrap();
+    assert_eq!(file(&smoke), file(&plain));
+}
+
+#[test]
+fn yes_changes_nothing_below_the_threshold() {
+    let (with, without) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let a = run_in(&with, &["1", "--yes", "--no-draw"]);
+    let b = run_in(&without, &["1", "--no-draw"]);
+    assert_eq!(a.status.code(), Some(0));
+    assert_eq!(a.stdout, b.stdout);
 }

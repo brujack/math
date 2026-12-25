@@ -20,7 +20,7 @@ RUST_ONLY = {"goldbach": 3, "prime": 3, "twin-primes": 3, "zeta": 2}
 CLOSED_FORM = {"clique", "pfactor"}
 CLOSED_FORM_RUST_ONLY = {"clique"}
 # Crates without the contract's constants in lib.rs. The PR that converts one removes its name.
-NOT_YET = {"clique", "descartes", "zeta"}
+NOT_YET = {"clique", "zeta"}
 
 
 def twin_constant(project: str, name: str) -> object:

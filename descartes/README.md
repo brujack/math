@@ -218,7 +218,7 @@ descartes.py [-h] [--root A B C D] [--show] [--yes] [--smoke]
              [--svg PATH] [K]
 ```
 
-The Rust binary takes the same arguments (`descartes [OPTIONS] [K]`).
+The Rust binary takes the same arguments (`descartes [OPTIONS] [K]`), and `-V` or `--version`.
 
 | Argument                    | Meaning                                                                                                                                                                             |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -246,10 +246,10 @@ Exit codes:
 | Code | Meaning                                                                                                                                                                                                                                     |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0    | done                                                                                                                                                                                                                                        |
-| 1    | well-formed input with no answer: a root that is not a Descartes quadruple or lacks exactly one negative value, circles that are not mutually tangent, end of input at the prompt, an output file or `--svg` path that cannot be written    |
+| 1    | well-formed input with no answer: a root that is not a Descartes quadruple or lacks exactly one negative value, circles that are not mutually tangent, end of input at the prompt (in Rust also an answer that is not an integer), an output file or `--svg` path that cannot be written    |
 | 2    | input that cannot describe a problem: unparsable value, wrong count, non-integer root value, a root value above 10^8 in absolute value, K or `--precision` out of range, zero curvature in `--solve`, a mode-flag clash, a bare non-TTY run |
 
-At the prompt, a non-integer answer prints `Invalid input: 'abc' is not an integer K.` and an out-of-range one `K must be between 1 and 6, got K.` (8 in Rust), each to stderr, and asks again; only end of input exits 1. Rust usage errors use clap's format where Python prints argparse's `usage:` block.
+At the prompt, a non-integer answer prints `Invalid input: 'abc' is not an integer K.` and an out-of-range one `K must be between 1 and 6, got K.` (8 in Rust), each to stderr. The Python program then asks again, and only end of input exits 1. The Rust program asks once: a non-integer answer or end of input exits 1, and an out-of-range one exits 2. An integer too large for 64 bits counts as a non-integer at the prompt. Rust usage errors use clap's format where Python prints argparse's `usage:` block.
 
 ### SVG
 

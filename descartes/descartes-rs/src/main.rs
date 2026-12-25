@@ -10,14 +10,13 @@ use std::process::{self, Command, Stdio};
 use std::time::Instant;
 
 use descartes::{
-    Circle, DescartesError, Packing, default_pool, distinct, pack_with_builder, render,
-    root_centres, solve, svg_limit, svg_packing, svg_solve, validate_root, visible,
+    Circle, DescartesError, LARGE_RUN_THRESHOLD, Packing, SMOKE_SIZE, default_pool, distinct,
+    pack_with_builder, render, root_centres, solve, svg_limit, svg_packing, svg_solve,
+    validate_root, visible,
 };
 
 /// Largest K: curvature limit 10^8 is the core's `N_MAX` (spec R14, R22).
 const K_MAX: i64 = 8;
-/// `--smoke` runs the packing at this K (ADR-0030).
-const SMOKE_SIZE: i64 = 2;
 /// 17 significant digits round-trip any double; `--precision` caps decimal places at 17
 /// to bound output size, since more only lets a flag write gigabytes (R27).
 const PRECISION_MAX: i64 = 17;
@@ -45,6 +44,7 @@ ill-conditioned. Run with no arguments at a terminal for interactive prompts.";
 
 #[derive(Parser, Debug)]
 #[command(
+    version,
     about = "Enumerate an integral Apollonian packing up to curvature 10^K, or solve for the \
              circles tangent to three given circles",
     after_help = EPILOG,
@@ -91,7 +91,7 @@ struct Args {
 
 /// What the process knows about its terminals; injected so tests drive both branches.
 #[derive(Debug)]
-struct Terminal {
+pub struct Terminal {
     stdin_is_tty: bool,
     /// `Some((columns, lines))` when stdout is a terminal.
     stdout_size: Option<(usize, usize)>,
@@ -169,7 +169,7 @@ fn check_modes(args: &mut Args, stdin_is_tty: bool) -> Result<(), String> {
         if args.size.is_some() {
             return Err("--smoke takes no K".to_string());
         }
-        args.size = Some(SMOKE_SIZE);
+        args.size = Some(SMOKE_SIZE as i64);
         args.show = false;
     } else if args.size.is_none() && !stdin_is_tty {
         return Err("K is required when stdin is not a terminal".to_string());
@@ -344,36 +344,29 @@ fn run_solve<W: Write, E: Write>(
     Ok(())
 }
 
-/// Prompt for K on stdout until stdin gives an integer in 1..=`K_MAX` (a terminal run with
-/// no K argument); each bad answer is reported on stderr and asked again.
+/// Ask once for K on stdout (a terminal run with no K argument).
 fn prompt_exponent<R: BufRead, W: Write, E: Write>(
     stdin: &mut R,
     stdout: &mut W,
     stderr: &mut E,
 ) -> Result<i64, Stop> {
-    loop {
-        write!(stdout, "Enter exponent K (limit = 10^K, max {K_MAX}): ")?;
+    write!(stdout, "Enter exponent K (limit = 10^K, max {K_MAX}): ")?;
+    stdout.flush()?;
+    let mut line = String::new();
+    if stdin.read_line(&mut line)? == 0 {
+        writeln!(stdout)?;
+        // stdout is buffered: the empty line must reach the terminal before the error.
         stdout.flush()?;
-        let mut line = String::new();
-        if stdin.read_line(&mut line)? == 0 {
-            writeln!(stdout)?;
-            let hint = format!("no input; pass K as an argument (e.g. descartes {SMOKE_SIZE}).");
-            return Err(fail(stderr, hint, 1));
-        }
-        let text = line.trim_end_matches(['\n', '\r']);
-        match text.trim().parse::<i64>() {
-            Err(_) => writeln!(stderr, "Invalid input: '{text}' is not an integer K.")?,
-            Ok(k) if !(1..=K_MAX).contains(&k) => {
-                writeln!(stderr, "K must be between 1 and {K_MAX}, got {k}.")?;
-            }
-            Ok(k) => return Ok(k),
-        }
+        let hint = format!("no input; pass SIZE as an argument (e.g. descartes {SMOKE_SIZE}).");
+        return Err(fail(stderr, hint, 1));
     }
+    let text = line.trim_end_matches(['\n', '\r']);
+    text.trim()
+        .parse()
+        .map_err(|_| say(stderr, format!("Invalid input: '{text}' is not an integer K."), 1))
 }
 
-/// K from the argument or the prompt, checked against 1..=`K_MAX`. The check
-/// can only fail for the argument (exit 2): `prompt_exponent` re-asks until it
-/// has an in-range value.
+/// K from the argument or the prompt, checked against 1..=`K_MAX` (exit 2 for either).
 fn exponent<R: BufRead, W: Write, E: Write>(
     size: Option<i64>,
     stdin: &mut R,
@@ -390,6 +383,16 @@ fn exponent<R: BufRead, W: Write, E: Write>(
     Ok(k as u32)
 }
 
+/// Prints the refusal and returns true when size needs --yes and it is absent.
+fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl Write) -> bool {
+    if yes || threshold.is_none_or(|limit| size < limit) {
+        return false;
+    }
+    // The run is refused whether or not the message can be written.
+    let _ = writeln!(err, "Error: {size} is a large run; pass --yes to proceed.");
+    true
+}
+
 /// The output file name: the root joins the name unless it is the default.
 fn packing_filename(k: u32, root: [i64; 4]) -> String {
     if root == DEFAULT_ROOT {
@@ -399,11 +402,16 @@ fn packing_filename(k: u32, root: [i64; 4]) -> String {
 }
 
 /// The `Workers: <w>` stderr line, printed only when the pool ran (more than one worker).
-fn write_workers_line<E: Write>(stderr: &mut E, workers: usize) -> io::Result<()> {
+fn write_workers_line<E: Write>(stderr: &mut E, workers: usize) {
     if workers > 1 {
-        writeln!(stderr, "Workers: {workers}")?;
+        print_status(stderr, format_args!("Workers: {workers}\n"));
     }
-    Ok(())
+}
+
+/// Write a status line to stderr. One that cannot be written is dropped: the packing is
+/// already saved, and the rest of the output must not depend on it.
+fn print_status<E: Write>(stderr: &mut E, text: std::fmt::Arguments<'_>) {
+    let _ = stderr.write_fmt(text);
 }
 
 fn run_packing<R: BufRead, W: Write, E: Write>(
@@ -428,6 +436,9 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
     build: impl FnOnce() -> Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>,
 ) -> Result<(), Stop> {
     let k = exponent(args.size, stdin, stdout, stderr)?;
+    if refuse_large_run(u64::from(k), args.yes, LARGE_RUN_THRESHOLD, stderr) {
+        return Err(Stop::Code(1));
+    }
     // `num_args = 4` with `ArgAction::Set` leaves exactly four values (the last `--root` wins).
     let requested = args
         .root
@@ -471,14 +482,17 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
         writeln!(stdout, "Saved SVG to {}", path.display())?;
     }
     if let Some(error) = fallback {
-        writeln!(stderr, "Parallel mode unavailable ({error}); falling back to serial.")?;
-        writeln!(
+        print_status(
             stderr,
-            "Raise the process or thread limit (ulimit -u, a container pids limit) to re-enable parallel mode."
-        )?;
+            format_args!(
+                "Parallel mode unavailable ({error}); falling back to serial.\n\
+                 Raise the process or thread limit (ulimit -u, a container pids limit) to \
+                 re-enable parallel mode.\n"
+            ),
+        );
     }
-    write_workers_line(stderr, workers)?;
-    writeln!(stderr, "Elapsed: {elapsed:.2}s")?;
+    write_workers_line(stderr, workers);
+    print_status(stderr, format_args!("Elapsed: {elapsed:.2}s\n"));
     if count > 0 && !args.no_draw {
         let (width, _) = canvas_size(term);
         let limit = n.min(DRAW_LIMIT_PER_COLUMN * width as i64);
@@ -537,9 +551,8 @@ fn show_clap_error<W: Write, E: Write>(
     }
 }
 
-/// Run the CLI: all logic, with I/O, the terminal and the output directory injected.
-/// Returns the exit code (0 done, 1 no answer, 2 bad input).
-fn run<R: BufRead, W: Write, E: Write>(
+/// Does everything `run` does, leaving I/O errors for `run` to report.
+fn try_run<R: BufRead, W: Write, E: Write>(
     argv: impl IntoIterator<Item = OsString>,
     stdin: &mut R,
     term: &Terminal,
@@ -553,6 +566,26 @@ fn run<R: BufRead, W: Write, E: Write>(
         Ok(()) => Ok(0),
         Err(Stop::Code(code)) => Ok(code),
         Err(Stop::Io(error)) => Err(error),
+    }
+}
+
+/// Run the CLI: all logic, with I/O, the terminal and the output directory injected.
+/// Returns the exit code (0 done, 1 no answer or I/O failure, 2 bad input).
+pub fn run<R: BufRead, W: Write, E: Write>(
+    argv: impl IntoIterator<Item = OsString>,
+    stdin: &mut R,
+    term: &Terminal,
+    out_dir: &Path,
+    stdout: &mut W,
+    stderr: &mut E,
+) -> i32 {
+    match try_run(argv, stdin, term, out_dir, stdout, stderr) {
+        Ok(code) => code,
+        Err(error) => {
+            // Exit 1 still reports the failure when stderr cannot be written either.
+            let _ = writeln!(stderr, "Error: {error}");
+            1
+        }
     }
 }
 
@@ -570,19 +603,16 @@ fn main() {
             pick_size(columns.as_deref(), env::var("LINES").ok().as_deref(), stty)
         }),
     };
-    let mut stdout = BufWriter::new(io::stdout().lock());
-    let outcome = run(
+    // Never lock stdout or stderr (spec R16).
+    let mut stdout = BufWriter::new(io::stdout());
+    let code = run(
         env::args_os(),
         &mut io::stdin().lock(),
         &term,
         Path::new("."),
         &mut stdout,
-        &mut io::stderr().lock(),
+        &mut io::stderr(),
     );
-    let code = outcome.unwrap_or_else(|error| {
-        eprintln!("Error: {error}");
-        1
-    });
     drop(stdout);
     process::exit(code);
 }
@@ -606,7 +636,7 @@ mod tests {
     fn run_in(args: &[&str], stdin: &str, term: &Terminal, dir: &Path) -> Outcome {
         let mut out = Vec::<u8>::new();
         let mut err = Vec::<u8>::new();
-        let code = run(argv(args), &mut stdin.as_bytes(), term, dir, &mut out, &mut err).unwrap();
+        let code = run(argv(args), &mut stdin.as_bytes(), term, dir, &mut out, &mut err);
         Outcome {
             code,
             stdout: String::from_utf8(out).unwrap(),
@@ -762,7 +792,7 @@ mod tests {
     fn workers_line_printed_only_above_one_worker() {
         for (workers, expected) in [(1, ""), (2, "Workers: 2\n"), (7, "Workers: 7\n")] {
             let mut err = Vec::<u8>::new();
-            write_workers_line(&mut err, workers).unwrap();
+            write_workers_line(&mut err, workers);
             assert_eq!(String::from_utf8(err).unwrap(), expected, "workers={workers}");
         }
     }
@@ -977,72 +1007,47 @@ mod tests {
         let (o, dir) = at_terminal(&[], "");
         assert_eq!(o.code, 1);
         assert_eq!(o.stdout, "Enter exponent K (limit = 10^K, max 8): \n");
-        assert_eq!(o.stderr, "Error: no input; pass K as an argument (e.g. descartes 2).\n");
+        assert_eq!(o.stderr, "Error: no input; pass SIZE as an argument (e.g. descartes 2).\n");
         assert!(no_files(&dir));
     }
 
     const PROMPT: &str = "Enter exponent K (limit = 10^K, max 8): ";
 
     #[test]
-    fn reprompt_after_non_integer() {
-        let (o, _dir) = at_terminal(&["--no-draw"], "abc\n3\n");
-        assert_eq!(o.code, 0);
-        assert_eq!(o.stderr.matches("Invalid input: 'abc' is not an integer K.\n").count(), 1);
-        assert!(
-            o.stderr.starts_with("Invalid input: 'abc' is not an integer K.\n"),
-            "{}",
-            o.stderr
-        );
-        assert_eq!(o.stdout.matches(PROMPT).count(), 2, "{}", o.stdout);
-    }
-
-    #[test]
-    fn reprompt_accepts_k_max_at_the_prompt() {
-        // Called directly: running K_MAX through `run` would compute a K=8 packing.
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let k = prompt_exponent(&mut "9\n8\n".as_bytes(), &mut out, &mut err).ok();
-        assert_eq!(k, Some(K_MAX));
-        assert_eq!(
-            String::from_utf8(err).unwrap(),
-            format!("K must be between 1 and {K_MAX}, got 9.\n")
-        );
-    }
-
-    #[test]
-    fn reprompt_after_out_of_range() {
-        let (o, _dir) = at_terminal(&["--no-draw"], "9\n3\n");
-        assert_eq!(o.code, 0);
-        assert_eq!(o.stderr.matches("K must be between 1 and 8, got 9.\n").count(), 1);
-        assert!(o.stderr.starts_with("K must be between 1 and 8, got 9.\n"), "{}", o.stderr);
-        assert_eq!(o.stdout.matches(PROMPT).count(), 2, "{}", o.stdout);
-    }
-
-    #[test]
-    fn reprompt_rejects_zero_then_accepts_one() {
-        let (o, _dir) = at_terminal(&["--no-draw"], "0\n1\n");
-        assert_eq!(o.code, 0);
-        assert_eq!(o.stderr.matches("K must be between 1 and 8, got 0.\n").count(), 1);
-        assert!(o.stderr.starts_with("K must be between 1 and 8, got 0.\n"), "{}", o.stderr);
-        assert_eq!(o.stdout.matches(PROMPT).count(), 2, "{}", o.stdout);
-    }
-
-    #[test]
-    fn reprompt_then_end_of_input_exits_1() {
-        let (o, dir) = at_terminal(&[], "abc\n");
+    fn prompt_non_integer_exits_1_without_asking_again() {
+        // The second line is valid and must not be read.
+        let (o, dir) = at_terminal(&["--no-draw"], "abc\n3\n");
         assert_eq!(o.code, 1);
-        let want = "Invalid input: 'abc' is not an integer K.\n\
-                    Error: no input; pass K as an argument (e.g. descartes 2).\n";
-        assert_eq!(o.stderr, want);
-        assert_eq!(o.stdout.matches(PROMPT).count(), 2, "{}", o.stdout);
+        assert_eq!(o.stderr, "Invalid input: 'abc' is not an integer K.\n");
+        assert_eq!(o.stdout, PROMPT);
         assert!(no_files(&dir));
     }
 
     #[test]
-    fn reprompt_tolerates_crlf_between_answers() {
-        let (o, _dir) = at_terminal(&["--no-draw"], "x\r\n3\r\n");
-        assert_eq!(o.code, 0);
-        assert_eq!(o.stderr.matches("Invalid input: 'x' is not an integer K.\n").count(), 1);
-        assert!(o.stdout.contains("Saved to descartes_1e3.txt"), "{}", o.stdout);
+    fn prompt_message_leaves_out_a_crlf_line_ending() {
+        let (o, _dir) = at_terminal(&["--no-draw"], "x\r\n");
+        assert_eq!((o.code, o.stderr.as_str()), (1, "Invalid input: 'x' is not an integer K.\n"));
+    }
+
+    #[test]
+    fn prompt_accepts_k_max() {
+        // Called directly: running K_MAX through `run` would compute a K=8 packing.
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let k = exponent(None, &mut "8\n".as_bytes(), &mut out, &mut err).ok();
+        assert_eq!(k, Some(8));
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn prompt_out_of_range_exits_2_like_the_argument() {
+        for answer in [0, 9, -1] {
+            let stdin = format!("{answer}\n1\n");
+            let (o, dir) = at_terminal(&["--no-draw"], &stdin);
+            assert_eq!(o.code, 2, "{answer}");
+            assert_eq!(o.stderr, format!("K must be between 1 and 8, got {answer}.\n"));
+            assert_eq!(o.stdout, PROMPT);
+            assert!(no_files(&dir));
+        }
     }
 
     #[test]
@@ -1368,6 +1373,47 @@ solution  2  6          0.16666666666666666  0.5   0.6666666666666666
         assert!(has_line(&o.stderr, "error: unexpected argument '--bogus' found"), "{}", o.stderr);
     }
 
+    // ---- large runs ----
+
+    #[test]
+    fn a_size_at_or_above_the_threshold_needs_yes() {
+        for (size, yes, refused) in [
+            (4, false, false),
+            (5, false, true),
+            (6, false, true),
+            (5, true, false),
+            (6, true, false),
+        ] {
+            let mut err = Vec::new();
+            assert_eq!(refuse_large_run(size, yes, Some(5), &mut err), refused, "{size} {yes}");
+            let message = if refused {
+                format!("Error: {size} is a large run; pass --yes to proceed.\n")
+            } else {
+                String::new()
+            };
+            assert_eq!(String::from_utf8(err).unwrap(), message);
+        }
+    }
+
+    #[test]
+    fn a_large_run_is_refused_when_stderr_is_unwritable() {
+        assert!(refuse_large_run(5, false, Some(5), &mut Full));
+    }
+
+    #[test]
+    fn no_threshold_refuses_nothing() {
+        assert!(!refuse_large_run(u64::MAX, false, None, &mut Vec::new()));
+    }
+
+    #[test]
+    fn yes_gives_the_same_run_as_no_yes() {
+        let (with, a) = piped(&["1", "--yes", "--no-draw"]);
+        let (without, b) = piped(&["1", "--no-draw"]);
+        assert_eq!((with.code, without.code), (0, 0));
+        assert_eq!(with.stdout, without.stdout);
+        assert_eq!(read(&a, "descartes_1e1.txt"), read(&b, "descartes_1e1.txt"));
+    }
+
     // ---- I/O failures ----
 
     struct Full;
@@ -1382,58 +1428,65 @@ solution  2  6          0.16666666666666666  0.5   0.6666666666666666
         }
     }
 
-    #[test]
-    fn a_failing_stdout_is_an_io_error() {
+    /// Run with an unwritable stdout; returns the exit code and stderr.
+    fn with_full_stdout(args: &[&str]) -> (i32, String) {
         let dir = tempfile::tempdir().unwrap();
-        let result = run(
-            argv(&["1", "--no-draw"]),
-            &mut "".as_bytes(),
-            &PIPED,
-            dir.path(),
-            &mut Full,
-            &mut Vec::new(),
-        );
-        assert!(result.is_err());
+        let mut err = Vec::new();
+        let code = run(argv(args), &mut "".as_bytes(), &PIPED, dir.path(), &mut Full, &mut err);
+        (code, String::from_utf8(err).unwrap())
+    }
+
+    /// Run with an unwritable stderr; returns the exit code.
+    fn with_full_stderr(args: &[&str]) -> i32 {
+        let dir = tempfile::tempdir().unwrap();
+        run(argv(args), &mut "".as_bytes(), &PIPED, dir.path(), &mut Vec::new(), &mut Full)
     }
 
     #[test]
-    fn a_failing_stderr_is_an_io_error() {
+    fn a_failing_stdout_exits_1_naming_the_error() {
+        assert_eq!(with_full_stdout(&["1", "--no-draw"]), (1, "Error: full\n".to_string()));
+    }
+
+    #[test]
+    fn a_failing_stderr_exits_1() {
+        // Each would exit 2 or 1 with its own message; the unwritable stderr makes it 1.
+        assert_eq!(with_full_stderr(&["0"]), 1);
+        assert_eq!(with_full_stderr(&["1", "--root", "-1", "2", "2", "4"]), 1);
+    }
+
+    #[test]
+    fn a_status_line_that_cannot_be_written_does_not_fail_the_run() {
+        assert_eq!(with_full_stderr(&["1", "--no-draw"]), 0);
+    }
+
+    #[test]
+    fn an_unwritable_fallback_message_does_not_fail_the_run() {
+        let refuse = || {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(2)
+                .spawn_handler(|_| Err(io::Error::other("refused")))
+                .build()
+        };
         let dir = tempfile::tempdir().unwrap();
-        let result =
-            run(argv(&["0"]), &mut "".as_bytes(), &PIPED, dir.path(), &mut Vec::new(), &mut Full);
-        assert!(result.is_err());
-        let result = run(
-            argv(&["1", "--root", "-1", "2", "2", "4"]),
+        let args = Args::try_parse_from(argv(&["5", "--no-draw"])).unwrap();
+        let mut out = Vec::<u8>::new();
+        run_packing_with_pool(
+            &args,
             &mut "".as_bytes(),
             &PIPED,
             dir.path(),
-            &mut Vec::new(),
+            &mut out,
             &mut Full,
-        );
-        assert!(result.is_err());
+            refuse,
+        )
+        .unwrap();
+        assert!(String::from_utf8(out).unwrap().contains("Saved to descartes_1e5.txt"));
     }
 
     #[test]
     fn a_failing_stdout_cannot_hide_a_help_or_usage_error() {
-        let dir = tempfile::tempdir().unwrap();
-        let help = run(
-            argv(&["--help"]),
-            &mut "".as_bytes(),
-            &PIPED,
-            dir.path(),
-            &mut Full,
-            &mut Vec::new(),
-        );
-        assert!(help.is_err());
-        let usage = run(
-            argv(&["--bogus"]),
-            &mut "".as_bytes(),
-            &PIPED,
-            dir.path(),
-            &mut Vec::new(),
-            &mut Full,
-        );
-        assert!(usage.is_err());
+        assert_eq!(with_full_stdout(&["--help"]), (1, "Error: full\n".to_string()));
+        assert_eq!(with_full_stderr(&["--bogus"]), 1);
     }
 
     // ---- helpers ----

@@ -1015,10 +1015,22 @@ pub fn render(
     Ok(cells.iter().map(|row| row.iter().map(|&bits| braille(bits)).collect()).collect())
 }
 
+/// K that `--smoke` runs.
+pub const SMOKE_SIZE: u64 = 2;
+
+/// K at or above which a run needs `--yes`; `None`: every K up to 8 runs without it.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = None;
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn contract_constants_are_pinned() {
+        assert_eq!(SMOKE_SIZE, 2);
+        assert_eq!(LARGE_RUN_THRESHOLD, None);
+    }
 
     #[test]
     fn fourth_of_the_default_root() {
