@@ -48,7 +48,7 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
 }
 
 /// Writes a progress line to err. One that cannot be written is dropped: a long run must
-/// not lose its result because its terminal went away.
+/// not lose its result because the reader of its progress is gone.
 fn status(err: &mut impl Write, line: std::fmt::Arguments<'_>) {
     let _ = writeln!(err, "{line}");
 }

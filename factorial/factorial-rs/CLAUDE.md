@@ -71,6 +71,7 @@ This pattern appears in `factorial_rec` where the squared half-factorial is mate
 
 - `fn refuse_large_run(size, yes, threshold, err) -> bool` — prints the refusal and returns true when `size` reaches `threshold` without `--yes`.
 
+- `fn status(err, line)` — writes one progress line to `err`; a failed write is dropped.
 - `fn write_digits(digits, path, show, out, err) -> io::Result<()>` — writes the finished digits to `path`, echoes them to `out` when `show` is set, then writes the summary line to `err`. The file comes first, so a failing stdout never costs it.
 
 - `fn compute_digits(n, err) -> String` — computes `n!`, reports progress on `err`, returns the decimal string.

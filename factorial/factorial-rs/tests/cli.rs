@@ -164,7 +164,7 @@ fn cli_unwritable_output_dir_exits_1_with_the_error() {
     assert!(out.stdout.is_empty());
 }
 
-/// A terminal that goes away during a long run must not cost the result.
+/// A log on a full disk, or a reader that is gone, must not cost the result of a long run.
 #[cfg(target_os = "linux")]
 #[test]
 fn cli_a_full_stderr_loses_only_the_progress_lines() {
