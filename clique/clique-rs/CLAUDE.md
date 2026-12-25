@@ -17,6 +17,10 @@ make lint       # cargo fmt --check + cargo clippy
 make test       # lint + cargo test
 ```
 
+## Shared CLI contract
+
+`lib.rs` declares `CONTRACT_ARGS` (`--random 30 --density 50 --seed 1`) and `CONTRACT_EXPECT` (`Size: 7 (proven optimal)`), each on one line, because `scripts/cli_contract.py` reads them as text. That graph has exactly one clique of 7, checked by exhaustive search in a `lib.rs` test, so its `Vertices:` line does not depend on the thread count. `--smoke` runs `CONTRACT_ARGS` through the same path: `cli::parse_args` parses them in its place. It takes the default thread count and time limit, and conflicts with the file and every other option, even one given at its default value (exit 2).
+
 ## Modules
 
 All logic is in the library; `main.rs` only calls `cli::run` with real writers and, for 130, ends the process by SIGINT.
@@ -36,7 +40,7 @@ All logic is in the library; `main.rs` only calls `cli::run` with real writers a
 | `check`    | independent tests that a set is a clique, an independent set or a vertex cover of the claimed size, sharing nothing with the search |
 | `interrupt` | `Interruptible`: a `Clock` that is expired when a shared flag is set or its inner clock is; `arm`: SIGINT sets the flag (`signal-hook`), a second one ends the process; `INTERRUPTED` (130) |
 | `svg`      | `draw`: the drawing text with the edges drawn and the total, a pure function; the ring layout and the 2000-edge group limit |
-| `cli`      | arguments, the injected-writer driver, result output and words per problem, `--svg` path check and write, exit codes, the time limit as a `Clock`, the stopped-search line, 130 for an interrupted unproven result |
+| `cli`      | arguments and `--smoke`, the injected-writer driver, result output and words per problem, `--svg` path check and write, exit codes, the time limit as a `Clock`, the stopped-search line, 130 for an interrupted unproven result |
 | `main`     | thin wrapper, excluded from coverage; for 130 it ends the process by SIGINT's default action        |
 
 ## Rules an edit must keep
@@ -60,7 +64,7 @@ Each rule names the tests that fail when it is broken; where a rule says "nothin
 - **One clock start, none when nothing needs an engine.** `independent_set` calls `stop.start()` once, before the first component, and only when some component is not proven by its start; `fold` and `search_seeded` never start it, and `search_seeded` never tests whether the seed meets the bound (the caller did). `a_component_whose_start_meets_its_bound_goes_to_no_engine_and_starts_no_clock`, `a_path_of_300_is_settled_by_reduction_alone`, `the_empty_graph_and_a_graph_without_edges`; the single start: `a_stop_after_the_first_component_keeps_its_proof` (asserts `starts() == 1`), `an_expired_deadline_leaves_the_peeling_start_on_the_complement_of_the_7_cycle`; `fold` never starts it: `an_empty_set_does_not_poll_and_fold_never_starts_the_clock`; `search_seeded`: `an_expired_stop_gives_the_seed_with_no_nodes_and_is_polled_once`, `a_seed_that_meets_the_bound_is_still_searched_from_its_root`.
 - **A component's proof is decided when its own run ends.** `Done.proven` and `Done.bound` are fixed in `solve_component`; a later stop does not take them back, and a proven component contributes its size, not its root bound, to the whole bound. `a_stop_after_the_first_component_keeps_its_proof`, `an_expired_deadline_adds_the_proven_parts_to_the_unproven_one`, `one_unproven_component_leaves_the_whole_unproven_even_when_a_later_one_is_proven`, `a_dense_component_goes_to_the_colouring_search_and_is_proven`, `components_of_every_kind_are_solved_together_and_reported_in_order`.
 - **Sizes are summed from the engines, not from set lengths.** `Outcome.size` is `taken() + sum(done.size)`, so the check can disagree with it if an engine is broken. Nothing pins this: summing set lengths is equivalent unless an engine returns a set that disagrees with its own size (seeded by hand, no test failed).
-- **No test above 4 threads.** Tests share a machine with other sessions; a test that starts a larger search is a timing flake. Nothing pins this.
+- **No test above 4 threads.** Tests share a machine with other sessions; a test that starts a larger search is a timing flake. The exception is a process run of `--smoke` or `CONTRACT_ARGS`, which takes the default thread count on a 30-vertex graph; in-process tests of `--smoke` cap the pool at 4. Nothing pins this.
 - **`svg::draw` is pure.** Its text is a function of the graph, the problem and the set alone (no clock, no random source, no I/O, no global state; the set's order does not matter). `a_triangle_with_a_pendant_edge_draws_exactly_this_text`, `drawing_is_deterministic_and_the_ring_is_a_bijection_on_random_graphs`, `an_unsorted_set_draws_the_same_bytes_as_the_sorted_one` (a clock reading appended to the text fails these, `an_existing_file_is_replaced_whole_by_a_shorter_drawing`, `each_problem_prints_the_saved_lines_after_its_result_and_writes_the_drawing_of_the_printed_set`, `a_path_that_is_not_utf8_is_accepted_and_written` and `a_vertex_cover_of_a_random_edgeless_graph_is_drawn_through_the_whole_command` in `cli`, and `svg_writes_the_drawing_of_the_printed_set_and_two_runs_agree` in `tests/cli.rs`). Without the sort: `an_unsorted_set_draws_the_same_bytes_as_the_sorted_one`, `every_problem_places_a_non_prefix_set_first_on_the_ring`, `vertex_numbers_past_255_are_titled_and_placed_by_their_own_rank`. A read whose result is thrown away: nothing pins this.
 - **`picks` has no branch on `GROUP_LIMIT`.** It is `m.min(GROUP_LIMIT)` and one formula for every `m`; an `if m > GROUP_LIMIT` gives the same indices, so a mutant of its comparison would be equivalent and need an exclusion. Nothing pins this (seeded by hand, no test failed). The indices themselves: `picks_keeps_every_index_up_to_the_limit_and_samples_above_it`.
 - **Production code of `svg.rs` computes nothing inside a `format!`.** Bind the value first (`let label = v + 1;`): cargo-mutants cannot see an operator inside a format macro, and `mutation-gate-items` lists it as hidden code, which needs an operator admin merge. Nothing pins this (seeded by hand, no test failed); the gate does.
@@ -78,4 +82,4 @@ Each rule names the tests that fail when it is broken; where a rule says "nothin
 
 ## Testing
 
-Coverage floor: at least 90% (`cargo tarpaulin --fail-under 90` in CI). Every test starts a search with at most 4 threads. `tests/cli.rs` runs the real binary; `../../tests/scripts/clique.bats` pins the failure modes.
+Coverage floor: at least 90% (`cargo tarpaulin --fail-under 90` in CI). Every test starts a search with at most 4 threads, except the process runs of `--smoke` and `CONTRACT_ARGS`. `tests/cli.rs` runs the real binary; `../../tests/scripts/clique.bats` pins the failure modes.

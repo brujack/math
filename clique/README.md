@@ -186,9 +186,10 @@ clique graph.clq --time-limit 0   # no time limit
 clique graph.clq --problem independent-set  # a maximum independent set
 clique graph.clq --problem vertex-cover     # a minimum vertex cover
 clique graph.clq --svg graph.svg            # also write a drawing
+clique --smoke                    # quick check on a small fixed graph
 ```
 
-Exactly one of `FILE` and `--random <N>` is required.
+Exactly one of `FILE`, `--random <N>` and `--smoke` is required.
 
 | Option                   | Meaning                                                                                    | Default                   |
 | ------------------------ | ------------------------------------------------------------------------------------------ | ------------------------- |
@@ -199,6 +200,7 @@ Exactly one of `FILE` and `--random <N>` is required.
 | `--time-limit <SECONDS>` | Seconds before the search stops with the best set found; 0 means no limit, at most 1000000 | 60                        |
 | `--problem <PROBLEM>`    | What to find: `clique`, `independent-set` or `vertex-cover`                                | `clique`                  |
 | `--svg <PATH>`           | Write an SVG drawing of the graph and the printed set to PATH                              | none                      |
+| `--smoke`                | Run `--random 30 --density 50 --seed 1` as a quick check; refused with any other option    | none                      |
 
 `--density` and `--seed` with a file are refused (exit 2), and so is a `--problem` value other than the three names (exit 2, empty stdout). A random graph is the same on every platform for the same `N`, density and seed.
 
