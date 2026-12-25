@@ -30,23 +30,7 @@ if [[ "${RUST_CHECK_OFFLINE:-0}" == "1" ]]; then
 fi
 
 TMP_OUTPUT="$(mktemp)"
-# bash 3.2 exits 0 when an error ends the script and the EXIT trap succeeds, so the trap itself
-# fails a run that stopped before cargo's result was known. It writes to fd 3, the script's own
-# stderr, because an exit inside run_cargo leaves stdout and stderr on TMP_OUTPUT.
-FINISHED=0
-exec 3>&2
-# shellcheck disable=SC2329  # called by the trap below
-on_exit() {
-    local code=$?
-    if [[ "${FINISHED}" -ne 1 ]]; then
-        cat "${TMP_OUTPUT}" >&3
-        printf "rust-check: stopped before cargo %s finished\n" "${MODE}" >&3
-        [[ "${code}" -ne 0 ]] || code=1
-    fi
-    rm -f "${TMP_OUTPUT}"
-    exit "${code}"
-}
-trap on_exit EXIT
+trap 'rm -f "${TMP_OUTPUT}"' EXIT
 
 run_cargo() {
     case "${MODE}" in
@@ -76,13 +60,14 @@ run_cargo() {
     esac
 }
 
-if run_cargo >"${TMP_OUTPUT}" 2>&1; then
-    FINISHED=1
+# In a subshell, an error that ends the shell is a failure like any other, with its output kept.
+# In this shell, bash 3.2 exits 0 on an unbound variable once the EXIT trap above has succeeded, so
+# lint and test passed there without running clippy or a test.
+if (run_cargo) >"${TMP_OUTPUT}" 2>&1; then
     cat "${TMP_OUTPUT}"
     exit 0
 else
     EXIT_CODE=$?
-    FINISHED=1
 fi
 OUTPUT_CONTENT="$(<"${TMP_OUTPUT}")"
 printf "%s\n" "${OUTPUT_CONTENT}" >&2
