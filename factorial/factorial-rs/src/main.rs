@@ -47,6 +47,12 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
     true
 }
 
+/// Writes a progress line to err. One that cannot be written is dropped: a long run must
+/// not lose its result because the reader of its progress is gone.
+fn status(err: &mut impl Write, line: std::fmt::Arguments<'_>) {
+    let _ = writeln!(err, "{line}");
+}
+
 /// Writes the digits to path, then echoes them to out when show is set, so a
 /// failing stdout never costs the file.
 fn write_digits(
@@ -58,7 +64,7 @@ fn write_digits(
 ) -> io::Result<()> {
     let count = fmt_int(digits.len() as u64);
     let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-    writeln!(err, "Writing {count} digits to {name} ...")?;
+    status(err, format_args!("Writing {count} digits to {name} ..."));
     let start = Instant::now();
     std::fs::write(path, digits)?;
     let seconds = start.elapsed().as_secs_f64();
@@ -66,21 +72,21 @@ fn write_digits(
         writeln!(out, "{digits}")?;
         out.flush()?;
     }
-    writeln!(err, "{count} digits written to {name} in {seconds:.2}s")
+    status(err, format_args!("{count} digits written to {name} in {seconds:.2}s"));
+    Ok(())
 }
 
 /// Computes n! and returns its decimal digits, reporting progress on err.
-fn compute_digits(n: u64, err: &mut impl Write) -> io::Result<String> {
-    writeln!(
-        err,
-        "Backend: prime swing / rug+GMP / rayon ({} threads)",
-        rayon::current_num_threads()
-    )?;
-    writeln!(err, "Computing {}! ...", fmt_int(n))?;
+fn compute_digits(n: u64, err: &mut impl Write) -> String {
+    let threads = rayon::current_num_threads();
+    status(err, format_args!("Backend: prime swing / rug+GMP / rayon ({threads} threads)"));
+    let shown = fmt_int(n);
+    status(err, format_args!("Computing {shown}! ..."));
     let start = Instant::now();
     let result = calculate_factorial(n);
-    writeln!(err, "Computed in {:.2}s", start.elapsed().as_secs_f64())?;
-    Ok(result.to_string_radix(10))
+    let seconds = start.elapsed().as_secs_f64();
+    status(err, format_args!("Computed in {seconds:.2}s"));
+    result.to_string_radix(10)
 }
 
 /// Asks once for SIZE; None means the answer was reported to err as unusable.
@@ -141,7 +147,7 @@ fn try_run(
     if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
         return Ok(1);
     }
-    let digits = compute_digits(size, err)?;
+    let digits = compute_digits(size, err);
     write_digits(&digits, &dir.join(format!("factorial_{size}.txt")), show, out, err)?;
     Ok(0)
 }
@@ -437,14 +443,23 @@ mod tests {
     }
 
     #[test]
-    fn failing_stderr_exits_1() {
-        for size in ["-1", "5"] {
-            let dir = tempfile::tempdir().unwrap();
-            let cli = Cli::try_parse_from(["factorial", size]).unwrap();
-            let code = run(cli, false, Cursor::new(""), Vec::new(), BrokenPipe, dir.path());
-            assert_eq!(code, 1, "SIZE {size}");
-            assert_eq!(file_count(dir.path()), 0);
-        }
+    fn a_bad_size_exits_1_when_stderr_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["factorial", "-1"]).unwrap();
+        let code = run(cli, false, Cursor::new(""), Vec::new(), BrokenPipe, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(file_count(dir.path()), 0);
+    }
+
+    #[test]
+    fn a_run_without_stderr_still_saves_and_shows_the_digits() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["factorial", "5", "--show"]).unwrap();
+        let mut out = Vec::new();
+        let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+        assert_eq!(code, 0);
+        assert_eq!(out, b"120\n");
+        assert_eq!(saved(dir.path(), 5), "120");
     }
 
     #[test]
