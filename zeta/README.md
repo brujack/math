@@ -198,21 +198,21 @@ Departures from the textbook form:
 - `--show`: also print the table's lines on stdout, before the summary. The file is written either way.
 - `--yes`: allow a large run. N = 6 and up, and N = 5 and up with `--refine`, take more than a minute and exit 1 without it, before any file is touched.
 - `--smoke`: a quick check, the same run as N = 2. It cannot be combined with `N` or `--refine`, and it ignores `--show`.
-- `-h`, `--help`: print the help and exit 0. An unknown flag or extra argument is a clap usage error and exits 2.
+- `-h`, `--help` and `-V`, `--version`: print the help or the version and exit 0. An unknown flag or extra argument is a clap usage error and exits 2.
 
 **Output.** The table is written to `zeta_1eN.tmp.txt` in the current directory and renamed to `zeta_1eN.txt` on completion; it is never created on any other exit. Progress goes to stderr only, in two stages (`progress: <done>/<total> Gram points, t = <t>` and `... Gram blocks ...`), each at most once per 1 % and per 2 s, plus a final line. When the proof cannot be completed it prints `RH NOT verified up to <T>: <reason>` on stdout and exits 3.
 
 **Exit codes.**
 
-| Code | Meaning                                                                                                       |
-| ---- | ------------------------------------------------------------------------------------------------------------- |
-| 0    | verified up to T                                                                                              |
-| 1    | bad input (N not an integer from 2 to 7, or no readable answer at the prompt), or a large run without `--yes` |
-| 2    | usage error (unknown flag, extra argument, no N and no terminal)                                              |
-| 3    | not verified (an uncertified Gram point, a short count, or the Turing bound not established)                  |
-| 4    | a write to stdout or the output file failed, or an error message could not be written                         |
-| 5    | the self-check of the Z evaluator failed                                                                      |
-| 6    | internal fault during verification (a Z fault, a NaN height, a sign conflict, a worker panic)                 |
+| Code | Meaning                                                                                                                                                                     |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | verified up to T                                                                                                                                                            |
+| 1    | bad input (N not an integer from 2 to 7, or no readable answer at the prompt), or a large run without `--yes`                                                               |
+| 2    | usage error (unknown flag, extra argument, no N and no terminal)                                                                                                            |
+| 3    | not verified (an uncertified Gram point, a short count, or the Turing bound not established)                                                                                |
+| 4    | a write to stdout or the output file failed, or an error message could not be written (a usage error that clap reports keeps 2, an unreadable answer at the prompt keeps 1) |
+| 5    | the self-check of the Z evaluator failed                                                                                                                                    |
+| 6    | internal fault during verification (a Z fault, a NaN height, a sign conflict, a worker panic)                                                                               |
 
 Only 0 claims verification, and only up to T.
 
@@ -226,7 +226,7 @@ The spacing report compares the normalised gaps δ_n with the Wigner surmise of 
 
 ### Results page
 
-The published page is at [https://brujack.github.io/math/zeta/](https://brujack.github.io/math/zeta/). It is generated locally from finished run directories and committed under `zeta/results/site/`. Each run directory holds the CLI's `out.txt` and `err.txt`, where `err.txt` must be the report from `/usr/bin/time -v`, because the generator reads provenance from it. Each `--run` id must match an `id` entry in `runs.toml`; an id is ASCII letters, digits, `-` and `_`, starting with a letter or digit, because it names the run copy's directory. To regenerate:
+The published page is at [https://brujack.github.io/math/zeta/](https://brujack.github.io/math/zeta/). It is generated locally from finished run directories and committed under `zeta/results/site/`. Each run directory holds the CLI's `out.txt` and `err.txt`, where `err.txt` must be the report from `/usr/bin/time -v`, because the generator reads provenance from it. The timed command must read `zeta-<first 7 of the commit> <N>[ --refine][ --yes]`, the flags in that order. Each `--run` id must match an `id` entry in `runs.toml`; an id is ASCII letters, digits, `-` and `_`, starting with a letter or digit, because it names the run copy's directory. To regenerate:
 
 ```bash
 python3 scripts/zeta_results.py --runs-toml zeta/results/runs.toml \

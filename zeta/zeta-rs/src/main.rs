@@ -205,8 +205,7 @@ struct Env<'a, Z, S> {
 }
 
 /// Runs the CLI against injectable streams with the real Z, self-check and pool,
-/// writing the table into `dir`; returns the exit code. A failed write to `out` or
-/// of an error message is exit 4.
+/// writing the table into `dir`; returns the exit code (see `exit_code`).
 pub fn run<R: BufRead, W: Write, E: Write + Send>(
     cli: &Cli,
     stdin_is_tty: bool,

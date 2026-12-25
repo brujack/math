@@ -120,6 +120,24 @@ class TestParsing(_FixtureCopy):
         self.assertEqual(rep.elapsed_s, 0.53)
         self.assertEqual(rep.peak_rss_kb, 9388)
 
+    def test_time_large_run_needs_yes_on_its_command_line(self) -> None:
+        # zeta refuses N = 6 and up, and N = 5 with --refine, without --yes.
+        for args, refine in (("6 --yes", False), ("5 --refine --yes", True)):
+            with self.subTest(args=args):
+                text = self.err().replace("3 --refine", args)
+                rep = zr.parse_time_report(text, "tr3")
+                self.assertEqual(
+                    (rep.n, rep.refine, rep.yes), (int(args[0]), refine, True)
+                )
+                self.assertEqual(zr.command_text(rep), f"zeta {args}")
+                published = zr.published_err(text, rep, "f935b23" + "0" * 33, "tr3")
+                self.assertIn(f'"zeta-f935b23 {args}"', published)
+
+    def test_time_run_without_yes_is_published_without_it(self) -> None:
+        rep = zr.parse_time_report(self.err(), "tr3")
+        self.assertFalse(rep.yes)
+        self.assertEqual(zr.command_text(rep), "zeta 3 --refine")
+
     def test_time_hour_long_elapsed(self) -> None:
         text = self.err()
         lines = [
