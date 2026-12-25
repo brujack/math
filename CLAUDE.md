@@ -107,8 +107,8 @@ Every test covers more than the happy path; three categories are required for ev
 
 Where to add tests:
 
-- Python tests: add to `pi/test_pi.py`, `fib/test_fib.py`, `sq/test_sq.py`, `e/test_e.py` or `factorial/test_factorial.py`, run with `make test` from the project directory
-- Rust tests: add to the `#[cfg(test)] mod tests` block in `src/main.rs`, run with `make test`
+- Python tests: add to `<project>/test_<name>.py`, run with `make test` from the project directory
+- Rust tests: add to the `#[cfg(test)] mod tests` block in `src/main.rs`, run with `make test`; `/dev/full` needs `#[cfg(target_os = "linux")]`
 - Coverage tools: `make coverage` (Python), `cargo tarpaulin` (Rust)
 
 Coverage floor: 90% for Python and Rust per sub-project, never lowered.
@@ -173,7 +173,7 @@ Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml`, o
 
 Pre-commit: `scripts/pre-commit` (`make install-hooks`) runs `make lint` on staged sub-projects and root `.py`, and ggshield (absent or exit 3 warns `SECRET SCAN DID NOT RUN`; other failures block). → ai-config/docs/knowledge/math-ci.md § Pre-commit hook
 
-Pre-push: `scripts/pre-push` scans new commits + messages with gitleaks 8.30.1 (absent blocks), then runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or the pfactor corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
+Pre-push: `scripts/pre-push` scans new commits + messages with gitleaks 8.30.1 (absent blocks), then runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or the pfactor corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_linux_only_rust` on crate `.rs` changes, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
 
 Pre-push runs each `make test < /dev/null` (the `resource_tracker` hang). → ai-config/docs/knowledge/math-ci.md § resource_tracker gotcha
 

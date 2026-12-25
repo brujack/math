@@ -27,6 +27,7 @@ on:
       - "*/cosmic-ray.toml"
       - "*/*-rs/rustfmt.toml"
       - "*/*-rs/src/**"
+      - "*/*-rs/**/*.rs"
       - "*/*-rs/.cargo/mutants.toml"
       - "*/*-rs/.config/nextest.toml"
       - "*/*-rs/install_deps.sh"

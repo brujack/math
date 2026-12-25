@@ -205,7 +205,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cli, refuse_large_run, run, write_numbers};
+    use super::{Cli, refuse_large_run, run};
     use clap::Parser;
     use clap::error::ErrorKind;
     use std::io::{self, Cursor, Write};
@@ -423,7 +423,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn full_disk_is_reported_and_not_swallowed_at_drop() {
-        let result = write_numbers(1, Path::new("/dev/full"), false, &mut Vec::new());
+        let result = super::write_numbers(1, Path::new("/dev/full"), false, &mut Vec::new());
         assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
     }
 

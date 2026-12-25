@@ -310,6 +310,7 @@ fn show_prints_the_saved_table_before_the_summary_and_changes_nothing_else() {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn an_unwritable_stderr_changes_neither_the_exit_code_nor_the_results() {
     let (good, lost) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -329,6 +330,7 @@ fn an_unwritable_stderr_changes_neither_the_exit_code_nor_the_results() {
     assert_eq!(read(&lost).unwrap(), read(&good).unwrap());
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn an_unwritable_stdout_exits_4_and_says_so() {
     let dir = tempfile::tempdir().unwrap();
