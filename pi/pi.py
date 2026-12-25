@@ -801,6 +801,9 @@ def save_despite_stdout() -> Iterator[None]:
 
     The block runs to its end. The first stdout error is then reported, with exit code 1.
     """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
     out = _KeepFirstError(sys.stdout)
     with contextlib.redirect_stdout(cast(TextIO, out)):
         yield
@@ -822,23 +825,7 @@ def main(argv: list[str] | None = None) -> None:
         print("=" * 40)
 
         target_digits = get_target_digits(args)
-        with save_despite_stdout():
-            pi_result = calculate_pi_high_precision(target_digits)
-
-            if target_digits <= 1_000_000:
-                preview_digits = min(100, target_digits)
-                show_pi_preview(pi_result, preview_digits)
-            else:
-                print(
-                    f"\nSkipping preview for {target_digits:,} digits (too large for quick preview)"
-                )
-
-            filename = f"pi_{target_digits}_digits.txt"
-            pi_str = save_pi_to_file(pi_result, target_digits, filename)
-            if args.show:
-                print(pi_str)
-            print(f"\nFull precision π saved to {filename}")
-
+        _calculate_and_save(target_digits, args.show)
     except KeyboardInterrupt:
         print("\n\nCalculation interrupted by user.")
         sys.exit(1)
@@ -848,6 +835,26 @@ def main(argv: list[str] | None = None) -> None:
     except (RuntimeError, OSError, ArithmeticError, MemoryError) as e:
         print(f"\nError occurred during calculation: {e}")
         sys.exit(1)
+
+
+def _calculate_and_save(target_digits: int, show: bool) -> None:
+    """Calculate π, show a preview and save it."""
+    with save_despite_stdout():
+        pi_result = calculate_pi_high_precision(target_digits)
+
+        if target_digits <= 1_000_000:
+            preview_digits = min(100, target_digits)
+            show_pi_preview(pi_result, preview_digits)
+        else:
+            print(
+                f"\nSkipping preview for {target_digits:,} digits (too large for quick preview)"
+            )
+
+        filename = f"pi_{target_digits}_digits.txt"
+        pi_str = save_pi_to_file(pi_result, target_digits, filename)
+        if show:
+            print(pi_str)
+        print(f"\nFull precision π saved to {filename}")
 
 
 if __name__ == "__main__":

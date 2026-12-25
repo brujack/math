@@ -142,6 +142,9 @@ def save_despite_stdout() -> Iterator[None]:
 
     The block runs to its end. The first stdout error is then reported, with exit code 1.
     """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
     out = _KeepFirstError(sys.stdout)
     with contextlib.redirect_stdout(cast(TextIO, out)):
         yield
@@ -184,45 +187,50 @@ def main(argv: list[str] | None = None) -> None:
         print(
             f"Generating all Fibonacci numbers with up to 10^{x} = {max_digits:,} digits"
         )
-        with save_despite_stdout():
-            filename = f"fib_1e{x}.txt"
-
-            if x <= 2:
-                # Small result: buffer in memory, then write the file.
-                buf = io.StringIO()
-                count = 0
-                for fib in generate_fibonacci(max_digits):
-                    buf.write(str(fib))
-                    buf.write("\n")
-                    count += 1
-
-                with open(filename, "w") as f:
-                    f.write(buf.getvalue())
-                if args.show:
-                    print(buf.getvalue(), end="")
-                print(f"\nFound {count:,} Fibonacci numbers with up to 10^{x} digits")
-                print(f"Saved to {filename}")
-            else:
-                # Large result: stream directly to file.
-                print(f"\nSaving to {filename}...")
-                count = 0
-                with open(filename, "w", buffering=8 * 1024 * 1024) as f:
-                    for fib in generate_fibonacci(max_digits):
-                        line = str(fib)
-                        f.write(line)
-                        f.write("\n")
-                        if args.show:
-                            print(line)
-                        count += 1
-
-                print(f"Found {count:,} Fibonacci numbers with up to 10^{x} digits")
-                print(f"Saved to {filename}")
+        _generate_and_save(x, max_digits, args.show)
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")
         sys.exit(1)
     except PermissionError as err:
         print(f"Error: {err}")
         sys.exit(1)
+
+
+def _generate_and_save(x: int, max_digits: int, show: bool) -> None:
+    """Generate every number with up to max_digits digits and save them."""
+    with save_despite_stdout():
+        filename = f"fib_1e{x}.txt"
+
+        if x <= 2:
+            # Small result: buffer in memory, then write the file.
+            buf = io.StringIO()
+            count = 0
+            for fib in generate_fibonacci(max_digits):
+                buf.write(str(fib))
+                buf.write("\n")
+                count += 1
+
+            with open(filename, "w") as f:
+                f.write(buf.getvalue())
+            if show:
+                print(buf.getvalue(), end="")
+            print(f"\nFound {count:,} Fibonacci numbers with up to 10^{x} digits")
+            print(f"Saved to {filename}")
+        else:
+            # Large result: stream directly to file.
+            print(f"\nSaving to {filename}...")
+            count = 0
+            with open(filename, "w", buffering=8 * 1024 * 1024) as f:
+                for fib in generate_fibonacci(max_digits):
+                    line = str(fib)
+                    f.write(line)
+                    f.write("\n")
+                    if show:
+                        print(line)
+                    count += 1
+
+            print(f"Found {count:,} Fibonacci numbers with up to 10^{x} digits")
+            print(f"Saved to {filename}")
 
 
 if __name__ == "__main__":

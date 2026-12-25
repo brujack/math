@@ -163,6 +163,9 @@ def save_despite_stdout() -> Iterator[None]:
 
     The block runs to its end. The first stdout error is then reported, with exit code 1.
     """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
     out = _KeepFirstError(sys.stdout)
     with contextlib.redirect_stdout(cast(TextIO, out)):
         yield
@@ -187,52 +190,56 @@ def main(argv: list[str] | None = None) -> None:
     print()
 
     try:
-        with save_despite_stdout():
-            results = []
-            max_p = (limit.bit_length() // 2) + 3
-            for p in range(2, max_p + 1):
-                if not is_prime(p):
-                    continue
-                mp = (1 << p) - 1
-                if not lucas_lehmer(p):
-                    print(f"p={p}: M_{p}={mp} [not prime]")
-                    continue
-                pn = (1 << (p - 1)) * mp
-                digits = len(str(pn))
-                s = "digit" if digits == 1 else "digits"
-                if pn > limit:
-                    print(
-                        f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, exceeds limit)"
-                    )
-                    break
-                verified = verify_perfect(p)
-                status = "verified" if verified else "FAILED"
-                print(
-                    f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, {status})"
-                )
-                results.append(pn)
-
-            count = len(results)
-            if args.show:
-                for pn in results:
-                    print(pn)
-            print()
-            s = "number" if count == 1 else "numbers"
-            print(f"Found {count} perfect {s} up to 10^{n}")
-
-            filename = f"perfect-numbers_1e{n}.txt"
-            with open(filename, "w") as f:
-                for pn in results:
-                    f.write(str(pn))
-                    f.write("\n")
-            print(f"Saved to {filename}")
-
+        _find_and_save(n, limit, args.show)
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")
         sys.exit(1)
     except PermissionError as err:
         print(f"Error: {err}")
         sys.exit(1)
+
+
+def _find_and_save(n: int, limit: int, show: bool) -> None:
+    """Find every perfect number up to limit = 10^n and save them."""
+    with save_despite_stdout():
+        results = []
+        max_p = (limit.bit_length() // 2) + 3
+        for p in range(2, max_p + 1):
+            if not is_prime(p):
+                continue
+            mp = (1 << p) - 1
+            if not lucas_lehmer(p):
+                print(f"p={p}: M_{p}={mp} [not prime]")
+                continue
+            pn = (1 << (p - 1)) * mp
+            digits = len(str(pn))
+            s = "digit" if digits == 1 else "digits"
+            if pn > limit:
+                print(
+                    f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, exceeds limit)"
+                )
+                break
+            verified = verify_perfect(p)
+            status = "verified" if verified else "FAILED"
+            print(
+                f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, {status})"
+            )
+            results.append(pn)
+
+        count = len(results)
+        if show:
+            for pn in results:
+                print(pn)
+        print()
+        s = "number" if count == 1 else "numbers"
+        print(f"Found {count} perfect {s} up to 10^{n}")
+
+        filename = f"perfect-numbers_1e{n}.txt"
+        with open(filename, "w") as f:
+            for pn in results:
+                f.write(str(pn))
+                f.write("\n")
+        print(f"Saved to {filename}")
 
 
 def is_prime(n: int) -> bool:

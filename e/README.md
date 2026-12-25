@@ -150,7 +150,7 @@ Departures from the textbook form:
 | `--smoke` | Quick check at 10,000 digits. It takes no `DIGITS`; the digits are not printed.                               |
 | `-h`      | Usage text.                                                                                                   |
 
-Exit codes: 0 success (also EOF at the large-run `Continue with N digits? (y/n)` prompt); 1 `DIGITS` below 1, a large run without `--yes`, EOF at the number prompt, a file-write error; 2 argparse errors (non-integer `DIGITS`, `--smoke` with `DIGITS`, no `DIGITS` with stdin not a terminal).
+Exit codes: 0 success (also EOF at the large-run `Continue with N digits? (y/n)` prompt); 1 `DIGITS` below 1, a large run without `--yes`, EOF at the number prompt, a file-write error, or a stdout that goes away mid-run, as with `| head` (the file is saved first); 2 argparse errors (non-integer `DIGITS`, `--smoke` with `DIGITS`, no `DIGITS` with stdin not a terminal).
 
 Output file: `e_<DIGITS>_digits.txt` in the current directory, always written: a header line, a rule, a blank line, the digits `2.718...`, a blank line and `Total decimal places: <DIGITS>` (no trailing newline).
 

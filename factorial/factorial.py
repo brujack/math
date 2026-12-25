@@ -291,6 +291,9 @@ def save_despite_stdout() -> Iterator[None]:
 
     The block runs to its end. The first stdout error is then reported, with exit code 1.
     """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
     out = _KeepFirstError(sys.stdout)
     with contextlib.redirect_stdout(cast(TextIO, out)):
         yield
@@ -312,12 +315,7 @@ def main(argv: list[str] | None = None) -> None:
         n = get_target_n(args)
         refuse_large_run(n, args.yes)
         print(f"Computing {n:,}! ...")
-        with save_despite_stdout():
-            start = time.time()
-            result = calculate_factorial(n)
-            elapsed = time.time() - start
-            _write_factorial_file(result, n, show=args.show)
-            print(f"Computed in {elapsed:.2f}s")
+        _calculate_and_save(n, args.show)
     except ValueError as err:
         print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
@@ -327,6 +325,16 @@ def main(argv: list[str] | None = None) -> None:
     except PermissionError as err:
         print(f"Error: {err}")
         sys.exit(1)
+
+
+def _calculate_and_save(n: int, show: bool) -> None:
+    """Calculate n! and save it."""
+    with save_despite_stdout():
+        start = time.time()
+        result = calculate_factorial(n)
+        elapsed = time.time() - start
+        _write_factorial_file(result, n, show=show)
+        print(f"Computed in {elapsed:.2f}s")
 
 
 if __name__ == "__main__":

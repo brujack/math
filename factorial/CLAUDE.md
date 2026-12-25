@@ -91,7 +91,7 @@ Output:
 Entry point:
 
 - `main(argv=None)`: calls `parse_args()`, `get_target_n()`, `refuse_large_run()`, `calculate_factorial()`, `_write_factorial_file()`; with `--show` prints the written digits.
-- `save_despite_stdout()`: context manager around the work and the save in `main`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
+- `_calculate_and_save()`: the work and the save, called by `main` after the header; it runs inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 
 ## Important Behavior
 
@@ -153,7 +153,7 @@ python3 -m pytest test_factorial.py -v   # if pytest is installed
 
 gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
-#### Test coverage (94% line coverage, 76 tests)
+#### Test coverage (94% line coverage, 82 tests)
 
 | Class                                | Tests | Notes                                                                        |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------- |
@@ -176,7 +176,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestMissingGmpy2`                   | 1     | plain int path used when `_HAS_GMPY2` is False                               |
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when writing output file               |
 | `TestKeyboardInterruptDuringCompute` | 1     | `main()` exits 1 on KeyboardInterrupt during `calculate_factorial`           |
-| `TestStdoutThatGoesAway`             | 4     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden |
+| `TestStdoutThatGoesAway`             | 6     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, time shown |
 
 #### Adding new tests
 

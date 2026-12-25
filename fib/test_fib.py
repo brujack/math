@@ -669,6 +669,31 @@ class TestStdoutThatGoesAway(unittest.TestCase):
                 saved = {p.name: p.read_bytes() for p in pathlib.Path(tmp).iterdir()}
                 self.assertEqual(saved, want)
 
+    def test_only_sizes_above_2_stream_through_a_large_buffer(self):
+        for size, streams in (("1", False), ("2", False), ("3", True)):
+            with self.subTest(size=size), patch("builtins.open", wraps=open) as opened:
+                out = io.StringIO()
+                self._run([size], out)
+                mine = [
+                    c
+                    for c in opened.call_args_list
+                    if c.args[:1] == (f"fib_1e{size}.txt",)
+                ]
+                self.assertEqual(len(mine), 1)
+                self.assertEqual(
+                    mine[0].kwargs.get("buffering"), 8388608 if streams else None
+                )
+                self.assertEqual(
+                    f"Saving to fib_1e{size}.txt..." in out.getvalue(), streams
+                )
+
+    def test_no_stdout_at_all_runs_as_if_it_were_silent(self):
+        # Python sets sys.stdout to None when the program starts without one (`>&-`).
+        code, err, saved = self._run(["1"], None)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Error", err)
+        self.assertEqual(saved, self._run(["1"], io.StringIO())[2])
+
     def test_only_the_first_error_is_kept_and_later_output_is_dropped(self):
         class Numbered(io.TextIOBase):
             calls = 0

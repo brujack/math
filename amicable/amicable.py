@@ -149,6 +149,9 @@ def save_despite_stdout() -> Iterator[None]:
 
     The block runs to its end. The first stdout error is then reported, with exit code 1.
     """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
     out = _KeepFirstError(sys.stdout)
     with contextlib.redirect_stdout(cast(TextIO, out)):
         yield

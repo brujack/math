@@ -1840,6 +1840,13 @@ class TestStdoutThatGoesAway(unittest.TestCase):
                 saved = {p.name: p.read_bytes() for p in pathlib.Path(tmp).iterdir()}
                 self.assertEqual(saved, want)
 
+    def test_no_stdout_at_all_runs_as_if_it_were_silent(self):
+        # Python sets sys.stdout to None when the program starts without one (`>&-`).
+        code, err, saved = self._run(["50"], None)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("Error", err)
+        self.assertEqual(saved, self._run(["50"], io.StringIO())[2])
+
     def test_only_the_first_error_is_kept_and_later_output_is_dropped(self):
         class Numbered(io.TextIOBase):
             calls = 0
