@@ -98,7 +98,7 @@ make install             # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/fac
 - `make factorial` — runs `cargo build --release`; the binary stays in `target/release/factorial`
 - `make install` — builds, then copies the binary to `${XDG_BIN_HOME:-~/.local/bin}/factorial` (created if missing)
 - `make lint` — runs `cargo fmt --check`, then clippy with `-D warnings`
-- `make test` — runs lint, then `cargo nextest`
+- `make test` — lint, then `cargo nextest` and the CLI contract check
 - `make clean` — runs `cargo clean`
 
 ## Testing

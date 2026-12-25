@@ -18,7 +18,7 @@ cd perfect-numbers-rs
 make perfect-numbers  # cargo build --release (binary in target/release/perfect-numbers)
 make install          # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/perfect-numbers
 make lint             # cargo fmt --check + clippy -D warnings
-make test             # lint + cargo nextest
+make test             # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Code Layout

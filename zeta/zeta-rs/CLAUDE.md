@@ -12,7 +12,7 @@ Rust CLI for certified Riemann Hypothesis verification up to height 10^N (`--ref
 make zeta       # cargo build --release (binary in target/release/zeta)
 make install    # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/zeta
 make lint       # cargo fmt --check + cargo clippy
-make test       # lint + cargo test
+make test       # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Usage

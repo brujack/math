@@ -26,7 +26,7 @@ A `Makefile` is provided in `pi-rs/`:
 - `make pi` — runs `cargo build --release`; the binary stays in `target/release/pi`
 - `make install` — builds, then copies the binary to `${XDG_BIN_HOME:-~/.local/bin}/pi` (created if missing)
 - `make lint` — runs `cargo clippy -- -D warnings`
-- `make test` — runs lint then `cargo test`
+- `make test` — lint, then `cargo nextest` and the CLI contract check
 - `make clean` — runs `cargo clean`
 
 ### Usage
