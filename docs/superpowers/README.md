@@ -86,7 +86,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-10-31 | [shared-push-content-gate](plans/2026-10-31-shared-push-content-gate.md)                                     | ai-config `2026-10-30-shared-push-content-gate-design.md` (cross-repo)                                                            | Done                                                                      |
 | 2026-12-21 | [pfactor-pr1](plans/2026-12-21-pfactor-pr1.md) (PR1 of 2) | [spec](specs/2026-12-21-factor-design.md) | Done (math#313) |
 | 2026-12-23 | [pfactor-pr2](plans/2026-12-23-pfactor-pr2.md) (PR2 of 2) | [spec](specs/2026-12-21-factor-design.md) | Done (math#314) |
-| 2026-12-25 | [pfactor-factor-list](plans/2026-12-25-pfactor-factor-list.md) | [spec](specs/2026-12-25-pfactor-factor-list-design.md) | Pending |
+| 2026-12-25 | [pfactor-factor-list](plans/2026-12-25-pfactor-factor-list.md) | [spec](specs/2026-12-25-pfactor-factor-list-design.md) | Done (math#352) |
 
 ---
 

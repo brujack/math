@@ -1,5 +1,7 @@
 # pfactor Factor List Implementation Plan
 
+> **Status: DONE** — merged in math#352 (f3da75e).
+
 spec: docs/superpowers/specs/2026-12-25-pfactor-factor-list-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
