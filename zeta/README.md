@@ -204,15 +204,15 @@ Departures from the textbook form:
 
 **Exit codes.**
 
-| Code | Meaning                                                                                                                                                                     |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | verified up to T                                                                                                                                                            |
-| 1    | bad input (N not an integer from 2 to 7, or no readable answer at the prompt), or a large run without `--yes`                                                               |
-| 2    | usage error (unknown flag, extra argument, no N and no terminal)                                                                                                            |
-| 3    | not verified (an uncertified Gram point, a short count, or the Turing bound not established)                                                                                |
-| 4    | a write to stdout or the output file failed, or an error message could not be written (a usage error that clap reports keeps 2, an unreadable answer at the prompt keeps 1) |
-| 5    | the self-check of the Z evaluator failed                                                                                                                                    |
-| 6    | internal fault during verification (a Z fault, a NaN height, a sign conflict, a worker panic)                                                                               |
+| Code | Meaning                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | verified up to T                                                                                                                                                              |
+| 1    | bad input (N not an integer from 2 to 7, or no readable answer at the prompt), or a large run without `--yes`                                                                 |
+| 2    | usage error (unknown flag, extra argument, no N and no terminal)                                                                                                              |
+| 3    | not verified (an uncertified Gram point, a short count, or the Turing bound not established)                                                                                  |
+| 4    | a write to stdout or the output file failed, or an error message could not be written (an unknown flag or extra argument keeps 2, an unreadable answer at the prompt keeps 1) |
+| 5    | the self-check of the Z evaluator failed                                                                                                                                      |
+| 6    | internal fault during verification (a Z fault, a NaN height, a sign conflict, a worker panic)                                                                                 |
 
 Only 0 claims verification, and only up to T.
 
