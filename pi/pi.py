@@ -72,7 +72,7 @@ def estimate_conversion_time(digits, using_gmpy2):
     """Return a rough string-conversion time estimate in seconds."""
     # Mirrored in e/e.py (tests/test_pi_e_mirror.py); mutation scope is one file.
     if using_gmpy2:
-        # MPFR string conversion is ~10x faster than mpmath
+        # GMP's string conversion is ~10x faster than mpmath's
         if digits <= 100_000:
             return max(0.05, digits * 5e-8)
         if digits <= 1_000_000:
@@ -318,9 +318,9 @@ def _calculate_pi_gmpy2(digits):
     # Compute π = 426880 √10005 · Q / T in MPFR with enough binary precision.
     prec = int(digits * 3.3219280948873626) + 100  # bits ≈ digits·log₂(10) + margin
 
-    # Shift both by the same amount so neither overflows the mpfr exponent cap. Past the
-    # cap pi_mpfr keeps about 2^30 bits (3.2e8 digits); it only feeds the preview, and the
-    # file's digits come from _gmpy2_str_from_QT's integer arithmetic.
+    # Shift both by the same amount so neither overflows the mpfr exponent cap. pi_mpfr
+    # is then good to at most about 2^30 bits (3.2e8 digits), which is plenty: it only feeds
+    # the preview. The file's digits come from _gmpy2_str_from_QT's integer arithmetic.
     shift = _excess_bits(T, _MPFR_MAX_OPERAND_BITS)
     ctx = gm.get_context()
     saved_prec = ctx.precision
@@ -621,8 +621,8 @@ def save_pi_to_file(pi_value, digits, filename):  # noqa: C901 — multi-backend
     the GIL).  The main thread drives a progress display by polling the
     Future, so progress remains smooth without a background thread.
 
-      gmpy2 path: subprocess receives plain-int Q, T and recomputes the
-                  final mpfr value — avoids any gmpy2 pickling uncertainty.
+      gmpy2 path: subprocess receives plain-int Q, T and computes the
+                  digits from them — avoids any gmpy2 pickling uncertainty.
       mpmath path: subprocess receives the exact _mpf_ tuple and its precision
       (a pickled mpf is rebuilt at the child's 53-bit default under spawn).
 
@@ -690,7 +690,7 @@ def save_pi_to_file(pi_value, digits, filename):  # noqa: C901 — multi-backend
         ) as pool:
             if using_gmpy2:
                 # Pass plain Python ints from the module-level cache — always
-                # picklable; the worker recomputes the final mpfr internally.
+                # picklable; the worker computes the digits from them.
                 Q_int, T_int = _gmpy2_QT_cache
                 future = pool.submit(_convert_gmpy2_worker, Q_int, T_int, digits)
             else:

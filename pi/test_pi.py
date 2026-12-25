@@ -409,13 +409,13 @@ _OVER_EXP_LIMIT_BITS = 1 << 30
 
 
 # ---------------------------------------------------------------------------
-# _gmpy2_str_from_QT and _gmpy2_mpfr_to_str — requires gmpy2
+# Conversions from Q and T, and _gmpy2_mpfr_to_str — requires gmpy2
 # ---------------------------------------------------------------------------
 
 
 @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestGmpy2Conversions(unittest.TestCase):
-    """Tests for _gmpy2_str_from_QT and _gmpy2_mpfr_to_str."""
+    """From Q and T to digits, and to the preview's mpfr, below and past mpfr's exponent cap."""
 
     @classmethod
     def setUpClass(cls):
