@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - ".github/workflows/macos-trial.yml"
+      - "scripts/rust-check.sh"
 
 permissions: {}
 
@@ -37,3 +38,5 @@ jobs:
         env:
           NEXTEST_PROFILE: ci
         run: make test
+      - name: Tests really ran
+        run: grep -o '<testsuites [^>]*' target/nextest/ci/junit.xml
