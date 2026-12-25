@@ -39,7 +39,7 @@ Two checks, each at the one place where the fact enters.
 
 and otherwise returns a fault that names n and lo. `asymptotic_theta` is the f64 expansion (t/2) ln(t / 2 pi) - t/2 - pi/8 + 1/(48 t) + 7/(5760 t^3) + 31/(80640 t^5). It shares no code with the certified theta: no complex logarithm, no recurrence, no Bernoulli table, no interval arithmetic. It already seeds the Gram-point search. That does not weaken the check, because the search ends where the certified theta crosses n pi, and the check then asks the expansion about that height.
 
-Consecutive Gram points differ by pi in theta, so a wrong label is wrong by at least 3.14. The expansion was within 2.2e-9 of theta from 2 pi to 14 and 1.6e-5 at 1e10, the largest height Z accepts; at the CLI's largest height, 1e7, it was within 2.2e-8.
+Consecutive Gram points differ by pi in theta, so a wrong label is wrong by at least 3.14. The expansion was within 2.2e-9 of theta from 2 pi to 14 and 2.3e-5 at 1e10, the largest height Z accepts; at the CLI's largest height, 1e7, it was within 2.2e-8.
 
 **B. The end point reaches T.** `choose_m` requires that the upper end of g_M's bracket is not below T, and otherwise returns an internal fault. This is an exact comparison of two f64 values. The upper end is the right one, because T may lie inside the bracket.
 
@@ -58,7 +58,7 @@ With both checks in the scratch copy, every row of the table above exits 6. So d
 
 - **Compare theta with the expansion inside `ThetaContext::theta`** (the first version of this spec). It misses wrong labels and a low M, and its error is swallowed on the way out of `gram_bracket`, so the run reports exit 3 without naming theta.
 - **Only a test that compares theta with the expansion up to 1e7.** It needs no production code and catches a theta error, but not a wrong label or a low M, and not an error between its sample heights.
-- **Compare K with the expansion's estimate of N(T).** The true count differs from it by S(T), which reaches beyond 2 at these heights, so it cannot tell a miss of 2 from a normal value.
+- **Compare K with the expansion's estimate of N(T).** The true count differs from it by S(T), which jumps by 1 at every zero, so it cannot see a miss of 1.
 - **A second certified theta.** It would be about as much code as theta itself and would catch only errors that change no verdict.
 
 ## Requirements
