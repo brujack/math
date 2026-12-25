@@ -20,12 +20,11 @@ readonly USAGE="usage: gmp-cache-key.sh [--strict]"
 collect_versions() {
     local strict="$1" root="$2"
     local listing lock found="" out
-    local -a locks
     listing="$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE \
         git -C "${root}" ls-files '*/*-rs/Cargo.lock')" \
         || bail "${strict}" "could not list the tracked Cargo.lock files"
-    mapfile -t locks <<<"${listing}"
-    for lock in "${locks[@]}"; do
+    # A read loop, not mapfile: the macOS runners' bash 3.2 has no mapfile.
+    while IFS= read -r lock; do
         [[ -n "${lock}" ]] || continue
         [[ -r "${root}/${lock}" ]] || bail "${strict}" "cannot read tracked lockfile ${lock}"
         out="$(awk '
@@ -39,7 +38,7 @@ collect_versions() {
             }
         ' "${root}/${lock}")" || bail "${strict}" "cannot parse tracked lockfile ${lock}"
         [[ -z "${out}" ]] || found+="${out}"$'\n'
-    done
+    done <<<"${listing}"
     VERSIONS="$(printf '%s' "${found}" | sort -u -V | paste -sd_ -)"
 }
 
