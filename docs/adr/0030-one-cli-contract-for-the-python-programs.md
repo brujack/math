@@ -58,8 +58,8 @@ in the harness. fib's smallest refused size takes about 15.5 s and writes 239 MB
 - The contract code is copied into 8 files rather than shared. Each project's tests run from
   its own directory, and a shared module would need import-path changes in every project. The
   copies are kept identical by review and by the harness, not by a renderer.
-- The Rust binaries are out of scope. Nothing consumes a uniform Rust CLI yet, so that work is
-  a Backlog row.
+- The Rust binaries were out of scope here. [ADR-0058](0058-one-cli-contract-for-the-rust-programs.md)
+  extends the contract to them.
 
 ## Amendment (2026-11-02): a closed-form contract kind
 

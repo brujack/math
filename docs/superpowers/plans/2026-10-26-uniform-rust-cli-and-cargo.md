@@ -876,7 +876,7 @@ depends_on: [28]
 
 ADR-0058 (Context, Decision, Consequences, Related, as ADR-0030): the shape in Global Constraints, the harness `--rust` mode run by every crate `make test`, serial threshold measurement, the anchor pre-flight. README: a `### Rust CLI contract` section after the Python one with the three usage lines and the measured thresholds. Root `CLAUDE.md`: one line for the contract and `cli_contract.py --rust`. No suite reads these files, so no `make test` gate.
 
-- [ ] Write, run acceptance, commit (`docs: ADR-0058 Rust CLI contract`).
+- [x] Write, run acceptance, commit (`docs: ADR-0058 Rust CLI contract`).
 
 ### Task 23: math-new-cli skill (ai-config, own PR)
 
