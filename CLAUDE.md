@@ -107,8 +107,8 @@ Every test covers more than the happy path; three categories are required for ev
 
 Where to add tests:
 
-- Python tests: add to `pi/test_pi.py`, `fib/test_fib.py`, `sq/test_sq.py`, `e/test_e.py` or `factorial/test_factorial.py`, run with `make test` from the project directory
-- Rust tests: add to the `#[cfg(test)] mod tests` block in `src/main.rs`, run with `make test`
+- Python tests: add to `<project>/test_<name>.py`, run with `make test` from the project directory
+- Rust tests: add to the `#[cfg(test)] mod tests` block in `src/main.rs`, run with `make test`; put `#[cfg(target_os = "linux")]` on each function that uses `/dev/full`
 - Coverage tools: `make coverage` (Python), `cargo tarpaulin` (Rust)
 
 Coverage floor: 90% for Python and Rust per sub-project, never lowered.
