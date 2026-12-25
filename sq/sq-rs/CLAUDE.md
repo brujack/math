@@ -23,7 +23,7 @@ cd sq/sq-rs
 make sq        # cargo build --release (binary in target/release/sq)
 make install   # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/sq
 make lint      # cargo fmt --check, clippy -D warnings
-make test      # lint, then cargo nextest
+make test      # lint, then cargo nextest and the CLI contract check
 make clean     # cargo clean
 ```
 

@@ -273,7 +273,7 @@ Dependencies: `zeta/zeta-rs/install_deps.sh` installs GMP and MPFR, the Rust too
 ```bash
 cd zeta/zeta-rs
 make zeta       # cargo build --release (binary in target/release/zeta)
-make test       # lint, then cargo test
+make test       # lint, then cargo nextest and the CLI contract check
 ```
 
 The design is `docs/superpowers/specs/2026-11-23-zeta-rh-verification-design.md` and the plan is `docs/superpowers/plans/2026-11-23-zeta-rh-verification.md`.

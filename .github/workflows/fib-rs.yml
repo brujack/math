@@ -7,6 +7,7 @@ on:
     paths:
       - "fib/fib-rs/**"
       - "fib/*.py"
+      - "scripts/cli_contract.py"
       - ".github/workflows/fib-rs.yml"
 
 env:

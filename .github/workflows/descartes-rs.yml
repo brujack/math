@@ -7,6 +7,7 @@ on:
     paths:
       - "descartes/descartes-rs/**"
       - "descartes/*.py"
+      - "scripts/cli_contract.py"
       - ".github/workflows/descartes-rs.yml"
 
 env:

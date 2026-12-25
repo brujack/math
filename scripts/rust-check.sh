@@ -75,7 +75,7 @@ if [[ "${MODE}" == "contract" ]]; then
     if [[ "${EXIT_CODE}" -ne 2 || ! "${OUTPUT_CONTENT}" =~ ${HARNESS_BUILD_FAILURE} ]]; then
         exit "${EXIT_CODE}"
     fi
-    # There is no `make contract`, and `make test` need not reach this mode.
+    # There is no `make contract`; `make test` would lint and test again first.
     RERUN="${0} contract"
 fi
 
