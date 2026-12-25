@@ -19,8 +19,9 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import render_crate_files as rcf
 
-# Spec R20: 15 s period x 3 = 45 s per test before nextest terminates it.
-SLOW_TIMEOUT = {"period": "15s", "terminate-after": 3}
+# Spec R20: 25 s period x 3 = 75 s per test before nextest terminates it, three times the
+# slowest test in CI (zeta, 23.3 s).
+SLOW_TIMEOUT = {"period": "25s", "terminate-after": 3}
 COVERAGE_TIMEOUT_MINUTES = 30
 CI_WORKFLOWS = sorted(
     p

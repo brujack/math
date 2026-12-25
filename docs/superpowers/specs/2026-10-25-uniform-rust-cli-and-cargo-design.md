@@ -1163,6 +1163,7 @@ edit runs only the crate suite, and `scripts.yml` does not install cargo-mutants
 - R21 reviewed: not in this PR: Task 23 of docs/superpowers/plans/2026-10-26-uniform-rust-cli-and-cargo.md, an ai-config PR
 - finding R22 (2026-12-24, reviewer both): NOT-BUILT — No clique or pfactor source is in the diff: no CONTRACT_ARGS or CONTRACT_EXPECT.
 - R22 reviewed: on master: all 15 crates have it, one PR each (math#324 to math#342)
+- R20 -> `scripts/crate_templates/nextest.toml` sets `slow-timeout = { period = "25s", terminate-after = 3 }` on the default profile, rendered to all 15 crates (widened only to keep 3× headroom over the slowest test measured on `claude`, the Mac Studio and 4-CPU CI, recorded as an amendment), the rendered `ci.yml` coverage job sets `timeout-minutes: 30`, and a test fails if either bound is removed. — zeta's `e2e_refine_at_n_3_brackets_every_odlyzko_zero_more_tightly` took 14.0 to 23.3 s in its last six CI runs up to 2026-12-25, which left 1.9 times and not 3 times; no other crate had a test over 9 s in its last six
 
 ## Multi-Lens Review
 
