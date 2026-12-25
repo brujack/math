@@ -378,6 +378,28 @@ class TestCrateCliTests(unittest.TestCase):
                 self.assertIn(recipe, path.read_text())
 
 
+class TestKeepFirstErrorCopies(unittest.TestCase):
+    """The crates share no library, so the writer that protects the saved file is copied."""
+
+    START = "/// Passes output on until a write fails"
+    END = "/// Asks once for SIZE"
+
+    def test_every_copy_is_identical(self):
+        copies = {}
+        for crate in rcf.CRATES:
+            text = (REPO_ROOT / crate / f"{crate}-rs/src/main.rs").read_text()
+            if "struct KeepFirstError" in text:
+                start = text.index(self.START)
+                copies[crate] = text[start : text.index(self.END, start)]
+        self.assertEqual(
+            sorted(copies),
+            ["amicable", "collatz", "e", "goldbach", "perfect-numbers", "pi"],
+        )
+        for crate, copy in copies.items():
+            with self.subTest(crate=crate):
+                self.assertEqual(copy, copies["amicable"])
+
+
 class TestCargoTomlShape(unittest.TestCase):
     """R1: the 15 Cargo.toml files differ only in name, description and extra deps."""
 

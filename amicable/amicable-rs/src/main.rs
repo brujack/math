@@ -36,6 +36,7 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
 /// Writes every pair with b <= limit to path, echoes each to out when show is
 /// set, and returns how many pairs there were.
 fn write_pairs(limit: usize, path: &Path, show: bool, out: &mut impl Write) -> io::Result<usize> {
+    let mut out = KeepFirstError::new(out);
     let s = proper_divisor_sum_sieve(limit);
     let mut file = BufWriter::new(File::create(path)?);
     let mut count = 0;
@@ -50,7 +51,42 @@ fn write_pairs(limit: usize, path: &Path, show: bool, out: &mut impl Write) -> i
         }
     }
     file.flush()?;
+    out.finish()?;
     Ok(count)
+}
+
+/// Passes output on until a write fails, then drops the rest and keeps that first error.
+/// A run that has begun its work writes through this, so a stdout that goes away, as with
+/// `| head`, never costs the saved file; `finish` then reports the error.
+struct KeepFirstError<W> {
+    inner: W,
+    error: Option<io::Error>,
+}
+
+impl<W: Write> KeepFirstError<W> {
+    fn new(inner: W) -> Self {
+        KeepFirstError { inner, error: None }
+    }
+
+    fn finish(self) -> io::Result<()> {
+        self.error.map_or(Ok(()), Err)
+    }
+}
+
+impl<W: Write> Write for KeepFirstError<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if self.error.is_none() {
+            self.error = self.inner.write_all(bytes).err();
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if self.error.is_none() {
+            self.error = self.inner.flush().err();
+        }
+        Ok(())
+    }
 }
 
 /// Asks once for SIZE; None means the answer was reported to err as unusable.
@@ -473,5 +509,89 @@ mod tests {
                 prop_assert!(s < u32::MAX);
             }
         }
+    }
+
+    /// Takes this many whole lines and then fails, as a pipe does once `head` has gone.
+    struct FailAfterLines(usize);
+
+    impl Write for FailAfterLines {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.0 == 0 {
+                return Err(io::Error::other("pipe gone"));
+            }
+            let end = bytes.iter().position(|&b| b == b'\n').map_or(bytes.len(), |i| i + 1);
+            if bytes[..end].ends_with(b"\n") {
+                self.0 -= 1;
+            }
+            Ok(end)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn stdout_failing_once_work_has_begun_still_saves_the_file() {
+        /// Lines written before any work, where a failure still stops the run at once.
+        const HEADER_LINES: usize = 0;
+        for args in [&["4"][..], &["4", "--show"][..]] {
+            let whole = tempfile::tempdir().unwrap();
+            let got = call(args, false, "", whole.path());
+            assert_eq!(got.code, 0);
+            let want = std::fs::read(whole.path().join("amicable_1e4.txt")).unwrap();
+            for lines in HEADER_LINES..got.out.lines().count() {
+                let dir = tempfile::tempdir().unwrap();
+                let cli = Cli::try_parse_from([&["amicable"], args].concat()).unwrap();
+                let mut err = Vec::new();
+                let out = FailAfterLines(lines);
+                let code = run(cli, false, Cursor::new(""), out, &mut err, dir.path());
+                assert_eq!(code, 1, "{args:?} after {lines} lines");
+                assert_eq!(String::from_utf8(err).unwrap(), "Error: pipe gone\n");
+                let saved = std::fs::read(dir.path().join("amicable_1e4.txt")).unwrap_or_default();
+                assert!(saved == want, "{args:?} after {lines} lines: the saved file is cut");
+            }
+        }
+    }
+
+    /// Fails every write and flush with a new number, and counts them.
+    #[derive(Default)]
+    struct NumberedErrors(u32);
+
+    impl Write for NumberedErrors {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.flush().map(|()| 0)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.0 += 1;
+            Err(io::Error::other(self.0.to_string()))
+        }
+    }
+
+    #[test]
+    fn keep_first_error_reports_the_first_and_drops_what_follows() {
+        for flush_first in [false, true] {
+            let mut inner = NumberedErrors::default();
+            let mut out = super::KeepFirstError::new(&mut inner);
+            if flush_first {
+                out.flush().unwrap();
+            }
+            assert_eq!(out.write(b"abc").unwrap(), 3);
+            out.flush().unwrap();
+            assert_eq!(out.finish().unwrap_err().to_string(), "1");
+            assert_eq!(inner.0, 1);
+        }
+    }
+
+    #[test]
+    fn keep_first_error_passes_everything_on_when_nothing_fails() {
+        let mut inner = Vec::new();
+        let mut out = super::KeepFirstError::new(&mut inner);
+        assert_eq!(out.write(b"abc").unwrap(), 3);
+        assert_eq!(out.write(b"").unwrap(), 0);
+        out.write_all(b"de").unwrap();
+        out.finish().unwrap();
+        assert_eq!(inner, b"abcde");
     }
 }
