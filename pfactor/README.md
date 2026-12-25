@@ -5,11 +5,11 @@
 ![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/python.json)
 ![Rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/rust.json)
 
-Factors positive integers into primes and prints each one as `N = p1^e1 × p2^e2 × …`. The design is in `docs/superpowers/specs/2026-12-21-factor-design.md`. Back to the [repository README](../README.md).
+Factors positive integers into primes and prints each one as `N = p1^e1 × p2^e2 × …`, with the list of all its factors. The design is in `docs/superpowers/specs/2026-12-21-factor-design.md`. Back to the [repository README](../README.md).
 
 ## What it computes
 
-For every positive integer argument the program prints one line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`. A number it cannot finish within its work budget prints its proven primes followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3. Five flags add what follows from the factorization: `--tree` draws it as a factor tree, `--trace` says which method found each prime, `--facts` prints the number's arithmetic functions, and `--gcd` and `--lcm` combine several numbers. The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus.
+For every positive integer argument the program prints a line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`, and under it a line with every factor of the number, for example `  factors: 1, 97`. A number it cannot finish within its work budget prints its proven primes followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3; the note `  factors omitted: factorization incomplete` then takes the place of its list. Five flags add what follows from the factorization: `--tree` draws it as a factor tree, `--trace` says which method found each prime, `--facts` prints the number's arithmetic functions, and `--gcd` and `--lcm` combine several numbers. The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus.
 
 ## Quick start
 
@@ -120,7 +120,7 @@ The teaching flags read the finished factorization and do no further factoring. 
 | Method trace                           | which method found each prime                                                                                  | `pfactor.py:trace_text`      | `pfactor-rs/src/teach.rs:trace`          |
 | Method name                            | rho and ECM name their parameters; otherwise the proof                                                         | `pfactor.py:_method_text`    | `pfactor-rs/src/teach.rs:trace`          |
 | Arithmetic facts                       | τ = ∏(e + 1), σ = ∏(p^(e+1) − 1)/(p − 1), φ = ∏p^(e−1)(p − 1), σ against 2n                                    | `pfactor.py:facts_text`      | `pfactor-rs/src/teach.rs:facts`          |
-| Divisor list                           | one choice of exponent per prime                                                                               | `pfactor.py:_divisors`       | `pfactor-rs/src/teach.rs:divisors`       |
+| Factor list                            | one choice of exponent per prime                                                                               | `pfactor.py:factors_text`      | `pfactor-rs/src/teach.rs:factors`        |
 | Prime power as text                    | p^e, written p when e = 1                                                                                      | `pfactor.py:_summary_line`   | `pfactor-rs/src/format.rs:term`          |
 | Euclid's algorithm                     | gcd(a, b) = gcd(b, a mod b)                                                                                    | `pfactor.py:_euclid`         | `pfactor-rs/src/teach.rs:euclid`         |
 | Exponents of one number                | the map from p to e                                                                                            | `pfactor.py:_powers`         | —                                        |
@@ -139,21 +139,23 @@ The teaching flags read the finished factorization and do no further factoring. 
 pfactor [--max-level D] [--tree] [--trace] [--facts] [--gcd] [--lcm] N [N ...]
 ```
 
-`N` is a positive integer written as ASCII digits; `--max-level` and the flags below may appear anywhere, and the last `--max-level` wins. Every argument is checked before any is factored. For each argument, in order, its factorization line goes to stdout, followed by what the flags add; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. Both programs also accept `--smoke` alone, which factors 360, the `CONTRACT_ARGS` that `scripts/cli_contract.py` checks; beside any other argument it has no special meaning.
+`N` is a positive integer written as ASCII digits; `--max-level` and the flags below may appear anywhere, and the last `--max-level` wins. Every argument is checked before any is factored. For each argument, in order, its factorization line and its factors go to stdout, followed by what the flags add; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. Both programs also accept `--smoke` alone, which factors 360, the `CONTRACT_ARGS` that `scripts/cli_contract.py` checks; beside any other argument it has no special meaning.
 
 | Flag      | Adds                                                                             |
 | --------- | -------------------------------------------------------------------------------- |
 | `--tree`  | under each factorization, the factor tree                                        |
 | `--trace` | under each factorization, one line per prime naming the method that found it     |
-| `--facts` | under each factorization, τ, σ, φ, the class and, for n ≤ 1000000, the divisors  |
+| `--facts` | under each factorization, τ, σ, φ and the class                                  |
 | `--gcd`   | after all the numbers, their greatest common divisor in factored form and value  |
 | `--lcm`   | after all the numbers, their least common multiple in factored form and value    |
 
-The flags take no value and a repeated flag means the same as one. The order of the output is fixed, whatever order the flags are typed in: for each number the factorization line, then tree, trace and facts; after the last number the gcd line, then the lcm line. `--gcd` and `--lcm` need at least two numbers, otherwise the program exits 2 and prints nothing on stdout.
+The flags take no value and a repeated flag means the same as one. The order of the output is fixed, whatever order the flags are typed in: for each number the factorization line, then the factors, tree, trace and facts; after the last number the gcd line, then the lcm line. `--gcd` and `--lcm` need at least two numbers, otherwise the program exits 2 and prints nothing on stdout.
+
+The factors are listed in ascending order on one line. A number with more than 1000 of them gets their exact count instead, because some numbers have far too many to print: 100! has 39001250856960000. The limit is on how many there are, not on how long the line is, so a list can still run to many screens: 30^9 has 1000 factors and takes 115 rows at 80 columns. A long list piped into a program that stops reading, such as `head -1`, can end with a `Broken pipe` error and exit 1.
 
 A tree splits each composite into its smallest prime and the rest. A prime or 1 is just its value, and a number with more than 64 prime factors, counted with multiplicity, gets a one-line omission note instead. A trace line for 1 does not exist, since 1 has no primes. In `no divisor up to √p`, p is the prime itself: it is what was left when the square-root bound was reached.
 
-When a factorization is incomplete (exit 3), its tree and facts are replaced by omission notes (the tree note says incomplete even if there are also more than 64 factors), its trace lists only the proven primes, and if any number is incomplete the gcd and lcm lines are replaced by a single note.
+When a factorization is incomplete (exit 3), its factors, tree and facts are replaced by omission notes (the tree note says incomplete even if there are also more than 64 factors), its trace lists only the proven primes, and if any number is incomplete the gcd and lcm lines are replaced by a single note.
 
 Exit status:
 
@@ -171,11 +173,13 @@ Examples, with real output from both programs (the Python lines are identical to
 $ python3 pfactor.py 100000000000031000000000700000000000217
 pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
 100000000000031000000000700000000000217 = 100000000000031 × 1000000000000000000000007
+  factors: 1, 100000000000031, 1000000000000000000000007, 100000000000031000000000700000000000217
 $ echo $?
 0
 $ python3 pfactor.py --max-level 15 10000000000000000000000083000000000000000000000091
 pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
 10000000000000000000000083000000000000000000000091 = c50 (composite, unfactored)
+  factors omitted: factorization incomplete
 $ echo $?
 3
 $ pfactor 12abc
@@ -188,11 +192,19 @@ $ echo $?
 2
 ```
 
-The flags, again with identical output from both programs:
+The factor list and the flags, again with identical output from both programs:
 
 ```bash
+$ pfactor 97 1000000016000000063 735134400
+97 = 97 (prime)
+  factors: 1, 97
+1000000016000000063 = 1000000007 × 1000000009
+  factors: 1, 1000000007, 1000000009, 1000000016000000063
+735134400 = 2^6 × 3^3 × 5^2 × 7 × 11 × 13 × 17
+  factors: 1344 in all, too many to list
 $ pfactor --tree 360
 360 = 2^3 × 3^2 × 5
+  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
 360
 ├── 2
 └── 180
@@ -206,30 +218,37 @@ $ pfactor --tree 360
                 └── 5
 $ pfactor --tree 36893488147419103232
 36893488147419103232 = 2^65
+  factors: 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608, 16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648, 4294967296, 8589934592, 17179869184, 34359738368, 68719476736, 137438953472, 274877906944, 549755813888, 1099511627776, 2199023255552, 4398046511104, 8796093022208, 17592186044416, 35184372088832, 70368744177664, 140737488355328, 281474976710656, 562949953421312, 1125899906842624, 2251799813685248, 4503599627370496, 9007199254740992, 18014398509481984, 36028797018963968, 72057594037927936, 144115188075855872, 288230376151711744, 576460752303423488, 1152921504606846976, 2305843009213693952, 4611686018427387904, 9223372036854775808, 18446744073709551616, 36893488147419103232
 (tree omitted: more than 64 prime factors)
 $ pfactor --trace 360 18446744073709551617
 360 = 2^3 × 3^2 × 5
+  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
   2: found by trial division
   3: found by trial division
   5: found by trial division (no divisor up to √5)
 18446744073709551617 = 274177 × 67280421310721
+  factors: 1, 274177, 67280421310721, 18446744073709551617
   274177: found by Pollard rho (c = 1)
   67280421310721: found by Pollard rho (c = 1)
 $ pfactor --facts 360
 360 = 2^3 × 3^2 × 5
+  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
   τ(n) = 24
   σ(n) = 1170
   φ(n) = 96
   class: abundant
-  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
 $ pfactor --gcd --lcm 360 84
 360 = 2^3 × 3^2 × 5
+  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
 84 = 2^2 × 3 × 7
+  factors: 1, 2, 3, 4, 6, 7, 12, 14, 21, 28, 42, 84
 gcd = 2^2 × 3 = 12
 lcm = 2^3 × 3^2 × 5 × 7 = 2520
 $ pfactor --gcd 8 9
 8 = 2^3
+  factors: 1, 2, 4, 8
 9 = 3^2
+  factors: 1, 3, 9
 gcd = 1 = 1
 $ pfactor --gcd 360
 Error: --gcd and --lcm need at least two numbers
@@ -237,14 +256,15 @@ $ echo $?
 2
 $ pfactor --max-level 15 --tree --facts --gcd 97 10000000000000000019000000000000000005889
 97 = 97 (prime)
+  factors: 1, 97
 97
   τ(n) = 2
   σ(n) = 98
   φ(n) = 96
   class: prime
-  divisors: 1, 97
 pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
 10000000000000000019000000000000000005889 = c41 (composite, unfactored)
+  factors omitted: factorization incomplete
 (tree omitted: factorization incomplete)
   facts omitted: factorization incomplete
 gcd/lcm omitted: factorization incomplete
