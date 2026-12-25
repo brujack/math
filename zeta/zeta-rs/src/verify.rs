@@ -361,7 +361,7 @@ impl<'a> Progress<'a> {
             self.noun,
             t.unwrap_or(self.left)
         );
-        // Best effort: an hours-long run must not die with its terminal.
+        // Best effort: an hours-long run must not depend on the reader of its progress.
         let _ = writeln!(st.out, "{line}");
     }
 }

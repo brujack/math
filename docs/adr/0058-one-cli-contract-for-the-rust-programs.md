@@ -40,7 +40,8 @@ crate's workflow. `tests/test_rust_smoke_sizes.py` compares the constants with t
 programs and the spec, and the limits with the table in the root `README.md`.
 
 **Output that cannot be written.** Once the calculation has begun, a progress or status line that
-stderr cannot take is dropped and the run goes on: hours of work must not depend on a terminal.
+stderr cannot take is dropped and the run goes on: hours of work must not depend on a log file or
+on the reader of a pipe. Closing the terminal of an ordinary run still ends it, by SIGHUP.
 A result that stdout or a file cannot take ends the run with an error.
 
 ## Consequences
