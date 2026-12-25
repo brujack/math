@@ -66,4 +66,5 @@ result in some Rust programs" lists what is left.
 
 - [ADR-0030](0030-one-cli-contract-for-the-python-programs.md): the Python contract and harness
 - [ADR-0048](0048-pr-mutation-gates-see-test-weakening.md): the gates each crate's PR passed
-- math#323 (harness), the crate PRs between math#324 and math#342, and the template PR after them
+- math#323 (harness), the crate PRs between math#324 and math#342, and math#344 (the check in every
+  `make test`)
