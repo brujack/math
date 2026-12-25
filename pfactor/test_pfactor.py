@@ -50,6 +50,7 @@ from pfactor import (
     Factorization,
     classify,
     ecm_param,
+    factors_text,
     facts_text,
     rho,
     rho_for_c,
@@ -73,26 +74,28 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 #   2. exit code
 #   3. expected stdout, with \n for newline, \t for tab and \\ for backslash
 # Lines starting with # are comments. The same text is held in pfactor/test_pfactor.py as CORPUS.
-360	0	360 = 2^3 × 3^2 × 5\n
-97	0	97 = 97 (prime)\n
-1	0	1 = 1 (unit)\n
-2	0	2 = 2 (prime)\n
-4	0	4 = 2^2\n
-012	0	12 = 2^2 × 3\n
-360 97 1	0	360 = 2^3 × 3^2 × 5\n97 = 97 (prime)\n1 = 1 (unit)\n
-100000	0	100000 = 2^5 × 5^5\n
-99991	0	99991 = 99991 (prime)\n
-9998200081	0	9998200081 = 99991^2\n
-9998200087	0	9998200087 = 9998200087 (prime)\n
-10000000000	0	10000000000 = 2^10 × 5^10\n
-10000000019	0	10000000019 = 10000000019 (prime)\n
-9999999967	0	9999999967 = 9999999967 (prime)\n
-10000600009	0	10000600009 = 100003^2\n
-600851475143	0	600851475143 = 71 × 839 × 1471 × 6857\n
-4294967297	0	4294967297 = 641 × 6700417\n
-18446744073709551617	0	18446744073709551617 = 274177 × 67280421310721\n
-170141183460469231731687303715884105727	0	170141183460469231731687303715884105727 = 170141183460469231731687303715884105727 (prime)\n
---max-level 35 360	0	360 = 2^3 × 3^2 × 5\n
+360	0	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n
+97	0	97 = 97 (prime)\n  factors: 1, 97\n
+1	0	1 = 1 (unit)\n  factors: 1\n
+2	0	2 = 2 (prime)\n  factors: 1, 2\n
+4	0	4 = 2^2\n  factors: 1, 2, 4\n
+012	0	12 = 2^2 × 3\n  factors: 1, 2, 3, 4, 6, 12\n
+360 97 1	0	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n97 = 97 (prime)\n  factors: 1, 97\n1 = 1 (unit)\n  factors: 1\n
+735134400	0	735134400 = 2^6 × 3^3 × 5^2 × 7 × 11 × 13 × 17\n  factors: 1344 in all, too many to list\n
+1000000016000000063	0	1000000016000000063 = 1000000007 × 1000000009\n  factors: 1, 1000000007, 1000000009, 1000000016000000063\n
+100000	0	100000 = 2^5 × 5^5\n  factors: 1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 80, 100, 125, 160, 200, 250, 400, 500, 625, 800, 1000, 1250, 2000, 2500, 3125, 4000, 5000, 6250, 10000, 12500, 20000, 25000, 50000, 100000\n
+99991	0	99991 = 99991 (prime)\n  factors: 1, 99991\n
+9998200081	0	9998200081 = 99991^2\n  factors: 1, 99991, 9998200081\n
+9998200087	0	9998200087 = 9998200087 (prime)\n  factors: 1, 9998200087\n
+10000000000	0	10000000000 = 2^10 × 5^10\n  factors: 1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 128, 160, 200, 250, 256, 320, 400, 500, 512, 625, 640, 800, 1000, 1024, 1250, 1280, 1600, 2000, 2500, 2560, 3125, 3200, 4000, 5000, 5120, 6250, 6400, 8000, 10000, 12500, 12800, 15625, 16000, 20000, 25000, 25600, 31250, 32000, 40000, 50000, 62500, 64000, 78125, 80000, 100000, 125000, 128000, 156250, 160000, 200000, 250000, 312500, 320000, 390625, 400000, 500000, 625000, 640000, 781250, 800000, 1000000, 1250000, 1562500, 1600000, 1953125, 2000000, 2500000, 3125000, 3200000, 3906250, 4000000, 5000000, 6250000, 7812500, 8000000, 9765625, 10000000, 12500000, 15625000, 16000000, 19531250, 20000000, 25000000, 31250000, 39062500, 40000000, 50000000, 62500000, 78125000, 80000000, 100000000, 125000000, 156250000, 200000000, 250000000, 312500000, 400000000, 500000000, 625000000, 1000000000, 1250000000, 2000000000, 2500000000, 5000000000, 10000000000\n
+10000000019	0	10000000019 = 10000000019 (prime)\n  factors: 1, 10000000019\n
+9999999967	0	9999999967 = 9999999967 (prime)\n  factors: 1, 9999999967\n
+10000600009	0	10000600009 = 100003^2\n  factors: 1, 100003, 10000600009\n
+600851475143	0	600851475143 = 71 × 839 × 1471 × 6857\n  factors: 1, 71, 839, 1471, 6857, 59569, 104441, 486847, 1234169, 5753023, 10086647, 87625999, 408464633, 716151937, 8462696833, 600851475143\n
+4294967297	0	4294967297 = 641 × 6700417\n  factors: 1, 641, 6700417, 4294967297\n
+18446744073709551617	0	18446744073709551617 = 274177 × 67280421310721\n  factors: 1, 274177, 67280421310721, 18446744073709551617\n
+170141183460469231731687303715884105727	0	170141183460469231731687303715884105727 = 170141183460469231731687303715884105727 (prime)\n  factors: 1, 170141183460469231731687303715884105727\n
+--max-level 35 360	0	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n
 0	2{_TAB}
 -5	2{_TAB}
 +12	2{_TAB}
@@ -100,22 +103,22 @@ CORPUS: str = rf"""# pfactor corpus: one entry per line, three tab-separated fie
 0x1f	2{_TAB}
 360 0	2{_TAB}
 --max-level 16 360	2{_TAB}
---max-level 15 10000000992523000000000000046090004574538507	0	10000000992523000000000000046090004574538507 = 10000000992523 × 1000000000000000000000000004609\n
---max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n
---max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n
---tree 360	0	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n
---facts 360	0	360 = 2^3 × 3^2 × 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n
---facts 1	0	1 = 1 (unit)\n  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n  divisors: 1\n
---facts 6	0	6 = 2 × 3\n  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n  divisors: 1, 2, 3, 6\n
---facts 97	0	97 = 97 (prime)\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n
---facts 1000001	0	1000001 = 101 × 9901\n  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n
---tree 36893488147419103232	0	36893488147419103232 = 2^65\n(tree omitted: more than 64 prime factors)\n
---facts 12 97 --tree	0	12 = 2^2 × 3\n12\n├── 2\n└── 6\n    ├── 2\n    └── 3\n  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n  divisors: 1, 2, 3, 4, 6, 12\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\n
---gcd --lcm 360 84	0	360 = 2^3 × 3^2 × 5\n84 = 2^2 × 3 × 7\ngcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n
+--max-level 15 10000000992523000000000000046090004574538507	0	10000000992523000000000000046090004574538507 = 10000000992523 × 1000000000000000000000000004609\n  factors: 1, 10000000992523, 1000000000000000000000000004609, 10000000992523000000000000046090004574538507\n
+--max-level 15 2000000183066000744924945967825401409315196785807567836448480475618	3	2000000183066000744924945967825401409315196785807567836448480475618 = 2 × c27 (composite, unfactored) × c41 (composite, unfactored)\n  factors omitted: factorization incomplete\n
+--max-level 15 200000000000000000000000000038100000000000000000000000000621	3	200000000000000000000000000038100000000000000000000000000621 = c60 (composite, unfactored)\n  factors omitted: factorization incomplete\n
+--tree 360	0	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n
+--facts 360	0	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n
+--facts 1	0	1 = 1 (unit)\n  factors: 1\n  τ(n) = 1\n  σ(n) = 1\n  φ(n) = 1\n  class: unit\n
+--facts 6	0	6 = 2 × 3\n  factors: 1, 2, 3, 6\n  τ(n) = 4\n  σ(n) = 12\n  φ(n) = 2\n  class: perfect\n
+--facts 97	0	97 = 97 (prime)\n  factors: 1, 97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n
+--facts 1000001	0	1000001 = 101 × 9901\n  factors: 1, 101, 9901, 1000001\n  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n
+--tree 36893488147419103232	0	36893488147419103232 = 2^65\n  factors: 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608, 16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648, 4294967296, 8589934592, 17179869184, 34359738368, 68719476736, 137438953472, 274877906944, 549755813888, 1099511627776, 2199023255552, 4398046511104, 8796093022208, 17592186044416, 35184372088832, 70368744177664, 140737488355328, 281474976710656, 562949953421312, 1125899906842624, 2251799813685248, 4503599627370496, 9007199254740992, 18014398509481984, 36028797018963968, 72057594037927936, 144115188075855872, 288230376151711744, 576460752303423488, 1152921504606846976, 2305843009213693952, 4611686018427387904, 9223372036854775808, 18446744073709551616, 36893488147419103232\n(tree omitted: more than 64 prime factors)\n
+--facts 12 97 --tree	0	12 = 2^2 × 3\n  factors: 1, 2, 3, 4, 6, 12\n12\n├── 2\n└── 6\n    ├── 2\n    └── 3\n  τ(n) = 6\n  σ(n) = 28\n  φ(n) = 4\n  class: abundant\n97 = 97 (prime)\n  factors: 1, 97\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n
+--gcd --lcm 360 84	0	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n84 = 2^2 × 3 × 7\n  factors: 1, 2, 3, 4, 6, 7, 12, 14, 21, 28, 42, 84\ngcd = 2^2 × 3 = 12\nlcm = 2^3 × 3^2 × 5 × 7 = 2520\n
 --gcd 360	2{_TAB}
 360 --trace=1	2{_TAB}
---gcd --lcm 75 20 18	0	75 = 3 × 5^2\n20 = 2^2 × 5\n18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n
---max-level 15 --lcm --gcd --facts --tree 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n  divisors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n(tree omitted: factorization incomplete)\n  facts omitted: factorization incomplete\n97 = 97 (prime)\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\n  divisors: 1, 97\ngcd/lcm omitted: factorization incomplete\n
+--gcd --lcm 75 20 18	0	75 = 3 × 5^2\n  factors: 1, 3, 5, 15, 25, 75\n20 = 2^2 × 5\n  factors: 1, 2, 4, 5, 10, 20\n18 = 2 × 3^2\n  factors: 1, 2, 3, 6, 9, 18\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n
+--max-level 15 --lcm --gcd --facts --tree 360 10000000000000000019000000000000000005889 97	3	360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n360\n├── 2\n└── 180\n    ├── 2\n    └── 90\n        ├── 2\n        └── 45\n            ├── 3\n            └── 15\n                ├── 3\n                └── 5\n  τ(n) = 24\n  σ(n) = 1170\n  φ(n) = 96\n  class: abundant\n10000000000000000019000000000000000005889 = c41 (composite, unfactored)\n  factors omitted: factorization incomplete\n(tree omitted: factorization incomplete)\n  facts omitted: factorization incomplete\n97 = 97 (prime)\n  factors: 1, 97\n97\n  τ(n) = 2\n  σ(n) = 98\n  φ(n) = 96\n  class: prime\ngcd/lcm omitted: factorization incomplete\n
 """
 
 
@@ -596,7 +599,7 @@ class EntryPointTest(unittest.TestCase):
             contextlib.redirect_stdout(out),
         ):
             self.assertEqual(pfactor.main(), 0)
-        self.assertEqual(out.getvalue(), "360 = 2^3 × 3^2 × 5\n")
+        self.assertEqual(out.getvalue(), FACTORED_360)
 
     def test_guard_exits_with_main_status(self):
         out = io.StringIO()
@@ -634,7 +637,7 @@ class EntryPointTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(proc.stdout, "360 = 2^3 × 3^2 × 5\n")
+        self.assertEqual(proc.stdout, FACTORED_360)
         self.assertEqual(proc.stderr, "")
 
 
@@ -2446,80 +2449,105 @@ class TraceTeachTest(unittest.TestCase):
         self.assertEqual(trace_text(f), "  2: found by Pollard rho (c = 1)\n")
 
 
-def _facts(tau: int, sigma: int, phi: int, kind: str, divisors: str) -> str:
-    return (
-        f"  τ(n) = {tau}\n"
-        f"  σ(n) = {sigma}\n"
-        f"  φ(n) = {phi}\n"
-        f"  class: {kind}\n"
-        f"  divisors: {divisors}\n"
-    )
+def _facts(tau: int, sigma: int, phi: int, kind: str) -> str:
+    return f"  τ(n) = {tau}\n  σ(n) = {sigma}\n  φ(n) = {phi}\n  class: {kind}\n"
 
 
 class FactsTeachTest(unittest.TestCase):
     def test_one_is_a_unit(self):
-        self.assertEqual(facts_text(_fact(1)), _facts(1, 1, 1, "unit", "1"))
+        self.assertEqual(facts_text(_fact(1)), _facts(1, 1, 1, "unit"))
 
     def test_prime(self):
         self.assertEqual(
             facts_text(_fact(97, [_known(97, 1)])),
-            _facts(2, 98, 96, "prime", "1, 97"),
+            _facts(2, 98, 96, "prime"),
         )
 
     def test_perfect(self):
         self.assertEqual(
             facts_text(_fact(6, [_known(2, 1), _known(3, 1)])),
-            _facts(4, 12, 2, "perfect", "1, 2, 3, 6"),
+            _facts(4, 12, 2, "perfect"),
         )
 
     def test_deficient_prime_power(self):
         self.assertEqual(
             facts_text(_fact(8, [_known(2, 3)])),
-            _facts(4, 15, 4, "deficient", "1, 2, 4, 8"),
+            _facts(4, 15, 4, "deficient"),
         )
 
     def test_abundant(self):
         self.assertEqual(
             facts_text(_fact(12, [_known(2, 2), _known(3, 1)])),
-            _facts(6, 28, 4, "abundant", "1, 2, 3, 4, 6, 12"),
+            _facts(6, 28, 4, "abundant"),
         )
 
     def test_360(self):
         f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(facts_text(f), _facts(24, 1170, 96, "abundant"))
+
+
+DIVISORS_360 = (
+    "1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, "
+    "180, 360"
+)
+
+
+class FactorsTextTest(unittest.TestCase):
+    def test_one_has_one_factor(self):
+        self.assertEqual(factors_text(_fact(1)), "  factors: 1\n")
+
+    def test_prime(self):
+        f = _fact(97, [_known(97, 1)])
+        self.assertEqual(factors_text(f), "  factors: 1, 97\n")
+
+    def test_factors_of_several_primes_are_ascending(self):
+        f = _fact(360, [_known(2, 3), _known(3, 2), _known(5, 1)])
+        self.assertEqual(factors_text(f), f"  factors: {DIVISORS_360}\n")
+
+    def test_prime_power(self):
+        f = _fact(1024, [_known(2, 10)])
         self.assertEqual(
-            facts_text(f),
-            _facts(
-                24,
-                1170,
-                96,
-                "abundant",
-                "1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, "
-                "60, 72, 90, 120, 180, 360",
-            ),
+            factors_text(f),
+            "  factors: 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024\n",
         )
 
-    def test_1000000_still_lists_its_divisors(self):
-        f = _fact(1_000_000, [_known(2, 6), _known(5, 6)])
+    def test_exactly_1000_factors_are_listed(self):
+        f = _fact(30**9, [_known(2, 9), _known(3, 9), _known(5, 9)])
+        text = factors_text(f)
+        self.assertTrue(text.startswith("  factors: 1, 2, 3, 4, 5, 6, "), text[:60])
+        self.assertTrue(text.endswith(", 19683000000000\n"), text[-60:])
+        self.assertEqual(text.count(", "), 999)
+
+    def test_1001_factors_are_too_many(self):
+        f = _fact(mpz(1) << 1000, [_known(2, 1000)])
+        self.assertEqual(factors_text(f), "  factors: 1001 in all, too many to list\n")
+
+    def test_a_count_past_64_bits_prints_in_full(self):
+        primes = pfactor.small_primes()[:65]
+        f = _fact(math.prod(map(mpz, primes)), [_known(p, 1) for p in primes])
         self.assertEqual(
-            facts_text(f),
-            _facts(
-                49,
-                2480437,
-                400000,
-                "abundant",
-                "1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 125, 160, "
-                "200, 250, 320, 400, 500, 625, 800, 1000, 1250, 1600, 2000, 2500, "
-                "3125, 4000, 5000, 6250, 8000, 10000, 12500, 15625, 20000, 25000, "
-                "31250, 40000, 50000, 62500, 100000, 125000, 200000, 250000, "
-                "500000, 1000000",
-            ),
+            factors_text(f),
+            "  factors: 36893488147419103232 in all, too many to list\n",
         )
 
-    def test_1000001_has_no_divisor_list(self):
-        f = _fact(1_000_001, [_known(101, 1), _known(9901, 1)])
+    def test_a_count_past_the_int_to_str_limit_prints_in_full(self):
+        primes = pfactor.small_primes()[:9592]
+        n = math.prod(map(mpz, primes)) ** 2
+        f = _fact(n, [_known(p, 2) for p in primes])
         self.assertEqual(
-            facts_text(f),
-            "  τ(n) = 4\n  σ(n) = 1010004\n  φ(n) = 990000\n  class: deficient\n",
+            factors_text(f),
+            f"  factors: {mpz(3) ** 9592} in all, too many to list\n",
+        )
+
+    def test_factors_past_the_int_to_str_limit_print_in_full(self):
+        f = _fact(100_003**900, [_known(100_003, 900)])
+        powers = ", ".join(str(mpz(100_003) ** k) for k in range(901))
+        self.assertEqual(factors_text(f), f"  factors: {powers}\n")
+
+    def test_an_unfactored_cofactor_omits_the_list(self):
+        f = _fact(2 * 1_000_000_007, [_known(2, 1)], [1_000_000_007])
+        self.assertEqual(
+            factors_text(f), "  factors omitted: factorization incomplete\n"
         )
 
 
@@ -2572,7 +2600,9 @@ class PropertyTeachTest(unittest.TestCase):
         self.assertEqual(lines[0], f"  τ(n) = {len(divisors)}")
         self.assertEqual(lines[1], f"  σ(n) = {sum(divisors)}")
         self.assertEqual(lines[2], f"  φ(n) = {coprime}")
-        self.assertEqual(lines[4], f"  divisors: {', '.join(map(str, divisors))}")
+        self.assertEqual(
+            factors_text(f), f"  factors: {', '.join(map(str, divisors))}\n"
+        )
 
     @settings(max_examples=60, deadline=None, database=None, phases=FAST_FAIL)
     @given(
@@ -2952,7 +2982,13 @@ class ParseArgsTest(unittest.TestCase):
 
 
 SEMIPRIME_41 = "10000000000000000019000000000000000005889"
-FACTORED_360 = "360 = 2^3 × 3^2 × 5\n"
+FACTORED_360 = f"360 = 2^3 × 3^2 × 5\n  factors: {DIVISORS_360}\n"
+UNIT_1 = "1 = 1 (unit)\n  factors: 1\n"
+PRIME_97 = "97 = 97 (prime)\n  factors: 1, 97\n"
+UNFACTORED_41 = (
+    f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+    "  factors omitted: factorization incomplete\n"
+)
 USAGE_PREFIX = "usage: pfactor"
 
 
@@ -2997,15 +3033,11 @@ class _SpyPool(pfactor.WorkerPool):
         super().terminate()
 
 
-LINE_84 = "84 = 2^2 × 3 × 7\n"
+LINE_84 = "84 = 2^2 × 3 × 7\n  factors: 1, 2, 3, 4, 6, 7, 12, 14, 21, 28, 42, 84\n"
 TRACE_360 = (
     "  2: found by trial division\n"
     "  3: found by trial division\n"
     "  5: found by trial division (no divisor up to √5)\n"
-)
-DIVISORS_360 = (
-    "1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, "
-    "180, 360"
 )
 
 
@@ -3013,23 +3045,23 @@ class FlagOutputTest(unittest.TestCase):
     def test_tree_follows_its_factorization_line(self):
         self.assertEqual(
             _run_main("--tree", "360", "97"),
-            (0, f"{FACTORED_360}{TREE_360}97 = 97 (prime)\n97\n", ""),
+            (0, f"{FACTORED_360}{TREE_360}{PRIME_97}97\n", ""),
         )
 
     def test_trace_follows_its_factorization_line(self):
         self.assertEqual(
             _run_main("360", "--trace", "1"),
-            (0, f"{FACTORED_360}{TRACE_360}1 = 1 (unit)\n", ""),
+            (0, f"{FACTORED_360}{TRACE_360}{UNIT_1}", ""),
         )
 
     def test_facts_follow_the_factorization_line(self):
-        facts = _facts(24, 1170, 96, "abundant", DIVISORS_360)
+        facts = _facts(24, 1170, 96, "abundant")
         self.assertEqual(_run_main("360", "--facts"), (0, f"{FACTORED_360}{facts}", ""))
 
     def test_the_order_is_tree_trace_facts_whatever_the_flag_order(self):
-        facts = _facts(24, 1170, 96, "abundant", DIVISORS_360)
-        unit = _facts(1, 1, 1, "unit", "1")
-        want = f"{FACTORED_360}{TREE_360}{TRACE_360}{facts}1 = 1 (unit)\n1\n{unit}"
+        facts = _facts(24, 1170, 96, "abundant")
+        unit = _facts(1, 1, 1, "unit")
+        want = f"{FACTORED_360}{TREE_360}{TRACE_360}{facts}{UNIT_1}1\n{unit}"
         flags = ("--facts", "--trace", "--tree")
         self.assertEqual(_run_main(*flags, "360", "1"), (0, want, ""))
         self.assertEqual(_run_main("360", *flags, *flags, "1"), (0, want, ""))
@@ -3053,7 +3085,7 @@ class FlagOutputTest(unittest.TestCase):
             (
                 3,
                 (
-                    f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"
+                    f"{UNFACTORED_41}"
                     "(tree omitted: factorization incomplete)\n"
                     "  facts omitted: factorization incomplete\n"
                 ),
@@ -3066,6 +3098,13 @@ class FlagOutputTest(unittest.TestCase):
         for name in ("tree", "trace", "facts", "gcd", "lcm"):
             self.assertIn(f"[--{name}]", out)
             self.assertRegex(out, rf"\n  --{name} +\S")
+        words = " ".join(out.split())
+        self.assertIn(
+            "Prints `N = p1^e1 × …` and the list of factors for each positive "
+            "integer argument.",
+            words,
+        )
+        self.assertIn("--facts Print τ, σ, φ and the class --gcd", words)
 
 
 GCD_360_84 = "gcd = 2^2 × 3 = 12\n"
@@ -3099,13 +3138,13 @@ class ClosingLinesTest(unittest.TestCase):
         # No two of these share the gcd or the lcm of all three.
         code, out, err = _run_main("--gcd", "--lcm", "75", "20", "18")
         self.assertEqual((code, err), (0, ""))
-        closing = "18 = 2 × 3^2\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n"
+        closing = "18 = 2 × 3^2\n  factors: 1, 2, 3, 6, 9, 18\ngcd = 1 = 1\nlcm = 2^2 × 3^2 × 5^2 = 900\n"
         self.assertTrue(out.endswith(closing), out)
 
     def test_the_closing_lines_follow_the_teaching_blocks(self):
         self.assertEqual(
             _run_main("--gcd", "--tree", "97", "97"),
-            (0, "97 = 97 (prime)\n97\n" * 2 + "gcd = 97 = 97\n", ""),
+            (0, f"{PRIME_97}97\n" * 2 + "gcd = 97 = 97\n", ""),
         )
 
     def test_one_number_is_a_usage_error_before_anything_is_validated(self):
@@ -3128,7 +3167,7 @@ class ClosingLinesTest(unittest.TestCase):
         self.assertTrue(err.startswith(USAGE_PREFIX), err)
 
     def test_one_number_is_fine_without_gcd_or_lcm(self):
-        self.assertEqual(_run_main("--tree", "1"), (0, "1 = 1 (unit)\n1\n", ""))
+        self.assertEqual(_run_main("--tree", "1"), (0, f"{UNIT_1}1\n", ""))
 
     def test_an_unfactored_argument_omits_both_lines_once_and_exits_3(self):
         with _fast_ecm():
@@ -3139,10 +3178,7 @@ class ClosingLinesTest(unittest.TestCase):
             (code, out),
             (
                 3,
-                (
-                    f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"
-                    f"{FACTORED_360}{OMITTED}"
-                ),
+                (f"{UNFACTORED_41}{FACTORED_360}{OMITTED}"),
             ),
         )
 
@@ -3168,10 +3204,7 @@ class ClosingLinesTest(unittest.TestCase):
             (code, out),
             (
                 3,
-                (
-                    f"{FACTORED_360}{SEMIPRIME_41} = c41 (composite, unfactored)\n"
-                    f"{LINE_84}{OMITTED}"
-                ),
+                (f"{FACTORED_360}{UNFACTORED_41}{LINE_84}{OMITTED}"),
             ),
         )
 
@@ -3192,7 +3225,10 @@ class ClosingLinesTest(unittest.TestCase):
 
         with mock.patch.object(pfactor, "factorize", wrong_record):
             got = _run_main("--gcd", "--lcm", "2", "4")
-        self.assertEqual(got, (1, "2 = 1 (unit)\n4 = 1 (unit)\n", MISMATCH))
+        self.assertEqual(
+            got,
+            (1, "2 = 1 (unit)\n  factors: 1\n4 = 1 (unit)\n  factors: 1\n", MISMATCH),
+        )
 
     def test_ctrl_c_in_a_closing_line_exits_130_and_keeps_what_was_printed(self):
         with mock.patch.object(pfactor, "lcm_line", side_effect=KeyboardInterrupt):
@@ -3205,9 +3241,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(_run_main("360"), (0, FACTORED_360, ""))
 
     def test_a_prime_and_the_unit(self):
-        self.assertEqual(
-            _run_main("97", "1"), (0, "97 = 97 (prime)\n1 = 1 (unit)\n", "")
-        )
+        self.assertEqual(_run_main("97", "1"), (0, f"{PRIME_97}{UNIT_1}", ""))
 
     def test_several_arguments_print_in_argument_order(self):
         self.assertEqual(
@@ -3215,22 +3249,28 @@ class MainTest(unittest.TestCase):
             (
                 0,
                 (
-                    f"{FACTORED_360}97 = 97 (prime)\n1 = 1 (unit)\n"
+                    f"{FACTORED_360}{PRIME_97}{UNIT_1}"
                     "18446744073709551617 = 274177 × 67280421310721\n"
+                    "  factors: 1, 274177, 67280421310721, 18446744073709551617\n"
                 ),
                 "",
             ),
         )
 
     def test_leading_zeros_print_the_canonical_value(self):
-        self.assertEqual(_run_main("012"), (0, "12 = 2^2 × 3\n", ""))
+        self.assertEqual(
+            _run_main("012"), (0, "12 = 2^2 × 3\n  factors: 1, 2, 3, 4, 6, 12\n", "")
+        )
 
     def test_a_number_printed_in_full_is_not_limited_by_the_int_digit_cap(self):
         digits = "1" + "0" * 5000
-        self.assertEqual(_run_main(digits), (0, f"{digits} = 2^5000 × 5^5000\n", ""))
+        line = f"{digits} = 2^5000 × 5^5000\n"
+        note = "  factors: 25010001 in all, too many to list\n"
+        self.assertEqual(_run_main(digits), (0, line + note, ""))
 
     def test_smoke_alone_factors_the_contract_arguments(self):
-        self.assertEqual(_run_main("--smoke"), (0, pfactor.CONTRACT_EXPECT + "\n", ""))
+        self.assertEqual(_run_main("--smoke"), (0, FACTORED_360, ""))
+        self.assertEqual(FACTORED_360.splitlines()[0], pfactor.CONTRACT_EXPECT)
 
     def test_smoke_beside_other_arguments_is_a_bad_number(self):
         self.assertEqual(
@@ -3375,10 +3415,7 @@ class MainTest(unittest.TestCase):
             got,
             (
                 3,
-                (
-                    f"{FACTORED_360}{SEMIPRIME_41} = c41 (composite, unfactored)\n"
-                    "97 = 97 (prime)\n"
-                ),
+                (f"{FACTORED_360}{UNFACTORED_41}{PRIME_97}"),
                 L15,
             ),
         )
@@ -3614,7 +3651,7 @@ class StreamFailureTest(unittest.TestCase):
     def test_the_fallback_line_is_discarded_when_stderr_is_closed(self):
         self.assertEqual(
             self._main_with_a_failing_pool(None),
-            (3, f"{SEMIPRIME_41} = c41 (composite, unfactored)\n"),
+            (3, UNFACTORED_41),
         )
 
     def test_a_failed_fallback_line_exits_1(self):
@@ -3624,7 +3661,7 @@ class StreamFailureTest(unittest.TestCase):
         err = io.StringIO()
         code, out = self._main_with_a_failing_pool(err)
         self.assertEqual(code, 3)
-        self.assertEqual(out, f"{SEMIPRIME_41} = c41 (composite, unfactored)\n")
+        self.assertEqual(out, UNFACTORED_41)
         self.assertEqual(err.getvalue(), L15 + FALLBACK_LINE)
 
     def test_emit_discards_text_for_a_closed_stream(self):
@@ -3684,9 +3721,9 @@ class CorpusTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 _unescape(bad)
 
-    def test_the_corpus_has_43_entries_and_the_required_ones(self):
+    def test_the_corpus_has_45_entries_and_the_required_ones(self):
         entries = _corpus_entries()
-        self.assertEqual(len(entries), 43)
+        self.assertEqual(len(entries), 45)
         self.assertTrue(any(e.code == 3 for e in entries), "an exit-3 entry")
         self.assertTrue(any(e.args == ["012"] for e in entries), "the 012 entry")
         self.assertTrue(

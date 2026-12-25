@@ -133,3 +133,23 @@ Report: [round1.md](2026-12-25-pfactor-factor-list-design.external-review/round1
 | F1.4 | Fixed | The row counts are in the Design section and are put to the operator with the approval request | unjudged | approved 2026-12-25 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-12-25)
+
+- spec: docs/superpowers/specs/2026-12-25-pfactor-factor-list-design.md
+- anchor: a511caef32d6b7ec5d845360d3369de31e463553
+- in scope: R1, R2, R3, R4, R5, R6, R7
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: 2026-12-25 at bdc4981's code (built at dd950ed): all listed arguments plus 30^9, 2^999, 2^1000, every flag and --smoke; stdout byte-identical in 11 of 11 runs, exit codes equal (3 for the unfinished input, 0 for the rest); the 100003^900 list and the 3^9592 count equal values computed outside both programs; the literal lines of R1 and R2 found.

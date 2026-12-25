@@ -25,7 +25,7 @@ const DEFAULT_LEVEL: u32 = 35;
 const OUTPUT_FLAGS: [(&str, &str); 5] = [
     ("tree", "Print each number's factor tree"),
     ("trace", "Print how each prime was found"),
-    ("facts", "Print τ, σ, φ, the class and, for small numbers, the divisors"),
+    ("facts", "Print τ, σ, φ and the class"),
     ("gcd", "Print the greatest common divisor of two or more numbers"),
     ("lcm", "Print the least common multiple of two or more numbers"),
 ];
@@ -43,7 +43,7 @@ fn command() -> clap::Command {
         level_list()
     );
     clap::Command::new("pfactor")
-        .about("Prints `N = p1^e1 × …` for each positive integer argument")
+        .about("Prints `N = p1^e1 × …` and the list of factors for each positive integer argument")
         .arg(clap::Arg::new("max_level").long("max-level").value_name("D").help(help))
         .args(OUTPUT_FLAGS.map(|(name, help)| {
             clap::Arg::new(name).long(name).action(clap::ArgAction::SetTrue).help(help)
@@ -188,9 +188,11 @@ fn report(err: &mut dyn Write, code: i32, message: &str) -> i32 {
     }
 }
 
-/// One argument's factorization line followed by its tree, trace and facts, as `show` asks.
+/// One argument's factorization line and factor list, then its tree, trace and facts as `show`
+/// asks.
 fn block(f: &Factorization, show: Show) -> String {
     let mut text = format!("{}\n", format::format_line(f));
+    text.push_str(&teach::factors(f));
     if show.tree {
         text.push_str(&teach::tree(f));
     }
@@ -322,7 +324,7 @@ fn factor_all(
 /// The arguments `--smoke` factors; `scripts/cli_contract.py` reads this line.
 pub const CONTRACT_ARGS: &[&str] = &["360"];
 
-/// The line a `--smoke` run prints; `scripts/cli_contract.py` reads this line.
+/// The first line a `--smoke` run prints; `scripts/cli_contract.py` reads this line.
 pub const CONTRACT_EXPECT: &str = "360 = 2^3 × 3^2 × 5";
 
 #[cfg(test)]
@@ -511,7 +513,11 @@ mod tests {
         let (code, out, err) = run_vec(&["pfactor", "360", "97"]);
         assert_eq!(
             (code, out.as_str(), err.as_str()),
-            (0, "360 = 2^3 × 3^2 × 5\n97 = 97 (prime)\n", "")
+            (
+                0,
+                "360 = 2^3 × 3^2 × 5\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n97 = 97 (prime)\n  factors: 1, 97\n",
+                ""
+            )
         );
         let (code, out, err) = run_vec(&["pfactor", "5", "-5"]);
         assert_eq!(code, 2);
@@ -540,7 +546,11 @@ mod tests {
         let semiprime = "10000000000000000019000000000000000005889";
         let (code, out, err) = run_vec(&["pfactor", "--max-level", "15", semiprime, "97"]);
         assert_eq!(code, 3);
-        assert_eq!(out, format!("{semiprime} = c41 (composite, unfactored)\n97 = 97 (prime)\n"));
+        let expected = format!(
+            "{semiprime} = c41 (composite, unfactored)\n  \
+             factors omitted: factorization incomplete\n97 = 97 (prime)\n  factors: 1, 97\n"
+        );
+        assert_eq!(out, expected);
         assert_eq!(err, "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n");
     }
 
@@ -574,12 +584,12 @@ mod tests {
 
     #[test]
     fn each_line_is_written_before_the_next_argument_is_factored() {
-        // out accepts one write (the first line, which is one write_all), then fails: the
-        // second line's failure must not undo the first, and no third line is attempted.
+        // out accepts one write (the first argument's block, which is one write_all), then
+        // fails: the second block's failure must not undo the first, and no third is attempted.
         let mut out = Flaky { ok_writes: 1, written: Vec::new() };
         let mut err = Vec::new();
         assert_eq!(run(["pfactor", "6", "10", "15"], &mut out, &mut err), 1);
-        assert_eq!(String::from_utf8(out.written).unwrap(), "6 = 2 × 3\n");
+        assert_eq!(String::from_utf8(out.written).unwrap(), "6 = 2 × 3\n  factors: 1, 2, 3, 6\n");
         assert_eq!(String::from_utf8(err).unwrap(), "Error: closed\n");
     }
 
@@ -587,7 +597,8 @@ mod tests {
     fn outputs_follow_the_line_in_fixed_order_whatever_the_flag_order() {
         let args = ["pfactor", "--lcm", "--gcd", "--facts", "--trace", "--tree", "4", "6"];
         let (code, out, err) = run_vec(&args);
-        let expected = "4 = 2^2\n\
+        let expected = "4 = 2^2\n  \
+            factors: 1, 2, 4\n\
             4\n\
             ├── 2\n\
             └── 2\n  \
@@ -595,9 +606,9 @@ mod tests {
             τ(n) = 3\n  \
             σ(n) = 7\n  \
             φ(n) = 2\n  \
-            class: deficient\n  \
-            divisors: 1, 2, 4\n\
-            6 = 2 × 3\n\
+            class: deficient\n\
+            6 = 2 × 3\n  \
+            factors: 1, 2, 3, 6\n\
             6\n\
             ├── 2\n\
             └── 3\n  \
@@ -606,8 +617,7 @@ mod tests {
             τ(n) = 4\n  \
             σ(n) = 12\n  \
             φ(n) = 2\n  \
-            class: perfect\n  \
-            divisors: 1, 2, 3, 6\n\
+            class: perfect\n\
             gcd = 2 = 2\n\
             lcm = 2^2 × 3 = 12\n";
         assert_eq!((code, out.as_str(), err.as_str()), (0, expected, ""));
@@ -615,14 +625,11 @@ mod tests {
 
     #[test]
     fn each_output_flag_alone_prints_only_its_own_text() {
-        let line = "4 = 2^2\n";
+        let line = "4 = 2^2\n  factors: 1, 2, 4\n";
         for (flag, extra) in [
             ("--tree", "4\n├── 2\n└── 2\n"),
             ("--trace", "  2: found by trial division\n"),
-            (
-                "--facts",
-                "  τ(n) = 3\n  σ(n) = 7\n  φ(n) = 2\n  class: deficient\n  divisors: 1, 2, 4\n",
-            ),
+            ("--facts", "  τ(n) = 3\n  σ(n) = 7\n  φ(n) = 2\n  class: deficient\n"),
         ] {
             let (code, out, err) = run_vec(&["pfactor", flag, "4"]);
             assert_eq!((code, out, err), (0, format!("{line}{extra}"), String::new()), "{flag}");
@@ -642,7 +649,10 @@ mod tests {
         let mut out = Flaky { ok_writes: 1, written: Vec::new() };
         let mut err = Vec::new();
         assert_eq!(run(["pfactor", "--tree", "4", "6"], &mut out, &mut err), 1);
-        assert_eq!(String::from_utf8(out.written).unwrap(), "4 = 2^2\n4\n├── 2\n└── 2\n");
+        assert_eq!(
+            String::from_utf8(out.written).unwrap(),
+            "4 = 2^2\n  factors: 1, 2, 4\n4\n├── 2\n└── 2\n"
+        );
         assert_eq!(String::from_utf8(err).unwrap(), "Error: closed\n");
     }
 
@@ -667,7 +677,8 @@ mod tests {
         assert_eq!(
             out,
             format!(
-                "{semiprime} = c41 (composite, unfactored)\n97 = 97 (prime)\n\
+                "{semiprime} = c41 (composite, unfactored)\n  \
+                 factors omitted: factorization incomplete\n97 = 97 (prime)\n  factors: 1, 97\n\
                  gcd/lcm omitted: factorization incomplete\n"
             )
         );
@@ -782,7 +793,13 @@ mod tests {
 
     #[test]
     fn smoke_alone_factors_the_contract_arguments() {
-        let want = (0, format!("{CONTRACT_EXPECT}\n"), String::new());
+        let want = (
+            0,
+            format!(
+                "{CONTRACT_EXPECT}\n  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360\n"
+            ),
+            String::new(),
+        );
         assert_eq!(run_vec(&["p", "--smoke"]), want);
         let args: Vec<&str> = std::iter::once("p").chain(CONTRACT_ARGS.iter().copied()).collect();
         assert_eq!(run_vec(&args), want);
