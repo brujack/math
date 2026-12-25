@@ -26,7 +26,7 @@ goldbach [SIZE] [--show] [--yes] [--smoke]
 make goldbach   # cargo build --release (binary in target/release/goldbach)
 make install    # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/goldbach
 make lint       # cargo fmt --check + cargo clippy
-make test       # lint + cargo test
+make test       # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Code Layout

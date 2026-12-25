@@ -14,7 +14,7 @@ Clique, independent set, vertex cover, `--svg`, the extended stopped result and 
 make clique     # cargo build --release (binary in target/release/clique)
 make install    # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/clique
 make lint       # cargo fmt --check + cargo clippy
-make test       # lint + cargo test
+make test       # lint, then cargo nextest and the CLI contract check
 ```
 
 ## Shared CLI contract

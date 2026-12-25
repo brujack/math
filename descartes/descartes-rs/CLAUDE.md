@@ -14,7 +14,7 @@ Injectable I/O pattern (ADR-0018): `pub fn run(argv, stdin, term, out_dir, stdou
 make descartes # cargo build --release (binary in target/release/descartes)
 make install   # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/descartes
 make lint      # cargo fmt --check + clippy -D warnings + cargo machete
-make test      # lint + cargo nextest run
+make test      # lint, then cargo nextest and the CLI contract check
 ```
 
 ```bash
