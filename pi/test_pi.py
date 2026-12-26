@@ -11,13 +11,20 @@ gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 
 import contextlib
 import io
+import multiprocessing
 import os
 import pathlib
+import re
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
+import time
+import typing
 import unittest
 import unittest.mock
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 
 # Ensure the pi module is importable from this directory.
@@ -1297,14 +1304,13 @@ class TestSavePiEstimateAndProgress(unittest.TestCase):
                 return self._v
 
         class _FakePool:
+            _result_queue = None
+
             def __init__(self, *_, **__):
                 pass
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
+            def shutdown(self) -> None:
+                pass
 
             def submit(self, fn, *args, **kwargs):
                 return _FakeFuture("3.14159\n")
@@ -1339,14 +1345,13 @@ class TestSavePiEstimateAndProgress(unittest.TestCase):
                 return s
 
         class _FakePool:
+            _result_queue = None
+
             def __init__(self, *_, **__):
                 pass
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
+            def shutdown(self) -> None:
+                pass
 
             def submit(self, fn, *args, **kwargs):
                 return _FakeFuture()
@@ -1392,14 +1397,13 @@ class TestSavePiEstimateAndProgress(unittest.TestCase):
                 return s
 
         class _FakePool:
+            _result_queue = None
+
             def __init__(self, *_, **__):
                 pass
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
+            def shutdown(self) -> None:
+                pass
 
             def submit(self, fn, *args, **kwargs):
                 return _FakeFuture()
@@ -1905,6 +1909,307 @@ class TestPiProperties(unittest.TestCase):
         self.assertTrue(
             result.startswith("3."), msg=f"Expected '3.' prefix, got: {result[:5]}"
         )
+
+
+def _sigint_state(_n: int) -> tuple[bool, bool]:
+    """In a worker: is SIGINT ignored, and is it blocked?"""
+    return (
+        signal.getsignal(signal.SIGINT) is signal.SIG_IGN,
+        signal.SIGINT in signal.pthread_sigmask(signal.SIG_BLOCK, []),
+    )
+
+
+def _nap(seconds: float) -> float:
+    time.sleep(seconds)
+    return seconds
+
+
+class _InterruptedPool:
+    """A pool that gets a Ctrl-C at one step of its start, and records what still ran."""
+
+    _result_queue = None
+
+    def __init__(self, step: str) -> None:
+        self.step = step
+        self.calls: list[object] = []
+
+    def __call__(self, **kwargs: object) -> "_InterruptedPool":
+        self._reach("create")
+        self.kwargs = kwargs
+        return self
+
+    def _reach(self, step: str) -> None:
+        if step == self.step:
+            os.kill(os.getpid(), signal.SIGINT)
+        self.calls.append(step)
+
+    def submit(self, _fn: object, *args: object) -> tuple[object, ...]:
+        self._reach(f"submit {args[0]}")
+        return args
+
+    def shutdown(self) -> None:
+        pass
+
+
+class _PoolInterruptedAtItsEnd:
+    """A pool that gets a Ctrl-C while it is shut down, or while Python frees it."""
+
+    _result_queue = None
+
+    def __init__(self, step: str, calls: list[str]) -> None:
+        self.step = step
+        self.calls = calls
+
+    def _reach(self, step: str) -> None:
+        if step == self.step:
+            os.kill(os.getpid(), signal.SIGINT)
+        self.calls.append(step)
+
+    def submit(self, *_a: object) -> None:
+        return None
+
+    def shutdown(self) -> None:
+        self._reach("shutdown")
+
+    def __del__(self) -> None:
+        self._reach("freed")
+
+
+class TestPoolCtrlC(unittest.TestCase):
+    """A Ctrl-C while the pool starts is kept, and one while it runs ends the workers."""
+
+    def setUp(self) -> None:
+        self.context = multiprocessing.get_context(
+            "fork" if sys.platform == "linux" else "spawn"
+        )
+        # A job started in the background inherits an ignored SIGINT.
+        old = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
+
+    def _blocked(self) -> bool:
+        return signal.SIGINT in signal.pthread_sigmask(signal.SIG_BLOCK, [])
+
+    def test_ctrl_c_during_the_start_waits_until_every_job_is_submitted(self) -> None:
+        for step in ("create", "submit 1", "submit 2"):
+            with self.subTest(step=step):
+                pool = _InterruptedPool(step)
+                ran: list[bool] = []
+                with (
+                    unittest.mock.patch(
+                        "pi.concurrent.futures.ProcessPoolExecutor", pool
+                    ),
+                    self.assertRaises(KeyboardInterrupt),
+                    pi_module._pool_futures(_nap, [(1,), (2,)], 2, self.context),
+                ):
+                    ran.append(True)  # A failure here would be hidden by the interrupt.
+                self.assertEqual(pool.calls, ["create", "submit 1", "submit 2"])
+                self.assertEqual(ran, [])
+                self.assertFalse(self._blocked())
+
+    def _assert_gone(self, pids: list[int]) -> None:
+        """Each process ends and is reaped: a zombie still takes signal 0."""
+        deadline = time.monotonic() + 10
+        for pid in pids:
+            with self.assertRaises(ProcessLookupError):
+                while time.monotonic() < deadline:
+                    os.kill(pid, 0)
+                    time.sleep(0.01)
+
+    def test_ctrl_c_while_waiting_stops_the_workers(self) -> None:
+        pids = []
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            pi_module._pool_futures(_nap, [(20,), (20,)], 2, self.context) as jobs,
+        ):
+            pids = [child.pid for child in multiprocessing.active_children()]
+            os.kill(os.getpid(), signal.SIGINT)
+            jobs[0].result()
+        self.assertEqual(len(pids), 2)
+        self._assert_gone([pid for pid in pids if pid])
+
+    def test_ctrl_c_during_the_cleanup_does_not_leave_workers(self) -> None:
+        real = multiprocessing.active_children
+
+        def interrupted() -> list:
+            os.kill(os.getpid(), signal.SIGINT)
+            return real()
+
+        for first in (lambda: os.kill(os.getpid(), signal.SIGINT), lambda: 1 / 0):
+            pids = []
+            with (
+                self.subTest(first=first),
+                self.assertRaises(KeyboardInterrupt),
+                unittest.mock.patch("pi.multiprocessing.active_children", interrupted),
+                pi_module._pool_futures(_nap, [(20,), (20,)], 2, self.context),
+            ):
+                pids = [child.pid for child in real()]
+                first()
+            self.assertEqual(len(pids), 2)
+            self._assert_gone([pid for pid in pids if pid])
+
+    def test_ctrl_c_while_a_future_is_locked_does_not_hang(self) -> None:
+        # The pool's thread needs this lock to report that the workers are gone.
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            pi_module._pool_futures(_nap, [(20,)], 1, self.context) as jobs,
+        ):
+            lock = typing.cast(typing.Any, jobs[0])._condition
+            lock.acquire()
+            os.kill(os.getpid(), signal.SIGINT)
+            lock.release()
+            jobs[0].result(10)
+        self.assertEqual(multiprocessing.active_children(), [])
+
+    def test_an_ignored_ctrl_c_stays_ignored(self) -> None:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        with pi_module._pool_futures(_nap, [(0.2,)], 1, self.context) as jobs:
+            os.kill(os.getpid(), signal.SIGINT)
+            self.assertEqual(jobs[0].result(), 0.2)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_the_handler_stops_the_workers_once(self) -> None:
+        stops = []
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            pi_module._sigint_calls(lambda: stops.append(True)) as interrupts,
+        ):
+            self.assertEqual(interrupts, [])
+            os.kill(os.getpid(), signal.SIGINT)
+            os.kill(os.getpid(), signal.SIGINT)
+            self.assertEqual(interrupts, [signal.SIGINT])
+        self.assertEqual(stops, [True])
+
+    def test_ctrl_c_before_the_start_is_blocked_ends_the_run(self) -> None:
+        real = pi_module._sigint_blocked
+
+        ran: list[bool] = []
+
+        def late() -> contextlib.AbstractContextManager[None]:
+            os.kill(os.getpid(), signal.SIGINT)
+            return real()
+
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            unittest.mock.patch("pi._sigint_blocked", late),
+            pi_module._pool_futures(_nap, [(20,)], 1, self.context),
+        ):
+            ran.append(True)  # A failure here would be hidden by the interrupt.
+        self.assertEqual(ran, [])
+        self.assertEqual(multiprocessing.active_children(), [])
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+    def test_a_worker_stopped_while_it_sends_a_result_does_not_hang_the_pool(
+        self,
+    ) -> None:
+        # The pool's reader thread is left with the start of a message whose sender is
+        # dead. It must see the end of the pipe, or closing the pool waits for it.
+        made: list[ProcessPoolExecutor] = []
+        readers: list[typing.Any] = []
+
+        def pool(**kwargs: typing.Any) -> ProcessPoolExecutor:
+            made.append(ProcessPoolExecutor(**kwargs))
+            return made[0]
+
+        with (
+            unittest.mock.patch("pi.concurrent.futures.ProcessPoolExecutor", pool),
+            self.assertRaises(KeyboardInterrupt),
+            pi_module._pool_futures(_nap, [(20,)], 1, self.context),
+        ):
+            readers.append(made[0]._executor_manager_thread)
+            writer = typing.cast(typing.Any, made[0])._result_queue._writer
+            os.write(writer.fileno(), struct.pack("!i", 100) + b"half")
+            raise KeyboardInterrupt
+        self.assertFalse(readers[0].is_alive())
+
+    def test_ctrl_c_at_the_end_waits_until_the_pool_is_gone(self) -> None:
+        # Python discards an exception raised while it frees an object.
+        for step in ("shutdown", "freed"):
+            with self.subTest(step=step):
+                calls: list[str] = []
+                with (
+                    unittest.mock.patch(
+                        "pi.concurrent.futures.ProcessPoolExecutor",
+                        lambda step=step, calls=calls, **_kw: _PoolInterruptedAtItsEnd(
+                            step, calls
+                        ),
+                    ),
+                    self.assertRaises(KeyboardInterrupt),
+                    pi_module._pool_futures(_nap, [(0,)], 1, self.context),
+                ):
+                    pass
+                self.assertEqual(calls, ["shutdown", "freed"])
+                self.assertFalse(self._blocked())
+
+    def test_the_conversion_uses_one_worker(self) -> None:
+        real = pi_module._pool_futures
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch("pi._pool_futures", side_effect=real) as spy,
+            redirect_stdout(io.StringIO()),
+        ):
+            save_pi_to_file(mpmath.mpf(3), 5, os.path.join(folder, "pi.txt"))
+        self.assertEqual(spy.call_args.args[2], 1)
+
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+    def test_the_computation_gets_one_worker_per_job(self) -> None:
+        real = pi_module._pool_futures
+        with (
+            unittest.mock.patch("pi._CPU_COUNT", 3),
+            unittest.mock.patch("pi._pool_futures", side_effect=real) as spy,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            pi_module._calculate_pi_gmpy2(5000)
+        spy.assert_called_once()
+        self.assertEqual((len(spy.call_args.args[1]), spy.call_args.args[2]), (3, 3))
+        shown = re.findall(r"(\d+/\d+) chunks", out.getvalue())
+        self.assertEqual(shown, ["1/3", "2/3", "3/3"])
+
+    def test_workers_ignore_ctrl_c_and_do_not_keep_it_blocked(self) -> None:
+        with pi_module._pool_futures(_sigint_state, [(0,)], 1, self.context) as jobs:
+            self.assertEqual(jobs[0].result(), (True, False))
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+    def test_results_come_back_in_job_order_and_the_pool_is_closed(self) -> None:
+        with pi_module._pool_futures(_nap, [(0.2,), (0,)], 2, self.context) as jobs:
+            self.assertEqual([job.result() for job in jobs], [0.2, 0])
+        self.assertEqual(multiprocessing.active_children(), [])
+
+    def test_no_jobs_gives_no_futures(self) -> None:
+        with pi_module._pool_futures(_nap, [], 1, self.context) as jobs:
+            self.assertEqual(jobs, [])
+
+    def test_the_pool_gets_the_worker_count_and_context(self) -> None:
+        pool = _InterruptedPool("never")
+        with (
+            unittest.mock.patch("pi.concurrent.futures.ProcessPoolExecutor", pool),
+            self.assertRaises(ZeroDivisionError),
+            pi_module._pool_futures(_nap, [(1,)], 3, self.context) as jobs,
+        ):
+            self.assertEqual(jobs, [(1,)])
+            raise ZeroDivisionError
+        self.assertEqual(pool.kwargs["max_workers"], 3)
+        self.assertIs(pool.kwargs["mp_context"], self.context)
+
+    def test_a_pool_that_cannot_start_leaves_ctrl_c_working(self) -> None:
+        with (
+            unittest.mock.patch(
+                "pi.concurrent.futures.ProcessPoolExecutor",
+                side_effect=OSError("no semaphores"),
+            ),
+            self.assertRaisesRegex(OSError, "no semaphores"),
+            pi_module._pool_futures(_nap, [(1,)], 1, self.context),
+        ):
+            self.fail("the body ran without a pool")
+        self.assertFalse(self._blocked())
+
+    def test_a_mask_that_already_blocks_ctrl_c_is_put_back(self) -> None:
+        old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+        try:
+            with pi_module._sigint_blocked():
+                self.assertTrue(self._blocked())
+            self.assertTrue(self._blocked())
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
 if __name__ == "__main__":
