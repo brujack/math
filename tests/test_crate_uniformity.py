@@ -400,6 +400,20 @@ class TestKeepFirstErrorCopies(unittest.TestCase):
                 self.assertEqual(copy, copies["amicable"])
 
 
+class TestBenchmarks(unittest.TestCase):
+    """The speed check before a merge sees only what a crate's benchmark runs."""
+
+    def test_every_benchmark_runs_its_own_crate(self):
+        for crate in rcf.CRATES:
+            with self.subTest(crate=crate):
+                library = crate.replace("-", "_")
+                (path,) = (REPO_ROOT / crate / f"{crate}-rs/benches").glob("*.rs")
+                text = path.read_text()
+                self.assertRegex(text, rf"(?m)^use {library}::")
+                self.assertRegex(text, r"\bbench_(function|with_input)\(")
+                self.assertNotIn("noop", text)
+
+
 class TestThreadFallback(unittest.TestCase):
     """A program that cannot start its threads goes on serially (ADR-0060)."""
 
