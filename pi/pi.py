@@ -19,11 +19,13 @@ import concurrent.futures
 import contextlib
 import multiprocessing
 import os
+import signal
 import sys
 import threading
 import time
-from collections.abc import Iterator
-from typing import TextIO, cast
+from collections.abc import Callable, Iterable, Iterator
+from multiprocessing.context import BaseContext
+from typing import TextIO, TypeVar, cast
 
 import mpmath
 import mpmath.libmp
@@ -214,6 +216,67 @@ def _chudnovsky_bs(a, b):
     return Pl * Pr, Ql * Qr, Qr * Tl + Pl * Tr
 
 
+_Result = TypeVar("_Result")
+
+
+@contextlib.contextmanager
+def _sigint_blocked() -> Iterator[None]:
+    """Hold a Ctrl-C back for the body; Python raises it when the old mask is restored."""
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+def _ignore_sigint() -> None:
+    """Pool initializer: only the parent acts on Ctrl-C.
+
+    The worker inherits the blocked SIGINT of _sigint_blocked, so it cannot see the signal
+    before it ignores it here.
+    """
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+
+
+@contextlib.contextmanager
+def _pool_futures(
+    fn: Callable[..., _Result],
+    jobs: Iterable[tuple[object, ...]],
+    workers: int,
+    context: BaseContext,
+) -> Iterator[list[concurrent.futures.Future[_Result]]]:
+    """Run fn(*job) for every job in a process pool; yield the futures in job order.
+
+    The body must collect every result. A Ctrl-C is held back while the pool starts and
+    while it is taken down: Python discards a KeyboardInterrupt raised inside the callbacks
+    and destructors those steps run, and one between two steps of the start can leave a pool
+    that never finishes. An error or a Ctrl-C in the body stops the workers, which would
+    otherwise finish their jobs before the program could end.
+    """
+    results = None
+    try:
+        with _sigint_blocked():
+            pool = concurrent.futures.ProcessPoolExecutor(
+                max_workers=workers, mp_context=context, initializer=_ignore_sigint
+            )
+            results = pool._result_queue
+            futures = [pool.submit(fn, *job) for job in jobs]
+        yield futures
+    except BaseException:
+        for child in multiprocessing.active_children():
+            child.terminate()
+        # A worker stopped while it sends a result leaves the pool's reader thread, which
+        # the exit waits for, in the middle of a message. It sees the end of the pipe only
+        # when this process closes its own copy of the sending end too.
+        if results:
+            results._writer.close()  # pyright: ignore[reportAttributeAccessIssue]
+        raise
+    with _sigint_blocked():
+        pool.shutdown()
+        del pool, results  # Freed here, while a Ctrl-C cannot land in a destructor.
+
+
 def _bs_chunk_worker(a, b):
     """
     Subprocess worker: compute Chudnovsky binary splitting for range [a, b).
@@ -285,10 +348,9 @@ def _calculate_pi_gmpy2(digits):
         print(f"  Parallel series: {n_workers} workers × ~{chunk_size:,} terms each")
         bar_width = 30
         try:
-            with concurrent.futures.ProcessPoolExecutor(
-                max_workers=n_workers, mp_context=mp_context
-            ) as pool:
-                futures = [pool.submit(_bs_chunk_worker, a, b) for a, b in ranges]
+            with _pool_futures(
+                _bs_chunk_worker, ranges, n_workers, mp_context
+            ) as futures:
                 for completed, _ in enumerate(
                     concurrent.futures.as_completed(futures), start=1
                 ):
@@ -685,28 +747,20 @@ def save_pi_to_file(pi_value, digits, filename):  # noqa: C901 — multi-backend
         "fork" if sys.platform == "linux" else "spawn"
     )
 
+    if using_gmpy2:
+        # Plain Python ints from the module-level cache are always picklable.
+        worker, job = _convert_gmpy2_worker, (*_gmpy2_QT_cache, digits)
+    else:
+        mpf_value = mpmath.mpf(pi_value)
+        worker = _convert_mpmath_worker
+        job = (mpf_value._mpf_, mpf_value.context.prec, digits)
+
     conversion_start = time.time()
     progress = ProgressIndicator(estimated_time)
     progress.start()
 
     try:
-        with concurrent.futures.ProcessPoolExecutor(
-            max_workers=1, mp_context=mp_context
-        ) as pool:
-            if using_gmpy2:
-                # Pass plain Python ints from the module-level cache — always
-                # picklable; the worker computes the digits from them.
-                Q_int, T_int = _gmpy2_QT_cache
-                future = pool.submit(_convert_gmpy2_worker, Q_int, T_int, digits)
-            else:
-                mpf_value = mpmath.mpf(pi_value)
-                future = pool.submit(
-                    _convert_mpmath_worker,
-                    mpf_value._mpf_,
-                    mpf_value.context.prec,
-                    digits,
-                )
-
+        with _pool_futures(worker, [job], 1, mp_context) as (future,):
             while not future.done():
                 progress.show_one_tick()
                 time.sleep(0.25)

@@ -18,21 +18,22 @@ Run with no arguments at a terminal for an interactive prompt, or supply K:
 
 import argparse
 import cmath
+import concurrent.futures
 import contextlib
 import math
 import multiprocessing
 import os
 import shutil
+import signal
 import sys
 import time
 from collections import deque
-from collections.abc import Iterator, MutableSequence
-from concurrent.futures import ProcessPoolExecutor
+from collections.abc import Callable, Iterable, Iterator, MutableSequence
 from concurrent.futures.process import BrokenProcessPool
 from decimal import Decimal
 from fractions import Fraction
 from multiprocessing.context import BaseContext
-from typing import NoReturn, TextIO
+from typing import NoReturn, TextIO, TypeVar
 
 # Largest n pack accepts: Python's N = 10^K ceiling (K <= 6, spec R7), about
 # 2.7e7 circles. The core enforces it so no caller can request an unbounded run.
@@ -246,6 +247,67 @@ def _walk_task(task: list[tuple[list[int], int]], n: int) -> tuple[int, bytes]:
     return count, bytes(bitmap)
 
 
+_Result = TypeVar("_Result")
+
+
+@contextlib.contextmanager
+def _sigint_blocked() -> Iterator[None]:
+    """Hold a Ctrl-C back for the body; Python raises it when the old mask is restored."""
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+def _ignore_sigint() -> None:
+    """Pool initializer: only the parent acts on Ctrl-C.
+
+    The worker inherits the blocked SIGINT of _sigint_blocked, so it cannot see the signal
+    before it ignores it here.
+    """
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+
+
+@contextlib.contextmanager
+def _pool_futures(
+    fn: Callable[..., _Result],
+    jobs: Iterable[tuple[object, ...]],
+    workers: int,
+    context: BaseContext,
+) -> Iterator[list[concurrent.futures.Future[_Result]]]:
+    """Run fn(*job) for every job in a process pool; yield the futures in job order.
+
+    The body must collect every result. A Ctrl-C is held back while the pool starts and
+    while it is taken down: Python discards a KeyboardInterrupt raised inside the callbacks
+    and destructors those steps run, and one between two steps of the start can leave a pool
+    that never finishes. An error or a Ctrl-C in the body stops the workers, which would
+    otherwise finish their jobs before the program could end.
+    """
+    results = None
+    try:
+        with _sigint_blocked():
+            pool = concurrent.futures.ProcessPoolExecutor(
+                max_workers=workers, mp_context=context, initializer=_ignore_sigint
+            )
+            results = pool._result_queue
+            futures = [pool.submit(fn, *job) for job in jobs]
+        yield futures
+    except BaseException:
+        for child in multiprocessing.active_children():
+            child.terminate()
+        # A worker stopped while it sends a result leaves the pool's reader thread, which
+        # the exit waits for, in the middle of a message. It sees the end of the pipe only
+        # when this process closes its own copy of the sending end too.
+        if results:
+            results._writer.close()  # pyright: ignore[reportAttributeAccessIssue]
+        raise
+    with _sigint_blocked():
+        pool.shutdown()
+        del pool, results  # Freed here, while a Ctrl-C cannot land in a destructor.
+
+
 def _walk_parallel(
     seeds: list[tuple[list[int], int]], n: int, workers: int
 ) -> tuple[int, int]:
@@ -254,9 +316,9 @@ def _walk_parallel(
     Every result is collected before the caller commits any of it, so a pool
     that dies half way leaves the coordinator's bitmap untouched.
     """
-    tasks = _tasks(seeds, workers)
-    with ProcessPoolExecutor(max_workers=workers, mp_context=_mp_context()) as pool:
-        results = list(pool.map(_walk_task, tasks, [n] * len(tasks)))
+    jobs = [(task, n) for task in _tasks(seeds, workers)]
+    with _pool_futures(_walk_task, jobs, workers, _mp_context()) as futures:
+        results = [future.result() for future in futures]
     merged = 0
     for _, raw in results:
         merged |= int.from_bytes(raw, "little")

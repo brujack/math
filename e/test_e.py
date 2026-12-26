@@ -11,13 +11,19 @@ gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 
 import contextlib
 import io
+import multiprocessing
 import os
 import pathlib
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
+import time
+import typing
 import unittest
 import unittest.mock
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stdout
 
 # Ensure the e module is importable from this directory.
@@ -1024,14 +1030,13 @@ class TestSaveEEstimateAndProgress(unittest.TestCase):
                 return self._value
 
         class _FakePool:
+            _result_queue = None
+
             def __init__(self, *_, **__):
                 pass
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
+            def shutdown(self) -> None:
+                pass
 
             def submit(self, fn, *args, **kwargs):
                 return _FakeFuture("2.71828\n")
@@ -1073,14 +1078,13 @@ class TestSaveEEstimateAndProgress(unittest.TestCase):
                 return s
 
         class _FakePool:
+            _result_queue = None
+
             def __init__(self, *_, **__):
                 pass
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
+            def shutdown(self) -> None:
+                pass
 
             def submit(self, fn, *args, **kwargs):
                 return _FakeFuture()
@@ -1126,14 +1130,13 @@ class TestSaveEEstimateAndProgress(unittest.TestCase):
                 return s
 
         class _FakePool:
+            _result_queue = None
+
             def __init__(self, *_, **__):
                 pass
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_a):
-                return False
+            def shutdown(self) -> None:
+                pass
 
             def submit(self, fn, *args, **kwargs):
                 return _FakeFuture()
@@ -1884,6 +1887,218 @@ class TestStdoutThatGoesAway(unittest.TestCase):
         ):
             print("lost")
             raise KeyboardInterrupt
+
+
+def _sigint_state(_n: int) -> tuple[bool, bool]:
+    """In a worker: is SIGINT ignored, and is it blocked?"""
+    return (
+        signal.getsignal(signal.SIGINT) is signal.SIG_IGN,
+        signal.SIGINT in signal.pthread_sigmask(signal.SIG_BLOCK, []),
+    )
+
+
+def _nap(seconds: float) -> float:
+    time.sleep(seconds)
+    return seconds
+
+
+class _InterruptedPool:
+    """A pool that gets a Ctrl-C at one step of its start, and records what still ran."""
+
+    _result_queue = None
+
+    def __init__(self, step: str) -> None:
+        self.step = step
+        self.calls: list[object] = []
+
+    def __call__(self, **kwargs: object) -> "_InterruptedPool":
+        self._reach("create")
+        self.kwargs = kwargs
+        return self
+
+    def _reach(self, step: str) -> None:
+        if step == self.step:
+            os.kill(os.getpid(), signal.SIGINT)
+        self.calls.append(step)
+
+    def submit(self, _fn: object, *args: object) -> tuple[object, ...]:
+        self._reach(f"submit {args[0]}")
+        return args
+
+
+class _PoolInterruptedAtItsEnd:
+    """A pool that gets a Ctrl-C while it is shut down, or while Python frees it."""
+
+    _result_queue = None
+
+    def __init__(self, step: str, calls: list[str]) -> None:
+        self.step = step
+        self.calls = calls
+
+    def _reach(self, step: str) -> None:
+        if step == self.step:
+            os.kill(os.getpid(), signal.SIGINT)
+        self.calls.append(step)
+
+    def submit(self, *_a: object) -> None:
+        return None
+
+    def shutdown(self) -> None:
+        self._reach("shutdown")
+
+    def __del__(self) -> None:
+        self._reach("freed")
+
+
+class TestPoolCtrlC(unittest.TestCase):
+    """A Ctrl-C while the pool starts is kept, and one while it runs ends the workers."""
+
+    def setUp(self) -> None:
+        self.context = multiprocessing.get_context(
+            "fork" if sys.platform == "linux" else "spawn"
+        )
+        # A job started in the background inherits an ignored SIGINT.
+        old = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
+
+    def _blocked(self) -> bool:
+        return signal.SIGINT in signal.pthread_sigmask(signal.SIG_BLOCK, [])
+
+    def test_ctrl_c_during_the_start_waits_until_every_job_is_submitted(self) -> None:
+        for step in ("create", "submit 1", "submit 2"):
+            with self.subTest(step=step):
+                pool = _InterruptedPool(step)
+                with (
+                    unittest.mock.patch(
+                        "e.concurrent.futures.ProcessPoolExecutor", pool
+                    ),
+                    self.assertRaises(KeyboardInterrupt),
+                    e_module._pool_futures(_nap, [(1,), (2,)], 2, self.context),
+                ):
+                    self.fail("the body ran after a Ctrl-C")
+                self.assertEqual(pool.calls, ["create", "submit 1", "submit 2"])
+                self.assertFalse(self._blocked())
+
+    def _assert_gone(self, pids: list[int]) -> None:
+        """Each process ends and is reaped: a zombie still takes signal 0."""
+        deadline = time.monotonic() + 10
+        for pid in pids:
+            with self.assertRaises(ProcessLookupError):
+                while time.monotonic() < deadline:
+                    os.kill(pid, 0)
+                    time.sleep(0.01)
+
+    def test_ctrl_c_while_waiting_stops_the_workers(self) -> None:
+        pids = []
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            e_module._pool_futures(_nap, [(20,), (20,)], 2, self.context) as jobs,
+        ):
+            pids = [child.pid for child in multiprocessing.active_children()]
+            os.kill(os.getpid(), signal.SIGINT)
+            jobs[0].result()
+        self.assertEqual(len(pids), 2)
+        self._assert_gone([pid for pid in pids if pid])
+
+    def test_a_worker_stopped_while_it_sends_a_result_does_not_hang_the_pool(
+        self,
+    ) -> None:
+        # The pool's reader thread is left with the start of a message whose sender is
+        # dead. It must see the end of the pipe, or the program waits for it at exit.
+        made = []
+
+        def pool(**kwargs: typing.Any) -> ProcessPoolExecutor:
+            made.append(ProcessPoolExecutor(**kwargs))
+            return made[0]
+
+        with (
+            unittest.mock.patch("e.concurrent.futures.ProcessPoolExecutor", pool),
+            self.assertRaises(KeyboardInterrupt),
+            e_module._pool_futures(_nap, [(20,)], 1, self.context),
+        ):
+            writer = made[0]._result_queue._writer
+            self.addCleanup(writer.close)
+            os.write(writer.fileno(), struct.pack("!i", 100) + b"half")
+            raise KeyboardInterrupt
+        reader = made[0]._executor_manager_thread
+        reader.join(10)
+        self.assertFalse(reader.is_alive())
+
+    def test_ctrl_c_at_the_end_waits_until_the_pool_is_gone(self) -> None:
+        # Python discards an exception raised while it frees an object.
+        for step in ("shutdown", "freed"):
+            with self.subTest(step=step):
+                calls: list[str] = []
+                with (
+                    unittest.mock.patch(
+                        "e.concurrent.futures.ProcessPoolExecutor",
+                        lambda step=step, calls=calls, **_kw: _PoolInterruptedAtItsEnd(
+                            step, calls
+                        ),
+                    ),
+                    self.assertRaises(KeyboardInterrupt),
+                    e_module._pool_futures(_nap, [(0,)], 1, self.context),
+                ):
+                    pass
+                self.assertEqual(calls, ["shutdown", "freed"])
+                self.assertFalse(self._blocked())
+
+    def test_the_conversion_uses_one_worker(self) -> None:
+        real = e_module._pool_futures
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch("e._pool_futures", side_effect=real) as spy,
+            redirect_stdout(io.StringIO()),
+        ):
+            e_module.save_e_to_file(mpmath.mpf(3), 5, os.path.join(folder, "e.txt"))
+        self.assertEqual(spy.call_args.args[2], 1)
+
+    def test_workers_ignore_ctrl_c_and_do_not_keep_it_blocked(self) -> None:
+        with e_module._pool_futures(_sigint_state, [(0,)], 1, self.context) as jobs:
+            self.assertEqual(jobs[0].result(), (True, False))
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+    def test_results_come_back_in_job_order_and_the_pool_is_closed(self) -> None:
+        with e_module._pool_futures(_nap, [(0.2,), (0,)], 2, self.context) as jobs:
+            self.assertEqual([job.result() for job in jobs], [0.2, 0])
+        self.assertEqual(multiprocessing.active_children(), [])
+
+    def test_no_jobs_gives_no_futures(self) -> None:
+        with e_module._pool_futures(_nap, [], 1, self.context) as jobs:
+            self.assertEqual(jobs, [])
+
+    def test_the_pool_gets_the_worker_count_and_context(self) -> None:
+        pool = _InterruptedPool("never")
+        with (
+            unittest.mock.patch("e.concurrent.futures.ProcessPoolExecutor", pool),
+            self.assertRaises(ZeroDivisionError),
+            e_module._pool_futures(_nap, [(1,)], 3, self.context) as jobs,
+        ):
+            self.assertEqual(jobs, [(1,)])
+            raise ZeroDivisionError
+        self.assertEqual(pool.kwargs["max_workers"], 3)
+        self.assertIs(pool.kwargs["mp_context"], self.context)
+
+    def test_a_pool_that_cannot_start_leaves_ctrl_c_working(self) -> None:
+        with (
+            unittest.mock.patch(
+                "e.concurrent.futures.ProcessPoolExecutor",
+                side_effect=OSError("no semaphores"),
+            ),
+            self.assertRaisesRegex(OSError, "no semaphores"),
+            e_module._pool_futures(_nap, [(1,)], 1, self.context),
+        ):
+            self.fail("the body ran without a pool")
+        self.assertFalse(self._blocked())
+
+    def test_a_mask_that_already_blocks_ctrl_c_is_put_back(self) -> None:
+        old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+        try:
+            with e_module._sigint_blocked():
+                self.assertTrue(self._blocked())
+            self.assertTrue(self._blocked())
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
 if __name__ == "__main__":

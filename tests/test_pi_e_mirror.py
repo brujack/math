@@ -1,4 +1,5 @@
-"""Guard the functions deliberately duplicated between pi/pi.py and e/e.py.
+"""Guard the functions deliberately duplicated between pi/pi.py and e/e.py, and the
+process pool helpers that factorial/factorial.py and descartes/descartes.py carry too.
 
 cosmic-ray's `module-path` names one file per project, so a shared module
 would drop these functions from mutation scope. They are therefore mirrored,
@@ -21,6 +22,13 @@ MIRRORED = (
     "render_write_progress",
     "render_bar",
     "_format_mantissa",
+)
+POOL_HELPERS = ("_sigint_blocked", "_ignore_sigint", "_pool_futures")
+POOL_PATHS = (
+    PI_PATH,
+    E_PATH,
+    ROOT / "factorial" / "factorial.py",
+    ROOT / "descartes" / "descartes.py",
 )
 
 
@@ -57,6 +65,15 @@ class TestPiEMirror(unittest.TestCase):
 
     def test_real_files_match(self) -> None:
         self.assertEqual(mirror_mismatches(self.pi_tree, self.e_tree), [])
+
+    def test_pool_helpers_are_the_same_in_every_program(self) -> None:
+        for name in POOL_HELPERS:
+            copies = {}
+            for path in POOL_PATHS:
+                functions = _top_level_functions(ast.parse(path.read_text("utf-8")))
+                self.assertIn(name, functions, path.name)
+                copies[path.name] = ast.dump(functions[name])
+            self.assertEqual(len(set(copies.values())), 1, name)
 
     def test_changed_constant_is_reported(self) -> None:
         pi_copy = copy.deepcopy(self.pi_tree)

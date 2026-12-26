@@ -18,10 +18,12 @@ import concurrent.futures
 import contextlib
 import multiprocessing
 import os
+import signal
 import sys
 import time
-from collections.abc import Iterator
-from typing import TextIO, cast
+from collections.abc import Callable, Iterable, Iterator
+from multiprocessing.context import BaseContext
+from typing import TextIO, TypeVar, cast
 
 try:
     import gmpy2 as _gmpy2
@@ -108,6 +110,67 @@ def _tree_combine_int(values: list[int]) -> int:
     return values[0]
 
 
+_Result = TypeVar("_Result")
+
+
+@contextlib.contextmanager
+def _sigint_blocked() -> Iterator[None]:
+    """Hold a Ctrl-C back for the body; Python raises it when the old mask is restored."""
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+def _ignore_sigint() -> None:
+    """Pool initializer: only the parent acts on Ctrl-C.
+
+    The worker inherits the blocked SIGINT of _sigint_blocked, so it cannot see the signal
+    before it ignores it here.
+    """
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+
+
+@contextlib.contextmanager
+def _pool_futures(
+    fn: Callable[..., _Result],
+    jobs: Iterable[tuple[object, ...]],
+    workers: int,
+    context: BaseContext,
+) -> Iterator[list[concurrent.futures.Future[_Result]]]:
+    """Run fn(*job) for every job in a process pool; yield the futures in job order.
+
+    The body must collect every result. A Ctrl-C is held back while the pool starts and
+    while it is taken down: Python discards a KeyboardInterrupt raised inside the callbacks
+    and destructors those steps run, and one between two steps of the start can leave a pool
+    that never finishes. An error or a Ctrl-C in the body stops the workers, which would
+    otherwise finish their jobs before the program could end.
+    """
+    results = None
+    try:
+        with _sigint_blocked():
+            pool = concurrent.futures.ProcessPoolExecutor(
+                max_workers=workers, mp_context=context, initializer=_ignore_sigint
+            )
+            results = pool._result_queue
+            futures = [pool.submit(fn, *job) for job in jobs]
+        yield futures
+    except BaseException:
+        for child in multiprocessing.active_children():
+            child.terminate()
+        # A worker stopped while it sends a result leaves the pool's reader thread, which
+        # the exit waits for, in the middle of a message. It sees the end of the pipe only
+        # when this process closes its own copy of the sending end too.
+        if results:
+            results._writer.close()  # pyright: ignore[reportAttributeAccessIssue]
+        raise
+    with _sigint_blocked():
+        pool.shutdown()
+        del pool, results  # Freed here, while a Ctrl-C cannot land in a destructor.
+
+
 def _compute_swing(m: int, primes: list[int]) -> int:
     """Compute swing(m) = product of p^e_p for all primes p <= m.
 
@@ -133,10 +196,8 @@ def _compute_swing(m: int, primes: list[int]) -> int:
 
     ctx = multiprocessing.get_context("spawn" if sys.platform == "darwin" else "fork")
     try:
-        with concurrent.futures.ProcessPoolExecutor(
-            max_workers=len(chunks), mp_context=ctx
-        ) as pool:
-            futures = [pool.submit(_compute_swing_chunk, m, chunk) for chunk in chunks]
+        jobs = [(m, chunk) for chunk in chunks]
+        with _pool_futures(_compute_swing_chunk, jobs, len(chunks), ctx) as futures:
             partial_results = [f.result() for f in futures]
     except (PermissionError, OSError) as err:
         print(
