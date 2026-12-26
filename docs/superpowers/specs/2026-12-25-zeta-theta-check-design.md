@@ -23,7 +23,7 @@ Measured 2026-12-25 on a scratch copy with one injected fault at a time. The cor
 
 The program is correct today, and no published result is affected: the recorded runs at N = 5, 6 and 7 have the published counts. The existing tests catch several of these faults, but not all. With theta low by 2 pi from 9990 up, or Gram points two places off from g_10100 up, every `theta.rs` test passes.
 
-The Backlog row that started this blames the self-check for not seeing theta errors. That is mostly wrong. `hardy_z` stops the run when the imaginary part of e^(i theta) zeta(1/2 + it) excludes 0, and that zeta never reads theta. Errors of 1e-15 to 0.1, and of pi, injected at every height all fail the self-check with exit 5. A multiple of 2 pi passes it, and so does any error that starts outside the self-check's range, [200, 300].
+The Backlog row that started this blames the self-check for not seeing theta errors. That is mostly wrong. Two parts of the self-check see them. `hardy_z` stops the run when the imaginary part of e^(i theta) zeta(1/2 + it) excludes 0, and that zeta never reads theta: errors of 1e-15 to 0.1, injected at every height, fail there. An error of pi leaves the imaginary part at 0, but then the Riemann-Siegel and Euler-Maclaurin enclosures no longer meet. Both end in exit 5. A multiple of 2 pi passes it, and so does any error that starts outside the self-check's range, [200, 300].
 
 ## Design
 
@@ -44,6 +44,7 @@ With the check in the scratch copy, 33 fault cases gave no false `RH verified`; 
 - It does not say which part is broken, only that one is.
 - It speaks at the end of a run, so at N = 7 the time is lost. It fires only when the program has a bug.
 - It does not cover a right count reached by a broken proof. Two cases are known. Turing's method can use too few blocks. And with theta too high by pi only on [7000.3, 7002.9] at N = 4, Z changes sign where it has no zero, the run prints the correct 10142, and its table holds two brackets without a zero. All existing tests pass under that fault.
+- It does not touch the results page. `scripts/zeta_results.py` prints `equal` or `differs` for each run against the published count. The runs published today were made without the check, so `equal` is evidence for them. For a run made with it, `differs` can no longer occur, and the page has to say so when such a run is first added (Backlog).
 - It does not cover library callers of `verify` at other heights. There are none outside the tests.
 
 ## Rejected alternatives
@@ -60,8 +61,8 @@ With the check in the scratch copy, 33 fault cases gave no false `RH verified`; 
 - **R3.** The published counts are 29, 649, 10142, 138069, 1747146 and 21136125 for N = 2 to 7, in one constant in `main.rs` with one entry for each accepted N. The run takes the whole table through a field of `Env` that cannot be absent, and `run` passes the constant.
 - **R4.** A Rust test runs the program at N = 2 with an injected published count one above and one below 29 and asserts R1 and R2, and with 29 asserts exit 0. With `--refine` and a Z that faults at the first refinement call, the wrong count still gives the message of R1. The tests fail if the comparison is removed, moved after refinement, or given a wrong entry for N = 2 by `run`.
 - **R5.** A root Python test asserts that the constant in `main.rs` equals `PUBLISHED_COUNTS` in `scripts/zeta_results.py`.
-- **R6.** `zeta/README.md` and `zeta/zeta-rs/CLAUDE.md` describe the check and that it can only withdraw a claim, add it to what exit 6 means, and say that a printed count's agreement with the published one is enforced and is not separate evidence. They and the doc comment of `self_check` in `zfun.rs` say which theta errors the self-check catches; no text says that a theta error is invisible.
-- **R7.** The Backlog row "zeta self-check shares theta" is removed.
+- **R6.** `zeta/README.md` and `zeta/zeta-rs/CLAUDE.md` describe the check and that it can only withdraw a claim, add it to what exit 6 means, and say that a printed count's agreement with the published one is enforced and is not separate evidence. They and the doc comment of `self_check` in `zfun.rs` say which theta errors the self-check catches and by which of its two parts; no text says that a theta error is invisible.
+- **R7.** The Backlog row "zeta self-check shares theta" is removed, and a row is added for the note the results page needs with the first run made with the check.
 - **V1.** On a scratch copy of the finished code, each row of the Problem table, injected on its own, exits 6 and prints no `RH verified`; with no fault injected the same copy prints 29, 649 and 10142 at N = 2, 3 and 4.
 - **V2.** N = 6 gives 1747146 zeros and a byte-identical table before and after, on the same machine.
 - **V3.** `mutation-rs` reports at least one caught and no missed mutant for `zeta-rs`.
@@ -95,3 +96,18 @@ Answered by replacing both checks with the count comparison, and by R4, which te
 - **Risk.** All six counts confirmed with mpmath, and `<` against `<=` makes no difference at these heights. The text denied that a false claim can survive with the right count; an injected fault shows one. Answered in Problem and "What this does not do".
 
 Every assumption the lenses named was settled by a measurement or is now listed as a limit.
+
+## External Review
+
+### Round 1 (reviewed at `a8597ee2ae31a9e6e40d4c4032f295664530af65`)
+
+Report: [round1.md](2026-12-25-zeta-theta-check-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | Named under "What this does not do"; R7 adds a Backlog row for the results page | unjudged | |
+| F1.2 | Fixed | Problem names both parts of the self-check; R6 requires the texts to do so | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
