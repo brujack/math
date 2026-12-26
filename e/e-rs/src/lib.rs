@@ -150,7 +150,7 @@ pub fn compute_e(digits: usize) -> String {
 
     BS_LEAF_COUNT.store(0, Ordering::Relaxed);
     let (series_done, series_done_c) = mpsc::channel::<()>();
-    let series_thread = thread::spawn(move || {
+    let series_thread = thread::Builder::new().spawn(move || {
         // Wake the moment work finishes (send or drop of the Sender); tick only on timeout.
         while let Err(RecvTimeoutError::Timeout) =
             series_done_c.recv_timeout(Duration::from_millis(200))
@@ -164,7 +164,10 @@ pub fn compute_e(digits: usize) -> String {
     let t0 = Instant::now();
     let pq = bs(0, n);
     let _ = series_done.send(());
-    series_thread.join().unwrap();
+    // Only the progress line is lost when the system refuses this thread.
+    if let Ok(thread) = series_thread {
+        thread.join().unwrap();
+    }
     print_progress(format_args!("\r  Computing series:  100%  ({terms} terms)   \n"));
     print_progress(format_args!("  Series done in {:.2}s\n", t0.elapsed().as_secs_f64()));
 

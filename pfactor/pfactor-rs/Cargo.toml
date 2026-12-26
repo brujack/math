@@ -17,7 +17,7 @@ path = "src/lib.rs"
 clap = { version = "4", features = ["derive"] }
 rayon = "1"
 rug = { version = "1.30", default-features = false, features = ["integer"] }
-ctrlc = "3"
+signal-hook = { version = "0.4", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

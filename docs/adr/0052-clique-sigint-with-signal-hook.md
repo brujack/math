@@ -31,6 +31,7 @@ ADR-0050 accepted that a search interrupted by Ctrl-C loses its set, since the a
 
 ## Related
 
+- [ADR-0060](0060-a-refused-thread-means-a-serial-run.md): pfactor-rs uses `signal-hook` for Ctrl-C too, since 2026-12-25.
 - [ADR-0050](0050-clique-bitset-branch-and-bound.md): its Ctrl-C sentence is superseded by this ADR
 - [ADR-0051](0051-clique-folding-for-sparse-components.md): the engines that poll the clock
 - [ADR-0048](0048-pr-mutation-gates-see-test-weakening.md): why the crate has no mutant exclusions

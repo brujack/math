@@ -259,6 +259,8 @@ Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error
 
 Output file: `pi_<SIZE>_digits.txt` in the current directory, with the same layout as Python's but a different header line (`... using Chudnovsky/Rayon`). It is written after the calculation ends and overwritten if it exists.
 
+When the system refuses to start threads, for example in a container with a low process limit, the Rust program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and writes the same digits on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
+
 ## Performance
 
 Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.04 and 2.07 at the start of each run, each run under a 64 GB memory-limited scope and a 10-minute time limit. Commands: `python3 pi/pi.py DIGITS` (with `--yes` from 10,000,000 digits) and `pi/pi-rs/target/release/pi DIGITS` (which now also needs `--yes` from 120,000,000 digits, and refuses more than 4,294,967,295). Runs shorter than 60 s were repeated three times and the median time is shown (Python at 10^7 digits, Rust at 10^7 and 10^8 digits, and every smaller size); longer runs ran once. Memory is the largest `anon_peak_bytes` sampled across the repeats. The sampler reads at the start of a run and then once per second, so a run under 1 s yields at most one early sample, not a peak; those rows show `— (run < 1 s)`.

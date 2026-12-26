@@ -63,3 +63,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0057](0057-coverage-badges-publish-on-every-merge.md) | Coverage badges publish on every merge, through two callers | 2026-12-23 | Accepted |
 | [0058](0058-one-cli-contract-for-the-rust-programs.md) | One CLI contract for the Rust programs, checked by the same harness | 2026-12-24 | Accepted |
 | [0059](0059-every-crate-is-tested-on-macos.md) | Every crate is tested on macOS in CI | 2026-12-25 | Accepted |
+| [0060](0060-a-refused-thread-means-a-serial-run.md) | A Rust program whose threads are refused runs serially | 2026-12-25 | Accepted |

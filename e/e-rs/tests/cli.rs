@@ -222,3 +222,27 @@ fn cli_unwritable_stderr_does_not_stop_the_calculation() {
         assert!(saved.contains("\n2.7182818284"), "SIZE {size}");
     }
 }
+
+/// `ulimit -u 1` refuses every new thread here, because the user already has a process. It does
+/// not hold for root.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_run_that_may_start_no_thread_saves_the_same_file() {
+    let run = |limit: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let out = Command::new("bash")
+            .args(["-c", &format!("{limit} exec \"$0\" 100000"), env!("CARGO_BIN_EXE_e")])
+            .current_dir(dir.path())
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success(), "{limit}: {err}");
+        (std::fs::read(dir.path().join("e_100000_digits.txt")).unwrap(), err)
+    };
+    let (expected, err) = run("");
+    assert!(!err.contains("falling back to serial"), "{err}");
+    let (file, err) = run("ulimit -u 1;");
+    assert!(err.contains("; falling back to serial.\n"), "{err}");
+    assert_eq!(file, expected);
+}

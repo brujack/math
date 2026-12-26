@@ -277,6 +277,8 @@ $ echo $?
 3
 ```
 
+When the system refuses to start threads, for example in a container with a low process limit, the Rust program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and finds the same factors on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
+
 ## Performance
 
 Measured on host `claude` (Threadripper 3960X, 48 threads), 2026-12-23, release build and the default pool, on an input no level can split: `--max-level 35` on the 99-digit product of the primes 10^49 + 9 and 2·10^49 + 41, so every level runs all its curves and the run exits 3. Each level's time is the gap between its progress line and the next one, or the end of the run for level 35.

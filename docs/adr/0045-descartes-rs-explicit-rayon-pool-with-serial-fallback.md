@@ -20,7 +20,7 @@ descartes-rs never touches rayon's global pool from production code. Above `PARA
 - A thread limit degrades descartes-rs to serial instead of crashing it, matching the Python fallback; spec R11 pins the behaviour, and tests inject a refusing builder (`spawn_handler` returning an error) so CI covers it without a real `ulimit`.
 - One pool is built per run; rayon stops any threads already started when a later spawn fails, so a partial build leaks nothing.
 - `RAYON_NUM_THREADS` still bounds the worker count, because `ThreadPoolBuilder::new()` reads it; `tests/cli.rs` pins that through a subprocess.
-- descartes-rs now differs from pi-rs, e-rs, factorial-rs and prime-rs, which keep the global pool and its panic. The Backlog row "Serial fallback when the rayon pool cannot be built" tracks giving them the same treatment.
+- When this was written, pi-rs, e-rs, factorial-rs and prime-rs kept the global pool and its panic. [ADR-0060](0060-a-refused-thread-means-a-serial-run.md) gave them, and pfactor-rs, the same treatment.
 - The fallback lines print after the `Saved` lines rather than during the computation as in Python, so a run that falls back and then fails its SVG write exits 1 without them; tracked as a Backlog row.
 
 ## Related

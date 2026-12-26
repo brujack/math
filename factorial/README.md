@@ -224,6 +224,8 @@ N ≥ 37,000,000 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error:
 
 Exit codes: 0 success; 1 for N outside the range, negative included (`Error: N must be between 0 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
+When the system refuses to start threads, for example in a container with a low process limit, the Rust program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and writes the same number on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
+
 ## Performance
 
 Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 247 GiB), 2026-12-03, one run at a time, with the one-minute load average between 1.03 and 1.31 at the start of each run. Commands, from the repository root: `python3 factorial/factorial.py N` (Python 3.14.8, gmpy2 2.3.2) and `factorial/factorial-rs/target/release/factorial N` (factorial 0.2.0, release build). Time is wall-clock seconds as reported by the harness, rounded to 0.01 s; for runs under 60 s it is the median of three runs and memory the largest of the three, longer runs are a single run. Memory is the peak anonymous memory (`anon_peak_bytes`) of the run. The harness samples memory at the start and then once a second, so a run under 1 s records one early sample, not a peak; those cells show `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/factorial.txt`, produced by `docs/superpowers/evidence/readme-performance/measure.sh`.

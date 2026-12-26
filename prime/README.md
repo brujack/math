@@ -149,6 +149,8 @@ Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error
 
 Output file: `primes_1e<N>.txt` in the current directory, one prime per line in increasing order, newline-terminated. It is written during the run and overwritten if it exists, so a run that fails, for example on a full disk, can leave it incomplete.
 
+When the system refuses to start threads, for example in a container with a low process limit, the program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and writes the same file on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
+
 ## Performance
 
 Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, with the 1-minute load average between 1.80 and 2.70 at the start of each run. Command: `prime/prime-rs/target/release/prime N` (N ≥ 11 was fed `y` on standard input; it now needs `--yes`), release build, standard output and the output file left on disk. Time is wall-clock seconds. Memory is the peak anonymous memory, sampled once per second starting at the start of the run; a run shorter than 1 s has at most one early sample, not a peak, so it is shown as "— (run < 1 s)". The ladder stops when the next size would project past a 50 GB output cap.
