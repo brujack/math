@@ -4063,21 +4063,25 @@ class SigintTest(unittest.TestCase):
 
     def test_pressing_ctrl_c_again_does_not_break_the_shutdown(self):
         # The later presses land while the pool is closed and Python exits. Master exited by
-        # the signal or printed a traceback in about half of such runs. Each run spends a
-        # second in rho first and the mutation gate repeats this file for every mutant, so
-        # the runs go side by side.
-        delays_ms = (0, 30, 60, 100, 150, 200)
-        argv = [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER]
-        with ThreadPoolExecutor(len(delays_ms)) as side_by_side:
-            runs = [
-                side_by_side.submit(
-                    self._run_interrupted, argv, delay_ms / 1000, presses=12
-                )
-                for delay_ms in delays_ms
-            ]
-        for delay_ms, run in zip(delays_ms, runs, strict=True):
-            with self.subTest(delay_ms=delay_ms):
-                run.result()
+        # the signal or printed a traceback in about half of such runs. Rho is patched out in a
+        # copy of the program, which keeps its own way to exit: a second of rho in each run
+        # would lengthen the mutation gate, which repeats this file for every mutant.
+        source = Path(pfactor.__file__).read_text(encoding="utf-8")
+        guard = '\nif __name__ == "__main__":\n'
+        self.assertEqual(source.count(guard), 1)
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder) / "pfactor.py"
+            program.write_text(
+                source.replace(guard, f"\nrho = lambda m: None\n{guard}"),
+                encoding="utf-8",
+            )
+            for delay_ms in (0, 30, 60, 100, 150, 200):
+                with self.subTest(delay_ms=delay_ms):
+                    self._run_interrupted(
+                        [sys.executable, str(program), "360", SIGINT_NUMBER],
+                        delay_ms / 1000,
+                        presses=12,
+                    )
 
     def test_the_check_holds_when_the_suite_itself_runs_with_sigint_ignored(self):
         one_check = (
