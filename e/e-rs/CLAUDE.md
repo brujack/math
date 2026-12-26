@@ -32,7 +32,7 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/e
 - `--show` prints the file's full digit line (`2.718...`) after `Saving to`, once the file is written. Without it, no full digit line reaches stdout for SIZE above 100.
 - `--yes` is needed from `LARGE_RUN_THRESHOLD` (200000000) up; without it the run is refused with exit 1 before anything is computed or written. With it, `Warning: very large numbers may take a long time.` goes to stderr before the header. 100,000,000 places take 27 s and 200,000,000 do not finish in 60 s. **Never run or test at or above 100,000,000 with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (10000) without `--show`; it conflicts with SIZE.
-- Progress lines go to stderr through `print_progress`; one that cannot be written is dropped and the run goes on, and so is the large-run warning. Any other I/O error prints `Error: <e>` and exits 1.
+- Progress lines go to stderr through `print_progress`; one that cannot be written is dropped and the run goes on, and so are the large-run warning and the serial-fallback note. Any other I/O error prints `Error: <e>` and exits 1.
 
 ## rug Arithmetic Note
 
