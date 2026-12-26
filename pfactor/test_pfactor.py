@@ -21,6 +21,7 @@ import unittest
 import weakref
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import (
+    BrokenExecutor,
     Executor,
     Future,
     ProcessPoolExecutor,
@@ -1666,6 +1667,19 @@ class _FakeProcessPool(ProcessPoolExecutor):
         self.calls.append(f"shutdown(wait={wait}, cancel_futures={cancel_futures})")
 
 
+class TerminateBefore314Test(unittest.TestCase):
+    def test_the_workers_are_ended_before_the_pool_is_shut_down(self):
+        # Without it Python's exit waits for the curves that still run.
+        worker = _FakeWorker()
+        seen: list[int] = []
+        held = _HeldPool([worker], lambda: seen.append(worker.terminated))
+        pool = pfactor.WorkerPool(2)
+        pool._executor = held
+        with mock.patch.object(sys, "version_info", (3, 13, 9)):
+            pool.terminate()
+        self.assertEqual(seen, [1])
+
+
 class VersionGuardTest(unittest.TestCase):
     """`terminate_workers` exists from Python 3.14; older versions shut the pool down."""
 
@@ -1687,6 +1701,237 @@ class VersionGuardTest(unittest.TestCase):
         for version in [(3, 14), (3, 14, 0), (3, 15, 0), (4, 0)]:
             with self.subTest(version=version):
                 self.assertEqual(self.stopped_on(version), ["terminate_workers"])
+
+
+class _FakeWorker:
+    """A worker process that only counts how often it was terminated."""
+
+    def __init__(self, error: type[Exception] | None = None) -> None:
+        self.error = error
+        self.terminated = 0
+
+    def terminate(self) -> None:
+        self.terminated += 1
+        if self.error is not None:
+            raise self.error("process object is closed")
+
+
+class _FakeQueue:
+    def __init__(self) -> None:
+        self._writer = io.BytesIO()
+
+
+class _HeldPool(ProcessPoolExecutor):
+    """A pool with fake workers that calls `during` while it is being shut down."""
+
+    def __init__(
+        self,
+        workers: Sequence[_FakeWorker] = (),
+        during: Callable[[], object] = lambda: None,
+    ) -> None:
+        self._processes = dict(enumerate(workers))  # pyright: ignore
+        self._result_queue = _FakeQueue()  # pyright: ignore
+        self.during = during
+        self.finished = False
+
+    def terminate_workers(self) -> None:
+        self.shutdown()
+
+    def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
+        self.during()
+        self.finished = True
+
+
+class StopWorkersTest(unittest.TestCase):
+    def test_every_worker_is_terminated_and_the_result_pipe_closed(self):
+        workers = [_FakeWorker(ValueError), _FakeWorker(), _FakeWorker()]
+        pool = _HeldPool(workers)
+        writer = pool._result_queue._writer  # pyright: ignore
+        self.assertIs(pfactor._stop_workers(pool), True)
+        self.assertEqual([worker.terminated for worker in workers], [1, 1, 1])
+        self.assertTrue(writer.closed)
+
+    def test_a_pool_that_is_shut_down_or_missing_has_nothing_to_stop(self):
+        pool = _HeldPool()
+        pool._processes = None  # pyright: ignore
+        pool._result_queue = None  # pyright: ignore
+        self.assertIs(pfactor._stop_workers(pool), False)
+        self.assertIs(pfactor._stop_workers(None), False)
+        with ThreadPoolExecutor(1) as threads:
+            self.assertIs(pfactor._stop_workers(threads), False)
+            self.assertEqual(threads.submit(int, "7").result(), 7)
+
+
+def _press() -> None:
+    signal.raise_signal(signal.SIGINT)
+
+
+class CtrlCTest(unittest.TestCase):
+    """A Ctrl-C never raises inside pool code, and none disturbs a run that is ending."""
+
+    def setUp(self) -> None:
+        self.before = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, self.before)
+
+    def test_outside_pool_code_every_press_raises_until_the_run_is_ending(self):
+        # Python discards an exception raised in a destructor, so the next press must count.
+        pool = pfactor.WorkerPool(2)
+        reached: list[str] = []
+        with pool.takes_ctrl_c():
+            for _ in range(2):
+                with self.assertRaises(KeyboardInterrupt):
+                    _press()
+                    reached.append("after a press")
+        self.assertEqual(reached, [])
+
+    def test_once_the_run_is_ending_a_press_does_nothing(self):
+        pool = pfactor.WorkerPool(2)
+        with self.assertRaises(KeyboardInterrupt), pool.takes_ctrl_c():
+            _press()
+        _press()  # The program is about to exit; a late press must not garble that.
+        self.assertEqual(signal.getsignal(signal.SIGINT), pool.on_sigint)
+
+    def test_after_pool_code_a_press_raises_at_once_again(self):
+        pool = pfactor.WorkerPool(2)
+        reached: list[str] = []
+        with pool.takes_ctrl_c():
+            with pool.hold():
+                pass
+            with self.assertRaises(KeyboardInterrupt):
+                _press()
+                reached.append("after the press")
+        self.assertEqual(reached, [])
+
+    def test_a_press_kept_back_is_raised_once(self):
+        pool = pfactor.WorkerPool(2)
+        reached: list[str] = []
+        with pool.takes_ctrl_c():
+            with self.assertRaises(KeyboardInterrupt), pool.hold():
+                _press()
+                reached.append("in the pool's code")
+            with pool.hold():
+                reached.append("again")
+        self.assertEqual(reached, ["in the pool's code", "again"])
+
+    def test_the_old_handler_is_back_after_an_undisturbed_run(self):
+        pool = pfactor.WorkerPool(2)
+        with pool.takes_ctrl_c():
+            self.assertEqual(signal.getsignal(signal.SIGINT), pool.on_sigint)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+    def test_an_ignored_ctrl_c_stays_ignored(self):
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        with pfactor.WorkerPool(2).takes_ctrl_c():
+            self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+            _press()
+        self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_while_the_pool_shuts_down_it_waits_for_the_end(self):
+        pool = pfactor.WorkerPool(2)
+        worker = _FakeWorker()
+        held = _HeldPool([worker], lambda: (_press(), _press()))
+        pool._executor = held
+        with pool.takes_ctrl_c():
+            with self.assertRaises(KeyboardInterrupt) as caught:
+                pool.close()
+            self.assertTrue(held.finished)
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+        self.assertIsNone(pool._executor)
+
+    def test_while_a_batch_runs_it_stops_the_workers_and_does_not_fall_back(self):
+        worker = _FakeWorker()
+
+        class Pressed(_HeldPool):
+            def submit(self, fn, /, *args, **kwargs):
+                future: Future[typing.Any] = Future()
+                if args == (7,):
+                    self.last = future
+                else:
+                    future.set_result(None)
+                return future
+
+        held = Pressed([worker])
+
+        terminated_by_the_press: list[int] = []
+
+        def broken_by_the_press(sigmas, futures):
+            _press()
+            terminated_by_the_press.append(worker.terminated)
+            raise BrokenExecutor("a worker ended")
+
+        pool = pfactor.WorkerPool(2, lambda _: held)
+        err = io.StringIO()
+        with (
+            pool.takes_ctrl_c(),
+            mock.patch.object(pfactor, "_lowest_success", broken_by_the_press),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            pfactor._batch_with_fallback([6, 7], lambda _: None, pool)
+        self.assertEqual(err.getvalue(), "")
+        self.assertEqual(terminated_by_the_press, [1])
+        self.assertTrue(held.last.cancelled())
+
+    def test_before_the_first_curve_it_does_not_wait_for_the_batch(self):
+        # No worker exists yet, so there is nothing to stop; the batch must not be awaited.
+        class PressedOnSubmit(ThreadPoolExecutor):
+            def submit(self, fn, /, *args, **kwargs):
+                _press()
+                return super().submit(fn, *args, **kwargs)
+
+        pool = pfactor.WorkerPool(1, PressedOnSubmit)
+        self.addCleanup(pool.close)
+        awaited = mock.Mock()
+        with (
+            pool.takes_ctrl_c(),
+            mock.patch.object(pfactor, "_lowest_success", awaited),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            pfactor._batch_with_fallback([6], lambda _: None, pool)
+        awaited.assert_not_called()
+
+    def test_serial_curves_are_interrupted_at_once(self):
+        pool = pfactor.WorkerPool(2)
+        with contextlib.redirect_stderr(io.StringIO()):
+            pool.fall_back()
+        ran: list[int] = []
+
+        def curve(sigma: int) -> None:
+            ran.append(sigma)
+            _press()
+
+        with pool.takes_ctrl_c(), self.assertRaises(KeyboardInterrupt):
+            pfactor._batch_with_fallback([6, 7], curve, pool)
+        self.assertEqual(ran, [6])
+
+    def test_a_press_while_the_handler_is_put_back_still_exits_130(self):
+        real = signal.signal
+
+        def pressed(signum: int, handler: typing.Any) -> typing.Any:
+            if handler is signal.default_int_handler:
+                raise KeyboardInterrupt
+            return real(signum, handler)
+
+        with mock.patch.object(signal, "signal", pressed):
+            code, _, err = _run_main("97")
+        self.assertEqual((code, err), (130, ""))
+
+    def test_presses_at_the_end_of_a_run_still_close_the_pool(self):
+        # The first comes just before close, the second while the run is ending because of it.
+        closed: list[str] = []
+
+        class Pressed(pfactor.WorkerPool):
+            def close(self) -> None:
+                closed.append("press")
+                _press()
+                closed.append("close")
+                super().close()
+
+        with mock.patch.object(pfactor, "WorkerPool", Pressed):
+            code, _, err = _run_main("97")
+        self.assertEqual((code, err), (130, ""))
+        self.assertEqual(closed, ["press", "press", "close"])
 
 
 class InitializerTest(unittest.TestCase):
@@ -3793,7 +4038,7 @@ class SigintTest(unittest.TestCase):
     it never sleeps on a guess, and every wait shares one deadline so a mutant that drops the
     progress line or the termination fails instead of hanging."""
 
-    def _run_interrupted(self, argv: list[str], delay: float) -> None:
+    def _run_interrupted(self, argv: list[str], delay: float, presses: int = 1) -> None:
         started = time.monotonic()
         with subprocess.Popen(
             [sys.executable, "-c", SIGINT_DEFAULT_LAUNCHER, *argv],
@@ -3806,7 +4051,7 @@ class SigintTest(unittest.TestCase):
         ) as proc:
             group = proc.pid
             try:
-                self._interrupt_and_check(proc, group, started, delay)
+                self._interrupt_and_check(proc, group, started, delay, presses)
             finally:
                 _kill_group(group)
 
@@ -3815,6 +4060,17 @@ class SigintTest(unittest.TestCase):
         self._run_interrupted(
             [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER], 0
         )
+
+    def test_pressing_ctrl_c_again_does_not_break_the_shutdown(self):
+        # The later presses land while the pool is closed and Python exits. Master exited by
+        # the signal or printed a traceback in about half of such runs.
+        for delay_ms in (0, 30, 60, 100, 150, 200):
+            with self.subTest(delay_ms=delay_ms):
+                self._run_interrupted(
+                    [sys.executable, pfactor.__file__, "360", SIGINT_NUMBER],
+                    delay_ms / 1000,
+                    presses=12,
+                )
 
     def test_the_check_holds_when_the_suite_itself_runs_with_sigint_ignored(self):
         one_check = (
@@ -3857,6 +4113,7 @@ class SigintTest(unittest.TestCase):
         group: int,
         started: float,
         delay: float,
+        presses: int,
     ) -> None:
         def time_left() -> float:
             return max(SIGINT_DEADLINE - (time.monotonic() - started), 0)
@@ -3887,7 +4144,7 @@ class SigintTest(unittest.TestCase):
             if line.startswith("pfactor: ECM level"):
                 break
         time.sleep(delay)
-        os.killpg(group, signal.SIGINT)
+        _press_group(group, presses)
         try:
             code = proc.wait(timeout=max(time_left(), 1))
         except subprocess.TimeoutExpired:
@@ -3907,6 +4164,16 @@ class SigintTest(unittest.TestCase):
                 time.monotonic(), deadline, f"processes of group {group} survive"
             )
             time.sleep(0.05)
+
+
+def _press_group(group: int, presses: int) -> None:
+    """Ctrl-C to the whole process group, `presses` times, 4 ms apart."""
+    os.killpg(group, signal.SIGINT)
+    for _ in range(presses - 1):
+        time.sleep(0.004)
+        # macOS answers EPERM for a group whose last process waits to be reaped.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(group, signal.SIGINT)
 
 
 def _drain(q: "queue.Queue[str | None]") -> Iterator[str]:
