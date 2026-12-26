@@ -55,7 +55,7 @@ This pattern appears in `factorial_rec` where the squared half-factorial is mate
 
 - `fn compute_swing_chunk(m: u64, primes: &[u32]) -> Integer` — Legendre-formula bit-count loop for a slice of primes. For each prime `p ≤ m`, computes `e_p = Σ (⌊m/p^j⌋ mod 2)` by repeatedly dividing `q` by `p` and counting odd quotients. Multiplies `p^e_p` into the running product. Breaks early when `p > m` — **primes must be sorted ascending**. Returns `rug::Integer`.
 
-- `pool_or_serial(built, err)`: the rayon pool the program runs in, or the current thread alone (one worker, nothing started) with a note on stderr when the system refuses the threads (ADR-0060). `main` runs `run` inside it.
+- `pool_or_serial(built, err)`: the rayon pool that does the parallel work, or the current thread alone (one worker, nothing started) with a note on stderr when the system refuses the threads (ADR-0060). `main` runs `run` inside it.
 - `fn compute_swing(m: u64, primes: &[u32]) -> Integer` — entry point for swing computation. Filters `primes` to those ≤ m. Returns `Integer::from(1)` for an empty relevant set. Divides relevant primes into `rayon::current_num_threads()` equal chunks (minimum size 1) and dispatches each to `compute_swing_chunk` via `par_chunks`. Tree-reduces results using `reduce()` with a multiply accumulator.
 
 - `fn factorial_rec(n: u64, primes: &[u32]) -> Integer` — recursive prime swing. Base case `n ≤ 1` returns 1. Otherwise: recurse on `n/2`, compute `swing(n)`, return `Integer::from(&half * &half) * swing`. The `Integer::from(...)` wrapper materializes the incomplete-type product before the outer multiply.
