@@ -14,6 +14,7 @@ import io
 import multiprocessing
 import os
 import pathlib
+import re
 import signal
 import struct
 import subprocess
@@ -2155,11 +2156,13 @@ class TestPoolCtrlC(unittest.TestCase):
         with (
             unittest.mock.patch("pi._CPU_COUNT", 3),
             unittest.mock.patch("pi._pool_futures", side_effect=real) as spy,
-            redirect_stdout(io.StringIO()),
+            redirect_stdout(io.StringIO()) as out,
         ):
             pi_module._calculate_pi_gmpy2(5000)
         spy.assert_called_once()
         self.assertEqual((len(spy.call_args.args[1]), spy.call_args.args[2]), (3, 3))
+        shown = re.findall(r"(\d+/\d+) chunks", out.getvalue())
+        self.assertEqual(shown, ["1/3", "2/3", "3/3"])
 
     def test_workers_ignore_ctrl_c_and_do_not_keep_it_blocked(self) -> None:
         with pi_module._pool_futures(_sigint_state, [(0,)], 1, self.context) as jobs:
