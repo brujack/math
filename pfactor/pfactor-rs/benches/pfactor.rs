@@ -1,5 +1,5 @@
 use criterion::{Criterion, criterion_group, criterion_main};
-use pfactor::{batch, ecm, prime, rho, trial};
+use pfactor::{batch, ecm, pipeline, prime, rho, teach, trial};
 use rug::Integer;
 use std::hint::black_box;
 
@@ -49,6 +49,14 @@ fn bench_pfactor(c: &mut Criterion) {
         });
     });
 
+    // 2^999 has 1000 factors, up to 301 digits long.
+    let power = pipeline::factorize(&(mersenne(999) + 1), 15, &pool, &mut std::io::sink()).unwrap();
+    group.bench_function("factor list/2^999", |b| {
+        b.iter(|| {
+            assert!(teach::factors(black_box(&power)).starts_with("  factors: 1, 2, 4, 8, "))
+        });
+    });
+
     // 2^128 + 1 has factors of 17 and 22 digits: rho gives up, which is most of the time, and
     // ECM finds them.
     let f7 = "340282366920938463463374607431768211457";
@@ -63,8 +71,8 @@ fn bench_pfactor(c: &mut Criterion) {
 
     // Many small numbers: reading the arguments and printing the answers take the time.
     let mut small = vec!["pfactor".to_string()];
-    small.extend((2..=2_001).map(|n| n.to_string()));
-    group.bench_function("run/2000 small numbers", |b| {
+    small.extend((2..=10_001).map(|n| n.to_string()));
+    group.bench_function("run/10000 small numbers", |b| {
         b.iter(|| {
             let (mut out, mut err) = (Vec::new(), Vec::new());
             assert_eq!(pfactor::run(black_box(&small), &mut out, &mut err), 0);
