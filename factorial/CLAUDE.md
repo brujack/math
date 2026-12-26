@@ -68,7 +68,7 @@ Swing computation:
 
 - `_compute_swing_chunk(m, prime_chunk)`: module-level subprocess worker. Computes `∏ p^e_p` for each prime in `prime_chunk` where `e_p` counts odd quotients in the sequence `⌊m/p⌋, ⌊m/p²⌋, …`. Breaks early when `p > m` (requires `prime_chunk` sorted ascending). Returns a plain `int`.
 - `_tree_combine_int(values)`: pairwise tree reduction of a list of integers (`int` or `gmpy2.mpz`). Returns `1` for an empty list.
-- `_sigint_blocked()`, `_ignore_sigint()`, `_stop_pool(pool)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
+- `_sigint_blocked()`, `_ignore_sigint()`, `_stop_workers(pool)`, `_sigint_calls(stop)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
 - `_compute_swing(m, primes)`: filters `primes` to those ≤ m, splits into `_CPU_COUNT` chunks, dispatches each to `_compute_swing_chunk` via `ProcessPoolExecutor` (spawn on macOS, fork on Linux). Uses single-chunk fast path when only one chunk results. Returns `int`.
 
 Factorial recursion:
@@ -101,7 +101,7 @@ Entry point:
 - **Output file always written**: `_write_factorial_file` is always called. There is no preview-only mode. The file `factorial_<n>.txt` is overwritten on each run (idempotent).
 - **Return type depends on gmpy2**: `calculate_factorial` returns `gmpy2.mpz` when gmpy2 is installed, plain `int` otherwise. Tests use `int(result)` for comparison to be type-agnostic.
 - **`_compute_swing` always returns plain `int`**: the `int()` cast at the end of `_compute_swing` ensures subprocess results are not accidentally wrapped in `gmpy2.mpz` before combining. This keeps chunk results picklable.
-- **Ctrl-C and the pool:** `_pool_futures` holds SIGINT back while the pool is created, while the jobs are submitted (that forks the workers) and while the finished pool is shut down and freed. Python discards a `KeyboardInterrupt` raised inside the callbacks and destructors those steps run, so without this the run went on or hung. The workers ignore SIGINT; an interrupt or error in the body terminates them and closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait forever for the rest of a large result. That clean-up (`_stop_pool`) runs twice, because a second Ctrl-C can interrupt the first call before it holds SIGINT back. Do not create a `ProcessPoolExecutor` directly. Known limit: with `spawn` (macOS), Python 3.11 and early 3.12 releases (3.12.3 does, 3.12.16 does not) unblock SIGINT themselves when the pool is created, so there the jobs are submitted without the protection.
+- **Ctrl-C and the pool:** while a pool exists, a Ctrl-C raises nothing. `_pool_futures` installs a handler that stops the workers, so the futures fail at an ordinary point, and raises `KeyboardInterrupt` once the pool is shut down and freed. An exception raised at a random point was discarded by Python inside callbacks and destructors, or left one of the pool's locks held, so the run went on or hung. The workers start with SIGINT blocked and then ignore it. Stopping them also closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait for the rest of a large result. The body must call `result()` on every future. Do not create a `ProcessPoolExecutor` directly.
 - **ProcessPoolExecutor context**: macOS uses `spawn` (re-executes the script in each worker); Linux uses `fork`. The `if __name__ == "__main__":` block checks `multiprocessing.current_process().name == "MainProcess"` to prevent `main()` from running inside worker subprocesses on macOS.
 - **`_compute_swing_chunk` must stay at module level**: moving it inside a function or class breaks `ProcessPoolExecutor` pickling.
 - **Single-chunk fast path**: when `len(chunks) == 1`, `_compute_swing` calls `_compute_swing_chunk` directly without spawning a subprocess. This avoids process-spawn overhead for small inputs.
@@ -155,7 +155,7 @@ python3 -m pytest test_factorial.py -v   # if pytest is installed
 
 gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
-#### Test coverage (94% line coverage, 95 tests)
+#### Test coverage (94% line coverage, 98 tests)
 
 | Class                                | Tests | Notes                                                                        |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------- |
@@ -179,7 +179,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when writing output file               |
 | `TestKeyboardInterruptDuringCompute` | 1     | `main()` exits 1 on KeyboardInterrupt during `calculate_factorial`           |
 | `TestStdoutThatGoesAway`             | 6     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, time shown |
-| `TestPoolCtrlC`                      | 13    | Ctrl-C while the pool starts, runs and is taken down; worker signal state; half-sent result |
+| `TestPoolCtrlC`                      | 16    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
 
 #### Adding new tests
 

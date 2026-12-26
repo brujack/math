@@ -642,6 +642,8 @@ class _InterruptedPool:
 class _PoolInterruptedAtItsEnd:
     """A pool that gets a Ctrl-C while it is shut down, or while Python frees it."""
 
+    _result_queue = None
+
     def __init__(self, step: str, calls: list[str]) -> None:
         self.step = step
         self.calls = calls
@@ -679,6 +681,7 @@ class TestPoolCtrlC(unittest.TestCase):
         for step in ("create", "submit 1", "submit 2"):
             with self.subTest(step=step):
                 pool = _InterruptedPool(step)
+                ran: list[bool] = []
                 with (
                     unittest.mock.patch(
                         "factorial.concurrent.futures.ProcessPoolExecutor", pool
@@ -686,8 +689,9 @@ class TestPoolCtrlC(unittest.TestCase):
                     self.assertRaises(KeyboardInterrupt),
                     factorial_module._pool_futures(_nap, [(1,), (2,)], 2, self.context),
                 ):
-                    self.fail("the body ran after a Ctrl-C")
+                    ran.append(True)  # A failure here would be hidden by the interrupt.
                 self.assertEqual(pool.calls, ["create", "submit 1", "submit 2"])
+                self.assertEqual(ran, [])
                 self.assertFalse(self._blocked())
 
     def _assert_gone(self, pids: list[int]) -> None:
@@ -735,25 +739,56 @@ class TestPoolCtrlC(unittest.TestCase):
             self.assertEqual(len(pids), 2)
             self._assert_gone([pid for pid in pids if pid])
 
-    def test_ctrl_c_before_the_cleanup_starts_does_not_leave_workers(self) -> None:
-        pids = []
-        real = factorial_module._stop_pool
-        stop = unittest.mock.Mock(side_effect=[KeyboardInterrupt, None])
+    def test_ctrl_c_while_a_future_is_locked_does_not_hang(self) -> None:
+        # The pool's thread needs this lock to report that the workers are gone.
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            factorial_module._pool_futures(_nap, [(20,)], 1, self.context) as jobs,
+        ):
+            lock = typing.cast(typing.Any, jobs[0])._condition
+            lock.acquire()
+            os.kill(os.getpid(), signal.SIGINT)
+            lock.release()
+            jobs[0].result(10)
+        self.assertEqual(multiprocessing.active_children(), [])
 
-        def interrupted(pool: object) -> None:
-            stop(pool)
-            real(pool)
+    def test_an_ignored_ctrl_c_stays_ignored(self) -> None:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        with factorial_module._pool_futures(_nap, [(0.2,)], 1, self.context) as jobs:
+            os.kill(os.getpid(), signal.SIGINT)
+            self.assertEqual(jobs[0].result(), 0.2)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_the_handler_stops_the_workers_once(self) -> None:
+        stops = []
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            factorial_module._sigint_calls(lambda: stops.append(True)) as interrupts,
+        ):
+            self.assertEqual(interrupts, [])
+            os.kill(os.getpid(), signal.SIGINT)
+            os.kill(os.getpid(), signal.SIGINT)
+            self.assertEqual(interrupts, [signal.SIGINT])
+        self.assertEqual(stops, [True])
+
+    def test_ctrl_c_before_the_start_is_blocked_ends_the_run(self) -> None:
+        real = factorial_module._sigint_blocked
+
+        ran: list[bool] = []
+
+        def late() -> contextlib.AbstractContextManager[None]:
+            os.kill(os.getpid(), signal.SIGINT)
+            return real()
 
         with (
             self.assertRaises(KeyboardInterrupt),
-            unittest.mock.patch("factorial._stop_pool", interrupted),
-            factorial_module._pool_futures(_nap, [(20,), (20,)], 2, self.context),
+            unittest.mock.patch("factorial._sigint_blocked", late),
+            factorial_module._pool_futures(_nap, [(20,)], 1, self.context),
         ):
-            pids = [child.pid for child in multiprocessing.active_children()]
-            raise ZeroDivisionError
-        self.assertEqual(stop.call_count, 2)
-        self.assertEqual(len(pids), 2)
-        self._assert_gone([pid for pid in pids if pid])
+            ran.append(True)  # A failure here would be hidden by the interrupt.
+        self.assertEqual(ran, [])
+        self.assertEqual(multiprocessing.active_children(), [])
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
 
     def test_a_worker_stopped_while_it_sends_a_result_does_not_hang_the_pool(
         self,

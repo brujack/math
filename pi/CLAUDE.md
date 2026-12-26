@@ -70,7 +70,7 @@ The project is intentionally simple and centered in `pi.py`.
 Chudnovsky / gmpy2 functions (used when gmpy2 is installed):
 
 - `_chudnovsky_bs(a, b)`: recursive binary splitting; returns `(P, Q, T)` as `gmpy2.mpz`.
-- `_sigint_blocked()`, `_ignore_sigint()`, `_stop_pool(pool)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
+- `_sigint_blocked()`, `_ignore_sigint()`, `_stop_workers(pool)`, `_sigint_calls(stop)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
 - `_bs_chunk_worker(a, b)`: module-level subprocess worker that computes `_chudnovsky_bs(a, b)` and returns plain Python ints for pickling safety.
 - `_tree_combine(pqt_list)`: merges a list of `(P, Q, T)` results via pairwise tree reduction (more GMP-efficient than a linear fold for equal-sized chunks).
 - `_calculate_pi_gmpy2(digits)`: splits `[0, N)` into `_CPU_COUNT` chunks, dispatches them to a `ProcessPoolExecutor`, tree-combines the results, then computes π as `gmpy2.mpfr` for the preview, from Q and T cut to `_MPFR_MAX_OPERAND_BITS`; returns `(pi_mpfr, Q_int, T_int)`.
@@ -122,7 +122,7 @@ Module-level constants / state:
 - **gmpy2.mpfr is a C extension type** and does not support arbitrary attribute assignment. The `(Q_int, T_int)` accumulator ints are stored in `_gmpy2_QT_cache` (module-level) and passed as plain Python ints to the subprocess worker, avoiding any gmpy2 pickling uncertainty.
 - String conversion runs in a `ProcessPoolExecutor` subprocess (1 worker) to bypass the GIL; the main thread polls `future.done()` to drive the progress display — no background thread is used.
 - File writing uses `ThreadPoolExecutor` (`_IO_WORKERS` threads) with `os.pwrite(2)` so multiple threads can write non-overlapping chunks concurrently. The file is pre-allocated with `os.ftruncate()` before any writes. A `threading.Lock` (`_progress_lock`) guards `completed_chunks` increments and the progress print inside `write_chunk` to prevent data races on the shared counter and interleaved terminal output.
-- **Ctrl-C and the pool:** `_pool_futures` holds SIGINT back while the pool is created, while the jobs are submitted (that forks the workers) and while the finished pool is shut down and freed. Python discards a `KeyboardInterrupt` raised inside the callbacks and destructors those steps run, so without this the run went on or hung. The workers ignore SIGINT; an interrupt or error in the body terminates them and closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait forever for the rest of a large result. That clean-up (`_stop_pool`) runs twice, because a second Ctrl-C can interrupt the first call before it holds SIGINT back. Do not create a `ProcessPoolExecutor` directly. Known limit: with `spawn` (macOS), Python 3.11 and early 3.12 releases (3.12.3 does, 3.12.16 does not) unblock SIGINT themselves when the pool is created, so there the jobs are submitted without the protection.
+- **Ctrl-C and the pool:** while a pool exists, a Ctrl-C raises nothing. `_pool_futures` installs a handler that stops the workers, so the futures fail at an ordinary point, and raises `KeyboardInterrupt` once the pool is shut down and freed. An exception raised at a random point was discarded by Python inside callbacks and destructors, or left one of the pool's locks held, so the run went on or hung. The workers start with SIGINT blocked and then ignore it. Stopping them also closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait for the rest of a large result. The body must call `result()` on every future. Do not create a `ProcessPoolExecutor` directly.
 - On macOS the `spawn` multiprocessing context is used; on Linux `fork` is used.
 - The `if __name__ == "__main__":` guard checks `multiprocessing.current_process().name == "MainProcess"` to prevent `main()` from running in worker subprocesses (required on macOS where `spawn` re-executes the script in each worker).
 - Very large output files can be slow to generate and should not be casually regenerated during routine edits.
@@ -220,7 +220,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestSavePiToFileWithoutGmpy2`       | 2     | `save_pi_to_file` takes the mpmath path when `_gmpy2` is None (incl. spawn-context precision)|
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when creating output file         |
 | `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
-| `TestPoolCtrlC`                      | 14    | Ctrl-C while the pool starts, runs and is taken down; worker signal state; half-sent result; one conversion worker |
+| `TestPoolCtrlC`                      | 17    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
 
 #### Type checking
 

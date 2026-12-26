@@ -252,7 +252,7 @@ _Result = TypeVar("_Result")
 
 @contextlib.contextmanager
 def _sigint_blocked() -> Iterator[None]:
-    """Hold a Ctrl-C back for the body; Python raises it when the old mask is restored."""
+    """Hold a Ctrl-C back for the body, and in every process that the body starts."""
     old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
     try:
         yield
@@ -270,20 +270,41 @@ def _ignore_sigint() -> None:
     signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
 
 
-def _stop_pool(pool: Any) -> None:
-    """End the workers without waiting for their jobs, then the pool; None is no pool.
+def _stop_workers(pool: Any) -> None:
+    """End every worker without waiting for its job; pool is None before it exists.
 
     A worker stopped while it sends a result leaves the pool's reader thread in the middle
     of a message. It sees the end of the pipe only when this process closes its own sending
-    end too; without that, shutdown would wait for it forever.
+    end too; without that, shutdown would wait for it for ever.
     """
-    with _sigint_blocked():
-        for child in multiprocessing.active_children():
-            child.terminate()
-        if pool:
-            if pool._result_queue:
-                pool._result_queue._writer.close()
-            pool.shutdown()
+    for child in multiprocessing.active_children():
+        child.terminate()
+    if pool and pool._result_queue:
+        pool._result_queue._writer.close()
+
+
+@contextlib.contextmanager
+def _sigint_calls(stop: Callable[[], None]) -> Iterator[list[int]]:
+    """Call stop on the first Ctrl-C in the body; raise KeyboardInterrupt after the body.
+
+    Yields the signals seen so far. An ignored Ctrl-C, as in a background job, stays ignored.
+    """
+    interrupts: list[int] = []
+
+    def on_sigint(signum: int, _frame: object) -> None:
+        if not interrupts:
+            interrupts.append(signum)
+            stop()
+
+    old = signal.getsignal(signal.SIGINT)
+    if callable(old):
+        signal.signal(signal.SIGINT, on_sigint)
+    try:
+        yield interrupts
+    finally:
+        signal.signal(signal.SIGINT, old)
+        if interrupts:
+            raise KeyboardInterrupt from None
 
 
 @contextlib.contextmanager
@@ -295,32 +316,30 @@ def _pool_futures(
 ) -> Iterator[list[concurrent.futures.Future[_Result]]]:
     """Run fn(*job) for every job in a process pool; yield the futures in job order.
 
-    The body must collect every result. A Ctrl-C is held back while the pool starts and
-    while it is taken down: Python discards a KeyboardInterrupt raised inside the callbacks
-    and destructors those steps run, and one between two steps of the start can leave a pool
-    that never finishes. An error or a Ctrl-C in the body stops the workers, which would
-    otherwise finish their jobs before the program could end.
+    The body must ask every future for its result. While the pool exists a Ctrl-C raises
+    nothing: Python would discard a KeyboardInterrupt raised inside a callback or destructor,
+    and one raised inside the pool's own code can leave a lock held for ever. It stops the
+    workers instead, which makes the futures fail, and the KeyboardInterrupt is raised once
+    the pool is gone. An error in the body stops the workers too.
     """
-    pool = None
-    try:
+    pool: Any = None
+    with _sigint_calls(lambda: _stop_workers(pool)) as interrupts:
         try:
             with _sigint_blocked():
                 pool = concurrent.futures.ProcessPoolExecutor(
                     max_workers=workers, mp_context=context, initializer=_ignore_sigint
                 )
                 futures = [pool.submit(fn, *job) for job in jobs]
+            if interrupts:
+                raise KeyboardInterrupt
             yield futures
         except BaseException:
-            _stop_pool(pool)
+            _stop_workers(pool)
             raise
-    except BaseException:
-        # Again, in case a second Ctrl-C (`timeout -s INT` sends two at once) came before
-        # the first call could hold it back. Stopping a stopped pool does nothing.
-        _stop_pool(pool)
-        raise
-    with _sigint_blocked():
-        pool.shutdown()
-        del pool  # Freed here, while a Ctrl-C cannot land in a destructor.
+        finally:
+            if pool:
+                pool.shutdown()
+            pool = None  # Freed here, while a Ctrl-C raises nothing in its destructors.
 
 
 def _walk_parallel(

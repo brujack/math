@@ -26,7 +26,8 @@ MIRRORED = (
 POOL_HELPERS = (
     "_sigint_blocked",
     "_ignore_sigint",
-    "_stop_pool",
+    "_stop_workers",
+    "_sigint_calls",
     "_pool_futures",
 )
 POOL_PATHS = (
