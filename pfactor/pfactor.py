@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import BrokenExecutor, Executor, Future, ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import cache
-from typing import Literal, TextIO
+from typing import Any, Literal, TextIO
 
 import gmpy2
 from gmpy2 import mpz
@@ -538,6 +538,24 @@ def _ignore_sigint() -> None:
     signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
 
 
+def _stop_workers(executor: Any) -> bool:
+    """End the workers of a process pool without waiting for their curves; False if none.
+
+    Works on every Python version (`terminate_workers()` needs 3.14) and takes no lock, so
+    a signal handler may call it. Closing this process's sending end of the result pipe
+    lets the pool's reader thread see the end of the pipe, even after half a message. An
+    executor without worker processes, or None, has nothing to stop.
+    """
+    processes = getattr(executor, "_processes", None) or {}
+    for process in list(processes.values()):
+        with contextlib.suppress(ValueError):  # Already ended and closed by the pool.
+            process.terminate()
+    results = getattr(executor, "_result_queue", None)
+    if results is not None:
+        results._writer.close()
+    return bool(processes)
+
+
 def _make_executor(workers: int) -> Executor:
     return ProcessPoolExecutor(max_workers=workers, initializer=_ignore_sigint)
 
@@ -548,6 +566,11 @@ class WorkerPool:
     The executor is created on first use, so a run that never reaches ECM spawns nothing. When
     it cannot be created or fails, `fall_back` prints the R11 line once and every later batch
     runs serially. The batch width stays `workers`, so the result does not change.
+
+    `takes_ctrl_c` makes it the run's SIGINT handler. Only the first Ctrl-C counts. In the
+    program's own code it raises KeyboardInterrupt at once. In the pool's code that could
+    leave a lock held or the shutdown half done, so there (`hold`) it stops the workers,
+    which ends the wait for their curves, and raises when the pool's code is left.
     """
 
     def __init__(
@@ -557,6 +580,50 @@ class WorkerPool:
         self._factory = factory
         self._executor: Executor | None = None
         self._serial = False
+        self._held = False
+        self._pressed = False
+        self._pending = False
+
+    def on_sigint(self, _signum: int, _frame: object) -> None:
+        """The SIGINT handler of a run; see the class.
+
+        A batch without workers has not been submitted yet (`run_batch` submits with SIGINT
+        blocked), so the pool's code is not running and waiting would run the whole batch.
+        """
+        if self._pressed:
+            return
+        self._pressed = True
+        closing = self._executor is None
+        if not self._held or not (_stop_workers(self._executor) or closing):
+            raise KeyboardInterrupt
+        self._pending = True
+
+    @contextlib.contextmanager
+    def takes_ctrl_c(self) -> Iterator[None]:
+        """Handle SIGINT for the body; one that is ignored, as in a background job, stays so.
+
+        After a Ctrl-C the handler stays, to swallow another one while the program exits.
+        """
+        old = signal.getsignal(signal.SIGINT)
+        if callable(old):
+            signal.signal(signal.SIGINT, self.on_sigint)
+        try:
+            yield
+        finally:
+            if not self._pressed:
+                signal.signal(signal.SIGINT, old)
+
+    @contextlib.contextmanager
+    def hold(self) -> Iterator[None]:
+        """Keep a Ctrl-C back while the body runs the pool's code; raise it after, once."""
+        self._held = True
+        try:
+            yield
+        finally:
+            self._held = False
+            if self._pending:
+                self._pending = False
+                raise KeyboardInterrupt from None
 
     def executor(self) -> Executor | None:
         """The executor, created on first call; None once the pool has fallen back."""
@@ -583,18 +650,26 @@ class WorkerPool:
         """Shut the executor down without waiting and stop its workers; idempotent.
 
         A ProcessPoolExecutor keeps its workers running after `shutdown(wait=False)`, and a
-        curve takes minutes, so its public `terminate_workers()` (Python 3.14; the version test also
-        keeps pyright, configured for 3.11, from rejecting it) ends them; it
-        calls `shutdown(wait=False, cancel_futures=True)` itself. Any other executor is shut
-        down without waiting and its queued work cancelled. The executor is not usable after.
+        curve takes minutes, so they are ended first: by its public `terminate_workers()`
+        from Python 3.14 on, which also shuts it down (the version test also keeps pyright,
+        configured for 3.11, from rejecting it), else by `_stop_workers`. Any other executor
+        is shut down without waiting and its queued work cancelled. The executor is not
+        usable after.
         """
-        executor, self._executor = self._executor, None
-        if executor is None:
+        if self._executor is None:
             return
-        if sys.version_info >= (3, 14) and isinstance(executor, ProcessPoolExecutor):
-            executor.terminate_workers()
-        else:
-            executor.shutdown(wait=False, cancel_futures=True)
+        with self.hold():
+            executor, self._executor = self._executor, None
+            if sys.version_info >= (3, 14) and isinstance(
+                executor, ProcessPoolExecutor
+            ):
+                executor.terminate_workers()
+            else:
+                _stop_workers(executor)
+                executor.shutdown(wait=False, cancel_futures=True)
+            del (
+                executor
+            )  # Freed here, while a Ctrl-C raises nothing in its destructors.
 
     def close(self) -> None:
         """Release the pool at the end of a run. Curves still running after a hit are of no
@@ -609,10 +684,12 @@ def _batch_with_fallback(
 ) -> tuple[int, mpz] | None:
     """run_batch on the pool; a pool failure reruns the same batch serially (R11)."""
     try:
-        return run_batch(sigmas, fn, pool.executor())
+        if pool.executor() is not None:
+            with pool.hold():
+                return run_batch(sigmas, fn, pool.executor())
     except PoolFailure:
         pool.fall_back()
-        return run_batch(sigmas, fn, None)
+    return run_batch(sigmas, fn, None)
 
 
 def _curve_task(
@@ -1178,14 +1255,17 @@ def _factor_all(
 def _run(numbers: Sequence[mpz], max_level: int, flags: frozenset[str]) -> int:
     """Runs on one WorkerPool, closed on every exit path. Ctrl-C (R23) ends the run with exit
     130 and no traceback; the lines already printed stand, and closing the pool terminates
-    its workers without waiting for running curves."""
+    its workers without waiting for running curves. A second Ctrl-C changes nothing."""
     pool = WorkerPool(default_workers())
-    try:
-        return _factor_all(numbers, max_level, flags, pool)
-    except KeyboardInterrupt:
-        return 130
-    finally:
-        pool.close()
+    with pool.takes_ctrl_c():
+        try:
+            try:
+                return _factor_all(numbers, max_level, flags, pool)
+            finally:
+                pool.close()
+        except KeyboardInterrupt:
+            pool.close()  # Again: the Ctrl-C may have come just before the first one.
+            return 130
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1222,4 +1302,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    status = main()
+    # The answer is out and the workers are stopped: a Ctrl-C could only garble the exit.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    raise SystemExit(status)
