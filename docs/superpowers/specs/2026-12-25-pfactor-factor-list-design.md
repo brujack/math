@@ -91,6 +91,10 @@ Existing tests that pin the exact stdout of a run gain the new line.
 - **N2.** The factorization line, the `--tree` and `--trace` output, the gcd and lcm lines, the exit code a number leads to (0 or 3) and the rule for a failed write (exit 1 with the error on stderr) stay as they are.
 - **N3.** The factoring engine is not changed.
 
+## Amendments
+
+- N2 -> The factorization line, the `--tree` and `--trace` output, the gcd and lcm lines, the exit code a number leads to (0 or 3) and the rule for a failed write to stdout (exit 1 with the error on stderr) stay as they are. — a progress line that stderr cannot take is now dropped (operator, 2026-12-26; ADR-0058).
+
 ## Multi-Lens Review
 
 Reviewed at commit: `7eb93504f27356b6207f8977c267db16e0dbaa12`

@@ -6,7 +6,7 @@ use crate::record::{Factor, Factorization, FoundBy, Param, Proof};
 use crate::rho::rho;
 use crate::trial::trial_divide;
 use rug::Integer;
-use std::io::{self, Write};
+use std::io::Write;
 
 /// A composite or prime part waiting for the pipeline, tagged with the method that made it.
 #[derive(Debug)]
@@ -18,14 +18,13 @@ struct Part {
 
 /// Factors `n` (n >= 1) into primes, recording how each was found and proved.
 ///
-/// ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`. Returns `Err`
-/// only when a progress write fails.
+/// ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`.
 pub fn factorize(
     n: &Integer,
     max_level: u32,
     pool: &rayon::ThreadPool,
     progress: &mut dyn Write,
-) -> io::Result<Factorization> {
+) -> Factorization {
     debug_assert!(*n >= 1);
     let (mut factors, cofactor) = trial_divide(n);
     let mut parked = Vec::new();
@@ -36,7 +35,7 @@ pub fn factorize(
     while let Some(part) = pending.pop() {
         if let Some(proof) = classify(&part.value) {
             isolate(&mut factors, &mut pending, part, proof);
-        } else if let Some((d, found_by, param)) = split(&part.value, max_level, pool, progress)? {
+        } else if let Some((d, found_by, param)) = split(&part.value, max_level, pool, progress) {
             let other = Integer::from(&part.value / &d);
             let (smaller, larger) = if d <= other { (d, other) } else { (other, d) };
             pending.push(Part { value: larger, found_by, param });
@@ -47,7 +46,7 @@ pub fn factorize(
     }
     let unfactored = settle(&mut factors, parked);
     factors.sort_by(|a, b| a.prime.cmp(&b.prime));
-    Ok(Factorization { n: n.clone(), factors, unfactored })
+    Factorization { n: n.clone(), factors, unfactored }
 }
 
 /// The parking pass: once nothing is pending, divides every isolated prime out of the parked
@@ -82,12 +81,12 @@ fn split(
     max_level: u32,
     pool: &rayon::ThreadPool,
     progress: &mut dyn Write,
-) -> io::Result<Option<(Integer, FoundBy, Param)>> {
+) -> Option<(Integer, FoundBy, Param)> {
     if let Some((d, c)) = rho(m) {
-        return Ok(Some((d, FoundBy::Rho, Param::Rho { c })));
+        return Some((d, FoundBy::Rho, Param::Rho { c }));
     }
-    Ok(ecm(m, max_level, pool, progress)?
-        .map(|(d, sigma, b1)| (d, FoundBy::Ecm, Param::Ecm { sigma, b1 })))
+    ecm(m, max_level, pool, progress)
+        .map(|(d, sigma, b1)| (d, FoundBy::Ecm, Param::Ecm { sigma, b1 }))
 }
 
 /// Records the prime `part` and divides it, with full multiplicity, out of every pending part;
@@ -125,7 +124,7 @@ mod tests {
 
     fn run(n: &Integer, level: u32) -> (Factorization, String) {
         let mut progress = Vec::new();
-        let f = factorize(n, level, &pool(2), &mut progress).unwrap();
+        let f = factorize(n, level, &pool(2), &mut progress);
         (f, String::from_utf8(progress).unwrap())
     }
 
@@ -246,22 +245,6 @@ mod tests {
         let (f, _) = run(&n, 15);
         assert_eq!(f.factors.len(), 1);
         assert_eq!(f.factors[0].exponent, 3);
-    }
-
-    #[test]
-    fn a_failed_progress_write_is_returned_before_any_curve() {
-        struct Fail;
-        impl Write for Fail {
-            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-                Err(io::Error::other("closed"))
-            }
-            fn flush(&mut self) -> io::Result<()> {
-                Ok(())
-            }
-        }
-        let p = int("100000000000000000039") * int("100000000000000000151");
-        let e = factorize(&p, 15, &pool(2), &mut Fail).unwrap_err();
-        assert_eq!(e.to_string(), "closed");
     }
 
     #[test]

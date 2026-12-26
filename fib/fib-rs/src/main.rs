@@ -36,17 +36,18 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
     true
 }
 
-/// Warns on err when size is at or above the threshold.
-fn warn_large_run(size: u64, threshold: Option<u64>, err: &mut impl Write) -> io::Result<()> {
+/// Warns on err when size is at or above the threshold. A lost
+/// warning never stops a run the user confirmed.
+fn warn_large_run(size: u64, threshold: Option<u64>, err: &mut impl Write) {
     if threshold.is_none_or(|limit| size < limit) {
-        return Ok(());
+        return;
     }
     let digits = fmt_int(10u64.pow(size as u32));
-    writeln!(
+    let _ = writeln!(
         err,
         "Warning: X={size} means Fibonacci numbers with up to {digits} digits — this may take a long time"
-    )?;
-    writeln!(err, "         and produce a very large output file.")
+    );
+    let _ = writeln!(err, "         and produce a very large output file.");
 }
 
 /// Streams every number of at most max_digits digits to path, then copies the finished
@@ -124,7 +125,7 @@ fn try_run(
     if refuse_large_run(size, cli.yes, LARGE_RUN_THRESHOLD, err) {
         return Ok(1);
     }
-    warn_large_run(size, LARGE_RUN_THRESHOLD, err)?;
+    warn_large_run(size, LARGE_RUN_THRESHOLD, err);
     let max_digits = 10usize.pow(size as u32);
     let digits = fmt_int(max_digits as u64);
     writeln!(out, "Fibonacci Number Generator (Rust/GMP)")?;
@@ -481,8 +482,33 @@ mod tests {
     fn no_threshold_refuses_and_warns_nothing() {
         let mut err = Vec::new();
         assert!(!refuse_large_run(u64::MAX, false, None, &mut err));
-        warn_large_run(u64::MAX, None, &mut err).unwrap();
+        warn_large_run(u64::MAX, None, &mut err);
         assert!(err.is_empty());
+    }
+
+    /// Fails every write and remembers that there was one.
+    struct Reached(bool);
+
+    impl Write for Reached {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.0 = true;
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn confirmed_large_run_goes_on_when_its_warning_cannot_be_written() {
+        // The failing stdout ends the run at its first line, before the long calculation.
+        let dir = tempfile::tempdir().unwrap();
+        let cli = Cli::try_parse_from(["fib", "5", "--yes"]).unwrap();
+        let mut out = Reached(false);
+        let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+        assert_eq!(code, 1);
+        assert!(out.0, "the lost warning stopped the run");
     }
 
     #[test]
@@ -494,7 +520,7 @@ mod tests {
     fn warning_is_written_from_the_threshold_up() {
         for (size, digits) in [(4, None), (5, Some("100,000")), (6, Some("1,000,000"))] {
             let mut err = Vec::new();
-            warn_large_run(size, Some(5), &mut err).unwrap();
+            warn_large_run(size, Some(5), &mut err);
             let expected = digits.map_or_else(String::new, |digits| {
                 format!(
                     "Warning: X={size} means Fibonacci numbers with up to {digits} digits \
@@ -503,11 +529,6 @@ mod tests {
             });
             assert_eq!(String::from_utf8(err).unwrap(), expected, "size {size}");
         }
-    }
-
-    #[test]
-    fn warning_reports_a_failed_write() {
-        assert!(warn_large_run(5, Some(5), &mut BrokenPipe).is_err());
     }
 
     #[test]

@@ -67,7 +67,7 @@ A `Makefile` is provided in `pi-rs/`:
 - `fn write_pi_file_sized(dir, pi_str, digits, min_chunk)`: `#[cfg(unix)]` — builds `dir/pi_<digits>_digits.txt`, pre-allocates with `file.set_len()`, spawns a progress thread reporting write % and MB/s every 200 ms, parallel pwrite via rayon `par_chunks` (each chunk updates an `Arc<AtomicU64>` byte counter), joins thread and prints final MB/s; returns the written `PathBuf`
 - `fn save_pi(dir, pi_str, digits, out)`: `#[cfg(unix)]`: prints `Saving to <name>...` then delegates to `write_pi_file`
 - `fn fmt_int(n)`: formats with thousands separators
-- `fn refuse_large_run(size, yes, threshold, err)`, `fn warn_large_run(size, threshold, err)`: the large-run rules
+- `fn refuse_large_run(size, yes, threshold, err)`, `fn warn_large_run(size, threshold, err)` (a failed write is dropped): the large-run rules
 - `fn prompt_size(input, out, err)`: asks once; `None` means the problem was already reported
 - `fn calculate(digits, show, out, dir)`: header, computation, preview, file, optional digit line, summary
 - `fn try_run(..)` holds the logic; `fn run(cli, stdin_is_tty, input, out, err, dir)` turns an I/O error into `Error: <e>` and returns the exit code

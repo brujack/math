@@ -1463,37 +1463,22 @@ class EcmTest(unittest.TestCase):
             ],
         )
 
-    def test_a_failed_progress_write_raises_before_any_curve_runs(self):
-        class Broken(io.StringIO):
-            def write(self, s: str, /) -> int:
-                raise OSError("closed")
-
+    def test_every_level_runs_though_no_progress_line_can_be_written(self):
         ran: list[int] = []
 
         def record(m: mpz, sigma: int, b1: int) -> mpz | None:
             ran.append(sigma)
             return None
 
-        with self.assertRaises(OSError):
-            _run_ecm(FAKE[:1], record, 1, Broken())
-        self.assertEqual(ran, [])
+        self.assertIsNone(_run_ecm(FAKE, record, 1, _BrokenStream()))
+        self.assertEqual(ran, list(range(6, 28)))
 
-    def test_a_progress_write_failing_at_the_second_level_runs_only_the_first(self):
-        class FailsSecond(io.StringIO):
-            def write(self, s: str, /) -> int:
-                if "level 20" in s:
-                    raise OSError("closed")
-                return super().write(s)
-
-        ran: list[int] = []
-
-        def record(m: mpz, sigma: int, b1: int) -> mpz | None:
-            ran.append(sigma)
-            return None
-
-        with self.assertRaises(OSError):
-            _run_ecm(FAKE, record, 1, FailsSecond())
-        self.assertEqual(ran, list(range(6, 16)))
+    def test_a_progress_line_lost_at_the_second_level_leaves_the_first(self):
+        progress = _BrokenStream(ok_writes=1)
+        self.assertIsNone(_run_ecm(FAKE, _wins_at(), 1, progress))
+        self.assertEqual(
+            progress.getvalue(), "pfactor: ECM level 15 digits (B1 = 100, 10 curves)\n"
+        )
 
     def test_sigma_continues_across_levels_when_nothing_succeeds(self):
         calls: list[tuple[int, int]] = []
@@ -2001,23 +1986,6 @@ class PipelineTest(unittest.TestCase):
         f, _ = _run_pipeline(100003 * 100019 * 100153, 15)
         self.assertEqual([r[0] for r in _rows(f)], [100003, 100019, 100153])
         self.assertEqual({r[2] for r in _rows(f)}, {"rho"})
-
-    def test_a_failed_progress_write_raises_before_any_curve(self):
-        class Fail(io.StringIO):
-            def write(self, s: str) -> int:
-                raise OSError("closed")
-
-        calls: list[int] = []
-
-        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
-            calls.append(sigma)
-            return None
-
-        pool = _thread_pool(2)
-        self.addCleanup(pool.close)
-        with _fast_ecm(curve_fn), self.assertRaisesRegex(OSError, "closed"):
-            pfactor.factorize(mpz(T21 * U21), 15, pool, Fail())
-        self.assertEqual(calls, [])
 
     def test_ecm_split_parts_carry_ecm_with_sigma_and_b1(self):
         # The fake curve splits at sigma 6 as the real run does for this product.
@@ -3447,8 +3415,8 @@ class MainTest(unittest.TestCase):
         with (
             _fast_ecm(),
             mock.patch.object(pfactor, "WorkerPool", _SpyPool),
-            contextlib.redirect_stderr(_BrokenStream()),
-            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+            contextlib.redirect_stdout(_BrokenStream()),
         ):
             code = pfactor.main(["--max-level", "15", SEMIPRIME_41])
         self.assertEqual(code, 1)
@@ -3473,21 +3441,22 @@ class MainTest(unittest.TestCase):
         (pool,) = _SpyPool.instances
         self.assertEqual(pool.calls[0], "close")
 
-    def test_a_failed_progress_write_exits_1_with_the_error_and_no_line(self):
-        err = _BrokenStream()
+    def test_a_lost_progress_line_changes_neither_the_output_nor_the_exit_code(self):
+        args = ["--max-level", "15", SEMIPRIME_41]
+        with _fast_ecm():
+            code, expected, progress = _run_main(*args)
+        self.assertIn("ECM level 15 digits", progress)
         out = io.StringIO()
         with (
             _fast_ecm(),
             contextlib.redirect_stdout(out),
-            contextlib.redirect_stderr(err),
+            contextlib.redirect_stderr(_BrokenStream()),
         ):
-            code = pfactor.main(["--max-level", "15", SEMIPRIME_41])
-        self.assertEqual((code, out.getvalue()), (1, ""))
+            got = pfactor.main(args)
+        self.assertEqual((got, out.getvalue()), (code, expected))
 
-    def test_the_error_of_a_failed_progress_write_is_reported_when_stderr_recovers(
-        self,
-    ):
-        err = _BrokenStream(ok_writes=1)
+    def test_a_system_error_from_the_engine_exits_1_with_the_error(self):
+        err = io.StringIO()
         out = io.StringIO()
         flaky = mock.Mock(side_effect=[OSError("pipe gone")])
         with (
@@ -3597,7 +3566,7 @@ class StreamFailureTest(unittest.TestCase):
     """The standard streams failing or closed, through real processes."""
 
     @unittest.skipUnless(os.path.exists("/dev/full"), "needs /dev/full (Linux)")
-    def test_a_failed_stderr_write_exits_1_not_120(self):
+    def test_a_full_stderr_fails_a_usage_error_but_not_a_run(self):
         with open("/dev/full", "w") as full:
             usage = _run_cli([sys.executable, pfactor.__file__, "0"], stderr=full)
             ecm = _run_cli(
@@ -3612,7 +3581,7 @@ class StreamFailureTest(unittest.TestCase):
                 stderr=full,
             )
         self.assertEqual((usage.returncode, usage.stdout), (1, ""))
-        self.assertEqual((ecm.returncode, ecm.stdout), (1, ""))
+        self.assertEqual((ecm.returncode, ecm.stdout), (3, UNFACTORED_41))
 
     def test_a_closed_stdout_discards_the_output_and_keeps_the_exit_code(self):
         done = _run_cli(
@@ -3654,8 +3623,11 @@ class StreamFailureTest(unittest.TestCase):
             (3, UNFACTORED_41),
         )
 
-    def test_a_failed_fallback_line_exits_1(self):
-        self.assertEqual(self._main_with_a_failing_pool(_BrokenStream()), (1, ""))
+    def test_a_lost_fallback_line_does_not_end_the_run(self):
+        # The level line is written, then the pool fails and its own line is lost.
+        err = _BrokenStream(ok_writes=1)
+        got = self._main_with_a_failing_pool(err)
+        self.assertEqual((got, err.getvalue()), ((3, UNFACTORED_41), L15))
 
     def test_the_fallback_line_reaches_stderr_not_stdout(self):
         err = io.StringIO()

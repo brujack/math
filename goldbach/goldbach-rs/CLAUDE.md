@@ -43,7 +43,7 @@ The `exclude_re` entries in `.cargo/mutants.toml` are anchored on line:column in
 `src/main.rs`:
 
 - `refuse_large_run(size, yes, threshold, err) -> bool` — prints the refusal when `--yes` is needed and absent
-- `warn_large_run(size, threshold, err) -> io::Result<()>` — warns on a confirmed large run
+- `warn_large_run(size, threshold, err)` — warns on a confirmed large run; a failed write is dropped
 - `prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once; `None` means the problem was reported
 - `calculate(n, show, out, dir) -> io::Result<()>` — sieve, file, optional echo, summary
 - `try_run(cli, stdin_is_tty, input, out, err, dir) -> io::Result<i32>` — size, range check, refusal, warning, run

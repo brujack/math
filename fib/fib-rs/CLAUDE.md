@@ -51,7 +51,7 @@ Or directly:
 
 - `struct Cli` — `SIZE` (`Option<i64>`, signed so a negative gets the range error), `--show`, `--yes`, `--smoke` (conflicts with `SIZE`).
 - `fn refuse_large_run(size, yes, threshold, err) -> bool` — prints the refusal when SIZE is at or above the threshold without `--yes`.
-- `fn warn_large_run(size, threshold, err)` — the two-line large-output warning on `err`, from the threshold up.
+- `fn warn_large_run(size, threshold, err)` — the two-line large-output warning on `err`, from the threshold up; a failed write is dropped.
 - `fn write_numbers(max_digits, path, show, out) -> io::Result<u64>` — streams to `path` through an 8 MiB `BufWriter`, flushes, then with `show` copies the finished file to `out` (`io::copy`, never held in memory). Takes the raw digit limit.
 - `fn prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once; `None` means the problem was already reported.
 - `fn try_run(..) -> io::Result<i32>` — resolves SIZE, range check, `refuse_large_run`, warning, header, `write_numbers`, summary.

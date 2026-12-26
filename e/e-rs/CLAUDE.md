@@ -63,7 +63,7 @@ Integer::from(&l.q * &r.p) + &r.q
 - `SMOKE_SIZE`, `LARGE_RUN_THRESHOLD` -- CLI contract constants; `scripts/cli_contract.py` reads them from `src/lib.rs`
 - `struct Cli` -- clap `Parser`: optional `size: Option<i64>` (signed, so a negative reaches the range check), `--show`, `--yes`, `--smoke`; adds `--help` and `--version`
 - `fn refuse_large_run(size, yes, threshold, err) -> bool` -- prints the refusal and returns true when `size` reaches `threshold` without `--yes`
-- `fn warn_large_run(size, threshold, err)` -- writes the long-run warning when `size` reaches `threshold`
+- `fn warn_large_run(size, threshold, err)` -- writes the long-run warning when `size` reaches `threshold`; a failed write is dropped
 - `fn write_e_file(dir, e_str, digits)`: `#[cfg(unix)]` -- delegates to `write_e_file_sized(dir, e_str, digits, min_chunk)` with `WRITE_MIN_CHUNK` (4 MiB); the sized form builds `dir/e_<digits>_digits.txt`, pre-allocates with `file.set_len()`, spawns a progress thread reporting write % and MB/s every 200 ms, parallel pwrite via rayon `par_chunks` (each chunk updates an `Arc<AtomicU64>` byte counter), joins thread and prints final MB/s; returns the written `PathBuf`
 - `fn shows_preview(d)` (`d <= 1_000_000`)
 - `fn format_write_done(total_bytes, elapsed)`: pure formatter for the final write summary line (caller prints the leading `\r`)

@@ -568,14 +568,13 @@ class WorkerPool:
         return self._executor
 
     def fall_back(self) -> None:
-        """Go serial for good, saying so on stderr the first time only. A closed stderr
-        discards the line; a failed write raises OSError after the pool is shut down, and the
-        CLI turns it into exit 1 like any other stderr failure."""
+        """Go serial for good, saying so on stderr the first time only. A line that
+        stderr cannot take is dropped."""
         if self._serial:
             return
         self._serial = True
         self.terminate()
-        _emit(sys.stderr, f"{FALLBACK_MESSAGE}\n")
+        _status(sys.stderr, f"{FALLBACK_MESSAGE}\n")
 
     def terminate(self) -> None:
         """Shut the executor down without waiting and stop its workers; idempotent.
@@ -632,15 +631,16 @@ def _ecm_with(
     Runs every level of `schedule` and none other; `ecm` cuts the schedule to its
     `max_level`. Sigma starts at 6 and continues across the levels run. Each level is cut
     into batches of K = `pool.workers` consecutive sigmas, the last batch of a level being
-    shorter, so no batch crosses a level boundary. A failed `progress` write raises before
-    any curve of that level runs.
+    shorter, so no batch crosses a level boundary. A level line that `progress` cannot
+    take is dropped and the curves still run.
     """
     modulus = mpz(m)
     width = pool.workers
     next_sigma = 6
     for level, b1, curves in schedule:
-        progress.write(
-            f"pfactor: ECM level {level} digits (B1 = {b1}, {curves} curves)\n"
+        _status(
+            progress,
+            f"pfactor: ECM level {level} digits (B1 = {b1}, {curves} curves)\n",
         )
         sigmas = list(range(next_sigma, next_sigma + curves))
         next_sigma += curves
@@ -660,8 +660,8 @@ def ecm(
     levels at or below `max_level` and `_ecm_with` runs that cut.
 
     Returns the divisor, its sigma and the B1 of its level, or None. `max_level` must be one of
-    15, 20, 25, 30, 35 (the CLI validates it). `progress` is a text stream; a failed write
-    raises (OSError propagates).
+    15, 20, 25, 30, 35 (the CLI validates it). `progress` is a text stream; a line it
+    cannot take is dropped.
     """
     schedule = [row for row in SCHEDULE if row[0] <= max_level]
     return _ecm_with(m, schedule, curve, pool, progress)
@@ -737,8 +737,8 @@ def factorize(
 ) -> Factorization:
     """Factors n >= 1 into primes, recording how each was found and proved.
 
-    ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`, and a
-    failed write raises OSError. Each composite part restarts rho at c = 1 and ECM at
+    ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`, and one
+    that cannot be written is dropped. Each composite part restarts rho at c = 1 and ECM at
     level 15 (R25); the smaller part of a split is processed first. A part ECM gives up on is
     parked and settled at the end (R24).
     """
@@ -1079,12 +1079,21 @@ def _emit(stream: TextIO | None, text: str) -> None:
 
 def _quiet(stream: TextIO) -> None:
     """Points the stream's file descriptor at /dev/null after a failed write, so the flush at
-    interpreter exit cannot fail again on the bytes left buffered and turn exit 1 into 120."""
+    interpreter exit cannot fail again on the bytes left buffered and turn the exit code into 120."""
     devnull = os.open(os.devnull, os.O_WRONLY)
     try:
         os.dup2(devnull, stream.fileno())
     finally:
         os.close(devnull)
+
+
+def _status(stream: TextIO, text: str) -> None:
+    """Writes a progress or status line. One that cannot be written is dropped and the stream
+    silenced for good: such a line never decides a run."""
+    try:
+        _emit(stream, text)
+    except OSError:
+        _quiet(stream)
 
 
 def _report(code: int, message: str) -> int:
