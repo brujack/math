@@ -1,6 +1,7 @@
 # zeta: never print "verified" with a wrong count
 
 - **Date:** 2026-12-25
+- **Approved:** 2026-12-25
 - **Scope:** `zeta/zeta-rs/src/main.rs`, one root test, the wording that describes the self-check, and the Backlog row "zeta self-check shares theta"
 
 ## Problem
@@ -107,7 +108,7 @@ Report: [round1.md](2026-12-25-zeta-theta-check-design.external-review/round1.md
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | Named under "What this does not do"; R7 adds a Backlog row for the results page | unjudged | |
-| F1.2 | Fixed | Problem names both parts of the self-check; R6 requires the texts to do so | unjudged | |
+| F1.1 | Fixed | Named under "What this does not do"; R7 adds a Backlog row for the results page | unjudged | approved 2026-12-25 ("Approved") |
+| F1.2 | Fixed | Problem names both parts of the self-check; R6 requires the texts to do so | unjudged | approved 2026-12-25 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
