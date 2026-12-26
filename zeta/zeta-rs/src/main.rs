@@ -1898,109 +1898,31 @@ mod tests {
         }
     }
 
+    /// Runs `args` against `published` with a Z that faults after `limit` calls; returns
+    /// the run's result, the saved names and the calls made.
+    fn run_faulting(
+        args: &[&str],
+        published: PublishedCounts,
+        limit: usize,
+    ) -> ((i32, String, String), Vec<String>, usize) {
+        let cfg = VerifyConfig::default();
+        let store = MemStore::new(Break::Nothing);
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let z = FaultAfter { inner: RealZ::new(&cfg).unwrap(), calls: calls.clone(), limit };
+        let e = Env { published, ..env(&cfg, z, &store) };
+        let result = drive_with(args, "", e);
+        (result, store.names(), calls.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
     #[test]
     fn e2e_a_z_fault_during_refinement_exits_6_and_saves_no_table() {
-        let cfg = VerifyConfig::default();
-        let run = |args: &[&str], limit: usize| {
-            let store = MemStore::new(Break::Nothing);
-            let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let z = FaultAfter { inner: RealZ::new(&cfg).unwrap(), calls: calls.clone(), limit };
-            let e = Env {
-                cfg: &cfg,
-                z: Ok(z),
-                store: &store,
-                policy: PoolPolicy::Serial,
-                throttle: Throttle::NONE,
-                stdin_is_tty: true,
-                skip_self_check: true,
-                published: PUBLISHED_COUNTS,
-            };
-            let result = drive_with(args, "", e);
-            (result, store.names(), calls.load(std::sync::atomic::Ordering::SeqCst))
-        };
-        let ((code, _, _), _, verify_calls) = run(&["2"], usize::MAX);
+        let ((code, _, _), _, verify_calls) = run_faulting(&["2"], PUBLISHED_COUNTS, usize::MAX);
         assert_eq!(code, 0);
-        let ((code, out, err), names, _) = run(&["2", "--refine"], verify_calls);
+        let ((code, out, err), names, _) =
+            run_faulting(&["2", "--refine"], PUBLISHED_COUNTS, verify_calls);
         assert_eq!(code, 6, "{out}{err}");
         assert!(err.lines().last().unwrap_or_default().starts_with("internal error: "), "{err}");
         assert!(names.is_empty() && !out.contains("RH verified"), "{out}");
-    }
-    // ---- the published count ----
-    // Not named `e2e_`: the mutation run must reach the comparison.
-
-    /// `PUBLISHED_COUNTS` with the N = 2 entry replaced.
-    fn with_n2(count: usize) -> PublishedCounts {
-        let mut table = PUBLISHED_COUNTS;
-        table[0] = count;
-        table
-    }
-
-    /// Runs `args` with the real Z and the count table `published` into `store`.
-    fn run_against(
-        args: &[&str],
-        published: PublishedCounts,
-        store: &MemStore,
-    ) -> (i32, String, String) {
-        let cfg = VerifyConfig::default();
-        let e = Env { published, ..env(&cfg, RealZ::new(&cfg).unwrap(), store) };
-        drive_with(args, "", e)
-    }
-
-    fn count_message(published: usize) -> String {
-        format!(
-            "internal error: found 29 zeros up to 100, but the published count is {published} (OEIS A072080)"
-        )
-    }
-
-    #[test]
-    fn a_count_that_is_not_the_published_one_exits_6_and_claims_nothing() {
-        for args in [&["2"][..], &["2", "--show"], &["2", "--refine"]] {
-            for published in [28, 30] {
-                let store = MemStore::new(Break::Nothing);
-                let (code, out, err) = run_against(args, with_n2(published), &store);
-                assert_eq!(code, 6, "{args:?} {published}: {out}{err}");
-                assert!(out.is_empty(), "{args:?} {published}: {out}");
-                assert_eq!(err.lines().last(), Some(count_message(published).as_str()), "{args:?}");
-                assert!(store.names().is_empty(), "{args:?} {published}: {:?}", store.names());
-            }
-            let store = MemStore::new(Break::Nothing);
-            let (code, out, err) = run_against(args, with_n2(29), &store);
-            assert_eq!(code, 0, "{args:?}: {out}{err}");
-            assert!(out.contains("RH verified: all 29 "), "{args:?}: {out}");
-        }
-    }
-
-    #[test]
-    fn a_wrong_count_leaves_an_earlier_table_unchanged_and_no_temporary_file() {
-        let store = MemStore::new(Break::Nothing);
-        assert_eq!(run_against(&["2"], PUBLISHED_COUNTS, &store).0, 0);
-        let first = store.files.borrow().clone();
-        assert_eq!(store.names(), vec!["zeta_1e2.txt".to_string()]);
-        assert_eq!(run_against(&["2", "--refine"], with_n2(30), &store).0, 6);
-        assert_eq!(*store.files.borrow(), first);
-    }
-
-    #[test]
-    fn a_wrong_count_is_reported_before_refinement_can_fault() {
-        let cfg = VerifyConfig::default();
-        let run = |args: &[&str], published: PublishedCounts, limit: usize| {
-            let store = MemStore::new(Break::Nothing);
-            let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let z = FaultAfter { inner: RealZ::new(&cfg).unwrap(), calls: calls.clone(), limit };
-            let e = Env { published, ..env(&cfg, z, &store) };
-            let result = drive_with(args, "", e);
-            (result, calls.load(std::sync::atomic::Ordering::SeqCst))
-        };
-        let ((code, _, _), verify_calls) = run(&["2"], PUBLISHED_COUNTS, usize::MAX);
-        assert_eq!(code, 0);
-        let ((code, out, err), _) = run(&["2", "--refine"], with_n2(30), verify_calls);
-        assert_eq!(code, 6, "{out}{err}");
-        assert_eq!(err.lines().last(), Some(count_message(30).as_str()), "{err}");
-    }
-
-    #[test]
-    fn published_counts_are_those_of_oeis_a072080() {
-        assert_eq!(PUBLISHED_COUNTS, [29, 649, 10142, 138069, 1747146, 21136125]);
     }
 
     /// Real Z that sleeps once, on its `at`th `z` call.
@@ -2071,5 +1993,94 @@ mod tests {
             counter.load(std::sync::atomic::Ordering::SeqCst)
         };
         assert!(run(plain_calls) >= 1.2, "a sleep inside refinement must show in Elapsed");
+    }
+
+    // ---- the published count ----
+    // Not named `e2e_`: the mutation run must reach the comparison.
+
+    /// `PUBLISHED_COUNTS` with the N = 2 entry replaced.
+    fn with_n2(count: usize) -> PublishedCounts {
+        let mut table = PUBLISHED_COUNTS;
+        table[0] = count;
+        table
+    }
+
+    /// Runs `args` with the real Z and the count table `published` into `store`.
+    fn run_against(
+        args: &[&str],
+        published: PublishedCounts,
+        store: &MemStore,
+    ) -> (i32, String, String) {
+        let cfg = VerifyConfig::default();
+        let e = Env { published, ..env(&cfg, RealZ::new(&cfg).unwrap(), store) };
+        drive_with(args, "", e)
+    }
+
+    fn count_message(published: usize) -> String {
+        format!(
+            "internal error: found 29 zeros up to 100, but the published count is {published} (OEIS A072080)"
+        )
+    }
+
+    /// With a published count one below and one above 29, `args` exits 6, prints nothing on
+    /// stdout, ends stderr with the count message and saves nothing.
+    fn assert_wrong_count_refused(args: &[&str]) {
+        for published in [28, 30] {
+            let store = MemStore::new(Break::Nothing);
+            let (code, out, err) = run_against(args, with_n2(published), &store);
+            assert_eq!(code, 6, "{args:?} {published}: {out}{err}");
+            assert!(out.is_empty(), "{args:?} {published}: {out}");
+            assert_eq!(err.lines().last(), Some(count_message(published).as_str()), "{args:?}");
+            assert!(store.names().is_empty(), "{args:?} {published}: {:?}", store.names());
+        }
+    }
+
+    #[test]
+    fn a_wrong_count_exits_6_and_claims_nothing() {
+        assert_wrong_count_refused(&["2"]);
+    }
+
+    #[test]
+    fn a_wrong_count_with_show_exits_6_and_claims_nothing() {
+        assert_wrong_count_refused(&["2", "--show"]);
+    }
+
+    #[test]
+    fn a_wrong_count_with_refine_exits_6_and_claims_nothing() {
+        assert_wrong_count_refused(&["2", "--refine"]);
+    }
+
+    #[test]
+    fn the_published_count_verifies_with_show_and_refine_too() {
+        for args in [&["2"][..], &["2", "--show"], &["2", "--refine"]] {
+            let store = MemStore::new(Break::Nothing);
+            let (code, out, err) = run_against(args, with_n2(29), &store);
+            assert_eq!(code, 0, "{args:?}: {out}{err}");
+            assert!(out.contains("RH verified: all 29 "), "{args:?}: {out}");
+        }
+    }
+
+    #[test]
+    fn a_wrong_count_leaves_an_earlier_table_unchanged_and_no_temporary_file() {
+        let store = MemStore::new(Break::Nothing);
+        assert_eq!(run_against(&["2"], PUBLISHED_COUNTS, &store).0, 0);
+        let first = store.files.borrow().clone();
+        assert_eq!(store.names(), vec!["zeta_1e2.txt".to_string()]);
+        assert_eq!(run_against(&["2", "--refine"], with_n2(30), &store).0, 6);
+        assert_eq!(*store.files.borrow(), first);
+    }
+
+    #[test]
+    fn a_wrong_count_is_reported_before_refinement_can_fault() {
+        let ((code, _, _), _, verify_calls) = run_faulting(&["2"], PUBLISHED_COUNTS, usize::MAX);
+        assert_eq!(code, 0);
+        let ((code, out, err), _, _) = run_faulting(&["2", "--refine"], with_n2(30), verify_calls);
+        assert_eq!(code, 6, "{out}{err}");
+        assert_eq!(err.lines().last(), Some(count_message(30).as_str()), "{err}");
+    }
+
+    #[test]
+    fn published_counts_are_those_of_oeis_a072080() {
+        assert_eq!(PUBLISHED_COUNTS, [29, 649, 10142, 138069, 1747146, 21136125]);
     }
 }
