@@ -112,3 +112,25 @@ Report: [round1.md](2026-12-25-zeta-theta-check-design.external-review/round1.md
 | F1.2 | Fixed | Problem names both parts of the self-check; R6 requires the texts to do so | unjudged | approved 2026-12-25 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-12-26)
+
+- spec: docs/superpowers/specs/2026-12-25-zeta-theta-check-design.md
+- anchor: ba67fd6c19243bfc8f7204c1eacd2fc848d6882f
+- in scope: R1, R2, R3, R4, R5, R6, R7
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: 2026-12-25, copy of the finished code: every Problem row exits 6, prints no `RH verified` and leaves no table; with no fault 29, 649 and 10142 at N = 2, 3 and 4.
+- V2: 2026-12-25 on claude: 1747146 zeros before (137.5 s) and after (143.5 s, other work running), table and output identical apart from the time.
+- V3: Runs in CI on the pull request (`mutation-rs`), which must pass before merge.
