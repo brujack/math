@@ -153,7 +153,6 @@ fn write_e_file_sized(
     let (write_done, write_done_c) = mpsc::channel::<()>();
     let t_write = Instant::now();
 
-    // Only the progress line is lost when the system refuses this thread.
     let progress_thread = thread::Builder::new().spawn(move || {
         // Wake the moment work finishes (send or drop of the Sender); tick only on timeout.
         while let Err(RecvTimeoutError::Timeout) =
@@ -177,6 +176,7 @@ fn write_e_file_sized(
     })?;
 
     let _ = write_done.send(());
+    // Only the progress line is lost when the system refuses this thread.
     if let Ok(thread) = progress_thread {
         thread.join().unwrap();
     }
@@ -364,7 +364,7 @@ fn main() {
     std::process::exit(code);
 }
 
-/// The pool the whole program runs in: `built`, or this thread alone when the system refuses
+/// The pool that does the parallel work: `built`, or this thread alone when the system refuses
 /// the threads. Rayon's own global pool panics then, and cannot be built a second time.
 fn pool_or_serial<E: Write + ?Sized>(
     built: Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>,

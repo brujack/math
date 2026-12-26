@@ -182,7 +182,7 @@ fn main() {
     std::process::exit(code);
 }
 
-/// The pool the whole program runs in: `built`, or this thread alone when the system refuses
+/// The pool that does the parallel work: `built`, or this thread alone when the system refuses
 /// the threads. Rayon's own global pool panics then, and cannot be built a second time.
 fn pool_or_serial<E: Write + ?Sized>(
     built: Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>,

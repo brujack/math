@@ -403,7 +403,7 @@ class TestKeepFirstErrorCopies(unittest.TestCase):
 class TestThreadFallback(unittest.TestCase):
     """A program that cannot start its threads goes on serially (ADR-0060)."""
 
-    START = "/// The pool the whole program runs in"
+    START = "/// The pool that does the parallel work"
     END = "\n}\n"
     COPIES = ("e", "factorial", "pfactor", "pi", "prime")
 

@@ -170,7 +170,6 @@ pub fn compute_pi(digits: usize) -> String {
 
     BS_LEAF_COUNT.store(0, Ordering::Relaxed);
     let (series_done, series_done_c) = mpsc::channel::<()>();
-    // Only the progress line is lost when the system refuses this thread.
     let series_thread = thread::Builder::new().spawn(move || {
         // Wake the moment work finishes (send or drop of the Sender); tick only on timeout.
         while let Err(RecvTimeoutError::Timeout) =
@@ -185,6 +184,7 @@ pub fn compute_pi(digits: usize) -> String {
     let t0 = Instant::now();
     let pqt = bs(0, n);
     let _ = series_done.send(());
+    // Only the progress line is lost when the system refuses this thread.
     if let Ok(thread) = series_thread {
         thread.join().unwrap();
     }

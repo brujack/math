@@ -15,13 +15,13 @@ e, factorial, pi and prime used rayon's global pool. Rayon starts it on first us
 - **A refused pool becomes a pool of the current thread alone** (`num_threads(1)` with `use_current_thread()`), which starts no thread. The program says `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and gives the same result.
 - **`pool_or_serial` is copied into the five programs.** The crates share no library. `tests/test_crate_uniformity.py` keeps the copies equal, fails for a crate that uses rayon without a fallback, and refuses `thread::spawn(` outside tests.
 - **A refused progress thread costs only the progress line.**
-- **pfactor installs its Ctrl-C handler only when a thread can start.** Otherwise Ctrl-C keeps its default action, which also stops the run. Installing the handler without its thread would swallow Ctrl-C.
+- **pfactor installs its Ctrl-C handler only when a thread can start.** It starts one and waits for it to end. If that is refused, Ctrl-C keeps its default action, which also stops the run; installing the handler without its thread would swallow Ctrl-C. If it worked, the handler is tried for up to about 0.1 s, because the system counts an ended thread for a moment longer. Without the retry, 2 to 10 % of runs failed under a limit of exactly 2.
 
 ## Consequences
 
 - All five give the results of a normal run under every limit tried, from 1 process to 200. A run is as slow as one core makes it.
 - Speed with threads is unchanged: within 4 % on five whole runs, one per program.
-- The program now runs on a pool thread and not on the main thread, so its stack is rayon's 2 MiB and not 8 MiB. The binary splitting already ran on pool threads.
+- With threads, e, factorial, pi and prime now run on a pool thread and not on the main thread, so the stack is rayon's 2 MiB and not 8 MiB. The binary splitting already ran on pool threads. pfactor and serial runs stay on the main thread.
 - There is nothing between all threads and one. A limit that allows some of them still gives a serial run.
 
 ## Rejected alternatives
@@ -34,3 +34,4 @@ e, factorial, pi and prime used rayon's global pool. Rayon starts it on first us
 
 - [ADR-0005](0005-rayon-for-shared-memory-parallelism.md): rayon for all parallel work in Rust.
 - [ADR-0021](0021-processpool-serial-fallback.md): the same rule for the Python programs.
+- [ADR-0045](0045-descartes-rs-explicit-rayon-pool-with-serial-fallback.md): descartes, the first program to do this.

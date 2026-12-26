@@ -183,7 +183,6 @@ pub fn find_primes_sized<W: Write>(
     let (done, done_c) = mpsc::channel::<()>();
     let t2 = Instant::now();
 
-    // Only the progress line is lost when the system refuses this thread.
     let progress_thread = thread::Builder::new().spawn(move || {
         // Wake the moment work finishes (send or drop of the Sender); tick only on timeout.
         while let Err(RecvTimeoutError::Timeout) = done_c.recv_timeout(Duration::from_millis(200)) {
@@ -225,6 +224,7 @@ pub fn find_primes_sized<W: Write>(
 
     let processed_total = processed.load(Ordering::Relaxed);
     let _ = done.send(());
+    // Only the progress line is lost when the system refuses this thread.
     if let Ok(thread) = progress_thread {
         thread.join().unwrap();
     }
