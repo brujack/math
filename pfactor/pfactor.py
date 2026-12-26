@@ -570,9 +570,9 @@ class WorkerPool:
     `takes_ctrl_c` makes it the run's SIGINT handler. In the program's own code a Ctrl-C
     raises KeyboardInterrupt at once. In the pool's code that could leave a lock held or the
     shutdown half done, so there (`hold`) it stops the workers, which ends the wait for
-    their curves, and raises when the pool's code is left. Once the run has set
-    `interrupted`, it is ending and a further Ctrl-C does nothing. Not sooner: Python
-    discards an exception raised in a destructor, and then the next Ctrl-C must count.
+    their curves, and raises when the pool's code is left. Once that has ended the run
+    (`interrupted`), a further Ctrl-C does nothing. Not sooner: Python discards an
+    exception raised in a destructor, and then the next Ctrl-C must count.
     """
 
     def __init__(
@@ -610,6 +610,9 @@ class WorkerPool:
             signal.signal(signal.SIGINT, self.on_sigint)
         try:
             yield
+        except KeyboardInterrupt:
+            self.interrupted = True
+            raise
         finally:
             if not self.interrupted:
                 signal.signal(signal.SIGINT, old)
@@ -1258,16 +1261,15 @@ def _run(numbers: Sequence[mpz], max_level: int, flags: frozenset[str]) -> int:
     130 and no traceback; the lines already printed stand, and closing the pool terminates
     its workers without waiting for running curves. A further Ctrl-C changes nothing."""
     pool = WorkerPool(default_workers())
-    with pool.takes_ctrl_c():
-        try:
+    try:
+        with pool.takes_ctrl_c():
             try:
                 return _factor_all(numbers, max_level, flags, pool)
             finally:
                 pool.close()
-        except KeyboardInterrupt:
-            pool.interrupted = True
-            pool.close()  # Again: the Ctrl-C may have come just before the first one.
-            return 130
+    except KeyboardInterrupt:
+        pool.close()  # Again: the Ctrl-C may have come just before the first one.
+        return 130
 
 
 def main(argv: Sequence[str] | None = None) -> int:

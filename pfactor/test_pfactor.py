@@ -1782,10 +1782,12 @@ class CtrlCTest(unittest.TestCase):
                 with self.assertRaises(KeyboardInterrupt):
                     _press()
                     reached.append("after a press")
-            pool.interrupted = True
+        self.assertEqual(reached, [])
+
+    def test_once_the_run_is_ending_a_press_does_nothing(self):
+        pool = pfactor.WorkerPool(2)
+        with self.assertRaises(KeyboardInterrupt), pool.takes_ctrl_c():
             _press()
-            reached.append("ending")
-        self.assertEqual(reached, ["ending"])
         _press()  # The program is about to exit; a late press must not garble that.
         self.assertEqual(signal.getsignal(signal.SIGINT), pool.on_sigint)
 
@@ -1902,6 +1904,18 @@ class CtrlCTest(unittest.TestCase):
         with pool.takes_ctrl_c(), self.assertRaises(KeyboardInterrupt):
             pfactor._batch_with_fallback([6, 7], curve, pool)
         self.assertEqual(ran, [6])
+
+    def test_a_press_while_the_handler_is_put_back_still_exits_130(self):
+        real = signal.signal
+
+        def pressed(signum: int, handler: typing.Any) -> typing.Any:
+            if handler is signal.default_int_handler:
+                raise KeyboardInterrupt
+            return real(signum, handler)
+
+        with mock.patch.object(signal, "signal", pressed):
+            code, _, err = _run_main("97")
+        self.assertEqual((code, err), (130, ""))
 
     def test_presses_at_the_end_of_a_run_still_close_the_pool(self):
         # The first comes just before close, the second while the run is ending because of it.
