@@ -167,10 +167,12 @@ Exit status:
 | Code | Meaning                                                                        |
 | ---- | ------------------------------------------------------------------------------ |
 | 0    | every argument fully factored                                                  |
-| 1    | internal error: a write failure, or a gcd or lcm that disagrees with Euclid    |
+| 1    | internal error: a failed write, or a gcd or lcm that disagrees with Euclid     |
 | 2    | usage error                                                                    |
 | 3    | at least one argument left with a composite part unfactored                    |
 | 130  | interrupted (SIGINT); the Python program terminates its worker processes first |
+
+A progress or status line that cannot be written is dropped: it changes neither the output nor the exit code.
 
 Examples, with real output from both programs (the Python lines are identical to the Rust ones):
 

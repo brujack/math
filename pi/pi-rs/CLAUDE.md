@@ -38,7 +38,7 @@ A `Makefile` is provided in `pi-rs/`:
 - A stdout that fails in the header stops the run before any work. One that fails later, as with `| head`, leaves the file complete: from the calculation on, output goes through `KeepFirstError`, and the run exits 1 with the first error once the file is saved.
 - A SIZE at or above `LARGE_RUN_THRESHOLD` (120000000) is refused without `--yes`; with it, a warning goes to stderr first.
 - A preview is printed for SIZE up to 1000000.
-- An I/O error prints `Error: <e>` and exits 1. A progress line that cannot be written to stderr is dropped.
+- An I/O error prints `Error: <e>` and exits 1. A progress line or large-run warning that cannot be written to stderr is dropped.
 
 ### Rust Code Layout (`pi-rs/src/`)
 

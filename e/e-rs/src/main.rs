@@ -75,8 +75,7 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
     true
 }
 
-/// Warns that a confirmed run at or above the threshold takes a long time. A lost
-/// warning never stops a run the user confirmed.
+/// Warns that a confirmed large run takes a long time. A lost warning never stops it.
 fn warn_large_run(size: u64, threshold: Option<u64>, err: &mut impl Write) {
     if threshold.is_none_or(|limit| size < limit) {
         return;
