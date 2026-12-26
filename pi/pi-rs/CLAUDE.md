@@ -44,6 +44,7 @@ A `Makefile` is provided in `pi-rs/`:
 
 `lib.rs` holds the computation, the constants and `print_progress`; `main.rs` holds the command line, prompting and file output.
 
+- `pool_or_serial(built, err)`: the rayon pool the program runs in, or the current thread alone (one worker, nothing started) with a note on stderr when the system refuses the threads (ADR-0060). `main` runs `run` inside it; the progress threads use `thread::Builder`, so a refused one costs only the progress line.
 - `BS_PAR_THRESHOLD`: switch from `rayon::join()` to serial recursion below this range size (512 terms); rayon work-stealing handles load-balancing
 - `BS_LEAF_COUNT` (`static AtomicU64`): counts completed leaf nodes during `bs()`; read every 200 ms by the series progress thread to display percentage
 - `struct Pqt { p, q, t: Integer }`: accumulator for a Chudnovsky range `[a, b)`

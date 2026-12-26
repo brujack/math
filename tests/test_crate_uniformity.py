@@ -400,6 +400,51 @@ class TestKeepFirstErrorCopies(unittest.TestCase):
                 self.assertEqual(copy, copies["amicable"])
 
 
+class TestThreadFallback(unittest.TestCase):
+    """A program that cannot start its threads goes on serially (ADR-0060)."""
+
+    START = "/// The pool the whole program runs in"
+    END = "\n}\n"
+    COPIES = ("e", "factorial", "pfactor", "pi", "prime")
+
+    @staticmethod
+    def _sources(crate):
+        """The crate's code without its unit tests."""
+        paths = sorted((REPO_ROOT / crate / f"{crate}-rs/src").rglob("*.rs"))
+        return "".join(p.read_text().split("#[cfg(test)]\nmod tests")[0] for p in paths)
+
+    def test_every_crate_that_uses_rayon_falls_back(self):
+        with_rayon = []
+        for crate in rcf.CRATES:
+            manifest = REPO_ROOT / crate / f"{crate}-rs/Cargo.toml"
+            if "rayon" in tomllib.loads(manifest.read_text())["dependencies"]:
+                with_rayon.append(crate)
+                with self.subTest(crate=crate):
+                    self.assertIn("falling back to serial", self._sources(crate))
+        self.assertEqual(
+            with_rayon,
+            ["clique", "descartes", "e", "factorial", "pfactor", "pi", "prime", "zeta"],
+        )
+
+    def test_no_crate_starts_a_thread_that_panics_when_refused(self):
+        for crate in rcf.CRATES:
+            with self.subTest(crate=crate):
+                # thread::Builder::spawn returns the refusal; thread::spawn panics.
+                self.assertNotIn("thread::spawn(", self._sources(crate))
+
+    def test_every_copy_is_identical(self):
+        copies = {}
+        for crate in rcf.CRATES:
+            text = self._sources(crate)
+            if self.START in text:
+                start = text.index(self.START)
+                copies[crate] = text[start : text.index(self.END, start)]
+        self.assertEqual(sorted(copies), sorted(self.COPIES))
+        for crate, copy in copies.items():
+            with self.subTest(crate=crate):
+                self.assertEqual(copy, copies["pi"])
+
+
 class TestCargoTomlShape(unittest.TestCase):
     """R1: the 15 Cargo.toml files differ only in name, description and extra deps."""
 

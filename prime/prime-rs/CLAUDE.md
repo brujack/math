@@ -56,6 +56,7 @@ Install the Rust toolchain and `cargo-tarpaulin` by running `prime/prime-rs/inst
 Constants:
 
 - `SEG_SIZE` (`u64`, 2^19): number range covered by one sieve segment; governs the 32 KB bitset per segment.
+- `pool_or_serial(built, err)`: the rayon pool the program runs in, or the current thread alone (one worker, nothing started) with a note on stderr when the system refuses the threads (ADR-0060). `main` runs `run` inside it; the progress thread uses `thread::Builder`, so a refused one costs only the progress line.
 - `BLOCK_SIZE` (`u64`, 100 M): numbers per sequential rayon batch; bounds peak RAM.
 
 Sieve functions:

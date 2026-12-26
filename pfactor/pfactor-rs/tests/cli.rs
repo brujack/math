@@ -453,3 +453,23 @@ fn no_arguments_with_a_piped_stdin_exits_2_with_usage_and_reads_nothing() {
     assert_eq!(stdout(&out), "");
     assert!(stderr(&out).starts_with("Usage: pfactor"), "{}", stderr(&out));
 }
+
+/// `ulimit -u 1` refuses every new thread here, because the user already has a process. It does
+/// not hold for root.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_run_that_may_start_no_thread_prints_the_same_factors() {
+    let run = |limit: &str| {
+        let out = Command::new("bash")
+            .args(["-c", &format!("{limit} exec \"$0\" 12 1000000016000000063 340282366920938463463374607431768211457"), env!("CARGO_BIN_EXE_pfactor")])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{limit}: {}", stderr(&out));
+        out
+    };
+    let (parallel, serial) = (run(""), run("ulimit -u 1;"));
+    assert!(!stderr(&parallel).contains("falling back to serial"));
+    assert!(stderr(&serial).contains("; falling back to serial.\n"), "{}", stderr(&serial));
+    assert_eq!(stdout(&serial), stdout(&parallel));
+}

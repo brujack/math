@@ -207,10 +207,29 @@ pub fn run(
 fn main() {
     let cli = Cli::parse();
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let pool = pool_or_serial(rayon::ThreadPoolBuilder::new().build(), &mut io::stderr());
     // Never lock stdout or stderr: a held StderrLock would block the progress thread's writes.
-    let code =
-        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir);
+    let code = pool.install(|| {
+        run(cli, io::stdin().is_terminal(), io::stdin().lock(), io::stdout(), io::stderr(), &dir)
+    });
     std::process::exit(code);
+}
+
+/// The pool the whole program runs in: `built`, or this thread alone when the system refuses
+/// the threads. Rayon's own global pool panics then, and cannot be built a second time.
+fn pool_or_serial<E: Write + ?Sized>(
+    built: Result<rayon::ThreadPool, rayon::ThreadPoolBuildError>,
+    err: &mut E,
+) -> rayon::ThreadPool {
+    built.unwrap_or_else(|e| {
+        // Best effort: a status line never decides a run.
+        let _ = writeln!(err, "Parallel mode unavailable ({e}); falling back to serial.");
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .use_current_thread()
+            .build()
+            .expect("a pool of the current thread starts no thread")
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1007,5 +1026,40 @@ mod tests {
             elapsed < std::time::Duration::from_millis(200),
             "find_primes(100) took {elapsed:?}, progress thread delayed it"
         );
+    }
+
+    #[test]
+    fn a_pool_that_was_built_is_kept_and_nothing_is_said() {
+        let mut err = Vec::new();
+        let built = rayon::ThreadPoolBuilder::new().num_threads(3).build();
+        assert_eq!(super::pool_or_serial(built, &mut err).current_num_threads(), 3);
+        assert!(err.is_empty());
+    }
+
+    #[test]
+    fn a_refused_pool_becomes_this_thread_alone_even_if_that_cannot_be_said() {
+        let refused = || {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(2)
+                .spawn_handler(|_| Err(std::io::Error::other("no threads")))
+                .build()
+        };
+        let mut err = Vec::new();
+        let pool = super::pool_or_serial(refused(), &mut err);
+        assert_eq!(
+            String::from_utf8(err).unwrap(),
+            "Parallel mode unavailable (no threads); falling back to serial.\n"
+        );
+        let here = std::thread::current().id();
+        assert_eq!(
+            pool.install(|| (rayon::current_num_threads(), std::thread::current().id())),
+            (1, here)
+        );
+        // Each thread can be in one such pool, so the second case has its own.
+        let threads = std::thread::spawn(move || {
+            let mut full: &mut [u8] = &mut [];
+            super::pool_or_serial(refused(), &mut full).current_num_threads()
+        });
+        assert_eq!(threads.join().unwrap(), 1);
     }
 }

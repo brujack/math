@@ -177,6 +177,8 @@ Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error
 
 Output file: `e_<SIZE>_digits.txt` in the current directory, with the same layout as Python's but a different header line (`... using Taylor/Rayon`). It is written after the calculation ends and overwritten if it exists.
 
+When the system refuses to start threads, for example in a container with a low process limit, the Rust program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and writes the same digits on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
+
 ## Performance
 
 Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; the 1-minute load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root (the Rust program now also needs `--yes` from 200,000,000 digits); `elapsed` is wall time, memory is the maximum anonymous sample (`anon_peak`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/e.txt`.

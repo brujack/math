@@ -222,3 +222,27 @@ const MARKER: &str = "Phase 2:";
 fn mid_run_ticks(log: &str, marker: &str) -> usize {
     log.split(['\r', '\n']).filter(|seg| seg.contains(marker) && seg.contains(" / ")).count()
 }
+
+/// `ulimit -u 1` refuses every new thread here, because the user already has a process. It does
+/// not hold for root.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_run_that_may_start_no_thread_saves_the_same_file() {
+    let run = |limit: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let out = Command::new("bash")
+            .args(["-c", &format!("{limit} exec \"$0\" 6"), env!("CARGO_BIN_EXE_prime")])
+            .current_dir(dir.path())
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success(), "{limit}: {err}");
+        (std::fs::read(dir.path().join("primes_1e6.txt")).unwrap(), err)
+    };
+    let (expected, err) = run("");
+    assert!(!err.contains("falling back to serial"), "{err}");
+    let (file, err) = run("ulimit -u 1;");
+    assert!(err.contains("; falling back to serial.\n"), "{err}");
+    assert_eq!(file, expected);
+}
