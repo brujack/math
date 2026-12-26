@@ -17,6 +17,11 @@ use zeta::{LARGE_RUN_THRESHOLD, SMOKE_SIZE};
 /// Smallest and largest accepted N (the height is 10^N).
 const MIN_N: u32 = 2;
 const MAX_N: u32 = 7;
+/// One count for each accepted N.
+type PublishedCounts = [usize; (MAX_N - MIN_N + 1) as usize];
+/// The number of zeros with 0 < Im s <= 10^N for N = MIN_N..=MAX_N (OEIS A072080). It can
+/// only withdraw a claim (see `run_core`); `scripts/zeta_results.py` holds the same numbers.
+const PUBLISHED_COUNTS: PublishedCounts = [29, 649, 10_142, 138_069, 1_747_146, 21_136_125];
 /// Bisection is far slower than verification, so a refined run is large from here.
 const REFINE_LARGE_RUN_THRESHOLD: u64 = 5;
 
@@ -199,6 +204,8 @@ struct Env<'a, Z, S> {
     throttle: Throttle,
     /// Whether a missing N may be asked for.
     stdin_is_tty: bool,
+    /// The published count for each N, which a verified count must equal.
+    published: PublishedCounts,
     /// Test-only (R24): production always runs the self-check.
     #[cfg(test)]
     skip_self_check: bool,
@@ -222,6 +229,7 @@ pub fn run<R: BufRead, W: Write, E: Write + Send>(
         policy: PoolPolicy::Parallel,
         throttle: Throttle::PRODUCTION,
         stdin_is_tty,
+        published: PUBLISHED_COUNTS,
         #[cfg(test)]
         skip_self_check: false,
     };
@@ -310,6 +318,18 @@ where
     let height = 10u64.pow(n);
     // Exact: 10^7 < 2^53.
     let verdict = verify(height as f64, &z, env.cfg, env.policy, env.throttle, err);
+    // One fault can lower the zeros found and the zeros expected alike, so a verdict whose
+    // count is not the published one is a bug. Checked before anything is refined or saved.
+    let published = env.published[(n - MIN_N) as usize];
+    if let Verdict::Verified { count, .. } = &verdict
+        && *count != published
+    {
+        writeln!(
+            err,
+            "internal error: found {count} zeros up to {height}, but the published count is {published} (OEIS A072080)"
+        )?;
+        return Ok(6);
+    }
     // Refinement runs only on a verified table, before anything is saved: a Z fault
     // here is an internal error (exit 6) and leaves no table behind.
     let refined = match (&verdict, cli.refine) {
@@ -758,6 +778,7 @@ mod tests {
             throttle: Throttle::NONE,
             stdin_is_tty: true,
             skip_self_check: true,
+            published: PUBLISHED_COUNTS,
         }
     }
 
@@ -910,6 +931,7 @@ mod tests {
             throttle: Throttle::NONE,
             stdin_is_tty: true,
             skip_self_check: true,
+            published: PUBLISHED_COUNTS,
         };
         let (code, _, err) = drive_with(&["3"], "", e);
         assert_eq!(code, 5);
@@ -1602,6 +1624,7 @@ mod tests {
             throttle: Throttle::NONE,
             stdin_is_tty: true,
             skip_self_check: skip,
+            published: PUBLISHED_COUNTS,
         };
         let (code, out, err) = drive_with(&[n], "", e);
         (code, out, err, store)
@@ -1636,6 +1659,7 @@ mod tests {
             throttle,
             stdin_is_tty: true,
             skip_self_check: true,
+            published: PUBLISHED_COUNTS,
         };
         let mut out = Vec::new();
         let code = exit_code(run_with(&cli(&["2"]), &mut "".as_bytes(), &mut out, err_writer, e));
@@ -1815,6 +1839,7 @@ mod tests {
             throttle: Throttle::NONE,
             stdin_is_tty: true,
             skip_self_check: true,
+            published: PUBLISHED_COUNTS,
         };
         let (code, out, _) = drive_with(&["3", "--refine"], "", env);
         assert_eq!(code, 0, "{out}");
@@ -1873,32 +1898,33 @@ mod tests {
         }
     }
 
+    /// Runs `args` against `published` with a Z that faults after `limit` calls; returns
+    /// the run's result, the saved names and the calls made.
+    fn run_faulting(
+        args: &[&str],
+        published: PublishedCounts,
+        limit: usize,
+    ) -> ((i32, String, String), Vec<String>, usize) {
+        let cfg = VerifyConfig::default();
+        let store = MemStore::new(Break::Nothing);
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let z = FaultAfter { inner: RealZ::new(&cfg).unwrap(), calls: calls.clone(), limit };
+        let e = Env { published, ..env(&cfg, z, &store) };
+        let result = drive_with(args, "", e);
+        (result, store.names(), calls.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
     #[test]
     fn e2e_a_z_fault_during_refinement_exits_6_and_saves_no_table() {
-        let cfg = VerifyConfig::default();
-        let run = |args: &[&str], limit: usize| {
-            let store = MemStore::new(Break::Nothing);
-            let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let z = FaultAfter { inner: RealZ::new(&cfg).unwrap(), calls: calls.clone(), limit };
-            let e = Env {
-                cfg: &cfg,
-                z: Ok(z),
-                store: &store,
-                policy: PoolPolicy::Serial,
-                throttle: Throttle::NONE,
-                stdin_is_tty: true,
-                skip_self_check: true,
-            };
-            let result = drive_with(args, "", e);
-            (result, store.names(), calls.load(std::sync::atomic::Ordering::SeqCst))
-        };
-        let ((code, _, _), _, verify_calls) = run(&["2"], usize::MAX);
+        let ((code, _, _), _, verify_calls) = run_faulting(&["2"], PUBLISHED_COUNTS, usize::MAX);
         assert_eq!(code, 0);
-        let ((code, out, err), names, _) = run(&["2", "--refine"], verify_calls);
+        let ((code, out, err), names, _) =
+            run_faulting(&["2", "--refine"], PUBLISHED_COUNTS, verify_calls);
         assert_eq!(code, 6, "{out}{err}");
         assert!(err.lines().last().unwrap_or_default().starts_with("internal error: "), "{err}");
         assert!(names.is_empty() && !out.contains("RH verified"), "{out}");
     }
+
     /// Real Z that sleeps once, on its `at`th `z` call.
     struct SleepAt {
         inner: RealZ,
@@ -1937,6 +1963,7 @@ mod tests {
                 throttle: Throttle::NONE,
                 stdin_is_tty: true,
                 skip_self_check: true,
+                published: PUBLISHED_COUNTS,
             };
             let (code, out, _) = drive_with(&["2", "--refine"], "", e);
             assert_eq!(code, 0, "{out}");
@@ -1960,10 +1987,100 @@ mod tests {
                 throttle: Throttle::NONE,
                 stdin_is_tty: true,
                 skip_self_check: true,
+                published: PUBLISHED_COUNTS,
             };
             assert_eq!(drive_with(&["2"], "", e).0, 0);
             counter.load(std::sync::atomic::Ordering::SeqCst)
         };
         assert!(run(plain_calls) >= 1.2, "a sleep inside refinement must show in Elapsed");
+    }
+
+    // ---- the published count ----
+    // Not named `e2e_`: the mutation run must reach the comparison.
+
+    /// `PUBLISHED_COUNTS` with the N = 2 entry replaced.
+    fn with_n2(count: usize) -> PublishedCounts {
+        let mut table = PUBLISHED_COUNTS;
+        table[0] = count;
+        table
+    }
+
+    /// Runs `args` with the real Z and the count table `published` into `store`.
+    fn run_against(
+        args: &[&str],
+        published: PublishedCounts,
+        store: &MemStore,
+    ) -> (i32, String, String) {
+        let cfg = VerifyConfig::default();
+        let e = Env { published, ..env(&cfg, RealZ::new(&cfg).unwrap(), store) };
+        drive_with(args, "", e)
+    }
+
+    fn count_message(published: usize) -> String {
+        format!(
+            "internal error: found 29 zeros up to 100, but the published count is {published} (OEIS A072080)"
+        )
+    }
+
+    /// With a published count one below and one above 29, `args` exits 6, prints nothing on
+    /// stdout, ends stderr with the count message and saves nothing.
+    fn assert_wrong_count_refused(args: &[&str]) {
+        for published in [28, 30] {
+            let store = MemStore::new(Break::Nothing);
+            let (code, out, err) = run_against(args, with_n2(published), &store);
+            assert_eq!(code, 6, "{args:?} {published}: {out}{err}");
+            assert!(out.is_empty(), "{args:?} {published}: {out}");
+            assert_eq!(err.lines().last(), Some(count_message(published).as_str()), "{args:?}");
+            assert!(store.names().is_empty(), "{args:?} {published}: {:?}", store.names());
+        }
+    }
+
+    #[test]
+    fn a_wrong_count_exits_6_and_claims_nothing() {
+        assert_wrong_count_refused(&["2"]);
+    }
+
+    #[test]
+    fn a_wrong_count_with_show_exits_6_and_claims_nothing() {
+        assert_wrong_count_refused(&["2", "--show"]);
+    }
+
+    #[test]
+    fn a_wrong_count_with_refine_exits_6_and_claims_nothing() {
+        assert_wrong_count_refused(&["2", "--refine"]);
+    }
+
+    #[test]
+    fn the_published_count_verifies_with_show_and_refine_too() {
+        for args in [&["2"][..], &["2", "--show"], &["2", "--refine"]] {
+            let store = MemStore::new(Break::Nothing);
+            let (code, out, err) = run_against(args, with_n2(29), &store);
+            assert_eq!(code, 0, "{args:?}: {out}{err}");
+            assert!(out.contains("RH verified: all 29 "), "{args:?}: {out}");
+        }
+    }
+
+    #[test]
+    fn a_wrong_count_leaves_an_earlier_table_unchanged_and_no_temporary_file() {
+        let store = MemStore::new(Break::Nothing);
+        assert_eq!(run_against(&["2"], PUBLISHED_COUNTS, &store).0, 0);
+        let first = store.files.borrow().clone();
+        assert_eq!(store.names(), vec!["zeta_1e2.txt".to_string()]);
+        assert_eq!(run_against(&["2", "--refine"], with_n2(30), &store).0, 6);
+        assert_eq!(*store.files.borrow(), first);
+    }
+
+    #[test]
+    fn a_wrong_count_is_reported_before_refinement_can_fault() {
+        let ((code, _, _), _, verify_calls) = run_faulting(&["2"], PUBLISHED_COUNTS, usize::MAX);
+        assert_eq!(code, 0);
+        let ((code, out, err), _, _) = run_faulting(&["2", "--refine"], with_n2(30), verify_calls);
+        assert_eq!(code, 6, "{out}{err}");
+        assert_eq!(err.lines().last(), Some(count_message(30).as_str()), "{err}");
+    }
+
+    #[test]
+    fn published_counts_are_those_of_oeis_a072080() {
+        assert_eq!(PUBLISHED_COUNTS, [29, 649, 10142, 138069, 1747146, 21136125]);
     }
 }

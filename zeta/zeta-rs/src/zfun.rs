@@ -645,7 +645,13 @@ fn self_check_point<P: ZPaths>(paths: &P, t: f64) -> Result<(), SelfCheckFailure
 /// Euler-Maclaurin must be at most 1e-10 wide and at least twice its stated
 /// remainder, and Riemann-Siegel must lie within [2 b, 2 b + 1e-10] wide for
 /// b = 0.127 t^(-3/4). The floors catch an implementation that drops a
-/// truncation bound. Both paths share `theta`, so a theta error is invisible.
+/// truncation bound.
+///
+/// Both paths share `theta`. A theta error at one of the heights is still seen in
+/// two ways. In the Euler-Maclaurin path `hardy_z` requires the imaginary part of
+/// e^(i theta) zeta to contain 0, and that zeta does not use theta. An error of
+/// pi passes that test, but then the two enclosures do not intersect. A multiple
+/// of 2 pi is not seen, nor is an error that misses all eight heights.
 ///
 /// Callers must pass paths built with `VerifyConfig::default()` (multiplier 1) at
 /// `SELF_CHECK_PREC`: the limits use the unscaled constant, so a multiplier
