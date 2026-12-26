@@ -1378,7 +1378,8 @@ mod tests {
     #[test]
     fn a_failed_create_removes_nothing() {
         let store = MemStore::new(Break::Create);
-        assert!(save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).is_err());
+        let error = save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).unwrap_err();
+        assert_eq!(error.to_string(), "no space", "the first real error is the one reported");
         assert!(store.removed.borrow().is_empty());
     }
 
