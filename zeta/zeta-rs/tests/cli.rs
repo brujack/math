@@ -97,25 +97,34 @@ fn e2e_n_3_verifies_649_zeros() {
     assert_verified("3", 1000, 649);
 }
 
+/// Two runs of the same N in one folder used to meet in `zeta_1eN.tmp.txt`: a start deleted
+/// the other's live file, and a save found the name taken. Either way the table was lost.
 #[test]
-fn e2e_stale_temporary_file_is_removed_by_a_verified_run() {
+fn e2e_a_run_saves_its_table_beside_another_run_s_working_file() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("zeta_1e2.tmp.txt"), "stale").unwrap();
-    let (code, ..) = run_in(dir.path(), &["2"], "");
-    assert_eq!(code, Some(0));
-    assert!(!dir.path().join("zeta_1e2.tmp.txt").exists());
-    assert!(dir.path().join("zeta_1e2.txt").exists());
+    let other = dir.path().join("zeta_1e2.tmp.txt");
+    std::fs::write(&other, "another run's rows").unwrap();
+    let (code, out, err) = run_in(dir.path(), &["2"], "");
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("RH verified: all 29 "), "{out}");
+    assert!(err.contains("Note: zeta_1e2.tmp.txt belongs to another run"), "{err}");
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "another run's rows");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("zeta_1e2.txt")).unwrap().lines().count(),
+        30
+    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
 }
 
 #[test]
-fn e2e_stale_removal_failure_exits_4_without_a_verified_claim() {
+fn e2e_a_table_that_cannot_be_put_in_place_exits_4_without_a_verified_claim() {
     let dir = tempfile::tempdir().unwrap();
-    // A directory at the temporary name makes the start-of-run stale removal fail.
-    std::fs::create_dir(dir.path().join("zeta_1e2.tmp.txt")).unwrap();
+    // A folder with the table's name makes the rename fail.
+    std::fs::create_dir(dir.path().join("zeta_1e2.txt")).unwrap();
     let (code, out, err) = run_in(dir.path(), &["2"], "");
     assert_eq!(code, Some(4), "{out}{err}");
     assert!(!out.contains("RH verified"), "{out}");
-    assert!(!dir.path().join("zeta_1e2.txt").exists());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "no working file is left");
 }
 
 #[test]

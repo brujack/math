@@ -144,8 +144,8 @@ fn refuse_large_run(n: u32, refine: bool, yes: bool) -> bool {
 /// uses `DirStore`. Names are bare file names, resolved by the store.
 trait OutputStore {
     type File: SyncFile;
-    /// Removes a stale temporary file; a missing file is success.
-    fn remove_stale(&self, name: &str) -> io::Result<()>;
+    /// Whether anything has this name.
+    fn exists(&self, name: &str) -> bool;
     fn create(&self, name: &str) -> io::Result<Self::File>;
     fn rename(&self, from: &str, to: &str) -> io::Result<()>;
     fn remove(&self, name: &str) -> io::Result<()>;
@@ -170,15 +170,12 @@ struct DirStore(PathBuf);
 impl OutputStore for DirStore {
     type File = File;
 
-    fn remove_stale(&self, name: &str) -> io::Result<()> {
-        match fs::remove_file(self.0.join(name)) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-            _ => Ok(()),
-        }
+    fn exists(&self, name: &str) -> bool {
+        self.0.join(name).symlink_metadata().is_ok()
     }
 
-    /// `create_new`: an existing file is another run's (or a stale one the start of
-    /// this run failed to remove), never ours to truncate.
+    /// `create_new`: an existing file is another run's, or left over from one that was
+    /// stopped, and never ours to truncate.
     fn create(&self, name: &str) -> io::Result<File> {
         OpenOptions::new().write(true).create_new(true).open(self.0.join(name))
     }
@@ -290,13 +287,7 @@ where
             "Warning: N=7 writes about 1.5 GB (about 2.2 GB with --refine) and may take many hours."
         );
     }
-    // A stale temporary file from an interrupted run goes first (R9), before any
-    // work that could end the run.
-    let tmp = tmp_name(n);
-    if let Err(e) = env.store.remove_stale(&tmp) {
-        writeln!(err, "Error: cannot remove stale {tmp}: {e}")?;
-        return Ok(4);
-    }
+    note_working_files(env.store, n, err);
     // Test-only skip (R24): in a production build the self-check always runs.
     #[cfg(test)]
     let skip_self_check = env.skip_self_check;
@@ -353,9 +344,39 @@ where
     report(verdict, &summary, refined.as_deref(), env.store, out, err)
 }
 
-/// Name of the temporary file the table is written to before it is renamed.
-fn tmp_name(n: u32) -> String {
-    format!("zeta_1e{n}.tmp.txt")
+/// How many working files of one N a folder may hold.
+const MAX_WORKING_FILES: u32 = 99;
+
+/// Name of the `k`th working file, `k` in 1..=`MAX_WORKING_FILES`: the table is written to
+/// the first free one and then renamed.
+fn working_name(n: u32, k: u32) -> String {
+    if k == 1 { format!("zeta_1e{n}.tmp.txt") } else { format!("zeta_1e{n}.tmp.{k}.txt") }
+}
+
+/// Names the working files that are already there. They are never removed: another run's
+/// live file looks the same as one left over from a run that was stopped.
+fn note_working_files<S: OutputStore, E: Write>(store: &S, n: u32, err: &mut E) {
+    for name in (1..=MAX_WORKING_FILES).map(|k| working_name(n, k)).filter(|f| store.exists(f)) {
+        // Best effort: a status line never decides a run.
+        let _ = writeln!(
+            err,
+            "Note: {name} belongs to another run, or is left over from one that was stopped. If no other zeta is running, delete it."
+        );
+    }
+}
+
+/// Creates the first free working file, so that runs of the same N do not meet in one.
+fn create_working_file<S: OutputStore>(store: &S, n: u32) -> io::Result<(String, S::File)> {
+    for name in (1..=MAX_WORKING_FILES).map(|k| working_name(n, k)) {
+        match store.create(&name) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            created => return created.map(|file| (name, file)),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!("all {MAX_WORKING_FILES} working file names are taken; delete the old ones"),
+    ))
 }
 
 /// Name of the finished table.
@@ -483,11 +504,10 @@ fn save_table<S: OutputStore>(
     intervals: &[(f64, f64)],
     shape: TableShape,
 ) -> io::Result<()> {
-    let (tmp, table) = (tmp_name(n), table_name(n));
-    let mut file = store.create(&tmp)?;
+    let (tmp, mut file) = create_working_file(store, n)?;
     let written = write_table(&mut file, intervals, shape).and_then(|()| file.sync());
     drop(file);
-    let result = written.and_then(|()| store.rename(&tmp, &table));
+    let result = written.and_then(|()| store.rename(&tmp, &table_name(n)));
     if result.is_err() {
         // Cleanup only: the write error is the one to report.
         let _ = store.remove(&tmp);
@@ -654,7 +674,6 @@ mod tests {
     #[derive(Clone, Copy, PartialEq)]
     enum Break {
         Nothing,
-        Stale,
         Create,
         Write,
         Sync,
@@ -722,12 +741,8 @@ mod tests {
     impl OutputStore for MemStore {
         type File = MemFile;
 
-        fn remove_stale(&self, name: &str) -> io::Result<()> {
-            if self.brk == Break::Stale {
-                return Err(io::Error::other("stale stuck"));
-            }
-            self.files.borrow_mut().remove(name);
-            Ok(())
+        fn exists(&self, name: &str) -> bool {
+            self.files.borrow().contains_key(name)
         }
 
         fn create(&self, name: &str) -> io::Result<MemFile> {
@@ -938,35 +953,38 @@ mod tests {
         assert!(err.starts_with("self-check failed: "), "{err:?}");
     }
 
+    fn note(name: &str) -> String {
+        format!(
+            "Note: {name} belongs to another run, or is left over from one that was stopped. If no other zeta is running, delete it.\n"
+        )
+    }
+
     #[test]
-    fn stale_temporary_file_is_removed_at_start_and_never_replaced_by_a_table() {
+    fn a_start_names_the_working_files_of_its_n_and_leaves_them_alone() {
         let cfg = VerifyConfig::default();
         let store = MemStore::new(Break::Nothing);
-        store.files.borrow_mut().insert("zeta_1e3.tmp.txt".into(), b"stale".to_vec());
-        store.files.borrow_mut().insert("zeta_1e2.tmp.txt".into(), b"other n".to_vec());
-        let (code, ..) = drive_with(&["3"], "", env(&cfg, RefusingZ, &store));
+        let names = ["zeta_1e2.tmp.txt", "zeta_1e3.tmp.99.txt", "zeta_1e3.tmp.txt", "zeta_1e3.txt"];
+        for name in names {
+            store.files.borrow_mut().insert(name.into(), name.into());
+        }
+        let before = store.files.borrow().clone();
+        let (code, _, err) = drive_with(&["3"], "", env(&cfg, RefusingZ, &store));
         assert_eq!(code, 3);
-        assert_eq!(store.names(), vec!["zeta_1e2.tmp.txt".to_string()]);
+        assert!(
+            err.starts_with(&(note("zeta_1e3.tmp.txt") + &note("zeta_1e3.tmp.99.txt"))),
+            "{err}"
+        );
+        assert_eq!(err.matches("Note: ").count(), 2, "{err}");
+        assert_eq!(*store.files.borrow(), before);
+        assert!(store.removed.borrow().is_empty());
     }
 
     #[test]
-    fn stale_removal_failure_exits_4_before_verifying() {
+    fn a_start_without_working_files_says_nothing_about_them() {
         let cfg = VerifyConfig::default();
-        let store = MemStore::new(Break::Stale);
-        let (code, out, err) = drive_with(&["3"], "", env(&cfg, FaultZ, &store));
-        assert_eq!(code, 4, "a Z fault would be exit 6");
-        assert_eq!(err, "Error: cannot remove stale zeta_1e3.tmp.txt: stale stuck\n");
-        assert!(out.is_empty(), "{out:?}");
-    }
-
-    #[test]
-    fn stale_removal_failure_exits_4_before_the_self_check() {
-        let cfg = widened();
-        let store = MemStore::new(Break::Stale);
-        let mut e = env(&cfg, RefusingZ, &store);
-        e.skip_self_check = false;
-        let (code, ..) = drive_with(&["3"], "", e);
-        assert_eq!(code, 4, "the widened config would fail the self-check with exit 5");
+        let store = MemStore::new(Break::Nothing);
+        let (_, _, err) = drive_with(&["3"], "", env(&cfg, RefusingZ, &store));
+        assert!(!err.contains("Note: "), "{err}");
     }
 
     #[test]
@@ -1360,17 +1378,58 @@ mod tests {
     #[test]
     fn a_failed_create_removes_nothing() {
         let store = MemStore::new(Break::Create);
-        assert!(save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).is_err());
+        let error = save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).unwrap_err();
+        assert_eq!(error.to_string(), "no space", "the first real error is the one reported");
         assert!(store.removed.borrow().is_empty());
     }
 
+    fn taken(store: &MemStore, up_to: u32) {
+        for k in 1..=up_to {
+            store.files.borrow_mut().insert(working_name(3, k), b"other run".to_vec());
+        }
+    }
+
     #[test]
-    fn a_temporary_file_that_already_exists_is_left_untouched_and_fails_the_save() {
+    fn working_names_are_distinct_and_the_first_is_unnumbered() {
+        assert_eq!(working_name(3, 1), "zeta_1e3.tmp.txt");
+        assert_eq!(working_name(3, 2), "zeta_1e3.tmp.2.txt");
+        assert_eq!(working_name(7, MAX_WORKING_FILES), "zeta_1e7.tmp.99.txt");
+    }
+
+    #[test]
+    fn a_save_takes_the_first_free_working_file_and_leaves_the_others_alone() {
+        for (others, used) in [(1, "zeta_1e3.tmp.2.txt"), (98, "zeta_1e3.tmp.99.txt")] {
+            let store = MemStore::new(Break::Nothing);
+            taken(&store, others);
+            let mut expected = store.files.borrow().clone();
+            save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).unwrap();
+            assert_eq!(*store.synced.borrow(), vec![used.to_string()]);
+            let table = store.files.borrow()["zeta_1e3.txt"].clone();
+            assert!(table.starts_with(b"# n a b\n"));
+            expected.insert("zeta_1e3.txt".into(), table);
+            assert_eq!(*store.files.borrow(), expected);
+            assert!(store.removed.borrow().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_failed_save_removes_its_own_working_file_only() {
+        let store = MemStore::new(Break::Write);
+        taken(&store, 1);
+        assert!(save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).is_err());
+        assert_eq!(*store.removed.borrow(), vec!["zeta_1e3.tmp.2.txt".to_string()]);
+        assert_eq!(store.files.borrow()["zeta_1e3.tmp.txt"], b"other run");
+    }
+
+    #[test]
+    fn a_save_fails_and_touches_nothing_when_every_working_name_is_taken() {
         let store = MemStore::new(Break::Nothing);
-        store.files.borrow_mut().insert("zeta_1e3.tmp.txt".into(), b"other run".to_vec());
+        taken(&store, MAX_WORKING_FILES);
+        let before = store.files.borrow().clone();
         let error = save_table(&store, 3, &[(14.0, 15.0)], TableShape::Plain).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
-        assert_eq!(store.files.borrow()["zeta_1e3.tmp.txt"], b"other run");
+        assert_eq!(error.to_string(), "all 99 working file names are taken; delete the old ones");
+        assert_eq!(*store.files.borrow(), before);
         assert!(store.removed.borrow().is_empty());
         assert!(store.synced.borrow().is_empty());
     }
@@ -1588,21 +1647,13 @@ mod tests {
     }
 
     #[test]
-    fn dir_store_remove_stale_tolerates_missing_and_removes_present() {
+    fn dir_store_exists_sees_files_folders_and_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let store = DirStore(dir.path().to_path_buf());
-        store.remove_stale("none.tmp").unwrap();
-        fs::write(dir.path().join("s.tmp"), "old").unwrap();
-        store.remove_stale("s.tmp").unwrap();
-        assert!(!dir.path().join("s.tmp").exists());
-    }
-
-    #[test]
-    fn dir_store_remove_stale_reports_other_errors() {
-        let dir = tempfile::tempdir().unwrap();
+        assert!(!store.exists("a.tmp"));
+        fs::write(dir.path().join("a.tmp"), "").unwrap();
         fs::create_dir(dir.path().join("d")).unwrap();
-        let store = DirStore(dir.path().to_path_buf());
-        assert!(store.remove_stale("d").is_err(), "a directory cannot be unlinked as a file");
+        assert!(store.exists("a.tmp") && store.exists("d"));
     }
 
     #[test]
