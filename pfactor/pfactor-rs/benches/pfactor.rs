@@ -8,8 +8,8 @@ fn mersenne(k: u32) -> Integer {
     (Integer::from(1) << k) - 1
 }
 
-/// Each stage of the pipeline alone, then a run through all of them. Every case checks that
-/// it did its work, so none can quietly time an early exit.
+/// Each stage of the pipeline alone, then whole runs. Every case checks its answer. "Nothing
+/// found" is also what a stage that skips its work answers; the unit tests are for that.
 fn bench_pfactor(c: &mut Criterion) {
     let mut group = c.benchmark_group("pfactor");
 
@@ -58,6 +58,17 @@ fn bench_pfactor(c: &mut Criterion) {
             let (mut out, mut err) = (Vec::new(), Vec::new());
             assert_eq!(pfactor::run(["pfactor", black_box(f7)], &mut out, &mut err), 0);
             assert!(out.starts_with(f7_line.as_bytes()));
+        });
+    });
+
+    // Many small numbers: reading the arguments and printing the answers take the time.
+    let mut small = vec!["pfactor".to_string()];
+    small.extend((2..=2_001).map(|n| n.to_string()));
+    group.bench_function("run/2000 small numbers", |b| {
+        b.iter(|| {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            assert_eq!(pfactor::run(black_box(&small), &mut out, &mut err), 0);
+            assert!(out.starts_with(b"2 = 2 (prime)\n"));
         });
     });
 
