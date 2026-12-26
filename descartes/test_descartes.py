@@ -704,7 +704,7 @@ def _guard_parallel_rules() -> None:
     with (
         mock.patch.object(descartes, "_cpu_count", return_value=2),
         mock.patch.object(
-            descartes.concurrent.futures,
+            descartes,
             "ProcessPoolExecutor",
             side_effect=AssertionError("pool"),
         ),
@@ -802,9 +802,7 @@ class TestPackParallel(unittest.TestCase):
         # answer is the same with any worker count or start method, so only the
         # arguments can show that the pool was asked for what the run reported.
         spy = mock.Mock(wraps=ProcessPoolExecutor)
-        with mock.patch.object(
-            descartes.concurrent.futures, "ProcessPoolExecutor", spy
-        ):
+        with mock.patch.object(descartes, "ProcessPoolExecutor", spy):
             count, bitmap, workers = self._pack(self.ROOT, self.N, 2)
         self.assertEqual((count, bitmap), _cached_reference(self.ROOT, self.N))
         self.assertEqual(workers, 2)
@@ -824,7 +822,7 @@ class TestPackParallel(unittest.TestCase):
         stderr = io.StringIO()
         with (
             mock.patch.object(
-                descartes.concurrent.futures,
+                descartes,
                 "ProcessPoolExecutor",
                 side_effect=AssertionError("pool constructed"),
             ),
@@ -902,9 +900,7 @@ class TestPackParallel(unittest.TestCase):
     def _assert_fell_back(self, err: Exception, executor: typing.Any) -> None:
         stderr = io.StringIO()
         with (
-            mock.patch.object(
-                descartes.concurrent.futures, "ProcessPoolExecutor", executor
-            ),
+            mock.patch.object(descartes, "ProcessPoolExecutor", executor),
             contextlib.redirect_stderr(stderr),
         ):
             count, bitmap, workers = self._pack(self.ROOT, self.N, 2)
@@ -943,9 +939,7 @@ class TestPackParallel(unittest.TestCase):
     def test_constructor_runtime_error_propagates(self) -> None:
         pool = mock.Mock(side_effect=RuntimeError("bug"))
         with (
-            mock.patch.object(
-                descartes.concurrent.futures, "ProcessPoolExecutor", pool
-            ),
+            mock.patch.object(descartes, "ProcessPoolExecutor", pool),
             self.assertRaisesRegex(RuntimeError, "bug"),
         ):
             self._pack(self.ROOT, self.N, 2)
@@ -964,9 +958,7 @@ class TestPackParallel(unittest.TestCase):
                 raise RuntimeError("bug")
 
         with (
-            mock.patch.object(
-                descartes.concurrent.futures, "ProcessPoolExecutor", Fake
-            ),
+            mock.patch.object(descartes, "ProcessPoolExecutor", Fake),
             self.assertRaisesRegex(RuntimeError, "bug"),
         ):
             self._pack(self.ROOT, self.N, 2)
@@ -3040,7 +3032,7 @@ class TestWorkersLine(CliTestCase):
 
     def test_fallback_prints_no_workers_line(self) -> None:
         with mock.patch.object(
-            descartes.concurrent.futures,
+            descartes,
             "ProcessPoolExecutor",
             mock.Mock(side_effect=OSError("no sem")),
         ):
@@ -3899,9 +3891,7 @@ class TestPoolCtrlC(unittest.TestCase):
                 pool = _InterruptedPool(step)
                 ran: list[bool] = []
                 with (
-                    mock.patch(
-                        "descartes.concurrent.futures.ProcessPoolExecutor", pool
-                    ),
+                    mock.patch("descartes.ProcessPoolExecutor", pool),
                     self.assertRaises(KeyboardInterrupt),
                     descartes._pool_futures(_nap, [(1,), (2,)], 2, self.context),
                 ):
@@ -4015,7 +4005,7 @@ class TestPoolCtrlC(unittest.TestCase):
             return made[0]
 
         with (
-            mock.patch("descartes.concurrent.futures.ProcessPoolExecutor", pool),
+            mock.patch("descartes.ProcessPoolExecutor", pool),
             self.assertRaises(KeyboardInterrupt),
             descartes._pool_futures(_nap, [(20,)], 1, self.context),
         ):
@@ -4032,7 +4022,7 @@ class TestPoolCtrlC(unittest.TestCase):
                 calls: list[str] = []
                 with (
                     mock.patch(
-                        "descartes.concurrent.futures.ProcessPoolExecutor",
+                        "descartes.ProcessPoolExecutor",
                         lambda step=step, calls=calls, **_kw: _PoolInterruptedAtItsEnd(
                             step, calls
                         ),
@@ -4061,7 +4051,7 @@ class TestPoolCtrlC(unittest.TestCase):
     def test_the_pool_gets_the_worker_count_and_context(self) -> None:
         pool = _InterruptedPool("never")
         with (
-            mock.patch("descartes.concurrent.futures.ProcessPoolExecutor", pool),
+            mock.patch("descartes.ProcessPoolExecutor", pool),
             self.assertRaises(ZeroDivisionError),
             descartes._pool_futures(_nap, [(1,)], 3, self.context) as jobs,
         ):
@@ -4073,7 +4063,7 @@ class TestPoolCtrlC(unittest.TestCase):
     def test_a_pool_that_cannot_start_leaves_ctrl_c_working(self) -> None:
         with (
             mock.patch(
-                "descartes.concurrent.futures.ProcessPoolExecutor",
+                "descartes.ProcessPoolExecutor",
                 side_effect=OSError("no semaphores"),
             ),
             self.assertRaisesRegex(OSError, "no semaphores"),

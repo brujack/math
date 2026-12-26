@@ -78,7 +78,9 @@ class TestPiEMirror(unittest.TestCase):
             for path in POOL_PATHS:
                 functions = _top_level_functions(ast.parse(path.read_text("utf-8")))
                 self.assertIn(name, functions, path.name)
-                copies[path.name] = ast.dump(functions[name])
+                # descartes.py imports the two names it needs; the others the module.
+                text = ast.unparse(functions[name])
+                copies[path.name] = text.replace("concurrent.futures.", "")
             self.assertEqual(len(set(copies.values())), 1, name)
 
     def test_changed_constant_is_reported(self) -> None:

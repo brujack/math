@@ -18,7 +18,6 @@ Run with no arguments at a terminal for an interactive prompt, or supply K:
 
 import argparse
 import cmath
-import concurrent.futures
 import contextlib
 import math
 import multiprocessing
@@ -29,6 +28,7 @@ import sys
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, MutableSequence
+from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from decimal import Decimal
 from fractions import Fraction
@@ -313,7 +313,7 @@ def _pool_futures(
     jobs: Iterable[tuple[object, ...]],
     workers: int,
     context: BaseContext,
-) -> Iterator[list[concurrent.futures.Future[_Result]]]:
+) -> Iterator[list[Future[_Result]]]:
     """Run fn(*job) for every job in a process pool; yield the futures in job order.
 
     The body must ask every future for its result. While the pool exists a Ctrl-C raises
@@ -326,7 +326,7 @@ def _pool_futures(
     with _sigint_calls(lambda: _stop_workers(pool)) as interrupts:
         try:
             with _sigint_blocked():
-                pool = concurrent.futures.ProcessPoolExecutor(
+                pool = ProcessPoolExecutor(
                     max_workers=workers, mp_context=context, initializer=_ignore_sigint
                 )
                 futures = [pool.submit(fn, *job) for job in jobs]
