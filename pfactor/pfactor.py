@@ -517,6 +517,8 @@ def _sigint_blocked() -> Iterator[None]:
     A Ctrl-C in that window would print a KeyboardInterrupt traceback from the child (R23). The
     children inherit this mask, so they never see the signal before they ignore it; the
     parent keeps it pending and takes it, as a KeyboardInterrupt, when the mask is restored.
+    Creating the pool needs it too: that imports modules, and Python discards an interrupt
+    raised inside the weakref callbacks an import runs, so the Ctrl-C would be lost.
     """
     old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
     try:
@@ -562,7 +564,8 @@ class WorkerPool:
             return None
         if self._executor is None:
             try:
-                self._executor = self._factory(self.workers)
+                with _sigint_blocked():
+                    self._executor = self._factory(self.workers)
             except (OSError, ImportError, NotImplementedError):
                 self.fall_back()
         return self._executor

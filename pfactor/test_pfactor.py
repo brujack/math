@@ -1832,6 +1832,50 @@ class FallbackTest(unittest.TestCase):
         self.assertEqual(pool.workers, 3)
         pool.close()
 
+    def _with_python_sigint(self) -> None:
+        """Gives this test Python's own SIGINT action, whatever the suite was started with."""
+        before = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+
+    def test_ctrl_c_while_the_executor_is_created_is_not_lost(self):
+        # Python discards an exception raised inside a weakref callback, and importing the
+        # process pool runs such callbacks: a Ctrl-C taken there used to vanish.
+        self._with_python_sigint()
+        made: list[Executor] = []
+
+        class Dying:
+            pass
+
+        def factory(workers: int) -> Executor:
+            dying = Dying()
+            ref = weakref.ref(dying, lambda _: signal.raise_signal(signal.SIGINT))
+            del dying
+            self.assertIsNone(ref())
+            made.append(ThreadPoolExecutor(workers))
+            return made[-1]
+
+        pool = pfactor.WorkerPool(2, factory)
+        self.addCleanup(pool.close)
+        with self.assertRaises(KeyboardInterrupt):
+            pool.executor()
+        self.assertEqual(len(made), 1)
+        self.assertIs(pool.executor(), made[0])
+        self.assertNotIn(signal.SIGINT, signal.pthread_sigmask(signal.SIG_BLOCK, []))
+
+    def test_ctrl_c_while_the_executor_cannot_be_created_still_interrupts(self):
+        self._with_python_sigint()
+
+        def factory(workers: int) -> Executor:
+            signal.raise_signal(signal.SIGINT)
+            raise OSError("no semaphores")
+
+        pool = pfactor.WorkerPool(2, factory)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(KeyboardInterrupt):
+            pool.executor()
+        self.assertEqual(err.getvalue(), "")
+        self.assertNotIn(signal.SIGINT, signal.pthread_sigmask(signal.SIG_BLOCK, []))
+
     def test_close_shuts_the_executor_down_and_is_idempotent(self):
         shutdowns: list[bool] = []
 
