@@ -81,12 +81,22 @@ setup() {
     [ "$(grep -vc '^#' "${WORK_DIR}/zeta_1e2.txt")" -eq 29 ]
 }
 
-@test "a stale temporary file that cannot be removed exits 4 without a verified claim" {
-    mkdir "${WORK_DIR}/zeta_1e2.tmp.txt"
+@test "another run's working file is named, left alone and does not stop the save" {
+    printf 'another run' >"${WORK_DIR}/zeta_1e2.tmp.txt"
+    run --separate-stderr bash -c "cd '${WORK_DIR}' && '${RUST_BIN}' 2 </dev/null"
+    [ "${status}" -eq 0 ]
+    [[ "${stderr}" == *"Note: zeta_1e2.tmp.txt belongs to another run"* ]]
+    [ "$(cat "${WORK_DIR}/zeta_1e2.tmp.txt")" = "another run" ]
+    [ "$(grep -vc '^#' "${WORK_DIR}/zeta_1e2.txt")" -eq 29 ]
+    [ "$(ls -A "${WORK_DIR}" | wc -l)" -eq 2 ]
+}
+
+@test "a table that cannot be put in place exits 4 without a verified claim" {
+    mkdir "${WORK_DIR}/zeta_1e2.txt"
     run --separate-stderr bash -c "cd '${WORK_DIR}' && '${RUST_BIN}' 2 </dev/null"
     [ "${status}" -eq 4 ]
     [[ "${output}${stderr}" != *"RH verified"* ]]
-    [ ! -e "${WORK_DIR}/zeta_1e2.txt" ]
+    [ "$(ls -A "${WORK_DIR}")" = "zeta_1e2.txt" ]
 }
 
 @test "N = 2 --refine writes the refined table and prints the spacing report" {
