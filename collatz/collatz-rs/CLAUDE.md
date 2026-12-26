@@ -35,7 +35,7 @@ collatz                         # at a terminal, prompts once for SIZE
 - `chain_length(n: u64, cache: &mut [u32], limit: u64) -> u32` — walk, back-fill, return; values above `u64::MAX` enter the path as `u64::MAX` placeholders, which are never cached; `n` may exceed `limit`
 - `generate_records<W>(limit, out) -> io::Result<Vec<(u64, u32)>>` — scans 1..=limit, writes each record to `out` as found and returns them all
 - `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold
-- `warn_large_run(size, err)` — the large-N warning, when `warns_large_n(size)`
+- `warn_large_run(size, err)` — the large-N warning, when `warns_large_n(size)`; a failed write is dropped
 - `write_records(limit, path, show, out)` — scans, then writes the file (and each record to `out` with `--show`), returns the count
 - `prompt_size(input, out, err)` — the one terminal prompt
 - `run(cli, stdin_is_tty, input, out, err, dir) -> exit code` — I/O errors print `Error: <e>` and return 1

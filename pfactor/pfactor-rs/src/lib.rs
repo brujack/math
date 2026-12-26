@@ -320,10 +320,7 @@ fn factor_all(
     let mut code = 0;
     let mut done = Vec::new();
     for n in numbers {
-        let f = match pipeline::factorize(n, max_level, &pool, &mut *err) {
-            Ok(f) => f,
-            Err(e) => return report(err, 1, &format!("Error: {e}")),
-        };
+        let f = pipeline::factorize(n, max_level, &pool, &mut *err);
         if let Err(e) = emit(out, &block(&f, show)) {
             return report(err, 1, &format!("Error: {e}"));
         }
@@ -364,26 +361,6 @@ mod tests {
                 return Err(io::Error::other("closed"));
             }
             self.ok_writes -= 1;
-            self.written.extend_from_slice(buf);
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    /// Fails its first write, then records the rest.
-    struct FirstFails {
-        failed: bool,
-        written: Vec<u8>,
-    }
-
-    impl Write for FirstFails {
-        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-            if !self.failed {
-                self.failed = true;
-                return Err(io::Error::other("closed"));
-            }
             self.written.extend_from_slice(buf);
             Ok(buf.len())
         }
@@ -587,13 +564,15 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_progress_write_is_exit_1_and_prints_no_line() {
+    fn a_lost_progress_line_changes_neither_the_output_nor_the_exit_code() {
+        // Rho gives up on this one, so ECM runs and writes its level line.
         let semiprime = "10000000000000000019000000000000000005889";
+        let args = ["pfactor", "--max-level", "15", semiprime];
+        let (code, expected, progress) = run_vec(&args);
+        assert!(progress.starts_with("pfactor: ECM level 15 digits"), "{progress}");
         let mut out = Vec::new();
-        let mut err = FirstFails { failed: false, written: Vec::new() };
-        assert_eq!(run(["pfactor", "--max-level", "15", semiprime], &mut out, &mut err), 1);
-        assert_eq!(out, b"");
-        assert_eq!(String::from_utf8(err.written).unwrap(), "Error: closed\n");
+        assert_eq!(run(args, &mut out, &mut Flaky::failing()), code);
+        assert_eq!(String::from_utf8(out).unwrap(), expected);
     }
 
     #[test]

@@ -83,7 +83,7 @@ Helpers:
 - `fn fmt_int(n)`: formats `u64` with thousands separators.
 - `struct Cli`: `[SIZE]` (the exponent N, signed so negatives get the range error), `--show`, `--yes`, `--smoke` (conflicts with SIZE).
 - `fn refuse_large_run(size, yes, threshold, err) -> bool`: refuses a size at or above the threshold without `--yes`.
-- `fn warn_large_run(size, threshold, err)`: two-line warning on stderr for a confirmed large run.
+- `fn warn_large_run(size, threshold, err)`: two-line warning on stderr for a confirmed large run; a failed write is dropped.
 - `fn prompt_size(input, out, err) -> io::Result<Option<i64>>`: asks once for SIZE; `None` after end of input or a non-integer answer.
 - `fn calculate(n, show, out, dir)`: header, streams to `primes_1e<N>.txt` through a `WRITE_BUFFER` (8 MiB) `BufWriter`, copies the file to `out` for `--show`, summary.
 - `fn try_run(...)`: resolve SIZE, range check, `refuse_large_run`, `warn_large_run`, `calculate`; returns the exit code.

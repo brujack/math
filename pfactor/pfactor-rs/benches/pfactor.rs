@@ -42,15 +42,11 @@ fn bench_pfactor(c: &mut Criterion) {
     // The 25 curves of level 15 on all threads.
     let pool = rayon::ThreadPoolBuilder::new().build().unwrap();
     group.bench_function("ecm level 15/71 digits", |b| {
-        b.iter(|| {
-            assert!(
-                batch::ecm(black_box(&hard), 15, &pool, &mut std::io::sink()).unwrap().is_none()
-            )
-        });
+        b.iter(|| assert!(batch::ecm(black_box(&hard), 15, &pool, &mut std::io::sink()).is_none()));
     });
 
     // 2^999 has 1000 factors, up to 301 digits long.
-    let power = pipeline::factorize(&(mersenne(999) + 1), 15, &pool, &mut std::io::sink()).unwrap();
+    let power = pipeline::factorize(&(mersenne(999) + 1), 15, &pool, &mut std::io::sink());
     group.bench_function("factor list/2^999", |b| {
         b.iter(|| {
             assert!(teach::factors(black_box(&power)).starts_with("  factors: 1, 2, 4, 8, "))

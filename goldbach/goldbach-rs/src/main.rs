@@ -42,15 +42,16 @@ fn refuse_large_run(size: u64, yes: bool, threshold: Option<u64>, err: &mut impl
     true
 }
 
-/// Warns that a confirmed run at or above the threshold takes a long time.
-fn warn_large_run(size: u32, threshold: Option<u64>, err: &mut impl Write) -> io::Result<()> {
+/// Warns that a confirmed run at or above the threshold takes a long time. A lost
+/// warning never stops a run the user confirmed.
+fn warn_large_run(size: u32, threshold: Option<u64>, err: &mut impl Write) {
     if threshold.is_none_or(|limit| u64::from(size) < limit) {
-        return Ok(());
+        return;
     }
-    writeln!(
+    let _ = writeln!(
         err,
         "Warning: N={size} writes more than 30 GB, and each step up in N writes about 80 times more."
-    )
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -177,7 +178,7 @@ fn try_run(
         return Ok(1);
     }
     let n = size as u32;
-    warn_large_run(n, LARGE_RUN_THRESHOLD, err)?;
+    warn_large_run(n, LARGE_RUN_THRESHOLD, err);
     calculate(n, show, out, dir)?;
     Ok(0)
 }
@@ -439,6 +440,31 @@ mod tests {
         assert!(!refuse_large_run(8, false, None, &mut Vec::new()));
     }
 
+    /// Fails every write and remembers that there was one.
+    struct Reached(bool);
+
+    impl Write for Reached {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.0 = true;
+            Err(io::Error::other("pipe gone"))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn confirmed_large_run_goes_on_when_its_warning_cannot_be_written() {
+        // The failing stdout ends the run at its first line, before the long calculation.
+        let dir = tempdir().unwrap();
+        let cli = Cli::try_parse_from(["goldbach", &LIMIT.to_string(), "--yes"]).unwrap();
+        let mut out = Reached(false);
+        let code = run(cli, false, Cursor::new(""), &mut out, BrokenPipe, dir.path());
+        assert_eq!(code, 1);
+        assert!(out.0, "the lost warning stopped the run");
+    }
+
     #[test]
     fn refusal_stands_when_stderr_is_gone() {
         assert!(refuse_large_run(6, false, Some(6), &mut BrokenPipe));
@@ -449,11 +475,12 @@ mod tests {
         for (n, expected) in [(4, String::new()), (5, warning(5)), (6, warning(6)), (8, warning(8))]
         {
             let mut err = Vec::new();
-            warn_large_run(n, Some(5), &mut err).unwrap();
+            warn_large_run(n, Some(5), &mut err);
             assert_eq!(String::from_utf8(err).unwrap(), expected, "{n}");
         }
-        assert!(warn_large_run(5, Some(5), &mut BrokenPipe).is_err());
-        assert!(warn_large_run(8, None, &mut BrokenPipe).is_ok());
+        let mut err = Vec::new();
+        warn_large_run(8, None, &mut err);
+        assert!(err.is_empty());
     }
 
     #[test]
@@ -469,7 +496,7 @@ mod tests {
             ),
         ] {
             let mut err = Vec::new();
-            warn_large_run(n, LARGE_RUN_THRESHOLD, &mut err).unwrap();
+            warn_large_run(n, LARGE_RUN_THRESHOLD, &mut err);
             assert_eq!(String::from_utf8(err).unwrap(), expected);
         }
     }

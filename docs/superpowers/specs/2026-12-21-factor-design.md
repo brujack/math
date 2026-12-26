@@ -207,7 +207,8 @@ If step 4 exhausts its budget the remaining cofactor is reported unfactored (exi
   wastes the curves after the hit in its batch.
 - **Progress.** ECM prints one line to stderr as it starts each level, whether or not stderr
   is a terminal: `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)`. stdout is
-  never affected, so pipes and the corpus see only the factorization.
+  never affected, so pipes and the corpus see only the factorization. A line that stderr
+  cannot take is dropped and the run goes on.
 - **Interrupt.** Ctrl-C (SIGINT) stops the run: workers are shut down, no traceback or worker
   output is printed, stdout keeps only lines already completed, and the exit code is 130.
   Rust installs the handler with the `ctrlc` crate. Python pool workers ignore SIGINT (the
@@ -394,6 +395,7 @@ All four read the PR1 result; none changes the engine.
 - R4 -> Several arguments print in argument order, each its factorization line and then the factors line of `2026-12-25-pfactor-factor-list-design.md`. — same change as R1.
 - R20 -> `--facts` prints `  τ(n) = <v>`, `  σ(n) = <v>`, `  φ(n) = <v>` and `  class: <prime|perfect|abundant|deficient|unit>`; with an unfactored cofactor it prints `  facts omitted: factorization incomplete` instead. — the factors line of `2026-12-25-pfactor-factor-list-design.md` replaces its divisors line.
 - R23 -> SIGINT sent to the process group during a run exits 130 in both languages (Rust through the `signal-hook` crate; Python workers ignore SIGINT and the parent terminates them without waiting for running curves), prints no traceback or worker output, and leaves only completed lines on stdout; each test starts the program in its own process group, reads stderr until the first `pfactor: ECM level` line, then signals the group: Python as a `unittest.TestCase` in `test_pfactor.py`, Rust in `pfactor/pfactor-rs/tests/` using `env!("CARGO_BIN_EXE_pfactor")`. Each test runs `pfactor 360 <C>` with C a composite that reaches ECM, asserts stdout is exactly `360 = 2^3 × 3^2 × 5` followed by a newline, and fails (killing the group) if the progress line or the exit has not arrived within 30 s. — `ctrlc` needs a thread for its handler, which a system with a low process limit refuses; `signal-hook` needs none and gives the same exit code (ADR-0060).
+- R22 -> Each ECM level prints `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)` to stderr as it starts, whether or not stderr is a terminal; a line that stderr cannot take is dropped and the run goes on with the same stdout and exit code, in both languages; stdout never carries progress. — a warning or status line never decides a run (operator, 2026-12-26; ADR-0058).
 
 ## Multi-Lens Review
 
