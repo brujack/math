@@ -260,29 +260,6 @@ def _sigint_blocked() -> Iterator[None]:
         signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
-@contextlib.contextmanager
-def _first_ctrl_c_only() -> Iterator[None]:
-    """Ignore every Ctrl-C after the first until the body is left.
-
-    A second one, which a wrapper such as `timeout -s INT` sends within microseconds, would
-    otherwise raise again before the clean-up for the first has begun.
-    """
-    old = signal.getsignal(signal.SIGINT)
-    if not callable(old):  # Ignored, as in a background job: leave it so.
-        yield
-        return
-
-    def interrupt(*args: Any) -> None:
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-        old(*args)
-
-    signal.signal(signal.SIGINT, interrupt)
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGINT, old)
-
-
 def _ignore_sigint() -> None:
     """Pool initializer: only the parent acts on Ctrl-C.
 
@@ -291,6 +268,22 @@ def _ignore_sigint() -> None:
     """
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
+
+
+def _stop_pool(pool: Any) -> None:
+    """End the workers without waiting for their jobs, then the pool; None is no pool.
+
+    A worker stopped while it sends a result leaves the pool's reader thread in the middle
+    of a message. It sees the end of the pipe only when this process closes its own sending
+    end too; without that, shutdown would wait for it forever.
+    """
+    with _sigint_blocked():
+        for child in multiprocessing.active_children():
+            child.terminate()
+        if pool:
+            if pool._result_queue:
+                pool._result_queue._writer.close()
+            pool.shutdown()
 
 
 @contextlib.contextmanager
@@ -308,29 +301,26 @@ def _pool_futures(
     that never finishes. An error or a Ctrl-C in the body stops the workers, which would
     otherwise finish their jobs before the program could end.
     """
-    results = None
-    with _first_ctrl_c_only():
+    pool = None
+    try:
         try:
             with _sigint_blocked():
                 pool = concurrent.futures.ProcessPoolExecutor(
                     max_workers=workers, mp_context=context, initializer=_ignore_sigint
                 )
-                results = pool._result_queue
                 futures = [pool.submit(fn, *job) for job in jobs]
             yield futures
         except BaseException:
-            with _sigint_blocked():
-                for child in multiprocessing.active_children():
-                    child.terminate()
-                # A worker stopped while it sends a result leaves the pool's reader thread,
-                # which the exit waits for, in the middle of a message. It sees the end of
-                # the pipe only when this process closes its own sending end too.
-                if results:
-                    results._writer.close()  # pyright: ignore[reportAttributeAccessIssue]
+            _stop_pool(pool)
             raise
-        with _sigint_blocked():
-            pool.shutdown()
-            del pool, results  # Freed here, while a Ctrl-C cannot land in a destructor.
+    except BaseException:
+        # Again, in case a second Ctrl-C (`timeout -s INT` sends two at once) came before
+        # the first call could hold it back. Stopping a stopped pool does nothing.
+        _stop_pool(pool)
+        raise
+    with _sigint_blocked():
+        pool.shutdown()
+        del pool  # Freed here, while a Ctrl-C cannot land in a destructor.
 
 
 def _walk_parallel(

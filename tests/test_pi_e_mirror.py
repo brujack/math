@@ -25,8 +25,8 @@ MIRRORED = (
 )
 POOL_HELPERS = (
     "_sigint_blocked",
-    "_first_ctrl_c_only",
     "_ignore_sigint",
+    "_stop_pool",
     "_pool_futures",
 )
 POOL_PATHS = (

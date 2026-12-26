@@ -635,36 +635,30 @@ class _InterruptedPool:
         self._reach(f"submit {args[0]}")
         return args
 
-
-class _InterruptedWhenFreed:
-    """Gets a Ctrl-C when Python frees it, if `step` names it; records that it was freed."""
-
-    def __init__(self, name: str, step: str, calls: list[str]) -> None:
-        self.name = name
-        self.step = step
-        self.calls = calls
-
-    def _reach(self, name: str) -> None:
-        if name == self.step:
-            os.kill(os.getpid(), signal.SIGINT)
-        self.calls.append(name)
-
-    def __del__(self) -> None:
-        self._reach(self.name)
+    def shutdown(self) -> None:
+        pass
 
 
-class _PoolInterruptedAtItsEnd(_InterruptedWhenFreed):
+class _PoolInterruptedAtItsEnd:
     """A pool that gets a Ctrl-C while it is shut down, or while Python frees it."""
 
     def __init__(self, step: str, calls: list[str]) -> None:
-        super().__init__("pool freed", step, calls)
-        self._result_queue = _InterruptedWhenFreed("queue freed", step, calls)
+        self.step = step
+        self.calls = calls
+
+    def _reach(self, step: str) -> None:
+        if step == self.step:
+            os.kill(os.getpid(), signal.SIGINT)
+        self.calls.append(step)
 
     def submit(self, *_a: object) -> None:
         return None
 
     def shutdown(self) -> None:
         self._reach("shutdown")
+
+    def __del__(self) -> None:
+        self._reach("freed")
 
 
 class TestPoolCtrlC(unittest.TestCase):
@@ -726,7 +720,6 @@ class TestPoolCtrlC(unittest.TestCase):
             os.kill(os.getpid(), signal.SIGINT)
             return real()
 
-        # A second Ctrl-C adds nothing; one after an error replaces the error.
         for first in (lambda: os.kill(os.getpid(), signal.SIGINT), lambda: 1 / 0):
             pids = []
             with (
@@ -742,25 +735,33 @@ class TestPoolCtrlC(unittest.TestCase):
             self.assertEqual(len(pids), 2)
             self._assert_gone([pid for pid in pids if pid])
 
-    def test_only_the_first_ctrl_c_is_raised_and_the_handler_is_put_back(self) -> None:
-        with factorial_module._first_ctrl_c_only():
-            with self.assertRaises(KeyboardInterrupt):
-                os.kill(os.getpid(), signal.SIGINT)
-            os.kill(os.getpid(), signal.SIGINT)
-        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+    def test_ctrl_c_before_the_cleanup_starts_does_not_leave_workers(self) -> None:
+        pids = []
+        real = factorial_module._stop_pool
+        stop = unittest.mock.Mock(side_effect=[KeyboardInterrupt, None])
 
-    def test_an_ignored_ctrl_c_stays_ignored(self) -> None:
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-        with factorial_module._first_ctrl_c_only():
-            os.kill(os.getpid(), signal.SIGINT)
-        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+        def interrupted(pool: object) -> None:
+            stop(pool)
+            real(pool)
+
+        with (
+            self.assertRaises(KeyboardInterrupt),
+            unittest.mock.patch("factorial._stop_pool", interrupted),
+            factorial_module._pool_futures(_nap, [(20,), (20,)], 2, self.context),
+        ):
+            pids = [child.pid for child in multiprocessing.active_children()]
+            raise ZeroDivisionError
+        self.assertEqual(stop.call_count, 2)
+        self.assertEqual(len(pids), 2)
+        self._assert_gone([pid for pid in pids if pid])
 
     def test_a_worker_stopped_while_it_sends_a_result_does_not_hang_the_pool(
         self,
     ) -> None:
         # The pool's reader thread is left with the start of a message whose sender is
-        # dead. It must see the end of the pipe, or the program waits for it at exit.
-        made = []
+        # dead. It must see the end of the pipe, or closing the pool waits for it.
+        made: list[ProcessPoolExecutor] = []
+        readers: list[typing.Any] = []
 
         def pool(**kwargs: typing.Any) -> ProcessPoolExecutor:
             made.append(ProcessPoolExecutor(**kwargs))
@@ -773,17 +774,15 @@ class TestPoolCtrlC(unittest.TestCase):
             self.assertRaises(KeyboardInterrupt),
             factorial_module._pool_futures(_nap, [(20,)], 1, self.context),
         ):
-            writer = made[0]._result_queue._writer
-            self.addCleanup(writer.close)
+            readers.append(made[0]._executor_manager_thread)
+            writer = typing.cast(typing.Any, made[0])._result_queue._writer
             os.write(writer.fileno(), struct.pack("!i", 100) + b"half")
             raise KeyboardInterrupt
-        reader = made[0]._executor_manager_thread
-        reader.join(10)
-        self.assertFalse(reader.is_alive())
+        self.assertFalse(readers[0].is_alive())
 
     def test_ctrl_c_at_the_end_waits_until_the_pool_is_gone(self) -> None:
         # Python discards an exception raised while it frees an object.
-        for step in ("shutdown", "pool freed", "queue freed"):
+        for step in ("shutdown", "freed"):
             with self.subTest(step=step):
                 calls: list[str] = []
                 with (
@@ -797,7 +796,7 @@ class TestPoolCtrlC(unittest.TestCase):
                     factorial_module._pool_futures(_nap, [(0,)], 1, self.context),
                 ):
                     pass
-                self.assertEqual(calls, ["shutdown", "pool freed", "queue freed"])
+                self.assertEqual(calls, ["shutdown", "freed"])
                 self.assertFalse(self._blocked())
 
     def test_the_computation_gets_one_worker_per_job(self) -> None:

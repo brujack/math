@@ -83,7 +83,7 @@ The project is intentionally simple and centered in `e.py`.
 Taylor series / gmpy2 functions (used when gmpy2 is installed):
 
 - `_taylor_bs(a, b)`: recursive binary splitting for the Taylor series of e; returns `(P, Q)` as `gmpy2.mpz`.
-- `_sigint_blocked()`, `_first_ctrl_c_only()`, `_ignore_sigint()`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
+- `_sigint_blocked()`, `_ignore_sigint()`, `_stop_pool(pool)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
 - `_bs_chunk_worker(a, b)`: module-level subprocess worker that computes `_taylor_bs(a, b)` and returns plain Python ints for pickling safety.
 - `_tree_combine(pq_list)`: merges a list of `(P, Q)` results via pairwise tree reduction (more GMP-efficient than a linear fold for equal-sized chunks).
 - `_calculate_e_gmpy2(digits)`: splits `[0, N)` into `_CPU_COUNT` chunks, dispatches them to a `ProcessPoolExecutor`, tree-combines the results, then computes the final e as `gmpy2.mpfr`; returns `(e_mpfr, P_int, Q_int)`.
@@ -132,7 +132,7 @@ Module-level constants / state:
 - **gmpy2.mpfr is a C extension type** and does not support arbitrary attribute assignment. The `(P_int, Q_int)` accumulator ints are stored in `_gmpy2_PQ_cache` (module-level) and passed as plain Python ints to the subprocess worker, avoiding any gmpy2 pickling uncertainty.
 - String conversion runs in a `ProcessPoolExecutor` subprocess (1 worker) to bypass the GIL; the main thread polls `future.done()` to drive the progress display -- no background thread is used.
 - File writing uses `ThreadPoolExecutor` (`_IO_WORKERS` threads) with `os.pwrite(2)` so multiple threads can write non-overlapping chunks concurrently. The file is pre-allocated with `os.ftruncate()` before any writes. A `threading.Lock` (`_progress_lock`) guards `completed_chunks` increments and the progress print.
-- **Ctrl-C and the pool:** `_pool_futures` holds SIGINT back while the pool is created, while the jobs are submitted (that forks the workers) and while the finished pool is shut down and freed. Python discards a `KeyboardInterrupt` raised inside the callbacks and destructors those steps run, so without this the run went on or hung. The workers ignore SIGINT; an interrupt or error in the body terminates them and closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait forever for the rest of a large result. Only the first Ctrl-C counts until that clean-up is done. Do not create a `ProcessPoolExecutor` directly. Known limit: with `spawn` (macOS), Python 3.11 and early 3.12 releases (3.12.3 does, 3.12.16 does not) unblock SIGINT themselves when the pool is created, so there the jobs are submitted without the protection.
+- **Ctrl-C and the pool:** `_pool_futures` holds SIGINT back while the pool is created, while the jobs are submitted (that forks the workers) and while the finished pool is shut down and freed. Python discards a `KeyboardInterrupt` raised inside the callbacks and destructors those steps run, so without this the run went on or hung. The workers ignore SIGINT; an interrupt or error in the body terminates them and closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait forever for the rest of a large result. That clean-up (`_stop_pool`) runs twice, because a second Ctrl-C can interrupt the first call before it holds SIGINT back. Do not create a `ProcessPoolExecutor` directly. Known limit: with `spawn` (macOS), Python 3.11 and early 3.12 releases (3.12.3 does, 3.12.16 does not) unblock SIGINT themselves when the pool is created, so there the jobs are submitted without the protection.
 - On macOS the `spawn` multiprocessing context is used; on Linux `fork` is used.
 - The `if __name__ == "__main__":` guard checks `multiprocessing.current_process().name == "MainProcess"` to prevent `main()` from running in worker subprocesses (required on macOS where `spawn` re-executes the script in each worker).
 
@@ -227,7 +227,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestSaveEToFileWithoutGmpy2`        | 2     | `save_e_to_file` takes the mpmath path when `_gmpy2` is None (incl. spawn-context precision)|
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when creating output file         |
 | `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
-| `TestPoolCtrlC`                      | 15    | Ctrl-C while the pool starts, runs and is taken down; worker signal state; half-sent result; one conversion worker |
+| `TestPoolCtrlC`                      | 14    | Ctrl-C while the pool starts, runs and is taken down; worker signal state; half-sent result; one conversion worker |
 
 #### Type checking
 
