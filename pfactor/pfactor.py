@@ -567,10 +567,12 @@ class WorkerPool:
     it cannot be created or fails, `fall_back` prints the R11 line once and every later batch
     runs serially. The batch width stays `workers`, so the result does not change.
 
-    `takes_ctrl_c` makes it the run's SIGINT handler. Only the first Ctrl-C counts. In the
-    program's own code it raises KeyboardInterrupt at once. In the pool's code that could
-    leave a lock held or the shutdown half done, so there (`hold`) it stops the workers,
-    which ends the wait for their curves, and raises when the pool's code is left.
+    `takes_ctrl_c` makes it the run's SIGINT handler. In the program's own code a Ctrl-C
+    raises KeyboardInterrupt at once. In the pool's code that could leave a lock held or the
+    shutdown half done, so there (`hold`) it stops the workers, which ends the wait for
+    their curves, and raises when the pool's code is left. Once the run has set
+    `interrupted`, it is ending and a further Ctrl-C does nothing. Not sooner: Python
+    discards an exception raised in a destructor, and then the next Ctrl-C must count.
     """
 
     def __init__(
@@ -580,8 +582,8 @@ class WorkerPool:
         self._factory = factory
         self._executor: Executor | None = None
         self._serial = False
+        self.interrupted = False
         self._held = False
-        self._pressed = False
         self._pending = False
 
     def on_sigint(self, _signum: int, _frame: object) -> None:
@@ -590,9 +592,8 @@ class WorkerPool:
         A batch without workers has not been submitted yet (`run_batch` submits with SIGINT
         blocked), so the pool's code is not running and waiting would run the whole batch.
         """
-        if self._pressed:
+        if self.interrupted:
             return
-        self._pressed = True
         closing = self._executor is None
         if not self._held or not (_stop_workers(self._executor) or closing):
             raise KeyboardInterrupt
@@ -602,7 +603,7 @@ class WorkerPool:
     def takes_ctrl_c(self) -> Iterator[None]:
         """Handle SIGINT for the body; one that is ignored, as in a background job, stays so.
 
-        After a Ctrl-C the handler stays, to swallow another one while the program exits.
+        After an interrupted run the handler stays, to swallow another one while the program exits.
         """
         old = signal.getsignal(signal.SIGINT)
         if callable(old):
@@ -610,7 +611,7 @@ class WorkerPool:
         try:
             yield
         finally:
-            if not self._pressed:
+            if not self.interrupted:
                 signal.signal(signal.SIGINT, old)
 
     @contextlib.contextmanager
@@ -1255,7 +1256,7 @@ def _factor_all(
 def _run(numbers: Sequence[mpz], max_level: int, flags: frozenset[str]) -> int:
     """Runs on one WorkerPool, closed on every exit path. Ctrl-C (R23) ends the run with exit
     130 and no traceback; the lines already printed stand, and closing the pool terminates
-    its workers without waiting for running curves. A second Ctrl-C changes nothing."""
+    its workers without waiting for running curves. A further Ctrl-C changes nothing."""
     pool = WorkerPool(default_workers())
     with pool.takes_ctrl_c():
         try:
@@ -1264,6 +1265,7 @@ def _run(numbers: Sequence[mpz], max_level: int, flags: frozenset[str]) -> int:
             finally:
                 pool.close()
         except KeyboardInterrupt:
+            pool.interrupted = True
             pool.close()  # Again: the Ctrl-C may have come just before the first one.
             return 130
 
