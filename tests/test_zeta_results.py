@@ -614,6 +614,18 @@ class TestComputations(_FixtureCopy):
             {2: 29, 3: 649, 4: 10142, 5: 138069, 6: 1747146, 7: 21136125},
         )
 
+    def test_published_counts_match_the_rust_table(self) -> None:
+        source = (REPO_ROOT / "zeta" / "zeta-rs" / "src" / "main.rs").read_text()
+        tables = re.findall(
+            r"const PUBLISHED_COUNTS: PublishedCounts = \[([0-9_, ]+)\];", source
+        )
+        self.assertEqual(len(tables), 1)
+        rust = [int(entry.replace("_", "")) for entry in tables[0].split(",")]
+        self.assertEqual(rust, list(zr.PUBLISHED_COUNTS.values()))
+        self.assertEqual(list(zr.PUBLISHED_COUNTS), [2, 3, 4, 5, 6, 7])
+        self.assertIn("\nconst MIN_N: u32 = 2;\n", source)
+        self.assertIn("\nconst MAX_N: u32 = 7;\n", source)
+
     def test_runs_table_shows_each_machine_when_machines_differ(self) -> None:
         runs = zr.load_runs(
             self.root / "runs.toml", {i: self.root / i for i in RUN_IDS}
