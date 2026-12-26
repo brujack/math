@@ -23,7 +23,12 @@ MIRRORED = (
     "render_bar",
     "_format_mantissa",
 )
-POOL_HELPERS = ("_sigint_blocked", "_ignore_sigint", "_pool_futures")
+POOL_HELPERS = (
+    "_sigint_blocked",
+    "_first_ctrl_c_only",
+    "_ignore_sigint",
+    "_pool_futures",
+)
 POOL_PATHS = (
     PI_PATH,
     E_PATH,

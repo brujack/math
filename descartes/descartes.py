@@ -33,7 +33,7 @@ from concurrent.futures.process import BrokenProcessPool
 from decimal import Decimal
 from fractions import Fraction
 from multiprocessing.context import BaseContext
-from typing import NoReturn, TextIO, TypeVar
+from typing import Any, NoReturn, TextIO, TypeVar
 
 # Largest n pack accepts: Python's N = 10^K ceiling (K <= 6, spec R7), about
 # 2.7e7 circles. The core enforces it so no caller can request an unbounded run.
@@ -260,6 +260,29 @@ def _sigint_blocked() -> Iterator[None]:
         signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
+@contextlib.contextmanager
+def _first_ctrl_c_only() -> Iterator[None]:
+    """Ignore every Ctrl-C after the first until the body is left.
+
+    A second one, which a wrapper such as `timeout -s INT` sends within microseconds, would
+    otherwise raise again before the clean-up for the first has begun.
+    """
+    old = signal.getsignal(signal.SIGINT)
+    if not callable(old):  # Ignored, as in a background job: leave it so.
+        yield
+        return
+
+    def interrupt(*args: Any) -> None:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        old(*args)
+
+    signal.signal(signal.SIGINT, interrupt)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, old)
+
+
 def _ignore_sigint() -> None:
     """Pool initializer: only the parent acts on Ctrl-C.
 
@@ -286,26 +309,28 @@ def _pool_futures(
     otherwise finish their jobs before the program could end.
     """
     results = None
-    try:
+    with _first_ctrl_c_only():
+        try:
+            with _sigint_blocked():
+                pool = concurrent.futures.ProcessPoolExecutor(
+                    max_workers=workers, mp_context=context, initializer=_ignore_sigint
+                )
+                results = pool._result_queue
+                futures = [pool.submit(fn, *job) for job in jobs]
+            yield futures
+        except BaseException:
+            with _sigint_blocked():
+                for child in multiprocessing.active_children():
+                    child.terminate()
+                # A worker stopped while it sends a result leaves the pool's reader thread,
+                # which the exit waits for, in the middle of a message. It sees the end of
+                # the pipe only when this process closes its own sending end too.
+                if results:
+                    results._writer.close()  # pyright: ignore[reportAttributeAccessIssue]
+            raise
         with _sigint_blocked():
-            pool = concurrent.futures.ProcessPoolExecutor(
-                max_workers=workers, mp_context=context, initializer=_ignore_sigint
-            )
-            results = pool._result_queue
-            futures = [pool.submit(fn, *job) for job in jobs]
-        yield futures
-    except BaseException:
-        for child in multiprocessing.active_children():
-            child.terminate()
-        # A worker stopped while it sends a result leaves the pool's reader thread, which
-        # the exit waits for, in the middle of a message. It sees the end of the pipe only
-        # when this process closes its own copy of the sending end too.
-        if results:
-            results._writer.close()  # pyright: ignore[reportAttributeAccessIssue]
-        raise
-    with _sigint_blocked():
-        pool.shutdown()
-        del pool, results  # Freed here, while a Ctrl-C cannot land in a destructor.
+            pool.shutdown()
+            del pool, results  # Freed here, while a Ctrl-C cannot land in a destructor.
 
 
 def _walk_parallel(
