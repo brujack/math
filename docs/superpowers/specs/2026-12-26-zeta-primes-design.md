@@ -32,88 +32,144 @@ All on 2026-12-26, with a scratch Python program that applied this formula to th
 
 With the 649 zeros of `tests/fixtures/odlyzko_1e3.txt`, every whole x from 2 to 999 was also tried, at x + 0.5: all 998 are right, with a worst error of 0.497 at x = 967, and 28 of the 1000 values from 1000 to 1999 are wrong, the first at 1009.
 
-So in every case tried the zeros up to height 10^N were enough for x up to 10^N, but only just. This is a measurement, not a theorem, and the margin is thin for a reason: zeros up to height T blur the step at a prime over a width of about x/T. With T = x, a point half a unit from a prime sees the step only part-done, which alone gives an error of about 0.34. The table uses powers of ten, whose nearest primes are 1 to 9 away (for 10 to 10^7), so it does better. N = 6 and 7 were not run.
+How many of those 998 values are right for each number of zeros:
 
-Accuracy of the zeros: above t = 200 a refined bracket is limited by Gabcke's bound, about 2·10^-3 wide at t = 200 and 3.3·10^-6 at t = 10^5. The effect on π_K(x) was not measured separately. An estimate that treats the errors as independent gives about 10^-4·√x, that is 0.03 at x = 10^5 and 0.3 at x = 10^7, so N = 7 could show a wrong last value.
+| Zeros | 0 | 10 | 29 | 100 | 649 | 10142 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Right, of 998 | 516 | 738 | 810 | 924 | 998 | 998 |
+
+So in every case tried the zeros up to height 10^N were enough for x up to 10^N, but only just. This is a measurement, not a theorem, and the margin is thin for a reason: zeros up to height T blur the step at a prime over a width of about x/T. With T = x, a point half a unit from a prime sees the step only part-done, which alone gives an error of about 0.34. The table uses powers of ten, whose nearest primes are 1 to 9 away (for 10 to 10^7), so it does better.
+
+Accuracy of the zeros: above t = 200 a refined bracket is limited by Gabcke's bound, about 2·10^-3 wide at t = 200. The samples above used those brackets, so their effect is included.
 
 Accuracy of the method, checked with mpmath at 30 digits: the continued fraction for Ei below, cut at 20 steps, has a relative error of at most 6·10^-16 at |z| = 9.8, 15.5, 32.6, 55, 98 and 228. The smallest |z| the program meets is 14.13 · ln 2 = 9.8. Thirty terms of the sum over k agree with the integral to 15 digits at y = 2, the slowest case.
 
-Time: `zeta 4 --refine` took 9.5 s and `zeta 5 --refine` 136 s on the 48-thread machine. The formula itself needs one Ei for each zero, each x and each n; at N = 7 that is about 10^9 evaluations, estimated at under a minute on that machine.
+Time: `zeta 4 --refine` took 9.5 s on the 48-thread machine and 38 s on 4 threads. Refinement took 125 s at N = 5, 3882 s at N = 6 and 129127 s at N = 7 in the recorded runs on 48 threads.
 
 ## Design
 
-**One flag on `zeta`.** `--primes` runs the normal verification, refines the zeros as `--refine` does, saves the table in the refined form (`# n a b t_n w_n`), prints the usual block, and then prints the prime table and the drawings. Rejected: a separate program that reads `zeta`'s table (two steps for each demo, and it must handle missing and damaged files), and a Python script (`zeta` has no Python version).
+**One flag on `zeta`, for N = 2 to 4.** `--primes` runs the normal verification, refines the zeros as `--refine` does, saves the table in the refined form (`# n a b t_n w_n`), prints the usual block, and then prints the drawings and the prime table. A larger N is refused: refinement would take from 2 minutes to 36 hours, the drawings are the same from N = 3 up, and the table would outgrow 80 columns.
+
+Rejected: a separate program that reads `zeta`'s table (two steps for each demo, and it must handle missing and damaged files); a Python script (`zeta` has no Python version); a figure on the results page (it reaches more people, but the aim here is a live run where the viewer sees the zeros found and used).
 
 **Where the numbers come from.** A new module `src/primes.rs` takes the midpoints of the refined brackets, the same `t_n` the table holds. Arithmetic is plain `f64`, and Ei of a real argument comes from MPFR (`rug`'s `eint`). For a zero, Ei(z) with z = (1/2 + i·t)·L/n is
 
     Ei(z) ≈ −e^z / (w + f),  w = −z,  f = 1/(1 + 1/(w + 2/(1 + 2/(w + ...))))   cut after 20 steps
 
-which leaves out a term iπ; only the real part is used. The zeros are certified, but this sum is not: nothing bounds its error. The output says so, and a value that rounds to the wrong count is printed like any other. It is not an error, because the zeros used are never enough to promise a count.
+which leaves out a term iπ; only the real part is used. The zeros are certified, but this sum is not: nothing bounds its error. The output says so. A value that rounds to the wrong count is printed like any other, because the zeros used never guarantee a count.
 
-**Exact counts** come from a plain sieve up to 10^N inside the module, at most 10^7 entries. It shares nothing with the formula.
+**Exact counts** come from a plain sieve up to 10^N inside the module. It shares nothing with the formula.
 
-**Threads.** The sums run on the private pool that `verify` and refinement use, with the same fallback to a serial run. The zeros are cut into chunks of fixed size and the chunk sums are added in order, so the output does not depend on the number of threads.
+**Threads.** The sums run on the private pool that `verify` and refinement use, with the same fallback to a serial run. The zeros are cut into chunks of 256 and the chunk sums are added in order, so the output does not depend on the number of threads.
 
-**Output**, for `zeta 3 --primes`, after the `Elapsed:` line and after the spacing report when `--refine` is also given:
+**The zero counts shown** are the same in the drawings and the table: 0, 10, then the number of zeros up to height 100 for N = 2, or 100 and the number up to height 1000 for N = 3 and 4, and for N = 4 also all zeros in the table. That is 0, 10, 29; 0, 10, 100, 649; and 0, 10, 100, 649, 10142.
+
+**Output** of `zeta 4 --primes`, after the `Elapsed:` line, and after the spacing report when `--refine` is also given. No line is longer than 80 characters.
 
 ```text
 
 Prime counts rebuilt from the zeros (an approximation, not certified)
-* = rounds to the exact count
-           x       exact       0 zeros      29 zeros     649 zeros
-          10           4         4.43*         4.00*         4.00*
-         100          25        25.69         25.24*        24.96*
-        1000         168       168.33*       167.57*       168.16*
+x from 2 to 50, y from 0 to 16; ^ marks a prime
 
-The staircase of the primes, x from 2 to 50, y from 0 to 16
-
-0 zeros
-(12 lines of braille, 70 cells wide)
+0 zeros: the smooth estimate alone
+(12 lines of braille, at most 70 cells wide)
+^^  ^  ^     ^  ^    ^  ^     ^        ^  ^        ^    ^  ^     ^
 
 10 zeros
 ...
+100 zeros
+...
+649 zeros
+...
+exact
+...
+
+Each zero adds one wave to the smooth estimate.
+right = whole x from 2 to 999, taken at x + 0.5, that round to the exact count
+        zeros     x=10    x=100    x=1000    x=10000         right
+            0    4.426   25.689   168.335   1226.889    516 of 998
+           10    3.929   25.281   168.090   1229.808    738 of 998
+          100    4.011   24.915   167.595   1229.665    924 of 998
+          649    4.000   24.964   168.156   1229.497    998 of 998
+        10142    4.000   25.004   168.002   1228.994    998 of 998
+        exact        4       25       168       1229
 ```
 
-One row for each power of ten from 10 to 10^N. One column with no zeros, then one for the zeros up to each height 10^2, ..., 10^N, headed by how many there are.
+The table comes last so that it is what stays on the screen. The `right` column carries the message: a single power of ten can round correctly by luck, as x = 1000 does with no zeros at all.
 
-The drawings use 0, 10 and 100 zeros and then all zeros up to height 1000, leaving out any count larger than the number available, so N = 2 draws 0, 10 and 29. Braille gives 140 by 48 dots. Column i shows the curve at x = 2 + 48(i + 0.5)/140, joined to the column before it by a vertical line, so a step is drawn as a step.
+Braille gives each drawing 140 by 48 dots. Column i shows the curve at x = 2 + 48(i + 0.5)/140, joined to the column before it by a vertical line, so a step is drawn as a step. The last drawing shows the exact counts from the sieve. The mark for a prime p is in cell ⌊70(p − 2)/48⌋.
 
-**Flags.** `--primes` works with every N and with `--refine`, `--show` and `--yes`. The spacing report still needs `--refine`. From N = 5 it needs `--yes`, because it refines. It conflicts with `--smoke`, as `--refine` does.
+**Progress.** Refinement prints nothing today, and on 4 threads it takes half a minute at N = 4. With `--primes`, `Refining <count> zeros...` goes to stderr before it starts.
 
-**Failures.** No new exit code. A run that is not verified, a fault or a failed save ends as it does today and prints no prime table. A failed write to stdout exits 4.
+**Flags.** `--primes` works with `--refine`, `--show` and `--yes`. The spacing report still needs `--refine`. It conflicts with `--smoke`, as `--refine` does.
+
+**Failures.** No new exit code. A run that is not verified, a fault or a failed save ends as it does today and prints none of the new output. A failed write to stdout exits 4.
 
 ## Testing
 
 - The formula against mpmath values that share no code with it. With the first 29 zeros of `tests/fixtures/odlyzko_1e3.txt`, π_K(100) = 25.236 with 29 zeros, 25.281 with 10 and 25.689 with none; π_K(1000) = 167.567, 168.090 and 168.335; π_K(50) = 15.090, 15.092 and 14.894; π_K(10) = 4.002, 3.929 and 4.426. The fixture has 9 decimals, so the tests allow 0.001.
 - Ei against mpmath values at the smallest |z| and at a large one.
-- The rule at small size, from the fixture's 649 zeros: every whole x from 2 to 999, taken at x + 0.5, rounds to the exact count, and the worst error is 0.497 at x = 967 (the test allows 0.001 on that value, so that it fails on a wrong formula and not only on a wrong count).
-- The same output with one thread and with several.
-- The sieve against 4, 25, 168, 1229, 9592, 78498 and 664579.
-- Drawing: a known function gives known dots; a value above or below the range is drawn at the edge.
-- The command line: the output's shape for N = 2, each flag combination, the refusal at N = 5 without `--yes`, the conflict with `--smoke`, a full disk on stdout, and unchanged output without `--primes`.
+- The `right` count with the fixture's zeros: 516, 738, 810, 924 and 998 for 0, 10, 29, 100 and 649 zeros. The worst error with 649 is 0.497 at x = 967, within 0.001, so that a wrong formula fails and not only a wrong count.
+- One thread and several give the same text with 649 zeros, which is three chunks, and that text contains the expected rows.
+- The sieve against 4, 25, 168 and 1229.
+- Drawing: a known function gives known dots; a value above or below the range is drawn at the edge; the marks are at the 15 primes.
+- The command line at N = 2: the whole text after `Elapsed:` equals a stored copy, drawings included.
+- `--primes` with N = 5, 6 and 7, with and without `--yes`, given and typed at the prompt; with `--smoke` (the message names the conflict, since an unknown flag also exits 2); with `--refine`; unchanged output without it.
+- A writer that accepts everything up to the `Elapsed:` line and then fails gives exit 4 with the zero table saved, and the same for one that fails inside a drawing and inside the table. A full disk does not test this: it fails on the first line of today's output.
 
 ## Requirements
 
-- **R1.** `zeta N --primes` accepts N = 2 to 7, runs the same verification as `zeta N`, refines every zero, saves `zeta_1eN.txt` with the header `# n a b t_n w_n`, and prints the prime table and the drawings on stdout after the `Elapsed:` line.
-- **R2.** With `--primes` alone the spacing report is not printed. With `--primes --refine` it is printed before the prime table.
-- **R3.** The prime table starts with an empty line, then `Prime counts rebuilt from the zeros (an approximation, not certified)`, then `* = rounds to the exact count`, then a header row with `x`, `exact`, `0 zeros` and `<count> zeros` for the zeros with t_n ≤ 10^j, j = 2 to N, then one row for each x = 10^1 to 10^N.
-- **R4.** Each value in the table has two decimals and is followed by `*` exactly when it differs from the exact count by less than 0.5, and by a space otherwise.
-- **R5.** The exact counts come from a sieve in the crate that uses no value from the formula or the zeros.
-- **R6.** The values are π_K(x) = Σ μ(n)/n · [Ei(L/n) − ln 2 + Σ_{k=1..30} E1(2kL/n) − 2 Σ_t Re Ei((1/2 + i·t)L/n)] over n with 2^n ≤ x, L = ln x, with t the midpoints of the refined brackets in order of height.
-- **R7.** The drawings follow an empty line and the line `The staircase of the primes, x from 2 to 50, y from 0 to 16`. Each is an empty line, `<count> zeros`, and 12 lines of at most 70 characters, for 0, 10, 100 and all zeros with t_n ≤ 1000, without the counts larger than the number of zeros found and without repeats.
-- **R8.** In a drawing, cells with no dot are spaces and trailing spaces are removed; a value outside 0 to 16 is drawn at the nearest edge; the dots of neighbouring columns are joined by a vertical line.
-- **R9.** `zeta N --primes` without `--yes` is refused from N = 5 with `Error: 5 is a large run; pass --yes to proceed.` (the N given) on stderr and exit 1, as `--refine` is today. `--primes` with `--smoke` is a usage error, exit 2. The help text of `--yes` names both flags.
-- **R10.** A run that is not verified, faults, or cannot save its table prints neither the prime table nor a drawing and exits as it does today. A failed write to stdout during the new output exits 4.
-- **R11.** Without `--primes`, stdout, stderr, the saved file and the exit code are the same as before this change.
-- **R12.** The output of `--primes` other than the `Isolating zeros` and `Elapsed:` lines is the same for one thread and for many.
-- **R13.** `zeta/README.md` explains the formula and its terms, shows the table and one drawing, states the measured rule (zeros up to 10^N were enough for x up to 10^N in every case tried) as a measurement with its worst error, and says that the counts are not certified. `zeta/zeta-rs/CLAUDE.md` describes the flag and the module.
-- **R14.** An ADR records that the prime counts are uncertified `f64` sums inside a program whose other claims are certified, and why.
-- **R15.** The Backlog row "Prime counts from zeta zeros" is removed.
-- **V1.** Run `zeta N --primes` for N = 2 to 5 and compare every table value with an independent mpmath or Python computation from the saved zeros.
-- **V2.** Measure the time and memory of N = 6 with `--primes` on the 48-thread machine, and report whether its last column is right.
-- **V3.** Look at the drawings in a terminal.
+- **R1.** `zeta N --primes` accepts N = 2, 3 and 4, runs the same verification as `zeta N`, refines every zero, saves `zeta_1eN.txt` with the header `# n a b t_n w_n`, and prints the new output on stdout after the `Elapsed:` line.
+- **R2.** `--primes` with N = 5, 6 or 7, given or typed at the prompt, with or without `--yes`, writes `Error: --primes needs N from 2 to 4.` to stderr and exits 1 before any file is touched. An N outside 2 to 7 gives today's message.
+- **R3.** With `--primes` alone the spacing report is not printed. With `--primes --refine` it is printed before the new output.
+- **R4.** The new output is, in this order: an empty line; `Prime counts rebuilt from the zeros (an approximation, not certified)`; `x from 2 to 50, y from 0 to 16; ^ marks a prime`; the drawings; an empty line; `Each zero adds one wave to the smooth estimate.`; `right = whole x from 2 to 999, taken at x + 0.5, that round to the exact count`; the table. No line has more than 80 characters.
+- **R5.** The drawings are for 0, 10 and 29 zeros at N = 2 and for 0, 10, 100 and 649 zeros at N = 3 and 4, then the exact counts. Each is an empty line, a label, 12 lines of at most 70 characters, and a line with `^` in cell ⌊70(p − 2)/48⌋ for each prime p from 2 to 47. The labels are `0 zeros: the smooth estimate alone`, `<count> zeros` and `exact`.
+- **R6.** Column i of 140 in a drawing shows the value at x = 2 + 48(i + 0.5)/140 on 48 rows of dots from y = 0 to 16. Cells with no dot are spaces and trailing spaces are removed; a value outside 0 to 16 is drawn at the nearest edge; the dots of neighbouring columns are joined by a vertical line.
+- **R7.** The table has the columns `zeros`, `x=10` to `x=10^N` written out, and `right`; one row for each zero count of the drawings, plus 10142 at N = 4; and a last row `exact` with the exact counts and an empty `right`. Values have three decimals. `right` reads `<k> of 998`, where k is how many whole x from 2 to 999 have |π_K(x + 0.5) − π(x)| < 0.5.
+- **R8.** The values are π_K(x) = Σ μ(n)/n · [Ei(L/n) − ln 2 + Σ_{k=1..30} E1(2kL/n) − 2 Σ_t Re Ei((1/2 + i·t)L/n)] over n with 2^n ≤ x, L = ln x, with t the midpoints of the first K refined brackets in order of height.
+- **R9.** The exact counts come from a sieve in the crate that uses no value from the formula or the zeros.
+- **R10.** With `--primes`, `Refining <count> zeros...` is written to stderr before refinement starts.
+- **R11.** `--primes` with `--smoke` is a usage error, exit 2. The help text of `--primes` says that the counts are approximate, that every zero is refined, and that N is 2 to 4.
+- **R12.** A run that is not verified, faults, or cannot save its table prints none of the new output and exits as it does today. A failed write to stdout during the new output exits 4 and leaves the saved table in place.
+- **R13.** Without `--primes`, stdout, stderr, the saved file and the exit code are the same as before this change, except for the text of `--help` and the `Elapsed:` value.
+- **R14.** The new output on stdout is the same for one thread and for many.
+- **R15.** `zeta/README.md` explains the formula and its terms, shows the table and all drawings of one run, states the measured rule (zeros up to 10^N were enough for x up to 10^N in every case tried) as a measurement with its worst error, and says that the counts are not certified. `zeta/zeta-rs/CLAUDE.md` describes the flag and the module.
+- **R16.** An ADR records that the prime counts are uncertified `f64` sums inside a program whose other claims are certified, and why.
+- **R17.** The Backlog row "Prime counts from zeta zeros" is removed.
+- **V1.** Run `zeta N --primes` for N = 2, 3 and 4 and compare every table value with an independent computation from the saved zeros.
+- **V2.** Measure the time of `zeta 4 --primes` on 48 threads and on 4.
+- **V3.** Look at the drawings in a terminal of 80 columns.
 - **N1.** No output claims that a prime count is proved, verified or certified.
 - **N2.** No picture file, no option for the x range or the size of the drawing, and no Python version.
 - **N3.** No new dependency and no `unsafe` code.
 - **N4.** `--smoke` and the exit codes do not change.
 - **N5.** The program does not read the output of `prime` or any earlier `zeta` table.
+
+## Multi-Lens Review
+
+Reviewed at commit: `703a277` (round 1). All three lenses reproduced the formula and the example values with their own code.
+
+### Goal-Fit
+
+Finding: worth building, but powers of ten hide the effect (0 zeros already rounds correctly at x = 10 and 1000); no exact staircase to compare with; the command-line tests would pass on an empty result; N above 4 adds cost and no drawing; the results-page alternative was not discussed.
+Assumption: the people shown this see it live in a terminal, not through a link. Settled by asking the operator.
+Response: `right` column, `exact` drawing, stored-copy test and the N limit added; the results page is among the rejected options. The operator approved the N limit on 2026-12-26.
+Disposition:
+
+### Ergonomics
+
+Finding: refinement takes minutes to days from N = 5 without saying so; the table wraps at 80 columns from N = 5; `1229.50*` looks like a miss; the drawings cannot be read without the README; the table scrolls away; the help text was not specified.
+Assumption: certified refinement is needed for the zeros. With N at most 4 it costs about 10 seconds, so the question no longer matters.
+Response: N limited to 4, table turned round with three decimals and printed last, prime marks, legend, progress line and help text added.
+Disposition:
+
+### Risk
+
+Finding: the full-disk and thread tests would pass on a broken feature; the requirements on unchanged output contradicted `--help` and the progress lines. The mathematics and every number checked are right.
+Assumption: no uncertain assumption found.
+Response: both tests changed; R13 and R14 reworded.
+Disposition:
+
+### Adversarial Spec Review (comparison/judge designs only)
+
+N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
