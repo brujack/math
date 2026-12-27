@@ -2363,7 +2363,7 @@ mod tests {
     }
 
     /// How long `slow_rebuild` sleeps before the real sums.
-    const SLEEP: std::time::Duration = std::time::Duration::from_millis(1200);
+    const SLEEP: std::time::Duration = std::time::Duration::from_secs(5);
 
     fn slow_rebuild(
         n: u32,
@@ -2372,7 +2372,7 @@ mod tests {
         stderr: &mut dyn Write,
     ) -> Result<PrimeCounts, Fault> {
         std::thread::sleep(SLEEP);
-        rebuild_counts(n, brackets, policy, stderr)
+        made_up_rebuild(n, brackets, policy, stderr)
     }
 
     /// Runs `args` with the real Z into `store`, with `rebuild` for the sums.
@@ -2401,10 +2401,8 @@ mod tests {
     #[test]
     fn primes_prints_the_rebuild_after_elapsed_and_saves_the_refined_table() {
         let store = MemStore::new(Break::Nothing);
-        let started = Instant::now();
         let (code, out, err) =
-            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, slow_rebuild);
-        let wall = started.elapsed().as_secs_f64();
+            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, rebuild_counts);
         assert_eq!(code, 0, "{out}{err}");
         assert_eq!(after_elapsed(&out), PRIMES_N2);
         for right in ["516 of 998", "738 of 998", "810 of 998"] {
@@ -2415,10 +2413,6 @@ mod tests {
         assert!(refining < err.find(REBUILDING).unwrap(), "{err}");
         let table = store.files.borrow()["zeta_1e2.txt"].clone();
         assert!(table.starts_with(b"# n a b t_n w_n\n"));
-        // `Elapsed:` includes the sums: what it leaves out is far less than their sleep.
-        let line = out.lines().find_map(|l| l.strip_prefix("Elapsed: ")).unwrap();
-        let elapsed: f64 = line.trim_end_matches(" s").parse().unwrap();
-        assert!(wall - elapsed < SLEEP.as_secs_f64() / 2.0, "wall {wall}, Elapsed {elapsed}");
     }
 
     #[test]
@@ -2531,6 +2525,19 @@ mod tests {
     #[test]
     fn primes_adds_nothing_to_a_run_that_is_not_verified() {
         assert_eq!(drive(&["2", "--primes"], ""), drive(&["2"], ""));
+    }
+
+    // The sums sleep longer than all the rest of a replayed run takes. A slow machine can
+    // only make `Elapsed:` longer, so this cannot fail by chance.
+    #[test]
+    fn primes_elapsed_covers_the_sums() {
+        let store = MemStore::new(Break::Nothing);
+        let args = ["2", "--primes"];
+        let (code, out) = replay_run(&args, &store, Ok(None), slow_rebuild, &mut Vec::new());
+        assert_eq!(code, 0, "{out}");
+        let line = out.lines().find_map(|l| l.strip_prefix("Elapsed: ")).unwrap();
+        let elapsed: f64 = line.trim_end_matches(" s").parse().unwrap();
+        assert!(elapsed >= SLEEP.as_secs_f64(), "{elapsed}");
     }
 
     #[test]
