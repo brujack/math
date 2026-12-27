@@ -144,7 +144,7 @@ class TestGeneratePerfectNumbers(unittest.TestCase):
         self.assertEqual(ns, sorted(ns))
 
     def test_limit_exactly_6_includes_6(self):
-        """limit == first perfect number: boundary of the limit < 6 early-return guard."""
+        """limit == first perfect number: the smallest limit that yields anything."""
         self.assertEqual(list(generate_perfect_numbers(6)), [(2, 6)])
 
     def test_limit_exactly_28_includes_28(self):

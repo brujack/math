@@ -48,8 +48,8 @@ def verify_perfect(p: int, n: int) -> bool:
 def generate_perfect_numbers(limit: int):
     """Yield (p, n) for each perfect number n <= limit.
 
-    Tests every prime p until the first perfect number above limit. A perfect number has
-    2p - 1 bits, so every p that fits is below the bit length of limit.
+    Tests every prime p below the bit length of limit, and stops early at a perfect number
+    above limit. A perfect number has 2p - 1 bits, so every p that fits is below that length.
     """
     for p in range(limit.bit_length()):
         if not is_prime(p):

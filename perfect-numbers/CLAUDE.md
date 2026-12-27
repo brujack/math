@@ -42,7 +42,7 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 - `is_prime(n)` — trial division by every smaller number; the program only calls it for p ≤ 93
 - `lucas_lehmer(p)` — Lucas-Lehmer test: s₀=4; sᵢ=sᵢ₋₁²−2 mod Mₚ; Mₚ prime iff s\_{p-2}=0
 - `verify_perfect(p, n)` — confirms the given n satisfies σ(n) = (2^p−1)×2^p = 2n using multiplicative formula; a wrong n fails
-- `generate_perfect_numbers(limit)` — generator yielding (p, n) pairs for all perfect n ≤ limit; ends at the first one above it
+- `generate_perfect_numbers(limit)` — generator yielding (p, n) pairs for all perfect n ≤ limit; tries every prime p below the bit length of `limit` and ends early at a perfect number above it
 - `SMOKE_SIZE = 6`, `LARGE_RUN_THRESHOLD = None` — CLI contract constants (`scripts/cli_contract.py`, run by `make test`)
 - `parse_args(argv)` — argparse: optional positional N, `--show`, `--yes` (no-op here), `--smoke`
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` past the threshold (none for this program)
