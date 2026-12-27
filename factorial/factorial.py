@@ -133,6 +133,16 @@ def _ignore_sigint() -> None:
     signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
 
 
+def _ignore_ctrl_c() -> None:
+    """Drop every further Ctrl-C, also while Python shuts down.
+
+    Going straight to SIG_IGN makes Python print a traceback for a Ctrl-C that it has noted
+    but not yet handled, so a handler that does nothing takes that one.
+    """
+    signal.signal(signal.SIGINT, lambda _signum, _frame: None)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
 def _stop_workers(pool: Any) -> None:
     """End every worker without waiting for its job; pool is None before it exists.
 
@@ -415,6 +425,10 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
     except KeyboardInterrupt:
+        try:
+            _ignore_ctrl_c()
+        except KeyboardInterrupt:  # Another one came first.
+            _ignore_ctrl_c()
         print("\nComputation interrupted.")
         sys.exit(1)
     except PermissionError as err:

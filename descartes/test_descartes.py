@@ -3886,7 +3886,10 @@ class TestMainCtrlC(unittest.TestCase):
             contextlib.redirect_stderr(err),
             self.assertRaises(SystemExit) as caught,
         ):
-            descartes.main(argv)
+            try:
+                descartes.main(argv)
+            except KeyboardInterrupt:
+                self.fail("a Ctrl-C ended the program")
         return caught.exception.code, out.getvalue(), err.getvalue()
 
     def test_each_mode_prints_one_line_and_exits_1(self):
@@ -3910,6 +3913,26 @@ class TestMainCtrlC(unittest.TestCase):
         with contextlib.chdir(tempfile.gettempdir()):
             self.interrupted("get_exponent", ["3"])
         self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_a_ctrl_c_just_before_the_next_ones_are_ignored_changes_nothing(self):
+        # Seen while Python was busy freeing large numbers.
+        with (
+            mock.patch.object(
+                descartes, "_ignore_ctrl_c", side_effect=[KeyboardInterrupt, None]
+            ) as ignore,
+            contextlib.chdir(tempfile.gettempdir()),
+        ):
+            ended = self.interrupted("get_exponent", ["3"])
+        self.assertEqual(ended, (1, "", "\nInterrupted.\n"))
+        self.assertEqual(ignore.call_count, 2)
+
+    def test_a_ctrl_c_already_noted_meets_a_handler_that_does_nothing(self):
+        # Meeting SIG_IGN instead, it makes Python print a traceback.
+        with mock.patch("signal.signal") as set_handler:
+            descartes._ignore_ctrl_c()
+        (_, takes_it), last = (call.args for call in set_handler.call_args_list)
+        self.assertIsNone(takes_it(signal.SIGINT, None))
+        self.assertEqual(last, (signal.SIGINT, signal.SIG_IGN))
 
     def test_an_undisturbed_run_leaves_the_handler_alone(self):
         with (
