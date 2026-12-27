@@ -306,14 +306,16 @@ mod tests {
         }
     }
 
-    /// Takes `room` bytes and then fails.
-    struct Full {
+    /// Takes `room` bytes, fails once, and then takes everything, so that an error the
+    /// report ignores is not raised again by its next write.
+    struct FailsOnce {
         room: usize,
     }
 
-    impl Write for Full {
+    impl Write for FailsOnce {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
             if self.room == 0 {
+                self.room = usize::MAX;
                 return Err(io::Error::other("full"));
             }
             let taken = bytes.len().min(self.room);
@@ -331,7 +333,7 @@ mod tests {
         let counts = made_up_two();
         // Every byte: the title, the drawings, the notes and the table.
         for room in 0..text(&counts).len() {
-            let error = write_prime_report(&mut Full { room }, &counts).unwrap_err();
+            let error = write_prime_report(&mut FailsOnce { room }, &counts).unwrap_err();
             assert_eq!(error.to_string(), "full", "after {room} bytes");
         }
     }
