@@ -6,6 +6,7 @@ import importlib.util
 import inspect
 import io
 import itertools
+import math
 import multiprocessing
 import os
 import pathlib
@@ -122,12 +123,11 @@ class TestComputeSwingChunk(unittest.TestCase):
 
     def test_swing_chunk_mixed_primes_some_exceed_m(self):
         # Normal production pattern: chunk contains primes below AND above m.
-        # Primes above m should be skipped via the early break.
-        # For m=6, primes [2, 3, 5] contribute; 7 and 11 are > m and break early.
+        # For m=6, primes [2, 3, 5] contribute; 7 and 11 are > m and contribute 1.
         # p=2: q=6->3(odd,+1)->1(odd,+1) -> exp=2, contrib=4
         # p=3: q=6->2(even)->0 -> exp=0, contrib=1
         # p=5: q=6->1(odd,+1) -> exp=1, contrib=5
-        # 7 > 6: break. Result = 4 * 1 * 5 = 20.
+        # p=7, 11: q=6//p=0 -> exp=0, contrib=1. Result = 4 * 1 * 5 = 20.
         self.assertEqual(_compute_swing_chunk(6, [2, 3, 5, 7, 11]), 20)
 
 
@@ -234,7 +234,13 @@ class TestComputeSwingFallback(unittest.TestCase):
         ):
             result = calculate_factorial(5)
         self.assertEqual(int(result), FACTORIAL_REF[5])
-        self.assertIn("Parallel mode unavailable", buf.getvalue())
+        self.assertIn(
+            "\nParallel mode unavailable (semaphore unavailable); "
+            "falling back to serial.\n"
+            "Install project requirements and ensure OS multiprocessing "
+            "semaphore support is available to re-enable parallel mode.\n",
+            buf.getvalue(),
+        )
 
 
 class TestComputeSwing(unittest.TestCase):
@@ -274,6 +280,20 @@ class TestComputeSwing(unittest.TestCase):
         primes = _sieve(10)
         self.assertEqual(_compute_swing(4, primes), 6)
 
+    def test_a_small_level_of_a_large_run_starts_no_pool(self):
+        # The sieve of a large run holds many primes, but few are <= m here.
+        primes = _sieve(10_000)
+        self.assertGreater(len(primes), factorial_module._MIN_PARALLEL_PRIMES)
+        with (
+            patch.object(factorial_module, "_CPU_COUNT", 4),
+            patch(
+                "factorial.concurrent.futures.ProcessPoolExecutor",
+                side_effect=AssertionError("started a pool"),
+            ),
+        ):
+            swing = _compute_swing(100, primes)
+        self.assertEqual(swing, math.factorial(100) // math.factorial(50) ** 2)
+
     def test_swing_satisfies_factorial_recursion(self):
         # Core prime swing identity: swing(n) * (n//2)! ** 2 == n!
         # For n=6: swing(6) * 3!^2 == 6!
@@ -283,6 +303,10 @@ class TestComputeSwing(unittest.TestCase):
 
 
 class TestCalculateFactorial(unittest.TestCase):
+    def test_a_size_with_many_primes(self):
+        # The sieve is only checked up to 100 elsewhere; an error above that shows here.
+        self.assertEqual(int(_quiet_factorial(1000)), math.factorial(1000))
+
     def test_factorial_0(self):
         self.assertEqual(int(_quiet_factorial(0)), FACTORIAL_REF[0])
 
@@ -1161,7 +1185,7 @@ class TestEntryPointGuard(unittest.TestCase):
                 self.assertEqual(self._run_as(name), "")
 
     def test_a_worker_process_does_not_run_the_cli(self):
-        # With "spawn", a worker runs this file again under the name "__main__".
+        # The name alone lets main() run here; the process check must stop it.
         for process in ("SpawnProcess-1", "ForkProcess-1"):
             with (
                 self.subTest(process=process),

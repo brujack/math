@@ -49,7 +49,7 @@ _MIN_PARALLEL_PRIMES = 1000
 
 def _sieve(n: int) -> list[int]:
     """Return sorted list of all primes <= n."""
-    composite = bytearray(n + 1)  # 0 = prime, 1 = composite
+    composite = bytearray(n + 1)  # 1 = composite, or a prime already listed
     primes = []
     for i in range(2, n + 1):
         if not composite[i]:

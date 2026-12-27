@@ -158,21 +158,21 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
 `make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
 
-#### Test coverage (99% line coverage, 122 tests)
+#### Test coverage (99% line coverage, 124 tests)
 
 | Class                                | Tests | Notes                                                                        |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------- |
 | `TestSieve`                          | 6     | n<2 empty, n=2, small primes, no composites, count to 100, prime limit |
 | `TestComputeSwingChunk`              | 8     | empty, all-exceed-m, boundary, per-prime contributions, mixed chunk          |
 | `TestTreeCombineInt`                 | 6     | empty, single, two, four, odd-length, three levels |
-| `TestComputeSwingFallback`           | 1     | OSError triggers serial fallback, result correct, message printed            |
-| `TestComputeSwing`                   | 8     | swing(0..6), empty primes, identity check, return type                       |
+| `TestComputeSwingFallback`           | 1     | OSError triggers serial fallback, result correct, whole message printed      |
+| `TestComputeSwing`                   | 9     | swing(0..6), empty primes, identity check, return type, no pool for a small level |
 | `TestSplitAcrossCores`               | 5     | when a pool starts, how the primes are dealt out, spawn or fork |
 | `TestCoreCount`                      | 1     | an unknown core count means one |
 | `TestFactorialProperties`            | 2     | property tests |
 | `TestEntryPointGuard`                | 5     | subprocess run; the guard compares by value, other names and worker processes run nothing |
 | `TestAnnotations`                    | 2     | resolved type hints are exact; every function with a union is listed |
-| `TestCalculateFactorial`             | 10    | 0!..20! vs `FACTORIAL_REF`, negative raises, gmpy2 type (skipped without it) |
+| `TestCalculateFactorial`             | 11    | 0!..20! vs `FACTORIAL_REF`, 1000!, negative raises, gmpy2 type (skipped without it) |
 | `TestParseArgs`                      | 7     | no args, positional, --help, flags, --smoke, bare non-TTY exit 2             |
 | `TestCliContractConstants`           | 2     | `SMOKE_SIZE` 1000, `LARGE_RUN_THRESHOLD` None                                |
 | `TestRefuseLargeRun`                 | 6     | threshold boundary, `--yes`, refusal before any file write |
