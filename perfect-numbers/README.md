@@ -132,7 +132,7 @@ Not applicable: the arithmetic is exact. Both implementations use arbitrary-prec
 
 ## Algorithm
 
-For a limit 10^N the program computes the bit length b of 10^N, then loops over p from 2 to floor(b/2) + 3. For each prime p (by trial division) it runs Lucas-Lehmer on M_p = 2^p - 1. A failing p prints `[not prime]` and is skipped. A passing p gives n = 2^(p-1) * M_p; if n exceeds 10^N the loop prints `exceeds limit` and stops, otherwise it checks sigma(n) = 2n, prints the line and records n. The numbers are written to `perfect-numbers_1eN.txt` one per line.
+For a limit 10^N the program computes the bit length b of 10^N, then tries the primes p up to floor(b/2) + 3. For each prime p (by trial division) it runs Lucas-Lehmer on M_p = 2^p - 1. A failing p prints `[not prime]` and is skipped. A passing p gives n = 2^(p-1) * M_p; if n exceeds 10^N the loop prints `exceeds limit` and stops, otherwise it checks sigma(n) = 2n, prints the line and records n. The numbers are written to `perfect-numbers_1eN.txt` one per line.
 
 **Complexity.** Lucas-Lehmer for one exponent p does p - 2 iterations, each squaring a number of at most p bits and reducing it modulo M_p, so the time is O(p * T(p)) where T(p) is the cost of a p-bit multiplication and reduction (O(p^2) schoolbook, less with Karatsuba or FFT multiplication); memory is O(p) bits. Trial division for `is_prime` costs O(sqrt p) per exponent in Rust and O(p) in Python, where p stays at or below 93. The loop tries about 1.66 * N exponents (the bound is about N * log2(10) / 2), so the total is the sum of the Lucas-Lehmer costs over the primes up to that bound. Memory never grows beyond a few multiples of the largest p in bits, plus the decimal text of the results (at most 54 digits each here).
 
