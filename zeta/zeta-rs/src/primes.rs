@@ -21,7 +21,8 @@ const TRIVIAL_TERMS: u32 = 30;
 
 /// π(x) for x = 0..=limit from a sieve.
 pub fn exact_counts(limit: usize) -> Vec<u32> {
-    let mut composite = vec![false; limit + 1];
+    let size = limit + 1;
+    let mut composite = vec![false; size];
     let mut count = 0;
     (0..=limit)
         .map(|k| {

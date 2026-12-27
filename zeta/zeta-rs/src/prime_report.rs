@@ -88,9 +88,10 @@ fn write_table<W: Write>(out: &mut W, counts: &PrimeCounts) -> io::Result<()> {
     let names = (1..).zip(&counts.exact_powers).map(|(p, _)| format!("x={}", 10_u32.pow(p)));
     let header = table_line("zeros", names);
     writeln!(out, "{header}{:>RIGHT_WIDTH$}", "right")?;
+    let tried = RIGHT_MAX - 1;
     for row in &counts.rows {
         let line = table_line(row.zeros, row.powers.iter().map(|value| format!("{value:.3}")));
-        let right = format!("{} of {}", row.right, RIGHT_MAX - 1);
+        let right = format!("{} of {tried}", row.right);
         writeln!(out, "{line}{right:>RIGHT_WIDTH$}")?;
     }
     let exact = counts.exact_powers.iter().map(u32::to_string);
