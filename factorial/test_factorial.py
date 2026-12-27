@@ -2,10 +2,15 @@
 
 import argparse
 import contextlib
+import importlib.util
+import inspect
 import io
+import itertools
+import math
 import multiprocessing
 import os
 import pathlib
+import runpy
 import signal
 import struct
 import subprocess
@@ -18,6 +23,8 @@ import unittest.mock
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
+
+import annotationlib
 
 import factorial as factorial_module
 
@@ -82,6 +89,9 @@ class TestSieve(unittest.TestCase):
         # π(100) = 25
         self.assertEqual(len(_sieve(100)), 25)
 
+    def test_a_prime_limit_is_included(self):
+        self.assertEqual(_sieve(11), [2, 3, 5, 7, 11])
+
 
 class TestComputeSwingChunk(unittest.TestCase):
     def test_empty_prime_chunk(self):
@@ -113,12 +123,11 @@ class TestComputeSwingChunk(unittest.TestCase):
 
     def test_swing_chunk_mixed_primes_some_exceed_m(self):
         # Normal production pattern: chunk contains primes below AND above m.
-        # Primes above m should be skipped via the early break.
-        # For m=6, primes [2, 3, 5] contribute; 7 and 11 are > m and break early.
+        # For m=6, primes [2, 3, 5] contribute; 7 and 11 are > m and contribute 1.
         # p=2: q=6->3(odd,+1)->1(odd,+1) -> exp=2, contrib=4
         # p=3: q=6->2(even)->0 -> exp=0, contrib=1
         # p=5: q=6->1(odd,+1) -> exp=1, contrib=5
-        # 7 > 6: break. Result = 4 * 1 * 5 = 20.
+        # p=7, 11: q=6//p=0 -> exp=0, contrib=1. Result = 4 * 1 * 5 = 20.
         self.assertEqual(_compute_swing_chunk(6, [2, 3, 5, 7, 11]), 20)
 
 
@@ -140,6 +149,73 @@ class TestTreeCombineInt(unittest.TestCase):
         # (2*3) * 5 = 30
         self.assertEqual(_tree_combine_int([2, 3, 5]), 30)
 
+    def test_three_levels(self):
+        self.assertEqual(_tree_combine_int([2, 3, 5, 7, 11]), 2310)
+
+
+class TestSplitAcrossCores(unittest.TestCase):
+    """When _compute_swing starts a pool, and how it deals out the primes."""
+
+    PRIMES = _sieve(7919)  # the first 1,000 primes
+
+    def _jobs(self, cpus, primes):
+        """Run _compute_swing on `cpus` cores; return the chunks sent to a pool, or None."""
+        sent = []
+
+        @contextlib.contextmanager
+        def pool(fn, jobs, workers, context):
+            self.assertEqual(workers, len(jobs))
+            sent.append([chunk for _, chunk in jobs])
+            yield [
+                unittest.mock.Mock(result=lambda job=job: fn(*job), spec=["result"])
+                for job in jobs
+            ]
+
+        limit = primes[-1]
+        with (
+            patch.object(factorial_module, "_CPU_COUNT", cpus),
+            patch.object(factorial_module, "_pool_futures", pool),
+        ):
+            swing = _compute_swing(limit, primes)
+        self.assertEqual(swing, _compute_swing_chunk(limit, primes))
+        return sent[0] if sent else None
+
+    def test_one_core_never_starts_a_pool(self):
+        self.assertIsNone(self._jobs(1, self.PRIMES))
+
+    def test_a_pool_starts_at_a_thousand_primes(self):
+        for cpus in (2, 3, 48):
+            with self.subTest(cpus=cpus):
+                self.assertIsNone(self._jobs(cpus, self.PRIMES[:999]))
+                self.assertIsNotNone(self._jobs(cpus, self.PRIMES))
+                self.assertIsNotNone(self._jobs(cpus, _sieve(7927)))
+
+    def test_every_prime_goes_to_one_chunk_and_the_chunks_are_even(self):
+        for cpus in (2, 3, 48):
+            with self.subTest(cpus=cpus):
+                chunks = self._jobs(cpus, self.PRIMES)
+                assert chunks is not None
+                self.assertEqual(len(chunks), cpus)
+                self.assertEqual(sorted(itertools.chain(*chunks)), self.PRIMES)
+                sizes = {len(chunk) for chunk in chunks}
+                self.assertLessEqual(max(sizes) - min(sizes), 1)
+
+    def test_no_chunk_is_empty(self):
+        with patch.object(factorial_module, "_MIN_PARALLEL_PRIMES", 0):
+            self.assertEqual(self._jobs(48, [2, 3, 5]), [[2], [3], [5]])
+
+    def test_only_macos_spawns_its_workers(self):
+        # Built at run time: equal to the literal but not the same object.
+        macos = str(b"darwin", "ascii")
+        for platform, method in ((macos, "spawn"), ("linux", "fork"), ("aix", "fork")):
+            with (
+                self.subTest(platform=platform),
+                patch.object(sys, "platform", platform),
+                patch.object(multiprocessing, "get_context") as get_context,
+            ):
+                self._jobs(2, self.PRIMES)
+                get_context.assert_called_once_with(method)
+
 
 class TestComputeSwingFallback(unittest.TestCase):
     """_compute_swing serial fallback when ProcessPoolExecutor raises OSError."""
@@ -158,7 +234,13 @@ class TestComputeSwingFallback(unittest.TestCase):
         ):
             result = calculate_factorial(5)
         self.assertEqual(int(result), FACTORIAL_REF[5])
-        self.assertIn("Parallel mode unavailable", buf.getvalue())
+        self.assertIn(
+            "\nParallel mode unavailable (semaphore unavailable); "
+            "falling back to serial.\n"
+            "Install project requirements and ensure OS multiprocessing "
+            "semaphore support is available to re-enable parallel mode.\n",
+            buf.getvalue(),
+        )
 
 
 class TestComputeSwing(unittest.TestCase):
@@ -198,6 +280,20 @@ class TestComputeSwing(unittest.TestCase):
         primes = _sieve(10)
         self.assertEqual(_compute_swing(4, primes), 6)
 
+    def test_a_small_level_of_a_large_run_starts_no_pool(self):
+        # The sieve of a large run holds many primes, but few are <= m here.
+        primes = _sieve(10_000)
+        self.assertGreater(len(primes), factorial_module._MIN_PARALLEL_PRIMES)
+        with (
+            patch.object(factorial_module, "_CPU_COUNT", 4),
+            patch(
+                "factorial.concurrent.futures.ProcessPoolExecutor",
+                side_effect=AssertionError("started a pool"),
+            ),
+        ):
+            swing = _compute_swing(100, primes)
+        self.assertEqual(swing, math.factorial(100) // math.factorial(50) ** 2)
+
     def test_swing_satisfies_factorial_recursion(self):
         # Core prime swing identity: swing(n) * (n//2)! ** 2 == n!
         # For n=6: swing(6) * 3!^2 == 6!
@@ -207,6 +303,10 @@ class TestComputeSwing(unittest.TestCase):
 
 
 class TestCalculateFactorial(unittest.TestCase):
+    def test_a_size_with_many_primes(self):
+        # The sieve is only checked up to 100 elsewhere; an error above that shows here.
+        self.assertEqual(int(_quiet_factorial(1000)), math.factorial(1000))
+
     def test_factorial_0(self):
         self.assertEqual(int(_quiet_factorial(0)), FACTORIAL_REF[0])
 
@@ -304,6 +404,15 @@ class TestRefuseLargeRun(unittest.TestCase):
             refuse_large_run(10, False)
         self.assertEqual(cm.exception.code, 1)
         self.assertIn("--yes", err.getvalue())
+
+    def test_threshold_refuses_above_it(self):
+        with (
+            patch.object(factorial_module, "LARGE_RUN_THRESHOLD", 5),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            refuse_large_run(6, False)
+        self.assertEqual(cm.exception.code, 1)
 
     def test_threshold_one_below_passes(self):
         with patch("factorial.LARGE_RUN_THRESHOLD", 10):
@@ -414,6 +523,12 @@ class TestGetTargetN(unittest.TestCase):
         with patch("builtins.input", return_value="7"):
             self.assertEqual(get_target_n(args), 7)
 
+    def test_interactive_negative_is_refused_and_zero_is_taken(self):
+        out = io.StringIO()
+        with patch("builtins.input", side_effect=["-1", "0"]), redirect_stdout(out):
+            self.assertEqual(get_target_n(argparse.Namespace(size=None)), 0)
+        self.assertEqual(out.getvalue(), "N must be non-negative, got -1.\n")
+
     def test_interactive_non_integer_then_valid(self):
         args = argparse.Namespace(size=None)
         with patch("builtins.input", side_effect=["abc", "5"]), patch("builtins.print"):
@@ -431,6 +546,19 @@ class TestOutputFile(unittest.TestCase):
                 self.assertTrue(os.path.exists("factorial_5.txt"))
             finally:
                 os.chdir(original_dir)
+
+    def test_summary_line_and_no_digits_unless_asked(self):
+        out = io.StringIO()
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            contextlib.chdir(tmpdir),
+            patch.object(factorial_module.time, "time", side_effect=[10.0, 12.5]),
+            redirect_stdout(out),
+        ):
+            _write_factorial_file(120, 5)
+        self.assertEqual(
+            out.getvalue(), "3 digits written to factorial_5.txt in 2.50s\n"
+        )
 
     def test_filename_correct(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -530,6 +658,27 @@ class TestMissingGmpy2(unittest.TestCase):
             result = calculate_factorial(5)
         self.assertIsInstance(result, int)
         self.assertEqual(result, FACTORIAL_REF[5])
+
+    def test_the_program_loads_and_works_without_gmpy2(self):
+        with patch.dict(sys.modules, {"gmpy2": None}):
+            loaded = runpy.run_path(factorial_module.__file__, run_name="without_gmpy2")
+        self.assertIs(loaded["_HAS_GMPY2"], False)
+        self.assertIs(type(loaded["calculate_factorial"](10)), int)
+
+    @unittest.skipUnless(importlib.util.find_spec("gmpy2"), "gmpy2 not installed")
+    def test_gmpy2_is_used_when_installed(self):
+        self.assertIs(_HAS_GMPY2, True)
+
+
+class TestCoreCount(unittest.TestCase):
+    def test_an_unknown_core_count_means_one(self):
+        for reported, used in ((None, 1), (6, 6)):
+            with self.subTest(reported=reported):
+                with patch.object(os, "cpu_count", return_value=reported):
+                    loaded = runpy.run_path(
+                        factorial_module.__file__, run_name="core_count"
+                    )
+                self.assertEqual(loaded["_CPU_COUNT"], used)
 
 
 class TestFileWritePermissionError(unittest.TestCase):
@@ -1012,6 +1161,75 @@ class TestEntryPointGuard(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Computing 5!", proc.stdout)
+
+    def _run_as(self, name):
+        """Run factorial.py as module `name` with SIZE -1, which main() refuses."""
+        with (
+            patch.object(sys, "argv", ["factorial.py", "-1"]),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(factorial_module.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 1)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("factorial", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")
+
+    def test_a_worker_process_does_not_run_the_cli(self):
+        # The name alone lets main() run here; the process check must stop it.
+        for process in ("SpawnProcess-1", "ForkProcess-1"):
+            with (
+                self.subTest(process=process),
+                patch.object(multiprocessing, "current_process") as current,
+            ):
+                current.return_value.name = process
+                self.assertEqual(self._run_as("__main__"), "")
+
+    def test_the_process_name_is_compared_by_value(self):
+        with (
+            patch.object(multiprocessing, "current_process") as current,
+            self.assertRaises(SystemExit),
+        ):
+            current.return_value.name = str(b"MainProcess", "ascii")
+            self._run_as("__main__")
+
+
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            parse_args: {"argv": argv, "return": argparse.Namespace},
+            factorial_module.main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        self.assertEqual(
+            typing.get_type_hints(factorial_module)["LARGE_RUN_THRESHOLD"], int | None
+        )
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(factorial_module, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
 
 
 class TestMainErrors(unittest.TestCase):

@@ -16,6 +16,7 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 import argparse
 import concurrent.futures
 import contextlib
+import math
 import multiprocessing
 import os
 import signal
@@ -48,24 +49,17 @@ _MIN_PARALLEL_PRIMES = 1000
 
 def _sieve(n: int) -> list[int]:
     """Return sorted list of all primes <= n."""
-    if n < 2:
-        return []
-    composite = bytearray(n + 1)  # 0 = prime, 1 = composite
-    composite[0] = 1
-    composite[1] = 1
-    i = 2
-    while i * i <= n:
+    composite = bytearray(n + 1)  # 1 = composite, or a prime already listed
+    primes = []
+    for i in range(2, n + 1):
         if not composite[i]:
-            j = i * i
-            while j <= n:
-                composite[j] = 1
-                j += i
-        i += 1
-    return [p for p in range(2, n + 1) if not composite[p]]
+            primes.append(i)
+            composite[i::i] = b"\1" * (n // i)
+    return primes
 
 
 # ---------------------------------------------------------------------------
-# Stubs — will be replaced in later tasks
+# Prime swing
 # ---------------------------------------------------------------------------
 
 
@@ -78,8 +72,6 @@ def _compute_swing_chunk(m: int, prime_chunk: list[int]) -> int:
     """
     result = 1
     for p in prime_chunk:
-        if p > m:
-            break  # prime_chunk must be sorted ascending; primes beyond m have no contribution
         exp = 0
         q = m
         while q >= p:
@@ -99,15 +91,10 @@ def _tree_combine_int(values: list[int]) -> int:
     """
     if not values:
         return 1
-    while len(values) > 1:
-        next_level = []
-        for i in range(0, len(values), 2):
-            if i + 1 < len(values):
-                next_level.append(values[i] * values[i + 1])
-            else:
-                next_level.append(values[i])
-        values = next_level
-    return values[0]
+    while values[1:]:
+        values = [math.prod(values[i : i + 2]) for i in range(0, len(values), 2)]
+    (product,) = values
+    return product
 
 
 _Result = TypeVar("_Result")
@@ -218,30 +205,26 @@ def _pool_futures(
 def _compute_swing(m: int, primes: list[int]) -> int:
     """Compute swing(m) = product of p^e_p for all primes p <= m.
 
-    Splits the prime list into _CPU_COUNT chunks and dispatches each chunk
+    Deals the primes out to _CPU_COUNT chunks and dispatches each chunk
     to a subprocess via ProcessPoolExecutor, then tree-combines the results.
     Falls back to a single-process call when the prime list is small enough
     that subprocess overhead would dominate.
     """
-    if not primes or primes[0] > m:
-        return 1
-
     # Filter to primes <= m (the sieve may contain primes beyond m)
     relevant = [p for p in primes if p <= m]
     if not relevant:
         return 1
 
-    chunk_size = max(1, (len(relevant) + _CPU_COUNT - 1) // _CPU_COUNT)
-    chunks = [relevant[i : i + chunk_size] for i in range(0, len(relevant), chunk_size)]
-
-    if len(chunks) == 1 or len(relevant) < _MIN_PARALLEL_PRIMES:
-        # Serial: single chunk or too few primes to justify spawn overhead
+    workers = min(_CPU_COUNT, len(relevant))
+    if workers < 2 or len(relevant) < _MIN_PARALLEL_PRIMES:
+        # Serial: one core or too few primes to justify spawn overhead
         return _compute_swing_chunk(m, relevant)
 
+    chunks = [relevant[i::workers] for i in range(workers)]
     ctx = multiprocessing.get_context("spawn" if sys.platform == "darwin" else "fork")
     try:
         jobs = [(m, chunk) for chunk in chunks]
-        with _pool_futures(_compute_swing_chunk, jobs, len(chunks), ctx) as futures:
+        with _pool_futures(_compute_swing_chunk, jobs, workers, ctx) as futures:
             partial_results = [f.result() for f in futures]
     except (PermissionError, OSError) as err:
         print(
@@ -276,7 +259,7 @@ def _write_factorial_file(
 
 def _factorial_rec(n: int, primes: list[int]) -> int:
     """Recursive prime swing factorial: n! = swing(n) * (n//2)!^2."""
-    if n <= 1:
+    if not n:
         return 1
     half_factorial = _factorial_rec(n // 2, primes)
     swing = _compute_swing(n, primes)
@@ -287,11 +270,7 @@ def calculate_factorial(n: int) -> int:
     """Compute n! using the prime swing algorithm. Returns gmpy2.mpz if available, int otherwise."""
     if n < 0:
         raise ValueError(f"factorial not defined for negative integers: {n}")
-    if n <= 1:
-        result = 1
-    else:
-        primes = _sieve(n)
-        result = _factorial_rec(n, primes)
+    result = _factorial_rec(n, _sieve(n))
     if _HAS_GMPY2:
         return _gmpy2.mpz(result)  # type: ignore[union-attr]
     return result
