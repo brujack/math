@@ -9,6 +9,7 @@
 //! - `zfun`: certified Hardy Z by Riemann-Siegel and Euler-Maclaurin, and the self-check.
 //! - `spacing`: `--refine` bracket bisection, the spacing histogram and the KS distance.
 //! - `primes`: uncertified prime counts rebuilt from the zeros by the explicit formula.
+//! - `prime_report`: the drawings and the table of `--primes`.
 //! - `verify`: the one-pass count of sign changes on a private rayon pool.
 
 /// N of the quick check that `--smoke` runs.
@@ -21,6 +22,7 @@ pub(crate) mod complex;
 pub mod config;
 pub mod interval;
 pub mod isolate;
+pub mod prime_report;
 pub mod primes;
 pub mod spacing;
 pub mod theta;
