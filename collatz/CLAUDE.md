@@ -57,13 +57,18 @@ make coverage  # pytest --cov, fails under 90%
 
 | Class                 | Tests |
 |-----------------------|-------|
-| `TestCollatzNext`     | 3     |
-| `TestCollatzLength`   | 6     |
-| `TestGenerateRecords` | 4     |
-| `TestGetExponent`     | 11    |
-| `TestMain`            | 9     |
-| `TestParseArgs`       | 6     |
-| `TestRefuseLargeRun`  | 4     |
-| `TestCliContractConstants` | 2 |
+| `TestCollatzNext`          | 3     |
+| `TestCollatzLength`        | 6     |
+| `TestGenerateRecords`      | 7     |
+| `TestGetExponent`          | 14    |
+| `TestMain`                 | 11    |
+| `TestParseArgs`            | 6     |
+| `TestCliContractConstants` | 2     |
+| `TestRefuseLargeRun`       | 5     |
+| `TestAnnotations`          | 2     |
+| `TestCollatzProperties`    | 3     |
+| `TestEntryPointGuard`      | 3     |
 
-**Current coverage: 98% (187 statements, 4 uncovered).** Lines 90-91 (interactive warning for N>7) and 129 (if __name__ block) are unreachable during unit tests — acceptable exclusions.
+Line coverage is 100%.
+
+`make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
