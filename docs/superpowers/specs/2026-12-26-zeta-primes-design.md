@@ -149,8 +149,8 @@ Braille gives each drawing 140 by 48 dots. Column i shows the value y at x = 2 +
 - **R17.** The Backlog row "Prime counts from zeta zeros" is removed.
 - **V1.** Run `zeta N --primes` for N = 2, 3 and 4 and compare every table value with an independent computation from the saved zeros.
 - **V2.** Measure the time of `zeta 4 --primes` on 48 threads and on 4.
-- **V4.** Repeat the count with evenly spaced heights, with the method stated, before the README quotes it.
 - **V3.** Look at the drawings in a terminal of 80 columns.
+- **V4.** Repeat the count with evenly spaced heights, with the method stated, before the README quotes it.
 - **N1.** No output claims that a prime count is proved, verified or certified.
 - **N2.** No picture file, no option for the x range or the size of the drawing, and no Python version.
 - **N3.** No new dependency and no `unsafe` code.
