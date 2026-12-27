@@ -117,7 +117,7 @@ _p = 11, M_11 = 2047._ The residues mod 2047 are 4, 14, 194, 788, 701, 119, 1877
 
 ### Bounding the exponents
 
-The program needs a finite list of p to try for a limit L = 10^N. Since 2^p - 1 >= 2^(p-1), the perfect number n = 2^(p-1) * (2^p - 1) is greater than 2^(2p-2). With b the number of bits of L, L < 2^b, so n <= L requires 2^(2p-2) < 2^b, that is p < b/2 + 1. The code tries every prime p up to floor(b/2) + 3 (two to three spare) and stops at the first Mersenne prime whose perfect number exceeds L; n grows with p, so no later p can fit. For N = 54, b = 180 the loop tries p up to 93, but 93 = 3 * 31 fails `is_prime`, so the largest exponent tested is 89. The loop ends by running out of exponents, with no `exceeds limit` line, because the next Mersenne prime (p = 107) is beyond the bound.
+The program needs a finite list of p to try for a limit L = 10^N. Since 2^p - 1 >= 2^(p-1), the perfect number n = 2^(p-1) * (2^p - 1) is greater than 2^(2p-2). With b the number of bits of L, L < 2^b, so n <= L requires 2^(2p-2) < 2^b, that is p < b/2 + 1. The command line tries every prime p up to floor(b/2) + 3 (two to three spare) and stops at the first Mersenne prime whose perfect number exceeds L; n grows with p, so no later p can fit. For N = 54, b = 180 the loop tries p up to 93, but 93 = 3 * 31 fails `is_prime`, so the largest exponent tested is 89. The loop ends by running out of exponents, with no `exceeds limit` line, because the next Mersenne prime (p = 107) is beyond the bound.
 
 ### What is proven and what is open
 
