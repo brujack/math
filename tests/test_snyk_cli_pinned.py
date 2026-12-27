@@ -58,7 +58,9 @@ class TestSnykCliPinned(unittest.TestCase):
 
     def test_installed_version_is_asserted(self):
         self.assertTrue(
-            re.search(r'snyk --version \| grep -qx "\$\{SNYK_VER\}"', self.run_text),
+            re.search(
+                r'grep -qx "\$\{SNYK_VER\}" <<< "\$\(snyk --version\)"', self.run_text
+            ),
             self.run_text,
         )
 
