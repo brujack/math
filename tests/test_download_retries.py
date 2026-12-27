@@ -7,22 +7,26 @@ refused or dropped connection; `--retry-all-errors` covers those too.
 """
 
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
 import yaml
 
 _REPO = Path(__file__).resolve().parents[1]
-_WORKFLOWS = _REPO / ".github" / "workflows"
 _CURL = "curl -fsSL --retry 6 --retry-all-errors "
-_PIP = re.compile(
-    r"(?<![\w.-])pip(?:3(?:\.\d+)?)?\s+(?:-\S+\s+)*(?:install|download)\b"
-)
+_PIP = re.compile(r"(?<![\w.-])pip(?:3(?:\.\d+)?)?(?![\w./-])")
 
 # The push gate in ai-config binds its exception for this pull_request_target workflow to
 # the file's exact contents, so every edit needs the operator to approve it again. Add
 # PIP_RETRIES the next time the file changes for another reason, and remove this entry.
 _WITHOUT_PIP_RETRIES = {"mutation-gate-items.yml"}
+
+
+def _ci_files(root: Path) -> list[Path]:
+    """Every workflow and composite action under root's .github."""
+    files = [*root.glob(".github/workflows/*"), *root.glob(".github/actions/**/*")]
+    return sorted(f for f in files if f.suffix in {".yml", ".yaml"})
 
 
 def _run_scripts(node: object) -> list[str]:
@@ -78,15 +82,14 @@ class DownloadRetriesTest(unittest.TestCase):
     def test_every_workflow_that_uses_pip_sets_its_retries(self) -> None:
         found = {
             path.name
-            for path in _WORKFLOWS.glob("*.yml")
+            for path in _ci_files(_REPO)
             if _pip_without_retries(path.read_text(encoding="utf-8"))
         }
         self.assertEqual(found, _WITHOUT_PIP_RETRIES)
 
     def test_every_curl_download_in_ci_retries(self) -> None:
-        files = [*_WORKFLOWS.glob("*.yml"), *_REPO.glob(".github/actions/*/*.yml")]
         downloads = 0
-        for path in files:
+        for path in _ci_files(_REPO):
             commands = _workflow_commands(path.read_text(encoding="utf-8"))
             downloads += sum("curl" in c for c in commands)
             with self.subTest(path=path.name):
@@ -99,19 +102,37 @@ class DownloadRetriesTest(unittest.TestCase):
         self.assertTrue(any(_CURL in c for c in commands))
         self.assertEqual(_downloads_without_retries(commands), [])
 
+    def test_every_workflow_and_action_file_is_read(self) -> None:
+        names = [
+            ".github/actions/a/action.yml",
+            ".github/actions/a/b/action.yaml",
+            ".github/workflows/w.yaml",
+            ".github/workflows/w.yml",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in [*names, ".github/workflows/README.md", "other/x.yml"]:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).touch()
+            found = [str(f.relative_to(root)) for f in _ci_files(root)]
+        self.assertEqual(sorted(found), sorted(names))
+
     def test_missing_pip_retries_are_found(self) -> None:
         pip = _steps("pip install a==1.0")
         right = "env: {PIP_RETRIES: '8'}\n"
         for text, missing in (
             (_steps("make  # not pip install"), False),
             (_steps("pip-audit --strict"), False),
+            (_steps("echo python3-pip"), False),
             (_steps("sudo apt-get install -y python3-pip"), False),
             (pip + right, False),
             ("# PIP_RETRIES is explained here\n" + pip + right, False),
             (pip, True),
             (_steps("python3 -m pip install a==1.0"), True),
             (_steps("x && pip3 install a==1.0"), True),
-            (_steps("pip --quiet install a==1.0"), True),
+            (_steps("pip --timeout 60 install a==1.0"), True),
+            (_steps("pip download a==1.0"), True),
+            (yaml.safe_dump({"runs": {"steps": [{"run": "pip install a"}]}}), True),
             (pip + "env: {PIP_RETRIES: '5'}\n", True),
             (pip + right + "x: {env: {PIP_RETRIES: '0'}}\n", True),
         ):
@@ -122,6 +143,7 @@ class DownloadRetriesTest(unittest.TestCase):
         for script in (
             _CURL + "-o f u",
             _CURL + "\\\n  -o f u",
+            "curl -fsSL \\\n  --retry 6 \\\n  --retry-all-errors -o f u",
             "# curl u",
             "sudo apt-get install -y curl jq",
         ):
@@ -133,6 +155,11 @@ class DownloadRetriesTest(unittest.TestCase):
             "curl u | tar xz",
             "curl -fsSL --retry 6 -o f u",
             _CURL + "-o f u && curl u",
+            _CURL + '-o f "$(curl u)"',
+            _CURL + "-o f u; curl u",
+            "apt-get update | curl u",
+            "apt-get update; curl u",
+            "sudo curl u",
             "wget u",
             "sudo apt-get install -y curl && curl u",
         ):

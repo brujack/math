@@ -240,8 +240,8 @@ jobs:
         # re-split this into an exit-code guard.
         #
         # A DRAFT is held green too: gh pr merge refuses drafts, so trying turned
-        # this job red on every draft push (math's CLAUDE.md opens own PRs as
-        # drafts). The ready_for_review trigger re-runs the job and merges.
+        # this job red on every draft push. The ready_for_review trigger re-runs
+        # the job and merges.
         #
         # A labelled bot PR that changes mutation-gate-items.yml is held too. That
         # workflow runs on pull_request_target, so an action bump there is new code
