@@ -65,6 +65,10 @@ run_with_fixture_sha() {
     run bash "${copy}"
 }
 
+@test "the script is executable: the workflow runs it by its path" {
+    [ -x "${SCRIPT}" ]
+}
+
 @test "installs the program into CARGO_HOME and prints its version" {
     run_with_fixture_sha
     [ "${status}" -eq 0 ]
