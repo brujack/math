@@ -92,7 +92,7 @@ install_actionlint() {
         [[ -n "${tmp}" ]] || exit 1
         trap 'rm -rf -- "${tmp}"' EXIT
 
-        curl -fsSL -o "${tmp}/${asset}" "${url}" || {
+        curl -fsSL --retry 6 --retry-all-errors -o "${tmp}/${asset}" "${url}" || {
             printf 'install-actionlint: download failed: %s\n' "${url}" >&2
             exit 1
         }

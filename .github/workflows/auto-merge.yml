@@ -39,7 +39,7 @@ jobs:
           GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
         run: |
           set -e
-          curl -fsSL -o /tmp/gitleaks.tar.gz \
+          curl -fsSL --retry 6 --retry-all-errors -o /tmp/gitleaks.tar.gz \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
@@ -72,7 +72,7 @@ jobs:
           SNYK_VER: "1.1308.0"
           SNYK_SHA256: "a916d3ec9e6c27d56cf67664459885512758a1ae94418ba430fcb92e86c32ae1"
         run: |
-          curl -fsSL -o /tmp/snyk "https://static.snyk.io/cli/v${SNYK_VER}/snyk-linux"
+          curl -fsSL --retry 6 --retry-all-errors -o /tmp/snyk "https://static.snyk.io/cli/v${SNYK_VER}/snyk-linux"
           echo "${SNYK_SHA256}  /tmp/snyk" | sha256sum -c -
           chmod +x /tmp/snyk
           sudo mv /tmp/snyk /usr/local/bin/snyk
@@ -122,7 +122,7 @@ jobs:
           SC_VER: "0.11.0"
           SC_SHA256: "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
         run: |
-          curl -fsSL -o /tmp/sc.tar.xz \
+          curl -fsSL --retry 6 --retry-all-errors -o /tmp/sc.tar.xz \
             "https://github.com/koalaman/shellcheck/releases/download/v${SC_VER}/shellcheck-v${SC_VER}.linux.x86_64.tar.xz"
           echo "${SC_SHA256}  /tmp/sc.tar.xz" | sha256sum -c -
           tar -xJf /tmp/sc.tar.xz -C /tmp
