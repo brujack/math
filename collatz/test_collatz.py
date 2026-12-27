@@ -1,12 +1,18 @@
 import argparse
 import array
+import inspect
 import io
 import os
+import runpy
+import sys
 import tempfile
+import typing
 import unittest
 import unittest.mock
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
+import annotationlib
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -73,6 +79,17 @@ class TestGenerateRecords(unittest.TestCase):
             list(generate_records(10)),
             [(1, 0), (2, 1), (3, 7), (6, 8), (7, 16), (9, 19)],
         )
+
+    def test_a_tie_is_not_a_record(self):
+        # 19 has the same chain length as 18.
+        records = list(generate_records(20))
+        self.assertEqual(records[-2:], [(9, 19), (18, 20)])
+
+    def test_cache_has_one_entry_per_number(self):
+        # At SIZE 9 the cache is 4 GB, so its size matters.
+        with patch.object(collatz, "collatz_length", return_value=0) as length:
+            list(generate_records(10))
+        self.assertEqual({len(call.args[1]) for call in length.call_args_list}, {11})
 
     def test_ascending_n_order(self):
         records = list(generate_records(10))
@@ -146,6 +163,51 @@ class TestGetExponent(unittest.TestCase):
             self.assertEqual(get_exponent(self._ns(8)), 8)
         self.assertIn("Warning: N=8", err.getvalue())
 
+    def test_warning_states_the_memory_at_each_size(self):
+        # 4 bytes per number; sizes up to 7 stay quiet.
+        for size, megabytes in ((7, None), (8, 400), (9, 4000), (12, 4_000_000)):
+            wanted = (
+                f"Warning: N={size} requires ~{megabytes} MB and may be very slow"
+                if megabytes
+                else ""
+            )
+            with self.subTest(size=size, how="argument"):
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    self.assertEqual(get_exponent(self._ns(size)), size)
+                self.assertEqual(
+                    err.getvalue(), f"{wanted} in Python.\n" if wanted else ""
+                )
+            with self.subTest(size=size, how="prompt"):
+                out = io.StringIO()
+                with (
+                    patch("builtins.input", return_value=str(size)),
+                    redirect_stdout(out),
+                ):
+                    self.assertEqual(get_exponent(self._ns(None)), size)
+                self.assertEqual(out.getvalue(), f"{wanted}.\n" if wanted else "")
+
+    def test_smallest_size_is_quiet(self):
+        for given_size, answers in ((1, []), (None, ["1"])):
+            with self.subTest(size=given_size):
+                out, err = io.StringIO(), io.StringIO()
+                with (
+                    patch("builtins.input", side_effect=answers),
+                    redirect_stdout(out),
+                    redirect_stderr(err),
+                ):
+                    self.assertEqual(get_exponent(self._ns(given_size)), 1)
+                self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+
+    def test_prompt_refuses_just_outside_the_range(self):
+        out = io.StringIO()
+        with (
+            patch("builtins.input", side_effect=["0", "13", "2"]),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(get_exponent(self._ns(None)), 2)
+        self.assertEqual(out.getvalue(), "N must be between 1 and 12.\n" * 2)
+
     def test_interactive_invalid_then_valid(self):
         with (
             unittest.mock.patch("builtins.input", side_effect=["0", "abc", "3"]),
@@ -174,6 +236,19 @@ class TestMain(unittest.TestCase):
         with open("collatz_1e1.txt") as f:
             lines = f.read().splitlines()
         self.assertEqual(lines, ["1 0", "2 1", "3 7", "6 8", "7 16", "9 19"])
+
+    def test_banner(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            main(["1"])
+        self.assertEqual(
+            out.getvalue().splitlines()[:3],
+            [
+                "Collatz Record Finder (Python)",
+                "=" * 40,
+                "Scanning 1..10^1 = 10 for chain-length records",
+            ],
+        )
 
     def test_n3_file_contains_27(self):
         with (
@@ -315,6 +390,15 @@ class TestRefuseLargeRun(unittest.TestCase):
         self.assertEqual(cm.exception.code, 1)
         self.assertIn("--yes", err.getvalue())
 
+    def test_threshold_refuses_above_it(self):
+        with (
+            patch.object(collatz, "LARGE_RUN_THRESHOLD", 8),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            refuse_large_run(9, False)
+        self.assertEqual(cm.exception.code, 1)
+
     def test_threshold_one_below_allowed(self):
         with unittest.mock.patch.object(collatz, "LARGE_RUN_THRESHOLD", 8):
             refuse_large_run(7, False)
@@ -322,6 +406,35 @@ class TestRefuseLargeRun(unittest.TestCase):
     def test_threshold_with_yes_allowed(self):
         with unittest.mock.patch.object(collatz, "LARGE_RUN_THRESHOLD", 8):
             refuse_large_run(8, True)
+
+
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            parse_args: {"argv": argv, "return": argparse.Namespace},
+            main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        self.assertEqual(
+            typing.get_type_hints(collatz)["LARGE_RUN_THRESHOLD"], int | None
+        )
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(collatz, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
 
 
 class TestCollatzProperties(unittest.TestCase):
@@ -365,3 +478,24 @@ class TestEntryPointGuard(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("6171", proc.stdout)
+
+    def _run_as(self, name):
+        """Run collatz.py as module `name` with SIZE 99, which main() refuses."""
+        with (
+            patch.object(sys, "argv", ["collatz.py", "99"]),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(collatz.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 1)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("collatz", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")

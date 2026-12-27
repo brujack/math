@@ -9,6 +9,7 @@ Run with no arguments at a terminal for interactive prompts, or supply SIZE:
 
 import argparse
 import array
+import math
 import sys
 
 SMOKE_SIZE = 5
@@ -16,7 +17,7 @@ LARGE_RUN_THRESHOLD: int | None = None
 
 
 def collatz_next(n: int) -> int:
-    return n // 2 if n % 2 == 0 else 3 * n + 1
+    return 3 * n + 1 if n % 2 else n // 2
 
 
 def collatz_length(n: int, cache: array.array) -> int:
@@ -24,12 +25,12 @@ def collatz_length(n: int, cache: array.array) -> int:
 
     cache[k] = chain_length(k) + 1, or 0 if not yet computed.
     cache[1] must be pre-seeded to 1 by the caller.
-    Short-circuit: curr <= limit is checked before cache[curr] to avoid IndexError.
+    Short-circuit: curr > limit is checked before cache[curr] to avoid IndexError.
     """
     limit = len(cache) - 1
     path: list[int] = []
     curr = n
-    while not (curr <= limit and cache[curr] != 0):
+    while curr > limit or not cache[curr]:
         path.append(curr)
         curr = collatz_next(curr)
     base = cache[curr]
@@ -46,7 +47,7 @@ def generate_records(limit: int):
     """
     cache: array.array = array.array("I", [0] * (limit + 1))
     cache[1] = 1
-    max_len = -1
+    max_len = -math.inf
     for n in range(1, limit + 1):
         length = collatz_length(n, cache)
         if length > max_len:
