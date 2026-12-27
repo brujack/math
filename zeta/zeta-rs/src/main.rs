@@ -356,31 +356,16 @@ where
         )?;
         return Ok(6);
     }
-    // Refinement runs only on a verified table, before anything is saved: a Z fault
-    // here is an internal error (exit 6) and leaves no table behind.
-    let refined = match (&verdict, cli.refine || cli.primes) {
-        (Verdict::Verified { count, intervals, .. }, true) => {
-            if cli.primes {
-                // Best effort, like every status line.
-                let _ = writeln!(err, "Refining {count} zeros...");
-            }
-            match refine_intervals(&z, env.cfg, intervals, env.policy, err) {
-                Ok(refined) => Some(refined),
-                Err(e) => return internal_error(err, &e),
+    // Only a verified table is refined, and all of it happens before anything is saved.
+    let (refined, primes) = match &verdict {
+        Verdict::Verified { intervals, .. } if cli.refine || cli.primes => {
+            let sums = cli.primes.then_some((n, env.rebuild));
+            match refine_and_count(&z, env.cfg, intervals, env.policy, sums, err)? {
+                Ok((brackets, counts)) => (Some(brackets), counts),
+                Err(code) => return Ok(code),
             }
         }
-        _ => None,
-    };
-    // The sums finish before anything is saved or claimed.
-    let primes = match &refined {
-        Some(brackets) if cli.primes => {
-            let _ = writeln!(err, "Rebuilding the prime counts...");
-            match (env.rebuild)(n, brackets, env.policy, err) {
-                Ok(counts) => Some(counts),
-                Err(e) => return internal_error(err, &e),
-            }
-        }
-        _ => None,
+        _ => (None, None),
     };
     let summary = Summary {
         n,
@@ -391,6 +376,37 @@ where
         primes,
     };
     report(verdict, &summary, refined.as_deref(), env.store, out, err)
+}
+
+/// A verified table's refined brackets and, for `--primes`, the counts rebuilt from them.
+type Refinement = (Vec<(f64, f64)>, Option<PrimeCounts>);
+
+/// Refines `intervals`; `sums` holds N and the sums under `--primes`, which also gets the
+/// two status lines. A fault is reported on `err` and returned as the exit code.
+fn refine_and_count<Z: ZSource + Sync, E: Write>(
+    z: &Z,
+    cfg: &VerifyConfig,
+    intervals: &[(f64, f64)],
+    policy: PoolPolicy,
+    sums: Option<(u32, Rebuild)>,
+    err: &mut E,
+) -> io::Result<Result<Refinement, i32>> {
+    if sums.is_some() {
+        // Best effort, like every status line.
+        let _ = writeln!(err, "Refining {} zeros...", intervals.len());
+    }
+    let brackets = match refine_intervals(z, cfg, intervals, policy, err) {
+        Ok(brackets) => brackets,
+        Err(e) => return internal_error(err, &e).map(Err),
+    };
+    let Some((n, rebuild)) = sums else {
+        return Ok(Ok((brackets, None)));
+    };
+    let _ = writeln!(err, "Rebuilding the prime counts...");
+    match rebuild(n, &brackets, policy, err) {
+        Ok(counts) => Ok(Ok((brackets, Some(counts)))),
+        Err(e) => internal_error(err, &e).map(Err),
+    }
 }
 
 /// Reports a fault after verification: nothing is saved or claimed.
@@ -463,7 +479,8 @@ struct Summary {
 /// Turns a verdict into the report, the table (only when verified) and the exit code.
 /// The verified block is printed only after the table is saved, so a failed save
 /// never follows a claim. `refined` holds the refined brackets under `--refine` or `--primes`:
-/// they replace the unrefined ones in the table and feed the spacing report.
+/// they replace the unrefined ones in the table, and under `--refine` they feed the spacing
+/// report.
 fn report<W: Write, E: Write, S: OutputStore>(
     verdict: Verdict,
     summary: &Summary,
@@ -648,6 +665,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::rc::Rc;
     use zeta::interval::Interval;
+    use zeta::primes::{COLUMNS, Row};
     use zeta::verify::{Fault, GramSpan, NotVerifiedReason};
     use zeta::zfun::ZFault;
 
@@ -2242,6 +2260,121 @@ mod tests {
     const REFINING: &str = "Refining 29 zeros...\n";
     const REBUILDING: &str = "Rebuilding the prime counts...\n";
 
+    type ZValue = Result<Option<Interval>, ZFault>;
+
+    /// Every answer the real Z gave while verifying N = 2, so that later runs verify
+    /// without computing Z again.
+    #[derive(Default)]
+    struct Tape {
+        at: BTreeMap<(u64, u32), Option<Interval>>,
+        over: BTreeMap<(u64, u64, u32), Option<Interval>>,
+    }
+
+    struct Recorder {
+        inner: RealZ,
+        tape: std::sync::Mutex<Tape>,
+    }
+
+    impl ZSource for Recorder {
+        fn z(&self, t: f64, prec: u32) -> ZValue {
+            let value = self.inner.z(t, prec)?;
+            self.tape.lock().unwrap().at.insert((t.to_bits(), prec), value.clone());
+            Ok(value)
+        }
+
+        fn z_over(&self, lo: f64, hi: f64, prec: u32) -> ZValue {
+            let value = self.inner.z_over(lo, hi, prec)?;
+            let key = (lo.to_bits(), hi.to_bits(), prec);
+            self.tape.lock().unwrap().over.insert(key, value.clone());
+            Ok(value)
+        }
+    }
+
+    fn tape() -> &'static Tape {
+        static TAPE: std::sync::OnceLock<Tape> = std::sync::OnceLock::new();
+        TAPE.get_or_init(|| {
+            let cfg = VerifyConfig::default();
+            let z = Recorder { inner: RealZ::new(&cfg).unwrap(), tape: Default::default() };
+            let mut err = Vec::new();
+            let verdict = verify(100.0, &z, &cfg, PoolPolicy::Serial, Throttle::NONE, &mut err);
+            assert!(matches!(verdict, Verdict::Verified { count: 29, .. }));
+            z.tape.into_inner().unwrap()
+        })
+    }
+
+    /// The recorded Z. Verification at N = 2 replays; refinement asks for new heights,
+    /// which get `unseen`, so it costs nothing and leaves the brackets as they are.
+    struct ReplayZ {
+        unseen: ZValue,
+    }
+
+    impl ZSource for ReplayZ {
+        fn z(&self, t: f64, prec: u32) -> ZValue {
+            tape()
+                .at
+                .get(&(t.to_bits(), prec))
+                .map_or_else(|| self.unseen.clone(), |v| Ok(v.clone()))
+        }
+
+        fn z_over(&self, lo: f64, hi: f64, prec: u32) -> ZValue {
+            let key = (lo.to_bits(), hi.to_bits(), prec);
+            tape().over.get(&key).map_or_else(|| self.unseen.clone(), |v| Ok(v.clone()))
+        }
+    }
+
+    /// Runs `args` on the recorded Z into `store`, with `rebuild` for the sums.
+    fn replay_run<E: Write + Send>(
+        args: &[&str],
+        store: &MemStore,
+        unseen: ZValue,
+        rebuild: Rebuild,
+        err: &mut E,
+    ) -> (i32, String) {
+        let cfg = VerifyConfig::default();
+        let e = Env { rebuild, ..env(&cfg, ReplayZ { unseen }, store) };
+        let mut out = Vec::new();
+        let result = run_with(&cli(args), &mut "".as_bytes(), &mut out, err, e);
+        (exit_code(result), String::from_utf8(out).unwrap())
+    }
+
+    /// Counts for N = 2 that no sum was run for.
+    fn made_up_counts() -> PrimeCounts {
+        let row = Row { zeros: 0, curve: vec![1.0; COLUMNS], powers: vec![5.0, 30.0], right: 7 };
+        PrimeCounts { rows: vec![row], exact_curve: vec![2.0; COLUMNS], exact_powers: vec![4, 25] }
+    }
+
+    fn made_up_rebuild(
+        _: u32,
+        _: &[(f64, f64)],
+        _: PoolPolicy,
+        _: &mut dyn Write,
+    ) -> Result<PrimeCounts, Fault> {
+        Ok(made_up_counts())
+    }
+
+    fn faulting_rebuild(
+        _: u32,
+        _: &[(f64, f64)],
+        _: PoolPolicy,
+        stderr: &mut dyn Write,
+    ) -> Result<PrimeCounts, Fault> {
+        let _ = writeln!(stderr, "(sums)");
+        Err(Fault::WorkerPanicked)
+    }
+
+    /// How long `slow_rebuild` sleeps before the real sums.
+    const SLEEP: std::time::Duration = std::time::Duration::from_millis(1200);
+
+    fn slow_rebuild(
+        n: u32,
+        brackets: &[(f64, f64)],
+        policy: PoolPolicy,
+        stderr: &mut dyn Write,
+    ) -> Result<PrimeCounts, Fault> {
+        std::thread::sleep(SLEEP);
+        rebuild_counts(n, brackets, policy, stderr)
+    }
+
     /// Runs `args` with the real Z into `store`, with `rebuild` for the sums.
     fn primes_run(
         args: &[&str],
@@ -2260,31 +2393,18 @@ mod tests {
         rest.split_once('\n').unwrap().1
     }
 
-    fn faulting_rebuild(
-        _: u32,
-        _: &[(f64, f64)],
-        _: PoolPolicy,
-        stderr: &mut dyn Write,
-    ) -> Result<PrimeCounts, Fault> {
-        let _ = writeln!(stderr, "(sums)");
-        Err(Fault::WorkerPanicked)
+    fn without_elapsed(out: &str) -> Vec<&str> {
+        out.lines().filter(|l| !l.starts_with("Elapsed: ")).collect()
     }
 
-    fn slow_rebuild(
-        n: u32,
-        brackets: &[(f64, f64)],
-        policy: PoolPolicy,
-        stderr: &mut dyn Write,
-    ) -> Result<PrimeCounts, Fault> {
-        std::thread::sleep(std::time::Duration::from_millis(1200));
-        rebuild_counts(n, brackets, policy, stderr)
-    }
-
+    // The one test that pays for a real refinement and real sums.
     #[test]
     fn primes_prints_the_rebuild_after_elapsed_and_saves_the_refined_table() {
         let store = MemStore::new(Break::Nothing);
+        let started = Instant::now();
         let (code, out, err) =
-            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, rebuild_counts);
+            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, slow_rebuild);
+        let wall = started.elapsed().as_secs_f64();
         assert_eq!(code, 0, "{out}{err}");
         assert_eq!(after_elapsed(&out), PRIMES_N2);
         for right in ["516 of 998", "738 of 998", "810 of 998"] {
@@ -2295,31 +2415,36 @@ mod tests {
         assert!(refining < err.find(REBUILDING).unwrap(), "{err}");
         let table = store.files.borrow()["zeta_1e2.txt"].clone();
         assert!(table.starts_with(b"# n a b t_n w_n\n"));
+        // `Elapsed:` includes the sums: what it leaves out is far less than their sleep.
+        let line = out.lines().find_map(|l| l.strip_prefix("Elapsed: ")).unwrap();
+        let elapsed: f64 = line.trim_end_matches(" s").parse().unwrap();
+        assert!(wall - elapsed < SLEEP.as_secs_f64() / 2.0, "wall {wall}, Elapsed {elapsed}");
     }
 
     #[test]
     fn primes_with_refine_prints_the_spacing_report_before_the_rebuild() {
         let store = MemStore::new(Break::Nothing);
-        let (code, out, err) =
-            primes_run(&["2", "--primes", "--refine"], &store, PoolPolicy::Serial, rebuild_counts);
-        assert_eq!(code, 0, "{out}{err}");
+        let args = ["2", "--primes", "--refine"];
+        let (code, out) = replay_run(&args, &store, Ok(None), made_up_rebuild, &mut Vec::new());
+        assert_eq!(code, 0, "{out}");
         let spacing = out.find("\nSpacing histogram: ").unwrap();
         assert!(spacing < out.find("Prime counts rebuilt").unwrap(), "{out}");
-        assert!(out.ends_with(PRIMES_N2), "{out}");
     }
 
     #[test]
     fn refine_without_primes_says_nothing_about_primes() {
         let store = MemStore::new(Break::Nothing);
-        let (code, out, err) =
-            primes_run(&["2", "--refine"], &store, PoolPolicy::Serial, faulting_rebuild);
-        assert_eq!(code, 0, "{out}{err}");
+        let mut err = Vec::new();
+        let (code, out) =
+            replay_run(&["2", "--refine"], &store, Ok(None), faulting_rebuild, &mut err);
+        assert_eq!(code, 0, "{out}");
         assert!(out.contains("Spacing histogram") && !out.contains("Prime counts"), "{out}");
+        let err = String::from_utf8(err).unwrap();
         assert!(!err.contains("Refining") && !err.contains("Rebuilding"), "{err}");
     }
 
     #[test]
-    fn primes_output_is_the_same_on_one_thread_and_on_three() {
+    fn e2e_primes_output_is_the_same_on_one_thread_and_on_three() {
         let run = |policy| {
             let store = MemStore::new(Break::Nothing);
             let (code, out, _) = primes_run(&["2", "--primes"], &store, policy, rebuild_counts);
@@ -2327,16 +2452,6 @@ mod tests {
             after_elapsed(&out).to_string()
         };
         assert_eq!(run(PoolPolicy::Serial), run(PoolPolicy::Threads(3)));
-    }
-
-    #[test]
-    fn primes_elapsed_covers_the_sums() {
-        let store = MemStore::new(Break::Nothing);
-        let (code, out, _) =
-            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, slow_rebuild);
-        assert_eq!(code, 0, "{out}");
-        let line = out.lines().find_map(|l| l.strip_prefix("Elapsed: ")).unwrap();
-        assert!(line.trim_end_matches(" s").parse::<f64>().unwrap() >= 1.2, "{out}");
     }
 
     /// The widened config stops a run that got past the refusal at its self-check (exit 5),
@@ -2389,11 +2504,13 @@ mod tests {
     #[test]
     fn primes_sums_that_fault_exit_6_and_leave_an_earlier_table_unchanged() {
         let store = MemStore::new(Break::Nothing);
-        assert_eq!(run_against(&["2"], PUBLISHED_COUNTS, &store).0, 0);
+        store.files.borrow_mut().insert("zeta_1e2.txt".into(), b"earlier".to_vec());
         let first = store.files.borrow().clone();
-        let (code, out, err) =
-            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, faulting_rebuild);
-        assert_eq!((code, out.as_str()), (6, ""), "{err}");
+        let mut err = Vec::new();
+        let (code, out) =
+            replay_run(&["2", "--primes"], &store, Ok(None), faulting_rebuild, &mut err);
+        assert_eq!((code, out.as_str()), (6, ""));
+        let err = String::from_utf8(err).unwrap();
         let tail = format!("{REBUILDING}(sums)\ninternal error: worker panicked\n");
         assert!(err.ends_with(&tail), "{err}");
         assert_eq!(*store.files.borrow(), first);
@@ -2401,12 +2518,14 @@ mod tests {
 
     #[test]
     fn primes_announces_refinement_before_it_can_fault() {
-        let (_, _, verify_calls) = run_faulting(&["2"], PUBLISHED_COUNTS, usize::MAX);
-        let ((code, out, err), names, _) =
-            run_faulting(&["2", "--primes"], PUBLISHED_COUNTS, verify_calls);
-        assert_eq!((code, out.as_str()), (6, ""), "{err}");
+        let store = MemStore::new(Break::Nothing);
+        let mut err = Vec::new();
+        let fault = Err(ZFault::NanHeight);
+        let (code, out) = replay_run(&["2", "--primes"], &store, fault, made_up_rebuild, &mut err);
+        assert_eq!((code, out.as_str()), (6, ""));
+        let err = String::from_utf8(err).unwrap();
         assert!(err.contains(REFINING) && !err.contains(REBUILDING), "{err}");
-        assert!(names.is_empty());
+        assert!(store.names().is_empty());
     }
 
     #[test]
@@ -2415,12 +2534,38 @@ mod tests {
     }
 
     #[test]
+    fn primes_stderr_that_always_fails_changes_neither_stdout_nor_the_exit_code() {
+        let run = |err: &mut (dyn Write + Send)| {
+            let store = MemStore::new(Break::Nothing);
+            let mut err = err;
+            replay_run(&["2", "--primes"], &store, Ok(None), made_up_rebuild, &mut err)
+        };
+        let (code, lost) = run(&mut FailingWriter);
+        let (_, kept) = run(&mut Vec::new());
+        assert_eq!(code, 0, "{lost}");
+        assert!(lost.contains("Prime counts rebuilt"), "{lost}");
+        assert_eq!(without_elapsed(&lost), without_elapsed(&kept));
+    }
+
+    /// `report` on a verified run that has counts to print.
+    fn report_primes<W: Write>(store: &MemStore, out: &mut W) -> io::Result<i32> {
+        let summary = Summary {
+            n: 2,
+            self_checked: true,
+            show: false,
+            elapsed: 0.5,
+            spacing: false,
+            primes: Some(made_up_counts()),
+        };
+        let refined = [(14.1, 14.2), (21.0, 21.001)];
+        report(verified(), &summary, Some(&refined), store, out, &mut Vec::new())
+    }
+
+    #[test]
     fn primes_adds_nothing_to_stdout_when_the_table_cannot_be_saved() {
-        let store = MemStore::new(Break::Rename);
-        let (code, out, err) =
-            primes_run(&["2", "--primes"], &store, PoolPolicy::Serial, rebuild_counts);
-        assert_eq!((code, out.as_str()), (4, ""), "{err}");
-        assert!(err.ends_with("Error: cannot write zeta_1e2.txt: rename refused\n"), "{err}");
+        let mut out = Vec::new();
+        let code = report_primes(&MemStore::new(Break::Rename), &mut out).unwrap();
+        assert_eq!((code, out.as_slice()), (4, &b""[..]));
     }
 
     /// Fails one write, the first after the line holding `marker`, then accepts everything,
@@ -2448,14 +2593,11 @@ mod tests {
         }
     }
 
-    /// A `--primes` run whose stdout fails once, after the line holding `marker`.
+    /// A stdout that fails once, after the line holding `marker`, during the new output.
     fn assert_stdout_failure_keeps_the_table(marker: &'static str) {
-        let cfg = VerifyConfig::default();
         let store = MemStore::new(Break::Nothing);
-        let e = env(&cfg, RealZ::new(&cfg).unwrap(), &store);
         let mut out = FailsAfterLine { marker, seen: String::new(), failed: false };
-        let args = cli(&["2", "--primes"]);
-        let result = run_with(&args, &mut "".as_bytes(), &mut out, &mut Vec::new(), e);
+        let result = report_primes(&store, &mut out);
         assert_eq!(exit_code(result), 4);
         assert!(out.failed);
         assert_eq!(store.names(), vec!["zeta_1e2.txt".to_string()]);
@@ -2474,20 +2616,5 @@ mod tests {
     #[test]
     fn primes_stdout_that_fails_in_the_table_exits_4_and_keeps_the_table() {
         assert_stdout_failure_keeps_the_table("right = whole x");
-    }
-
-    #[test]
-    fn primes_stderr_that_always_fails_changes_neither_stdout_nor_the_exit_code() {
-        let cfg = VerifyConfig::default();
-        let store = MemStore::new(Break::Nothing);
-        let e = env(&cfg, RealZ::new(&cfg).unwrap(), &store);
-        let mut out = Vec::new();
-        let args = cli(&["2", "--primes"]);
-        let result = run_with(&args, &mut "".as_bytes(), &mut out, &mut FailingWriter, e);
-        assert_eq!(exit_code(result), 0);
-        let out = String::from_utf8(out).unwrap();
-        assert!(out.starts_with("Turing bound: "), "{out}");
-        assert!(out.contains("RH verified: all 29 ") && out.contains("Saved zeta_1e2.txt\n"));
-        assert_eq!(after_elapsed(&out), PRIMES_N2);
     }
 }
