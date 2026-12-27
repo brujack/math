@@ -32,16 +32,15 @@ def lucas_lehmer(p: int) -> bool:
     s = 4
     for _ in range(p - 2):
         s = (s * s - 2) % mp
-    return s == 0
+    return not s
 
 
-def verify_perfect(p: int) -> bool:
-    """Verify 2^(p-1) * (2^p - 1) is perfect using the sigma formula.
+def verify_perfect(p: int, n: int) -> bool:
+    """Verify n = 2^(p-1) * (2^p - 1) is perfect using the sigma formula.
 
     sigma(2^(p-1) * M_p) = (2^p - 1) * 2^p = 2n.
     """
     mp = (1 << p) - 1
-    n = (1 << (p - 1)) * mp
     sigma = mp * (mp + 1)  # (2^p - 1) * 2^p
     return sigma == 2 * n
 
@@ -49,13 +48,10 @@ def verify_perfect(p: int) -> bool:
 def generate_perfect_numbers(limit: int):
     """Yield (p, n) for each perfect number n <= limit.
 
-    Tests every prime p up to the bound derived from limit.
+    Tests every prime p until the first perfect number above limit. A perfect number has
+    2p - 1 bits, so every p that fits is below the bit length of limit.
     """
-    if limit < 6:
-        return
-    # 2^(2p-1) <= limit => p <= (bit_length + 1) / 2
-    max_p = (limit.bit_length() // 2) + 3
-    for p in range(2, max_p + 1):
+    for p in range(limit.bit_length()):
         if not is_prime(p):
             continue
         if not lucas_lehmer(p):
@@ -199,12 +195,17 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
 
 
+def _plural(noun: str, count: int) -> str:
+    """The noun in the form that goes with count: "1 digit", but "0 digits" and "2 digits"."""
+    return noun if count == 1 else f"{noun}s"
+
+
 def _find_and_save(n: int, limit: int, show: bool) -> None:
     """Find every perfect number up to limit = 10^n and save them."""
     with save_despite_stdout():
         results = []
         max_p = (limit.bit_length() // 2) + 3
-        for p in range(2, max_p + 1):
+        for p in range(max_p + 1):
             if not is_prime(p):
                 continue
             mp = (1 << p) - 1
@@ -213,13 +214,13 @@ def _find_and_save(n: int, limit: int, show: bool) -> None:
                 continue
             pn = (1 << (p - 1)) * mp
             digits = len(str(pn))
-            s = "digit" if digits == 1 else "digits"
+            s = _plural("digit", digits)
             if pn > limit:
                 print(
                     f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, exceeds limit)"
                 )
                 break
-            verified = verify_perfect(p)
+            verified = verify_perfect(p, pn)
             status = "verified" if verified else "FAILED"
             print(
                 f"p={p}: M_{p}={mp} [Mersenne prime] -> {pn} ({digits} {s}, {status})"
@@ -231,7 +232,7 @@ def _find_and_save(n: int, limit: int, show: bool) -> None:
             for pn in results:
                 print(pn)
         print()
-        s = "number" if count == 1 else "numbers"
+        s = _plural("number", count)
         print(f"Found {count} perfect {s} up to 10^{n}")
 
         filename = f"perfect-numbers_1e{n}.txt"
@@ -244,18 +245,7 @@ def _find_and_save(n: int, limit: int, show: bool) -> None:
 
 def is_prime(n: int) -> bool:
     """Return True if n is prime. Trial division — only called for small values."""
-    if n < 2:
-        return False
-    if n == 2:
-        return True
-    if n % 2 == 0:
-        return False
-    i = 3
-    while i * i <= n:
-        if n % i == 0:
-            return False
-        i += 2
-    return True
+    return n >= 2 and all(n % d for d in range(2, n))
 
 
 if __name__ == "__main__":

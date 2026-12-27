@@ -39,10 +39,10 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 
 ## Code Layout
 
-- `is_prime(n)` — trial division up to √n; only called for p ≤ 93
+- `is_prime(n)` — trial division by every smaller number; the program only calls it for p ≤ 93
 - `lucas_lehmer(p)` — Lucas-Lehmer test: s₀=4; sᵢ=sᵢ₋₁²−2 mod Mₚ; Mₚ prime iff s\_{p-2}=0
-- `verify_perfect(p)` — confirms σ(n) = (2^p−1)×2^p = 2n using multiplicative formula
-- `generate_perfect_numbers(limit)` — generator yielding (p, n) pairs for all perfect n ≤ limit
+- `verify_perfect(p, n)` — confirms the given n satisfies σ(n) = (2^p−1)×2^p = 2n using multiplicative formula; a wrong n fails
+- `generate_perfect_numbers(limit)` — generator yielding (p, n) pairs for all perfect n ≤ limit; ends at the first one above it
 - `SMOKE_SIZE = 6`, `LARGE_RUN_THRESHOLD = None` — CLI contract constants (`scripts/cli_contract.py`, run by `make test`)
 - `parse_args(argv)` — argparse: optional positional N, `--show`, `--yes` (no-op here), `--smoke`
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` past the threshold (none for this program)
@@ -68,35 +68,29 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Test coverage (≥90% target)
 
-68 tests total.
+81 tests total.
 
 | Class                          | Tests | Notes                                                                                        |
 | ------------------------------ | ----- | -------------------------------------------------------------------------------------------- |
 | `TestIsPrime`                  | 9     | 0, 1, negative, 2, even composite, small primes, composites, 89, 91                          |
-| `TestLucasLehmer`              | 3     | p=2 special case; pass: [3,5,7,13,17,19,31,61,89]; fail: [11,23,29,37,41]                    |
-| `TestVerifyPerfect`            | 2     | known exponents p=2..19; algebraic sigma==2n check                                           |
+| `TestLucasLehmer`              | 4     | p=2 special case; pass: [3,5,7,13,17,19,31,61,89]; fail: [11,23,29,37,41]; p=1 fails |
+| `TestVerifyPerfect`            | 3     | known exponents p=2..19; algebraic sigma==2n check; a wrong n fails |
 | `TestGeneratePerfectNumbers`   | 8     | empty, N=1, N=4, N=8, N=54 (all 10), ascending order, exact boundary at 6 and 28             |
 | `TestGetExponent`              | 15    | valid min/max/mid, exit on 0/55/negative (with exit-code assertions), interactive boundaries |
 | `TestCliContractConstants`     | 2     | SMOKE_SIZE = 6, LARGE_RUN_THRESHOLD is None                                                  |
 | `TestParseArgs`                | 6     | size, --show, --smoke, --smoke with SIZE (exit 2), bare non-TTY (exit 2), bare TTY           |
-| `TestRefuseLargeRun`           | 4     | no threshold, at/below threshold, --yes                                                      |
+| `TestRefuseLargeRun`           | 5     | no threshold, at/above/below threshold, --yes |
 | `TestInteractiveEof`           | 1     | EOF at prompt exits 1 with message                                                           |
-| `TestShow`                     | 5     | --show prints numbers before summary, absent without it, refusal before write, smoke                                     |
+| `TestShow`                     | 11     | --show prints numbers before summary, absent without it, refusal before write, smoke; whole output at N=1 and N=8, FAILED status, a number equal to the limit, last exponent tried at nine sizes, no number found |
 | `TestMain`                     | 4     | N=1 file, N=4 file, KeyboardInterrupt exits 1, PermissionError exits 1                       |
 | `TestPerfectNumbersProperties` | 3     | property tests: positive, below limit, even-composites not prime                             |
-| `TestEntryPointGuard`          | 1     | module runs via subprocess                                                                   |
+| `TestEntryPointGuard`          | 3     | module runs via subprocess; the guard compares by value, and an import under any other name runs nothing |
+| `TestAnnotations`              | 2     | resolved type hints are exact; every function with a union is listed |
 | `TestStdoutThatGoesAway`       | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
 
-## Equivalent mutants
+## Mutation testing
 
-`cosmic-ray.toml` is rendered from a template and carries no prose; these mutants cannot be killed by any valid input:
-
-- `lucas_lehmer`: `s == 0` to `s <= 0` (`s` is a residue mod `mp`, never negative); `p == 2` to `p <= 2` (callers never pass `p < 2`, `is_prime` rejects them).
-- `verify_perfect`: `sigma == 2 * n` to `<=` or `>=` still returns True, because Euler's identity gives `sigma == 2n` for every Mersenne exponent; a mutation that makes `mp` 0 gives `0 == 0`. (`<`, `>` and `!=` return False and are killable.)
-- `is_prime`: `n == 2` to `n <= 2` (`n < 2` returned earlier); `n % 2 == 0` and `n % i == 0` to `<= 0` (remainders are non-negative); `i += 2` to `i += 1` (`n` is odd here, so even `i` never divides it); `i * i <= n` to `i + i <= n` (extra iterations only).
-- `generate_perfect_numbers`: `limit < 6` to `limit < 5` (`limit == 5` enters the loop, and `p = 2` gives 6 > 5, so it yields nothing, as before).
-- `__name__ == "__main__"` guard: `<=` and `is` behave identically.
-- `print("=" * 40)` in `main()`: the banner width is cosmetic.
+`make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
 
 ## Keeping This File Up To Date
 

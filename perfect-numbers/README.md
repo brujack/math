@@ -98,7 +98,7 @@ The converse (a prime M_p always gives s_(p-2) = 0) needs quadratic reciprocity 
 
 ### Theorem 4 (the identity the program "verifies")
 
-For M_p prime, sigma(2^(p-1) * M_p) = M_p * (M_p + 1) = 2 * (2^(p-1) * M_p). This is the "if" half of Theorem 1, and `verify_perfect` evaluates it for a given p. It is a consistency check on the construction, not a second primality test: the identity M_p * (M_p + 1) = 2n is an algebraic fact that holds for every p, prime M_p or not (for p = 11, M_11 = 2047 = 23 * 89 is composite and the identity still holds numerically). Primality of M_p comes only from Theorem 3.
+For M_p prime, sigma(2^(p-1) * M_p) = M_p * (M_p + 1) = 2 * (2^(p-1) * M_p). This is the "if" half of Theorem 1, and `verify_perfect` evaluates it for a given p: the Python one against the number it is about to print, the Rust one against its own n. It is a consistency check on the construction, not a second primality test: the identity M_p * (M_p + 1) = 2n is an algebraic fact that holds for every p, prime M_p or not (for p = 11, M_11 = 2047 = 23 * 89 is composite and the identity still holds numerically). Primality of M_p comes only from Theorem 3.
 
 ### Worked example: p = 5 and p = 11
 
@@ -134,7 +134,7 @@ Not applicable: the arithmetic is exact. Both implementations use arbitrary-prec
 
 For a limit 10^N the program computes the bit length b of 10^N, then loops over p from 2 to floor(b/2) + 3. For each prime p (by trial division) it runs Lucas-Lehmer on M_p = 2^p - 1. A failing p prints `[not prime]` and is skipped. A passing p gives n = 2^(p-1) * M_p; if n exceeds 10^N the loop prints `exceeds limit` and stops, otherwise it checks sigma(n) = 2n, prints the line and records n. The numbers are written to `perfect-numbers_1eN.txt` one per line.
 
-**Complexity.** Lucas-Lehmer for one exponent p does p - 2 iterations, each squaring a number of at most p bits and reducing it modulo M_p, so the time is O(p * T(p)) where T(p) is the cost of a p-bit multiplication and reduction (O(p^2) schoolbook, less with Karatsuba or FFT multiplication); memory is O(p) bits. Trial division for `is_prime` costs O(sqrt p) per exponent. The loop tries about 1.66 * N exponents (the bound is about N * log2(10) / 2), so the total is the sum of the Lucas-Lehmer costs over the primes up to that bound. Memory never grows beyond a few multiples of the largest p in bits, plus the decimal text of the results (at most 54 digits each here).
+**Complexity.** Lucas-Lehmer for one exponent p does p - 2 iterations, each squaring a number of at most p bits and reducing it modulo M_p, so the time is O(p * T(p)) where T(p) is the cost of a p-bit multiplication and reduction (O(p^2) schoolbook, less with Karatsuba or FFT multiplication); memory is O(p) bits. Trial division for `is_prime` costs O(sqrt p) per exponent in Rust and O(p) in Python, where p stays at or below 93. The loop tries about 1.66 * N exponents (the bound is about N * log2(10) / 2), so the total is the sum of the Lucas-Lehmer costs over the primes up to that bound. Memory never grows beyond a few multiples of the largest p in bits, plus the decimal text of the results (at most 54 digits each here).
 
 **Why Python and Rust differ.** The method is identical; only the integer type differs. Python uses its built-in big integers. Rust uses `rug::Integer` (GMP), updates the running value in place, and takes exponents as `u64`. The exponents here never exceed 93, so both programs finish in far less time than the interpreter or process start-up takes (see [Performance](#performance)), so the choice of language does not show in the measurements at this size.
 
@@ -155,7 +155,7 @@ For a limit 10^N the program computes the bit length b of 10^N, then loops over 
 
 **Departures from the textbook form.**
 
-- **The command line does not call the generator.** Both `main` (Python) and `scan` (Rust) re-implement the exponent loop so that they can print a line for every tested p, including the ones that fail. `generate_perfect_numbers` is the same loop without the printing; it is used by the tests (both languages) and by the Rust Criterion benchmark.
+- **The command line does not call the generator.** Both `main` (Python) and `scan` (Rust) re-implement the exponent loop so that they can print a line for every tested p, including the ones that fail. `generate_perfect_numbers` is the same loop without the printing (in Python it tries every p below the bit length of the limit and also ends at the first perfect number above it); it is used by the tests (both languages) and by the Rust Criterion benchmark.
 - **Remainders and negative values in Rust.** Python's `%` always returns a value in 0..M-1. GMP's `%=` truncates toward zero, so in Rust `s - 2` can be -1 or -2 when s is 1 or 0; `lucas_lehmer` in `lib.rs` adds M_p back when the result is negative to keep the same residue.
 - **Constructing 2^p - 1 by shifting.** M_p is built as `(1 << p) - 1`, not by exponentiation; it is the same value, only cheaper.
 - **The p = 2 special case** is an explicit early return in both `lucas_lehmer` functions because the theorem requires odd p (for p = 2 the loop would run zero times and test s_0 = 4 against M_2 = 3).
