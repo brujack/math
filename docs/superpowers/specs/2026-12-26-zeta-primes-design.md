@@ -213,3 +213,26 @@ Report: [round1.md](2026-12-26-zeta-primes-design.external-review/round1.md)
 | F1.5 | Fixed | R10 and the Design say a failed progress line changes nothing | unjudged | Addressed |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-12-27)
+
+- spec: docs/superpowers/specs/2026-12-26-zeta-primes-design.md
+- anchor: 8f478f7f570d000968b0083c073e32dd69173ca7
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: every table value at N = 2, 3 and 4 equals an independent computation from the saved zeros (mpmath at N = 2, C++ and Python at N = 3 and 4)
+- V2: release build: 0.35 s, 0.9 s and 10 s for N = 2, 3 and 4 on 48 threads; 0.8 s, 7 s and 37 s on 4 threads, with the same output
+- V3: looked at in an 80-column rendering; the longest line is 78 characters
+- V4: all five substitute counts in the README recomputed twice, by the author and by a reviewer, from the constructions it names

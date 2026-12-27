@@ -64,3 +64,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0058](0058-one-cli-contract-for-the-rust-programs.md) | One CLI contract for the Rust programs, checked by the same harness | 2026-12-24 | Accepted |
 | [0059](0059-every-crate-is-tested-on-macos.md) | Every crate is tested on macOS in CI | 2026-12-25 | Accepted |
 | [0060](0060-a-refused-thread-means-a-serial-run.md) | A Rust program whose threads are refused runs serially | 2026-12-25 | Accepted |
+| [0061](0061-prime-counts-are-uncertified-sums.md) | The prime counts of `zeta --primes` are uncertified `f64` sums | 2026-12-27 | Accepted |

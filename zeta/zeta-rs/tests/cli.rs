@@ -355,3 +355,33 @@ fn an_unwritable_stdout_exits_4_and_says_so() {
     let err = String::from_utf8(output.stderr).unwrap();
     assert!(err.lines().last().unwrap().starts_with("Error: "), "{err}");
 }
+
+#[test]
+fn primes_with_smoke_is_a_usage_error_that_names_both_flags() {
+    let (code, out, err) = run(&["--primes", "--smoke"], "");
+    assert_eq!(code, Some(2), "{out}{err}");
+    assert!(err.contains("cannot be used with"), "{err:?}");
+    assert!(err.contains("--primes") && err.contains("--smoke"), "{err:?}");
+}
+
+#[test]
+fn help_says_what_primes_does() {
+    let (code, out, _) = run(&["--help"], "");
+    assert_eq!(code, Some(0));
+    assert!(
+        out.contains(
+            "Rebuild the prime counts from the zeros (approximate; refines every zero; N from 2 to 4)"
+        ),
+        "{out}"
+    );
+}
+
+#[test]
+fn e2e_primes_at_n_2_prints_the_expected_rebuild_after_elapsed() {
+    let dir = tempfile::tempdir().unwrap();
+    let (code, out, err) = run_in(dir.path(), &["2", "--primes"], "");
+    assert_eq!(code, Some(0), "{out}{err}");
+    let (_, after) = out.split_once("\nElapsed: ").unwrap();
+    let (_, after) = after.split_once('\n').unwrap();
+    assert_eq!(after, include_str!("fixtures/primes_n2.txt"));
+}

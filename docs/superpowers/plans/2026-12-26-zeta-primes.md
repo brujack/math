@@ -271,3 +271,7 @@ depends_on: [3]
 - [ ] ADR-0061 in the house format (Context, Decision, Consequences, Related) and its row in `docs/adr/README.md`: `--primes` prints uncertified `f64` sums inside a program whose other claims are certified. Why: bounding the explicit formula's error rigorously needs far more zeros and an error analysis, and the aim is to show the idea. What keeps the two apart: the heading line, no word "verified" near a count, and values printed even when they round wrong.
 - [ ] Remove the Backlog row "Prime counts from zeta zeros". Root `README.md`: mention the flag where zeta is described, if its table lists options.
 - [ ] Commit: `docs(zeta): explain --primes`
+
+## Non-goal check
+
+2026-12-26, one fresh reviewer: N1 to N5 all CLEAR, so no change to the plan or the spec.
