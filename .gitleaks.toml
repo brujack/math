@@ -9,5 +9,7 @@ useDefault = true
 [allowlist]
 description = "Allowlist for math repo"
 paths = [
-  '''.gitleaks.toml''',
+  # Anchored: gitleaks searches this pattern anywhere in a path. Its built-in config also
+  # skips every path that contains gitleaks.toml, and extending it cannot turn that off.
+  '''^\.gitleaks\.toml$''',
 ]

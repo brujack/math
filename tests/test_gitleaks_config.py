@@ -14,6 +14,7 @@ Regression test for: gitleaks config did not extend default rules.
 """
 
 import pathlib
+import re
 import unittest
 
 import tomllib
@@ -90,7 +91,22 @@ class TestRepoGitleaksConfig(unittest.TestCase):
         )
 
     def test_repo_config_keeps_singular_allowlist(self):
-        self.assertIn(".gitleaks.toml", self.config["allowlist"]["paths"])
+        self.assertTrue(self.config["allowlist"]["paths"])
+
+    def test_this_repo_exempts_only_its_root_config(self):
+        # gitleaks searches these patterns anywhere in a path, so each needs both anchors.
+        # Its built-in config still skips any path that contains gitleaks.toml.
+        paths = self.config["allowlist"]["paths"]
+        self.assertTrue(any(re.search(p, ".gitleaks.toml") for p in paths))
+        for other in (
+            "xgitleaksytoml",
+            "xgitleaks.toml",
+            "docs/.gitleaks.toml",
+            ".gitleaks.toml.bak",
+            ".gitleaks.toml/key.txt",
+        ):
+            with self.subTest(other):
+                self.assertFalse(any(re.search(p, other) for p in paths))
 
     def test_repo_config_has_no_plural_allowlists(self):
         self.assertEqual(pinned_gitleaks_version(), "8.30.1")

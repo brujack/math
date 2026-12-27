@@ -75,8 +75,11 @@ ci_gate() {
             'map(select(($ev[.suite | tostring] // "") as $e | ["workflow_dispatch", "schedule"] | any(. == $e) | not))
              | group_by([($wf[.suite | tostring] // (if .suite == null then "id:\(.id)" else "suite:\(.suite)" end) | tostring), .name])
              | map(([.[] | select(.conclusion != "skipped")] | max_by(.id)) // max_by(.id)) | .[]') || return 1
+        # Every check is waited for, not only the required ones: the project tests are not
+        # in the required list, so nothing else stops a merge when they fail. A conclusion
+        # means finished whatever the status says: GitHub left one at "in_progress" (math#294).
         non_terminal=$(printf '%s' "${check_runs}" | jq -r --argjson excl "${excluded_json}" \
-            'select(.name as $n | $excl | any(. == $n) | not) | select(.status != "completed") | .name')
+            'select(.name as $n | $excl | any(. == $n) | not) | select(.status != "completed" and .conclusion == "") | .name')
         missing=$(printf '%s' "${check_runs}" | jq -r -s --argjson awaited "${awaited_json}" \
             '(map(.name)) as $seen | $awaited | map(select(. as $n | $seen | any(. == $n) | not)) | .[]') || return 1
         if [[ -z "${non_terminal}" && -z "${missing}" ]]; then
