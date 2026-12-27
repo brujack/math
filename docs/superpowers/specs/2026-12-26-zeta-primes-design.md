@@ -233,6 +233,6 @@ Stopped: reviewer recommended stopping in round 1
 ### Verifications
 
 - V1: every table value at N = 2, 3 and 4 equals an independent computation from the saved zeros (mpmath at N = 2, C++ and Python at N = 3 and 4)
-- V2: release build on 48 threads: 0.35 s at N = 2, 0.9 s at N = 3, 10 s at N = 4; on 4 threads still to be measured on a quiet machine
+- V2: release build: 0.35 s, 0.9 s and 10 s for N = 2, 3 and 4 on 48 threads; 0.8 s, 7 s and 37 s on 4 threads, with the same output
 - V3: looked at in an 80-column rendering; the longest line is 78 characters
 - V4: all five substitute counts in the README recomputed twice, by the author and by a reviewer, from the constructions it names
