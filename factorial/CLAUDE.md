@@ -18,15 +18,15 @@ Current structure:
 
 **Prime swing identity:** `n! = swing(n) × (⌊n/2⌋!)²`
 
-The recursion bottoms out at `n ≤ 1` (returns 1). At each level:
+The recursion bottoms out at `n = 0` (returns 1). At each level:
 
 1. `_sieve(n)` builds a bytearray sieve of Eratosthenes up to `n`, returns a sorted list of all primes ≤ n.
-2. `_compute_swing(n, primes)` computes `swing(n)` by splitting the prime list into `_CPU_COUNT` equal chunks and dispatching each chunk to a subprocess worker via `ProcessPoolExecutor`. On macOS the `spawn` multiprocessing context is used; on Linux `fork` is used. A single-chunk fast path skips subprocess overhead when the prime list is small.
+2. `_compute_swing(n, primes)` computes `swing(n)` by dealing the primes out in turn to `_CPU_COUNT` chunks and dispatching each chunk to a subprocess worker via `ProcessPoolExecutor`. On macOS the `spawn` multiprocessing context is used; on Linux `fork` is used. One core, or fewer than `_MIN_PARALLEL_PRIMES` (1000) primes, skips the subprocesses.
 3. Each `_compute_swing_chunk(m, prime_chunk)` worker computes `∏ p^e_p` for its slice of primes and returns a plain Python `int` (always picklable).
 4. `_tree_combine_int(partial_results)` merges the per-chunk products via pairwise tree reduction, keeping multiply operand sizes balanced for GMP efficiency.
 5. `_factorial_rec(n, primes)` recurses: `result = half_factorial * half_factorial * swing`.
 
-**Parallel strategy:** The prime list is divided into `_CPU_COUNT` equal-length chunks. Each chunk is sent to a subprocess. The main process tree-combines the `int` results. For small inputs (single chunk), `_compute_swing_chunk` is called directly with no subprocess overhead.
+**Parallel strategy:** Chunk `i` of `_CPU_COUNT` gets every `_CPU_COUNT`-th prime from the `i`-th on, so chunk lengths differ by at most one. Each chunk is sent to a subprocess. The main process tree-combines the `int` results. For small inputs, `_compute_swing_chunk` is called directly with no subprocess overhead.
 
 ## Running The Script
 
@@ -62,22 +62,22 @@ Module-level constants:
 
 Sieve:
 
-- `_sieve(n)`: bytearray Sieve of Eratosthenes; returns a sorted `list[int]` of all primes ≤ n. Returns `[]` for `n < 2`.
+- `_sieve(n)`: bytearray Sieve of Eratosthenes; returns a sorted `list[int]` of all primes ≤ n. Returns `[]` for `n < 2`. Each prime `i` marks its `n // i` multiples with one slice assignment, which raises if the count is wrong.
 
 Swing computation:
 
-- `_compute_swing_chunk(m, prime_chunk)`: module-level subprocess worker. Computes `∏ p^e_p` for each prime in `prime_chunk` where `e_p` counts odd quotients in the sequence `⌊m/p⌋, ⌊m/p²⌋, …`. Breaks early when `p > m` (requires `prime_chunk` sorted ascending). Returns a plain `int`.
+- `_compute_swing_chunk(m, prime_chunk)`: module-level subprocess worker. Computes `∏ p^e_p` for each prime in `prime_chunk` where `e_p` counts odd quotients in the sequence `⌊m/p⌋, ⌊m/p²⌋, …`. A prime above `m` contributes nothing. Returns a plain `int`.
 - `_tree_combine_int(values)`: pairwise tree reduction of a list of integers (`int` or `gmpy2.mpz`). Returns `1` for an empty list.
 - `_sigint_blocked()`, `_ignore_sigint()`, `_stop_workers(pool)`, `_sigint_calls(stop)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
-- `_compute_swing(m, primes)`: filters `primes` to those ≤ m, splits into `_CPU_COUNT` chunks, dispatches each to `_compute_swing_chunk` via `ProcessPoolExecutor` (spawn on macOS, fork on Linux). Uses single-chunk fast path when only one chunk results. Returns `int`.
+- `_compute_swing(m, primes)`: filters `primes` to those ≤ m, deals them out to `_CPU_COUNT` chunks, dispatches each to `_compute_swing_chunk` via `ProcessPoolExecutor` (spawn on macOS, fork on Linux). Serial with one core or fewer than 1000 primes. Returns `int`.
 
 Factorial recursion:
 
-- `_factorial_rec(n, primes)`: recursive prime swing. Base case `n ≤ 1` returns `1`. Otherwise: `half_factorial = _factorial_rec(n // 2, primes)`, `swing = _compute_swing(n, primes)`, returns `half_factorial * half_factorial * swing`.
+- `_factorial_rec(n, primes)`: recursive prime swing. Base case `n = 0` returns `1`. Otherwise: `half_factorial = _factorial_rec(n // 2, primes)`, `swing = _compute_swing(n, primes)`, returns `half_factorial * half_factorial * swing`.
 
 Public API:
 
-- `calculate_factorial(n)`: validates `n ≥ 0` (raises `ValueError` for negative). Returns `1` for `n ≤ 1`. Otherwise sieves to `n` and calls `_factorial_rec`. Wraps result in `gmpy2.mpz` when available; returns plain `int` otherwise.
+- `calculate_factorial(n)`: validates `n ≥ 0` (raises `ValueError` for negative). Sieves to `n` and calls `_factorial_rec`. Wraps result in `gmpy2.mpz` when available; returns plain `int` otherwise.
 
 CLI:
 
@@ -105,7 +105,7 @@ Entry point:
 - **Another Ctrl-C while the program ends:** `main` answers the first one, then `_ignore_ctrl_c` drops every later one until Python has exited. Call it as `main` does, once more when it raises: a Ctrl-C that arrived while Python was freeing large numbers is raised only there. Do not set `SIG_IGN` alone: for a Ctrl-C that Python has noted but not handled, that prints a traceback.
 - **ProcessPoolExecutor context**: macOS uses `spawn` (re-executes the script in each worker); Linux uses `fork`. The `if __name__ == "__main__":` block checks `multiprocessing.current_process().name == "MainProcess"` to prevent `main()` from running inside worker subprocesses on macOS.
 - **`_compute_swing_chunk` must stay at module level**: moving it inside a function or class breaks `ProcessPoolExecutor` pickling.
-- **Single-chunk fast path**: when `len(chunks) == 1`, `_compute_swing` calls `_compute_swing_chunk` directly without spawning a subprocess. This avoids process-spawn overhead for small inputs.
+- **Serial fast path**: with one core or fewer than 1000 primes, `_compute_swing` calls `_compute_swing_chunk` directly without spawning a subprocess. This avoids process-spawn overhead for small inputs.
 
 ## Keeping This File Up To Date
 
@@ -156,27 +156,34 @@ python3 -m pytest test_factorial.py -v   # if pytest is installed
 
 gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
-#### Test coverage (94% line coverage, 98 tests)
+`make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
+
+#### Test coverage (99% line coverage, 122 tests)
 
 | Class                                | Tests | Notes                                                                        |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------- |
-| `TestSieve`                          | 5     | n<2 empty, n=2, small primes, no composites, count to 100                    |
+| `TestSieve`                          | 6     | n<2 empty, n=2, small primes, no composites, count to 100, prime limit |
 | `TestComputeSwingChunk`              | 8     | empty, all-exceed-m, boundary, per-prime contributions, mixed chunk          |
-| `TestTreeCombineInt`                 | 5     | empty, single, two, four, odd-length                                         |
+| `TestTreeCombineInt`                 | 6     | empty, single, two, four, odd-length, three levels |
 | `TestComputeSwingFallback`           | 1     | OSError triggers serial fallback, result correct, message printed            |
 | `TestComputeSwing`                   | 8     | swing(0..6), empty primes, identity check, return type                       |
-| `TestCalculateFactorial`             | 9     | 0!..20! vs `FACTORIAL_REF`, negative raises, gmpy2 type (skipped without it) |
+| `TestSplitAcrossCores`               | 5     | when a pool starts, how the primes are dealt out, spawn or fork |
+| `TestCoreCount`                      | 1     | an unknown core count means one |
+| `TestFactorialProperties`            | 2     | property tests |
+| `TestEntryPointGuard`                | 5     | subprocess run; the guard compares by value, other names and worker processes run nothing |
+| `TestAnnotations`                    | 2     | resolved type hints are exact; every function with a union is listed |
+| `TestCalculateFactorial`             | 10    | 0!..20! vs `FACTORIAL_REF`, negative raises, gmpy2 type (skipped without it) |
 | `TestParseArgs`                      | 7     | no args, positional, --help, flags, --smoke, bare non-TTY exit 2             |
 | `TestCliContractConstants`           | 2     | `SMOKE_SIZE` 1000, `LARGE_RUN_THRESHOLD` None                                |
-| `TestRefuseLargeRun`                 | 5     | threshold boundary, `--yes`, refusal before any file write                   |
-| `TestInteractiveEof`                 | 1     | EOF at prompt exits 1 with contract message                                  |
+| `TestRefuseLargeRun`                 | 6     | threshold boundary, `--yes`, refusal before any file write |
+| `TestInteractiveEof`                 | 2     | EOF at prompt exits 1 with contract message |
 | `TestMainErrors`                     | 2     | negative SIZE exits 1; N! above 4,300 digits written under the default cap   |
 | `TestShowFlag`                       | 3     | `--show` prints digits; absent it does not                                   |
-| `TestGetTargetN`                     | 5     | from args, zero, negative raises, interactive valid, retry on bad input      |
-| `TestOutputFile`                     | 4     | file created, filename correct, content digits, idempotent overwrite         |
+| `TestGetTargetN`                     | 6     | from args, zero, negative raises, interactive valid, retry on bad input, negative refused and zero taken at the prompt |
+| `TestOutputFile`                     | 5     | file created, filename correct, content digits, idempotent overwrite, summary line |
 | `TestProcessPoolPermissionError`     | 1     | PermissionError triggers serial fallback in `_compute_swing`                 |
 | `TestProcessPoolSemaphoreExhaustion` | 2     | OSError and errno.ENOSPC trigger serial fallback in `_compute_swing`         |
-| `TestMissingGmpy2`                   | 1     | plain int path used when `_HAS_GMPY2` is False                               |
+| `TestMissingGmpy2`                   | 3     | plain int path used when `_HAS_GMPY2` is False; loads and works without gmpy2, uses it when installed |
 | `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when writing output file               |
 | `TestKeyboardInterruptDuringCompute` | 1     | `main()` exits 1 on KeyboardInterrupt during `calculate_factorial`           |
 | `TestStdoutThatGoesAway`             | 6     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, time shown |
