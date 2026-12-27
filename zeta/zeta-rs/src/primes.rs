@@ -354,11 +354,18 @@ mod tests {
         assert_close(below - at, 0.165, 0.01, "step at 8");
     }
 
-    /// 29 heights up to exactly 100, 649 up to exactly 1000, 700 in all.
+    #[test]
+    fn the_smooth_part_at_the_first_column_matches_mpmath() {
+        let got = values_at(column_x(0), &[], &[0])[0];
+        assert_close(got, 0.691_875_692_830_799, 1e-7, "no zeros at column 0");
+    }
+
+    /// 29 heights up to exactly 100, then 200 from 801 up to exactly 1000, then 51
+    /// above: a limit other than 100 or 1000 changes a count.
     fn made_up_heights() -> Vec<f64> {
-        let low = (1..=29).map(|k| 100.0 - f64::from(29 - k));
-        let middle = (1..=620).map(|k| 1000.0 - f64::from(620 - k));
-        let high = (1..=51).map(|k| 1000.0 + f64::from(k));
+        let low = (72..=100).map(f64::from);
+        let middle = (801..=1000).map(f64::from);
+        let high = (1001..=1051).map(f64::from);
         low.chain(middle).chain(high).collect()
     }
 
@@ -366,8 +373,8 @@ mod tests {
     fn zero_counts_follow_the_heights_of_each_n() {
         let heights = made_up_heights();
         assert_eq!(zero_counts(2, &heights), [0, 10, 29]);
-        assert_eq!(zero_counts(3, &heights), [0, 10, 100, 649]);
-        assert_eq!(zero_counts(4, &heights), [0, 10, 100, 649, 700]);
+        assert_eq!(zero_counts(3, &heights), [0, 10, 100, 229]);
+        assert_eq!(zero_counts(4, &heights), [0, 10, 100, 229, 280]);
     }
 
     #[test]
@@ -379,6 +386,12 @@ mod tests {
         }
         let high: Vec<f64> = (0..12).map(|k| 200.0 + f64::from(k)).collect();
         assert_eq!(zero_counts(2, &high), [0, 10]);
+    }
+
+    /// π(x) for x < 100 by trial division, sharing no code with the sieve.
+    fn primes_up_to(x: f64) -> f64 {
+        let prime = |k: &u32| (2..*k).all(|d| !k.is_multiple_of(d));
+        (2..100_u32).filter(|&k| f64::from(k) <= x).filter(prime).map(|_| 1.0).sum()
     }
 
     #[test]
@@ -394,9 +407,9 @@ mod tests {
 
         assert_eq!(got.exact_powers, [4, 25, 168]);
         assert_eq!(got.exact_curve.len(), COLUMNS);
-        assert_eq!(got.exact_curve[0], 1.0);
-        assert_eq!(got.exact_curve[17], 4.0);
-        assert_eq!(got.exact_curve[COLUMNS - 1], 15.0);
+        for (i, &got) in got.exact_curve.iter().enumerate() {
+            assert_eq!(got, primes_up_to(column_x(i)), "column {i}");
+        }
 
         let last = &got.rows[3];
         assert_eq!(last.curve.len(), COLUMNS);
