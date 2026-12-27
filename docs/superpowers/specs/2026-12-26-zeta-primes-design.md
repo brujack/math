@@ -1,6 +1,7 @@
 # zeta --primes: the prime counts hidden in the zeros
 
 - **Date:** 2026-12-26
+- **Approved:** 2026-12-27
 - **Scope:** `zeta/zeta-rs`, its README and CLAUDE.md, one ADR, the Backlog row "Prime counts from zeta zeros"
 
 ## Purpose
@@ -166,30 +167,30 @@ Reviewed at commit: `703a277` (round 1). All three lenses reproduced the formula
 Finding: worth building, but powers of ten hide the effect (0 zeros already rounds correctly at x = 10 and 1000); no exact staircase to compare with; the command-line tests would pass on an empty result; N above 4 adds cost and no drawing; the results-page alternative was not discussed.
 Assumption: the people shown this see it live in a terminal, not through a link. Settled by asking the operator.
 Response: `right` column, `exact` drawing, stored-copy test and the N limit added; the results page is among the rejected options. The operator approved the N limit on 2026-12-26.
-Disposition:
+Disposition: Addressed (operator, 2026-12-27)
 
 ### Ergonomics
 
 Finding: refinement takes minutes to days from N = 5 without saying so; the table wraps at 80 columns from N = 5; `1229.50*` looks like a miss; the drawings cannot be read without the README; the table scrolls away; the help text was not specified.
 Assumption: certified refinement is needed for the zeros. With N at most 4 it costs about 10 seconds, so the question no longer matters.
 Response: N limited to 4, table turned round with three decimals and printed last, prime marks, legend, progress line and help text added.
-Disposition:
+Disposition: Addressed (operator, 2026-12-27)
 
 ### Risk
 
 Finding: the full-disk and thread tests would pass on a broken feature; the requirements on unchanged output contradicted `--help` and the progress lines. The mathematics and every number checked are right.
 Assumption: no uncertain assumption found.
 Response: both tests changed; R13 and R14 reworded.
-Disposition:
+Disposition: Addressed (operator, 2026-12-27)
 
 ### Round 2 (reviewed at `14cf1a2`, all three lenses again, because the design changed)
 
 - **Goal-Fit.** Finding: no design flaw; no test covers the terms used only at x = 10000 or the rows of N = 4. Assumption: the demo terminal draws braille one cell wide with no hollow dots; settled by printing a braille line in it. Response: two tests added; the control with wrong zeros added to the spec and the README.
-  Disposition:
+  Disposition: Addressed (operator, 2026-12-27)
 - **Ergonomics.** Finding: the row of dots for a value was not fixed, and the obvious choice draws flat steps ragged; 4 of the 15 marks were one cell off; the prompt offered 2-7. Assumption: the same terminal question. Response: round(3y), marks at the drawn step, and a prompt for 2-4.
-  Disposition:
+  Disposition: Addressed (operator, 2026-12-27)
 - **Risk.** Finding: the rule "zeros up to 10^N suffice for x up to 10^N" is false at N = 4 (6 misses, worst 0.56 at x = 9742); a fault in the sums had no defined outcome; the cost of the `right` column was missing. Assumption: no uncertain assumption found. Response: confirmed by a full scan of 1000 to 9999 and corrected here and in R15; the sums now finish before anything is saved or printed; cost and progress line added.
-  Disposition:
+  Disposition: Addressed (operator, 2026-12-27)
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -205,10 +206,10 @@ Report: [round1.md](2026-12-26-zeta-primes-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | E1 terms use the continued fraction, checked against mpmath; time paragraph, E1 test and V2 changed | unjudged | |
-| F1.2 | Fixed | sieve to at least 999 in the Design and R9; 516, 738 and 810 written out in the N = 2 test | unjudged | |
-| F1.3 | Fixed | constructions named and the claim limited to "no substitute tried came near 998" in the measurements, R15 and V4 | unjudged | |
-| F1.4 | Fixed | R8 and the Design say 2^n is compared with x directly; columns 17 and 87 named | unjudged | |
-| F1.5 | Fixed | R10 and the Design say a failed progress line changes nothing | unjudged | |
+| F1.1 | Fixed | E1 terms use the continued fraction, checked against mpmath; time paragraph, E1 test and V2 changed | unjudged | Addressed |
+| F1.2 | Fixed | sieve to at least 999 in the Design and R9; 516, 738 and 810 written out in the N = 2 test | unjudged | Addressed |
+| F1.3 | Fixed | constructions named and the claim limited to "no substitute tried came near 998" in the measurements, R15 and V4 | unjudged | Addressed |
+| F1.4 | Fixed | R8 and the Design say 2^n is compared with x directly; columns 17 and 87 named | unjudged | Addressed |
+| F1.5 | Fixed | R10 and the Design say a failed progress line changes nothing | unjudged | Addressed |
 
 Stopped: reviewer recommended stopping in round 1
