@@ -65,7 +65,7 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Test coverage
 
-99% line coverage (`sq.py`), 53 tests.
+100% line coverage (`sq.py`), 60 tests.
 
 | Class                          | Tests                                                                                                                                  |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,23 +73,20 @@ make coverage  # pytest --cov, fails under 90%
 | `TestParseArgs`                | 8 — size, no-arg on TTY, non-TTY bare run exits 2, invalid integer, `--show`, `--yes`, `--smoke` (clears show), `--smoke` with SIZE exits 2 |
 | `TestGetExponent`              | 7 — valid (1), zero exits, too-high exits, negative exits; exit-code assertions for each failure path                                  |
 | `TestGetExponentInteractive`   | 4 — interactive prompt: valid, retries on too-high/zero/non-integer                                                                    |
-| `TestMain`                     | 8 — file-only, `--show` echoes every line as written and before the summary, refusal before any write, `--smoke`, invalid size writes nothing, idempotent overwrite, exact count        |
+| `TestMain`                     | 10 — file-only, banner lines, `10**x` digits asked for, `--show` echoes every line as written and before the summary, refusal before any write, `--smoke`, invalid size writes nothing, idempotent overwrite, exact count        |
 | `TestSquaresProperties`        | 3 — property tests: all perfect squares, all positive, strictly increasing                                                             |
-| `TestEntryPoint`               | 1 — module runs via subprocess (exercises `if __name__ == "__main__"`)                                                                 |
+| `TestEntryPoint`               | 3 — module runs via subprocess; the `__main__` guard compares by value, and an import under any other name runs nothing |
+| `TestAnnotations`              | 2 — resolved type hints are exact; every function with a union is listed (Python 3.14 never evaluates annotations) |
 | `TestClosedStdin`              | 3 — subprocess with stdin closed: SIZE runs, bare run exits 2; EOF after a bad answer                                                   |
 | `TestEofAtSizePrompt`          | 1 — EOF at the N prompt exits 1 naming the remedy, newline on stdout                                                                   |
 | `TestCliContractConstants`     | 2 — `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD` pinned                                                                                       |
-| `TestRefuseLargeRun`           | 3 — no threshold never refuses; refuses at boundary; allows one below and with `--yes`                                                  |
+| `TestRefuseLargeRun`           | 4 — no threshold never refuses; refuses at and above the boundary; allows one below and with `--yes`                                                  |
 | `TestFileWritePermissionError` | 1 — `main()` exits 1 on `PermissionError` when writing output file                                                                     |
 | `TestKeyboardInterrupt`        | 1 — `main()` exits 1 on KeyboardInterrupt during generation                                                                            |
 
-## Equivalent mutants
+## Mutation testing
 
-`cosmic-ray.toml` is rendered from a template and carries no prose; these mutants cannot be killed by any valid input:
-
-- `max_digits = 10**x` in `main()`: `get_exponent` accepts only `x == 1`, so `10*x` and `10//x` give 10. (`10/x` gives 10.0, which `main()` prints as `10.0`, so it is killable by asserting that line.)
-- `__name__ == "__main__"` guard: `<=` and `is` behave identically (`"sq" > "__main__"` lexicographically, so `<=` is False on import; CPython interns the literal).
-- `print("=" * 40)` in `main()`: the banner width is cosmetic.
+`make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
 
 ## Keeping This File Up To Date
 

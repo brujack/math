@@ -1,14 +1,18 @@
 """Unit tests for sq.py."""
 
 import argparse
+import inspect
 import io
 import os
+import runpy
 import sys
 import tempfile
+import typing
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
+import annotationlib
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -132,6 +136,15 @@ class TestRefuseLargeRun(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 1)
         self.assertIn("--yes", err.getvalue())
 
+    def test_threshold_refuses_above_the_boundary(self):
+        with (
+            patch.object(sq_module, "LARGE_RUN_THRESHOLD", 5),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            refuse_large_run(6, False)
+        self.assertEqual(ctx.exception.code, 1)
+
     def test_threshold_allows_one_below_and_yes(self):
         with patch.object(sq_module, "LARGE_RUN_THRESHOLD", 5):
             refuse_large_run(4, False)
@@ -235,6 +248,26 @@ class TestMain(unittest.TestCase):
         self.assertEqual(lines[0], "1 | 1")
         self.assertEqual(lines[-1], "9999800001 | 99999")
         self.assertNotIn("9999800001 | 99999", out.splitlines())
+
+    def test_banner_names_the_digit_count(self):
+        lines = self._run_main(["1"]).splitlines()
+        self.assertEqual(
+            lines[:3],
+            [
+                "Perfect Square Generator (Python)",
+                "=" * 40,
+                "Generating all perfect squares with up to 10^1 = 10 digits",
+            ],
+        )
+
+    def test_digit_count_is_a_power_of_ten(self):
+        # SIZE 1 cannot tell 10**x from 10*x, so ask main() for a size it would refuse.
+        with (
+            patch.object(sq_module, "get_exponent", return_value=3),
+            patch.object(sq_module, "generate_squares", return_value=[]) as squares,
+        ):
+            self._run_main(["1"])
+        squares.assert_called_once_with(1000)
 
     def test_show_prints_every_line_as_written(self):
         out = self._run_main(["1", "--show"])
@@ -357,6 +390,56 @@ class TestEntryPoint(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Perfect Square", proc.stdout)
+
+    def _run_as(self, name):
+        """Run sq.py as module `name` with SIZE 2, which main() refuses."""
+        with (
+            patch.object(sys, "argv", ["sq.py", "2"]),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(sq_module.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 1)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("sq", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")
+
+
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            parse_args: {"argv": argv, "return": argparse.Namespace},
+            main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        self.assertEqual(
+            typing.get_type_hints(sq_module)["LARGE_RUN_THRESHOLD"], int | None
+        )
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(sq_module, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
 
 
 class TestSquaresProperties(unittest.TestCase):
