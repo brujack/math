@@ -2302,8 +2302,8 @@ mod tests {
     }
 
     /// The recorded Z. Verification at N = 2 replays it (each test process records it once,
-    /// on first use). Refinement asks for new heights, which get `unseen`: it is then free
-    /// and leaves the brackets as they are.
+    /// on first use). Refinement asks for new heights, which get `unseen`: `Ok(None)`
+    /// makes it free and leaves the brackets as they are, an `Err` is a fault.
     struct ReplayZ {
         unseen: ZValue,
     }
@@ -2362,7 +2362,7 @@ mod tests {
         Err(Fault::WorkerPanicked)
     }
 
-    /// How long `slow_rebuild` sleeps before the real sums.
+    /// How long `slow_rebuild` sleeps.
     const SLEEP: std::time::Duration = std::time::Duration::from_secs(5);
 
     fn slow_rebuild(
