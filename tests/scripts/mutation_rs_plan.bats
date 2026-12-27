@@ -118,7 +118,7 @@ _plan() {
     _change b/b-rs
     _commit
     _cfg a-rs count=1
-    _cfg b-rs count=76
+    _cfg b-rs count=41
     _plan main a/a-rs b/b-rs
     [ "${status}" -eq 0 ]
     [ "$(jq -c '[.[] | .slug]' <<<"${output}")" = '["a-rs-0","b-rs-0","b-rs-1"]' ]
@@ -142,9 +142,9 @@ _plan() {
     ! command grep -q -- '--in-diff' "${STUB_LOG}"
 }
 
-@test "shard counts: K=1,75,76,1201 give n=1,1,2,17" {
+@test "shard counts: K=1,40,41,1201 give n=1,1,2,31" {
     local k want n
-    for pair in "1 1" "75 1" "76 2" "1201 17"; do
+    for pair in "1 1" "40 1" "41 2" "1201 31"; do
         k="${pair% *}"
         want="${pair#* }"
         _cfg a-rs "count=${k}"
@@ -157,20 +157,20 @@ _plan() {
     done
 }
 
-@test "K=339 gives counts 68,68,68,68,67" {
+@test "K=339 gives counts 38 six times, then 37 three times" {
     _cfg a-rs count=339
     _plan --whole a/a-rs
     [ "${status}" -eq 0 ]
-    [ "$(jq -c '[.[].count]' <<<"${output}")" = '[68,68,68,68,67]' ]
-    [[ "${stderr}" == *'plan: a/a-rs K=339 n=5 per-shard=68'* ]]
+    [ "$(jq -c '[.[].count]' <<<"${output}")" = '[38,38,38,38,38,38,37,37,37]' ]
+    [[ "${stderr}" == *'plan: a/a-rs K=339 n=9 per-shard=38'* ]]
 }
 
-@test "whole K=432 gives k 0..5 and six counts of 72" {
-    _cfg a-rs count=432
+@test "whole K=240 gives k 0..5 and six counts of 40" {
+    _cfg a-rs count=240
     _plan --whole a/a-rs
     [ "${status}" -eq 0 ]
     [ "$(jq -c '[.[].k]' <<<"${output}")" = '[0,1,2,3,4,5]' ]
-    [ "$(jq -c '[.[].count]' <<<"${output}")" = '[72,72,72,72,72,72]' ]
+    [ "$(jq -c '[.[].count]' <<<"${output}")" = '[40,40,40,40,40,40]' ]
 }
 
 @test "unit key order is crate, slug, k, n, count" {
@@ -180,7 +180,7 @@ _plan() {
 }
 
 @test "shard total 257 is red" {
-    _cfg a-rs count=19200
+    _cfg a-rs count=10240
     _cfg b-rs count=1
     _plan --whole a/a-rs b/b-rs
     [ "${status}" -eq 1 ]
@@ -188,7 +188,7 @@ _plan() {
 }
 
 @test "shard total 256 is green" {
-    _cfg a-rs count=19200
+    _cfg a-rs count=10240
     _plan --whole a/a-rs
     [ "${status}" -eq 0 ]
     [ "$(jq 'length' <<<"${output}")" -eq 256 ]
@@ -289,7 +289,7 @@ _plan() {
 }
 
 @test "256 real shards plus one fault unit is red (limit counts units)" {
-    _cfg a-rs count=19200
+    _cfg a-rs count=10240
     _cfg b-rs count=1 exit=1
     _plan --whole a/a-rs b/b-rs
     [ "${status}" -eq 1 ]
@@ -297,7 +297,7 @@ _plan() {
 }
 
 @test "255 real shards plus one fault unit is green" {
-    _cfg a-rs count=19125
+    _cfg a-rs count=10200
     _cfg b-rs count=1 exit=1
     _plan --whole a/a-rs b/b-rs
     [ "${status}" -eq 0 ]

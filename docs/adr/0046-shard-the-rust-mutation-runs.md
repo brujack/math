@@ -1,7 +1,7 @@
 # ADR-0046: Shard the Rust mutation runs
 
 **Date:** 2026-11-24
-**Status:** Accepted
+**Status:** Accepted (amended 2026-12-27)
 
 ## Context
 
@@ -62,9 +62,22 @@ V2 (2026-11-24, run 45485279204, math#246's 339 changed-line zeta mutants): all 
 
 Rule: a shard past about 50 minutes lowers B before merge.
 
+## Amendment (2026-12-27): B = 40
+
+`B` is now 40 mutants per shard. Wherever this record says 75, read 40; the measurements above were taken at 75.
+
+By the rule above, B was due to be lowered. The slowest zeta-rs shard took 55 minutes on math#342, 50 on math#357 and 54 on math#369, against the 60-minute limit. On math#369:
+
+- The baseline test took 32 to 60 s, depending on the runner GitHub gave the job. The same number of mutants took 25 minutes on a fast runner and 54 on a slow one.
+- The slowest shard spent 40.6 minutes in tests, 4.9 in builds and 10 of the test minutes in two timeouts (304 s each).
+
+At 40, zeta-rs (1,194 mutants) gets 30 shards. The slowest shard of math#369 scales to about 30 minutes. All 15 crates together get 118 shards instead of 66, inside the 256 limit. GitHub ran up to 40 jobs at once on this repository (math#367), so the extra shards shorten the wait.
+
+Rejected: building the tests with `opt-level = 1`. On the five zeta-rs mutants tested both ways it cut the test time per mutant from about 15 to 6 s but raised the rebuild from about 1 to 7 s, so a mutant took 13 s instead of 16. That is too small a gain to fix the limit. A sample of 8 clique-rs mutants took longer, not shorter (105 s instead of 75), and one caught collatz-rs mutant became a timeout.
+
 ## Consequences
 
-- No Rust mutation job approaches the 60-minute limit at B = 75 unless per-mutant time exceeds about 42 s.
+- A Rust mutation job reaches the 60-minute limit at B = 40 only when the average time per mutant exceeds about 80 s (about 42 s at the original B = 75).
 - Total CI minutes rise by the baseline cost of every extra shard; wall time falls because shards run in parallel.
 - The matrix limit of 256 bounds the plan; a plan past it is red rather than silently truncated.
 - Every shard is checked against its planned count, so a plan that disagrees with the runner (different list, different diff) goes red instead of passing on a subset.

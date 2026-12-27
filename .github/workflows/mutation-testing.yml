@@ -6,7 +6,7 @@ name: mutation-testing
 #
 # Triggered manually (workflow_dispatch) or monthly on schedule. Not on every PR
 # because mutant runs can take 10+ minutes per crate. One job per shard of at
-# most 75 mutants (scripts/mutation-rs-plan.sh --whole).
+# most 40 mutants (scripts/mutation-rs-plan.sh --whole).
 
 on:
   workflow_dispatch:
