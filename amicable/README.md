@@ -95,7 +95,7 @@ The sequences are catalogued in the OEIS (see References).
 
 1. Allocate a table `s` of L + 1 zeros.
 2. For d = 1 … ⌊L/2⌋, for each multiple m = 2d, 3d, … ≤ L, add d to `s[m]`.
-3. For a = 2 … L, let b = `s[a]`. Report (a, b) when b > a, b ≤ L and `s[b] == a`.
+3. For a = 2 … L, let b = `s[a]`. Report (a, b) when b > a, b ≤ L and `s[b] == a`. (Python scans the whole table; entries 0 and 1 are 0 and never qualify.)
 
 Time is Θ(L log L), shown above. Memory is one table of L + 1 integers. Python stores a list of Python ints: about 39 bytes per entry at N=7 (anon peak 389 MB for 10^7 entries), because each large int is its own heap object. Rust stores a `Vec<u32>` at 4 bytes per entry: about 400 MB at N=8. This is why Python is capped at N=7 (the program's stated reason: N=8 would need roughly 800 MB or more of list overhead) while Rust allows N=8. In the Rust sieve the sums fit in `u32` for L ≤ 10^8: σ(n) < 5n for every n ≤ 10^8, because OEIS A023199 (the least k with σ(k) ≥ n·k) gives 122522400 > 10^8 as the least k with σ(k) ≥ 5k. So s(n) < 4n ≤ 4·10^8 < 2^32. The same argument does not cover N=9, which the range check in `try_run` rules out anyway. Python's inner loop is interpreted, Rust's is compiled; the measurements below show about 38 times difference at N=7.
 
@@ -116,7 +116,7 @@ Departures from the textbook form:
 
 - The textbook definition sums all divisors of n below n by trial division; the sieve instead accumulates each d into its multiples, which gives every s(n) at once in Θ(L log L) instead of Θ(L√L).
 - The outer loop stops at ⌊L/2⌋ because larger d cannot be a proper divisor of any n ≤ L (Fact 2).
-- The scan starts at a = 2 because s(1) = 0 and so 1 cannot be the smaller member of a pair.
+- The scan can start at a = 2, as the Rust one does, because s(1) = 0 and so 1 cannot be the smaller member of a pair.
 - The scan checks b ≤ L before reading `s[b]`, which keeps the index inside the table.
 - Python's `find_amicable_pairs` is a generator that yields pairs; Rust's `write_pairs` writes each pair to the file, and to standard output with `--show`, as it finds it.
 

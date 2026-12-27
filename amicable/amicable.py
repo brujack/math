@@ -26,8 +26,9 @@ def proper_divisor_sum_sieve(limit: int) -> list[int]:
     Returns a list s where s[n] = sum of proper divisors of n.
     """
     s = [0] * (limit + 1)
-    for d in range(1, limit // 2 + 1):
-        for multiple in range(2 * d, limit + 1, d):
+    # The first number with d as a proper divisor is 2d.
+    for d, double in enumerate(range(2, len(s), 2), start=1):
+        for multiple in range(double, len(s), d):
             s[multiple] += d
     return s
 
@@ -39,9 +40,8 @@ def find_amicable_pairs(limit: int):
     Yields tuples (a, b) in ascending order of a.
     """
     s = proper_divisor_sum_sieve(limit)
-    for a in range(2, limit + 1):
-        b = s[a]
-        if b > a and b <= limit and s[b] == a:
+    for a, b in enumerate(s):
+        if a < b <= limit and s[b] == a:
             yield a, b
 
 

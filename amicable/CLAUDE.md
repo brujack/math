@@ -35,3 +35,5 @@ make coverage  # pytest --cov, fails under 90%
 ## Testing
 
 ≥90% line coverage required. Run `make coverage` to check.
+
+`make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`. The sieve and the pair search take their ends from the table (`len(s)`, `enumerate(s)`); a computed end such as `limit // 2 + 1` brings back changes that no test can see.
