@@ -1,15 +1,19 @@
 import argparse
 import contextlib
+import inspect
 import io
 import os
 import pathlib
+import runpy
 import subprocess
 import sys
 import tempfile
+import typing
 import unittest
 import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
 
+import annotationlib
 import perfect_numbers as perfect_numbers_module
 from hypothesis import given
 from hypothesis import strategies as st
@@ -79,6 +83,9 @@ class TestLucasLehmer(unittest.TestCase):
             with self.subTest(p=p):
                 self.assertTrue(lucas_lehmer(p), f"p={p} should be Mersenne prime")
 
+    def test_one_is_not_a_mersenne_prime_exponent(self):
+        self.assertFalse(lucas_lehmer(1))  # M_1 = 1
+
     def test_known_non_mersenne_prime_exponents(self):
         for p in [11, 23, 29, 37, 41]:
             with self.subTest(p=p):
@@ -89,7 +96,12 @@ class TestVerifyPerfect(unittest.TestCase):
     def test_known_exponents_verify(self):
         for p in [2, 3, 5, 7, 13, 17, 19]:
             with self.subTest(p=p):
-                self.assertTrue(verify_perfect(p))
+                self.assertTrue(verify_perfect(p, 2 ** (p - 1) * (2**p - 1)))
+
+    def test_a_wrong_number_does_not_verify(self):
+        for n in (0, 6, 27, 29, 496):
+            with self.subTest(n=n):
+                self.assertFalse(verify_perfect(3, n))
 
     def test_sigma_equals_2n(self):
         for p in [2, 3, 5, 7]:
@@ -132,7 +144,7 @@ class TestGeneratePerfectNumbers(unittest.TestCase):
         self.assertEqual(ns, sorted(ns))
 
     def test_limit_exactly_6_includes_6(self):
-        """limit == first perfect number: boundary of the limit < 6 early-return guard."""
+        """limit == first perfect number: the smallest limit that yields anything."""
         self.assertEqual(list(generate_perfect_numbers(6)), [(2, 6)])
 
     def test_limit_exactly_28_includes_28(self):
@@ -279,6 +291,15 @@ class TestRefuseLargeRun(unittest.TestCase):
         self.assertEqual(cm.exception.code, 1)
         self.assertIn("--yes", err.getvalue())
 
+    def test_threshold_refuses_above_it(self):
+        with (
+            unittest.mock.patch("perfect_numbers.LARGE_RUN_THRESHOLD", 10),
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            refuse_large_run(11, False)
+        self.assertEqual(cm.exception.code, 1)
+
     def test_threshold_one_below_allowed(self):
         with unittest.mock.patch("perfect_numbers.LARGE_RUN_THRESHOLD", 10):
             refuse_large_run(9, False)
@@ -321,6 +342,63 @@ class TestShow(unittest.TestCase):
         with redirect_stdout(buf):
             main(argv)
         return buf.getvalue().splitlines()
+
+    def test_whole_output_for_one_number(self):
+        self.assertEqual(
+            self._run(["1"]),
+            [
+                "Perfect Number Finder (Python)",
+                "=" * 40,
+                "Finding perfect numbers up to 10^1 = 10",
+                "",
+                "p=2: M_2=3 [Mersenne prime] -> 6 (1 digit, verified)",
+                "p=3: M_3=7 [Mersenne prime] -> 28 (2 digits, exceeds limit)",
+                "",
+                "Found 1 perfect number up to 10^1",
+                "Saved to perfect-numbers_1e1.txt",
+            ],
+        )
+
+    def test_whole_output_past_an_exponent_that_fails(self):
+        self.assertEqual(
+            self._run(["8"])[4:],
+            [
+                "p=2: M_2=3 [Mersenne prime] -> 6 (1 digit, verified)",
+                "p=3: M_3=7 [Mersenne prime] -> 28 (2 digits, verified)",
+                "p=5: M_5=31 [Mersenne prime] -> 496 (3 digits, verified)",
+                "p=7: M_7=127 [Mersenne prime] -> 8128 (4 digits, verified)",
+                "p=11: M_11=2047 [not prime]",
+                "p=13: M_13=8191 [Mersenne prime] -> 33550336 (8 digits, verified)",
+                "",
+                "Found 5 perfect numbers up to 10^8",
+                "Saved to perfect-numbers_1e8.txt",
+            ],
+        )
+
+    def test_a_failed_check_is_reported(self):
+        with unittest.mock.patch("perfect_numbers.verify_perfect", return_value=False):
+            lines = self._run(["1"])
+        self.assertIn("p=2: M_2=3 [Mersenne prime] -> 6 (1 digit, FAILED)", lines)
+
+    def test_no_number_is_counted_in_the_plural(self):
+        with redirect_stdout(io.StringIO()) as out:
+            perfect_numbers_module._find_and_save(1, 5, False)
+        self.assertIn("Found 0 perfect numbers up to 10^1", out.getvalue())
+
+    def test_a_number_equal_to_the_limit_counts(self):
+        with redirect_stdout(io.StringIO()) as out:
+            perfect_numbers_module._find_and_save(1, 6, False)
+        self.assertIn("Found 1 perfect number up to 10^1", out.getvalue())
+
+    def test_last_exponent_tried_at_each_size(self):
+        # 10^N has b bits, and the search ends at floor(b/2) + 3 or at the first perfect
+        # number past the limit. 23, 53, 59 and 83 are that bound; at 16 and 51 the next
+        # prime is one past it; at 17 and 52 the search ends at a perfect number.
+        last = {12: 23, 16: 29, 17: 31, 30: 53, 34: 59, 48: 83, 51: 83, 52: 89, 54: 89}
+        for size, exponent in last.items():
+            with self.subTest(size=size):
+                tried = [ln for ln in self._run([str(size)]) if ln.startswith("p=")]
+                self.assertTrue(tried[-1].startswith(f"p={exponent}: "), tried[-1])
 
     def test_show_prints_each_perfect_number(self):
         lines = self._run(["4", "--show"])
@@ -414,6 +492,38 @@ class TestMain(unittest.TestCase):
         self.assertEqual(cm.exception.code, 1)
 
 
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            parse_args: {"argv": argv, "return": argparse.Namespace},
+            main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        self.assertEqual(
+            typing.get_type_hints(perfect_numbers_module)["LARGE_RUN_THRESHOLD"],
+            int | None,
+        )
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(
+            perfect_numbers_module, inspect.isfunction
+        ):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
+
+
 class TestPerfectNumbersProperties(unittest.TestCase):
     @given(st.integers(min_value=2, max_value=500))
     def test_even_composites_not_prime(self, n):
@@ -454,6 +564,27 @@ class TestEntryPointGuard(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("6", proc.stdout)
+
+    def _run_as(self, name):
+        """Run perfect_numbers.py as module `name` with SIZE 99, which main() refuses."""
+        with (
+            unittest.mock.patch.object(sys, "argv", ["perfect_numbers.py", "99"]),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(perfect_numbers_module.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 1)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("perfect_numbers", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")
 
 
 class _FailAfterLines(io.TextIOBase):
