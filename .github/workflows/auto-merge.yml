@@ -44,7 +44,7 @@ jobs:
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
-          gitleaks version | grep -qx "${GITLEAKS_VER}"
+          grep -qx "${GITLEAKS_VER}" <<< "$(gitleaks version)"
 
       - name: Scan for secrets
         run: |
@@ -76,7 +76,7 @@ jobs:
           echo "${SNYK_SHA256}  /tmp/snyk" | sha256sum -c -
           chmod +x /tmp/snyk
           sudo mv /tmp/snyk /usr/local/bin/snyk
-          snyk --version | grep -qx "${SNYK_VER}"
+          grep -qx "${SNYK_VER}" <<< "$(snyk --version)"
 
       - name: Run Snyk Code scan
         id: scan
@@ -119,15 +119,15 @@ jobs:
 
       - name: Install shellcheck (pinned)
         env:
-          SC_VER: "0.11.0"
-          SC_SHA256: "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
+          SC_VER: "0.12.0"
+          SC_SHA256: "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
         run: |
           curl -fsSL --retry 6 --retry-all-errors -o /tmp/sc.tar.xz \
             "https://github.com/koalaman/shellcheck/releases/download/v${SC_VER}/shellcheck-v${SC_VER}.linux.x86_64.tar.xz"
           echo "${SC_SHA256}  /tmp/sc.tar.xz" | sha256sum -c -
           tar -xJf /tmp/sc.tar.xz -C /tmp
           sudo install -m755 "/tmp/shellcheck-v${SC_VER}/shellcheck" /usr/local/bin/shellcheck
-          shellcheck --version | grep -q "version: ${SC_VER}"
+          grep -q "version: ${SC_VER}" <<< "$(shellcheck --version)"
       - name: Install actionlint (pinned)
         run: |
           XDG_BIN_HOME="${RUNNER_TEMP}/bin" bash scripts/install-actionlint.sh
@@ -284,7 +284,7 @@ jobs:
           if [ "${is_bot}" = "true" ]; then
             labels=$(gh pr view "${PR_NUMBER}" --json labels --jq '.labels[].name') \
               || { echo "cannot read PR labels -- refusing to auto-merge" >&2; exit 1; }
-            printf '%s\n' "${labels}" | grep -qx 'automerge-ok' \
+            grep -qx 'automerge-ok' <<< "${labels}" \
               || { echo "bot PR (${login}) lacks automerge-ok -- leaving open for triage"
                    echo "merge=false" >> "${GITHUB_OUTPUT}"
                    exit 0; }
@@ -294,7 +294,7 @@ jobs:
               echo "empty PR file list -- refusing to auto-merge" >&2
               exit 1
             fi
-            if printf '%s\n' "${files}" | grep -qxF '.github/workflows/mutation-gate-items.yml'; then
+            if grep -qxF '.github/workflows/mutation-gate-items.yml' <<< "${files}"; then
               echo "bot PR (${login}) changes mutation-gate-items.yml -- leaving open for review"
               echo "merge=false" >> "${GITHUB_OUTPUT}"
               exit 0
