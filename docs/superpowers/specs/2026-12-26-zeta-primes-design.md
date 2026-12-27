@@ -1,7 +1,7 @@
 # zeta --primes: the prime counts hidden in the zeros
 
 - **Date:** 2026-12-26
-- **Approved:** 2026-12-27
+- **Approved:** 2026-12-26
 - **Scope:** `zeta/zeta-rs`, its README and CLAUDE.md, one ADR, the Backlog row "Prime counts from zeta zeros"
 
 ## Purpose
@@ -65,7 +65,7 @@ which leaves out a term iπ; only the real part is used. The zeros are certified
 
 **Exact counts** come from a plain sieve inside the module, up to 10^N and at least to 999, which the `right` column needs at N = 2. It shares nothing with the formula.
 
-**Threads.** The sums run on the private pool that `verify` and refinement use, with the same fallback to a serial run. The zeros are cut into chunks of 256 and the chunk sums are added in order, so the output does not depend on the number of threads.
+**Threads.** The sums run on the private pool that `verify` and refinement use, with the same fallback to a serial run. The work is split by x, and all zeros for one x are added in order on one thread, so the output does not depend on the number of threads.
 
 **The zero counts shown** are the same in the drawings and the table: 0, 10, then the number of zeros up to height 100 for N = 2, or 100 and the number up to height 1000 for N = 3 and 4, and for N = 4 also all zeros in the table. That is 0, 10, 29; 0, 10, 100, 649; and 0, 10, 100, 649, 10142.
 
@@ -119,7 +119,7 @@ Braille gives each drawing 140 by 48 dots. Column i shows the value y at x = 2 +
 - The formula against mpmath values that share no code with it. With the first 29 zeros of `tests/fixtures/odlyzko_1e3.txt`, π_K(100) = 25.236 with 29 zeros, 25.281 with 10 and 25.689 with none; π_K(1000) = 167.567, 168.090 and 168.335; π_K(50) = 15.090, 15.092 and 14.894; π_K(10) = 4.002, 3.929 and 4.426. The fixture has 9 decimals, so the tests allow 0.001.
 - Ei against mpmath values at the smallest |z| and at a large one, and E1 at 2 ln 2, 2 and 10.
 - The `right` count with the fixture's zeros: 516, 738, 810, 924 and 998 for 0, 10, 29, 100 and 649 zeros. The worst error with 649 is 0.497 at x = 967, within 0.001, so that a wrong formula fails and not only a wrong count.
-- One thread and several give the same text with 649 zeros, which is three chunks, and that text contains the expected rows.
+- One thread and several give the same text, and that text contains the expected rows.
 - The sieve against 4, 25, 168 and 1229.
 - Drawing: a known function gives known dots; values within 0.1 of a whole number land in its row; a value above or below the range is drawn at the edge; each mark after the first is in the cell where the exact drawing first steps up.
 - π_K(10000) with the fixture's zeros is 1229.497 with 649 and 1226.889 with none: only this row uses the terms n = 10, 11 and 13.
@@ -167,30 +167,30 @@ Reviewed at commit: `703a277` (round 1). All three lenses reproduced the formula
 Finding: worth building, but powers of ten hide the effect (0 zeros already rounds correctly at x = 10 and 1000); no exact staircase to compare with; the command-line tests would pass on an empty result; N above 4 adds cost and no drawing; the results-page alternative was not discussed.
 Assumption: the people shown this see it live in a terminal, not through a link. Settled by asking the operator.
 Response: `right` column, `exact` drawing, stored-copy test and the N limit added; the results page is among the rejected options. The operator approved the N limit on 2026-12-26.
-Disposition: Addressed (operator, 2026-12-27)
+Disposition: Addressed (operator, 2026-12-26)
 
 ### Ergonomics
 
 Finding: refinement takes minutes to days from N = 5 without saying so; the table wraps at 80 columns from N = 5; `1229.50*` looks like a miss; the drawings cannot be read without the README; the table scrolls away; the help text was not specified.
 Assumption: certified refinement is needed for the zeros. With N at most 4 it costs about 10 seconds, so the question no longer matters.
 Response: N limited to 4, table turned round with three decimals and printed last, prime marks, legend, progress line and help text added.
-Disposition: Addressed (operator, 2026-12-27)
+Disposition: Addressed (operator, 2026-12-26)
 
 ### Risk
 
 Finding: the full-disk and thread tests would pass on a broken feature; the requirements on unchanged output contradicted `--help` and the progress lines. The mathematics and every number checked are right.
 Assumption: no uncertain assumption found.
 Response: both tests changed; R13 and R14 reworded.
-Disposition: Addressed (operator, 2026-12-27)
+Disposition: Addressed (operator, 2026-12-26)
 
 ### Round 2 (reviewed at `14cf1a2`, all three lenses again, because the design changed)
 
 - **Goal-Fit.** Finding: no design flaw; no test covers the terms used only at x = 10000 or the rows of N = 4. Assumption: the demo terminal draws braille one cell wide with no hollow dots; settled by printing a braille line in it. Response: two tests added; the control with wrong zeros added to the spec and the README.
-  Disposition: Addressed (operator, 2026-12-27)
+  Disposition: Addressed (operator, 2026-12-26)
 - **Ergonomics.** Finding: the row of dots for a value was not fixed, and the obvious choice draws flat steps ragged; 4 of the 15 marks were one cell off; the prompt offered 2-7. Assumption: the same terminal question. Response: round(3y), marks at the drawn step, and a prompt for 2-4.
-  Disposition: Addressed (operator, 2026-12-27)
+  Disposition: Addressed (operator, 2026-12-26)
 - **Risk.** Finding: the rule "zeros up to 10^N suffice for x up to 10^N" is false at N = 4 (6 misses, worst 0.56 at x = 9742); a fault in the sums had no defined outcome; the cost of the `right` column was missing. Assumption: no uncertain assumption found. Response: confirmed by a full scan of 1000 to 9999 and corrected here and in R15; the sums now finish before anything is saved or printed; cost and progress line added.
-  Disposition: Addressed (operator, 2026-12-27)
+  Disposition: Addressed (operator, 2026-12-26)
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
