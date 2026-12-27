@@ -6,7 +6,7 @@
 #        Run from the repo root.
 #
 # Per crate, K is the number of mutants `cargo mutants --list --json` reports (with
-# `--in-diff` of the PR diff in diff mode). K > 0 becomes n = ceil(K/75) round-robin
+# `--in-diff` of the PR diff in diff mode). K > 0 becomes n = ceil(K/40) round-robin
 # shards; shard k holds ceil((K-k)/n) mutants. Units go to stdout as one compact line,
 # [{"crate","slug","k","n","count"}], `[]` when none. A plan of more than 256 units
 # (fault units included) is red (the GitHub matrix limit, ADR-0046).
@@ -19,7 +19,7 @@
 # that is empty or holds whitespace (a caller bug, not a crate fault) and more than 256
 # units, fault units included, exit 1. Exit 2 on bad usage.
 
-readonly SHARD_SIZE=75
+readonly SHARD_SIZE=40
 readonly MATRIX_LIMIT=256
 
 _usage() {
