@@ -71,7 +71,7 @@ By the rule above, B was due to be lowered. The slowest zeta-rs shard took 55 mi
 - The baseline test took 31 to 60 s, depending on the runner GitHub gave the job, and the 16 shards took 25 to 54 minutes.
 - The slowest shard spent 40.6 minutes in tests, 4.9 in builds and 10 of the test minutes in two timeouts (304 s each).
 
-At 40, zeta-rs (1,194 mutants) gets 30 shards. The slowest shard of math#369 scales to about 30 minutes. All 15 crates together get 118 shards instead of 66, inside the 256 limit. GitHub ran up to 40 jobs at once on this repository (math#367), so the extra shards shorten the wait.
+At 40, zeta-rs (1,194 mutants) gets 30 shards. The slowest shard of math#369 scales to about 30 minutes. Measured at 40 before the merge (run 52142515293): all 30 shards green, the slowest 34.2 minutes, the whole run 36. All 15 crates together get 118 shards instead of 66, inside the 256 limit. GitHub ran up to 40 jobs at once on this repository (math#367), so the extra shards shorten the wait.
 
 Rejected: building the tests with `opt-level = 1`. On the five zeta-rs mutants tested both ways it cut the test time per mutant from about 15 to 6 s but raised the rebuild from about 1 to 7 s, so a mutant took 13 s instead of 16. That is too small a gain to fix the limit. A sample of 8 clique-rs mutants took longer, not shorter (105 s instead of 75), and one caught collatz-rs mutant became a timeout.
 
