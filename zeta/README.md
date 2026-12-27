@@ -136,13 +136,13 @@ Heights are `f64` values taken at their exact binary value. In the measured runs
 
 This part is about what the zeros are good for. It is not part of the proof.
 
-**The question.** Write π(x) for the number of primes up to x. The primes up to 10 are 2, 3, 5 and 7, so π(10) = 4. As x grows, π(x) stays flat and then jumps up by 1 at each prime. Its graph is a staircase. The steps come at irregular places. In 1859 Riemann wrote down a formula that builds this staircase from the zeros of ζ. It is called the _explicit formula_.
+**The question.** Write π(x) for the number of primes up to x. Here π is only a name. It has nothing to do with the number 3.14159…, which also appears further down. The primes up to 10 are 2, 3, 5 and 7, so π(10) = 4. As x grows, π(x) stays flat and then jumps up by 1 at each prime. Its graph is a staircase. The steps come at irregular places. In 1859 Riemann wrote down a formula that builds this staircase from the zeros of ζ. It is called the _explicit formula_.
 
 **The idea in words.** The formula starts from a smooth curve that follows the average rise of the staircase. Then each zero adds one wave to the curve. A wave swings up and down, faster for a zero that is higher up, and smaller too. Added together, the waves bend the smooth curve into flat steps with sharp jumps at the primes.
 
 **Counting prime powers first.** The formula does not give π(x) directly. It gives J(x), which also counts the powers of primes. A prime p adds 1 to J. A square p² adds 1/2, a cube p³ adds 1/3, and p^m adds 1/m. Up to 10 the primes add 4, the squares 4 and 9 add 1/2 each, and the cube 8 adds 1/3, so J(10) = 5 1/3.
 
-**Taking the powers out again.** The Möbius function μ(n) does this. μ(1) = 1. μ(n) = 0 if a square such as 4 or 9 divides n. Otherwise μ(n) is +1 if n is a product of an even number of different primes, and −1 if the number is odd. For example, μ(2) = μ(3) = −1, μ(4) = 0 and μ(6) = 1. Then π(x) is J(x), with J of the square root, the cube root and further roots of x added or taken away. For x = 10: J(10) − J(√10)/2 − J(∛10)/3 = 5 1/3 − 1 − 1/3 = 4.
+**Taking the powers out again.** The Möbius function μ(n) does this. μ(1) = 1. μ(n) = 0 if a square larger than 1, such as 4 or 9, divides n. Otherwise μ(n) is +1 if n is a product of an even number of different primes, and −1 if the number is odd. For example, μ(2) = μ(3) = −1, μ(4) = 0 and μ(6) = 1. Then π(x) is J(x), with J of the square root, the cube root and further roots of x added or taken away. For x = 10: J(10) − J(√10)/2 − J(∛10)/3 = 5 1/3 − 1 − 1/3 = 4.
 
 **The formula.** For x ≥ 2 that is not a prime or a power of a prime, with L = ln x:
 
@@ -156,7 +156,7 @@ This part is about what the zeros are good for. It is not part of the proof.
 - −ln 2 is a constant.
 - E1(u) is the integral of e^(−s)/s over s from u to ∞. The sum over k comes from the _trivial zeros_ of ζ at −2, −4, −6, and so on. It is small.
 - The last sum is the waves. Each zero 1/2 + i·t and its mirror image 1/2 − i·t together add −2 Re Ei((1/2 + i·t) ln y). Re means the real part of a complex number, and i is the square root of −1. The size of the wave is at most about 2√y / (t ln y).
-- The sum over the zeros converges only when the zeros are added in order of height t.
+- The sum over the zeros does not converge absolutely, so its order matters. The zeros must be taken in order of height t.
 
 **Stopping early.** A computer can use only finitely many zeros. Using the first K zeros gives an approximation π_K(x). That is what the program prints. At a prime the true staircase jumps, and the sum over all zeros takes the value halfway up the jump. So the program is judged between the primes, at x + 0.5 for a whole number x. It counts as _right_ when π_K(x + 0.5) is closer than 0.5 to π(x), because then rounding gives the exact count.
 
@@ -391,7 +391,7 @@ right = whole x from 2 to 999, taken at x + 0.5, that round to the exact count
 
 **The drawings.** x runs from 2 on the left to 50 on the right. The height is the value of π_K(x), from 0 at the bottom to 16 at the top. The dots are braille characters, so the terminal font must have them. Each `^` marks a prime.
 
-- With 0 zeros the curve is smooth. It follows the average rise and knows nothing about where the primes are.
+- With 0 zeros the curve is smooth, apart from drops at x = 4, 8 and 32 that are too small to see here. A new root of x joins the formula at each of them. The curve follows the average rise and knows nothing about where the primes are.
 - With 10 zeros the curve starts to bend. It runs flatter between some primes and climbs faster near them.
 - With 100 and 649 zeros the flat steps and the jumps stand out.
 - The last drawing, `exact`, is the true staircase from a sieve. Compare it with the drawing above it.

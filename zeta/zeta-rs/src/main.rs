@@ -2262,8 +2262,7 @@ mod tests {
 
     type ZValue = Result<Option<Interval>, ZFault>;
 
-    /// Every answer the real Z gave while verifying N = 2, so that later runs verify
-    /// without computing Z again.
+    /// Every answer the real Z gave while verifying N = 2.
     #[derive(Default)]
     struct Tape {
         at: BTreeMap<(u64, u32), Option<Interval>>,
@@ -2302,8 +2301,9 @@ mod tests {
         })
     }
 
-    /// The recorded Z. Verification at N = 2 replays; refinement asks for new heights,
-    /// which get `unseen`, so it costs nothing and leaves the brackets as they are.
+    /// The recorded Z. Verification at N = 2 replays it (each test process records it once,
+    /// on first use). Refinement asks for new heights, which get `unseen`: it is then free
+    /// and leaves the brackets as they are.
     struct ReplayZ {
         unseen: ZValue,
     }
@@ -2528,11 +2528,12 @@ mod tests {
     }
 
     // The sums sleep longer than all the rest of a replayed run takes. A slow machine can
-    // only make `Elapsed:` longer, so this cannot fail by chance.
+    // only make `Elapsed:` longer, so correct code cannot fail this by chance.
     #[test]
     fn primes_elapsed_covers_the_sums() {
         let store = MemStore::new(Break::Nothing);
         let args = ["2", "--primes"];
+        tape(); // Recording is slow, so it must not count as part of the run.
         let (code, out) = replay_run(&args, &store, Ok(None), slow_rebuild, &mut Vec::new());
         assert_eq!(code, 0, "{out}");
         let line = out.lines().find_map(|l| l.strip_prefix("Elapsed: ")).unwrap();

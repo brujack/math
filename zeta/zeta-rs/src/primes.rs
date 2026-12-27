@@ -1,7 +1,7 @@
 //! π(x) rebuilt from the zeros by Riemann's explicit formula, beside a sieve.
 //!
-//! Plain `f64` except Ei at the real argument (MPFR). Nothing here is certified:
-//! no bound is known for the error of the sum over the zeros.
+//! Plain `f64` except Ei at the real argument (MPFR). Nothing here is certified: no
+//! bound is computed for what the zeros left out would add.
 
 use crate::isolate::midpoint;
 use crate::verify::{Fault, PoolPolicy, Runner};
