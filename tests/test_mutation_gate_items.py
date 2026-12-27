@@ -622,6 +622,7 @@ class ItemsGateReminderTest(ItemsCase):
             {
                 "scripts/mutation_gate_items.py",
                 "scripts/mutation-gate-items.sh",
+                "scripts/mutation-install-cargo-mutants.sh",
                 ".github/workflows/mutation-gate-items.yml",
             }
             | {f"scripts/{n}.py" for n in names},
