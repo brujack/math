@@ -1,13 +1,18 @@
+import argparse
 import contextlib
+import inspect
 import io
 import os
 import pathlib
+import runpy
 import subprocess
 import sys
 import tempfile
+import typing
 import unittest
 import unittest.mock
 
+import annotationlib
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -46,6 +51,13 @@ class TestProperDivisorSumSieve(unittest.TestCase):
         s = proper_divisor_sum_sieve(20)
         self.assertEqual(s[12], 16)
         self.assertEqual(s[16], 15)  # s[16] != 12, so (12,16) not amicable
+
+    def test_smallest_limit_with_a_divisor(self):
+        self.assertEqual(proper_divisor_sum_sieve(1), [0, 0])
+        self.assertEqual(proper_divisor_sum_sieve(2), [0, 0, 1])
+
+    def test_last_entry_at_an_odd_limit(self):
+        self.assertEqual(proper_divisor_sum_sieve(9)[9], 4)  # 1+3
 
     def test_length(self):
         s = proper_divisor_sum_sieve(10)
@@ -150,6 +162,15 @@ class TestRefuseLargeRun(unittest.TestCase):
     def test_at_threshold_with_yes_proceeds(self):
         with unittest.mock.patch.object(amicable, "LARGE_RUN_THRESHOLD", 5):
             refuse_large_run(5, True)
+
+    def test_above_threshold_without_yes_exits_1(self):
+        with (
+            unittest.mock.patch.object(amicable, "LARGE_RUN_THRESHOLD", 5),
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            refuse_large_run(6, False)
+        self.assertEqual(ctx.exception.code, 1)
 
     def test_below_threshold_proceeds(self):
         with unittest.mock.patch.object(amicable, "LARGE_RUN_THRESHOLD", 5):
@@ -338,6 +359,14 @@ class TestMain(unittest.TestCase):
         self.assertEqual(content, "220 284\n")
         self.assertIn("220 284", out.splitlines())
 
+    def test_n5_reaches_every_pair_up_to_the_limit(self):
+        # The largest pair needs a limit above 9**5: (79750, 88730).
+        _, content = self._run_in_tmp(["5"])
+        assert content is not None
+        lines = content.splitlines()
+        self.assertEqual(len(lines), 13)
+        self.assertEqual(lines[-1], "79750 88730")
+
     def test_n4_writes_every_pair(self):
         out, content = self._run_in_tmp(["4"])
         self.assertEqual(
@@ -417,6 +446,35 @@ class TestMain(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 1)
 
 
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            parse_args: {"argv": argv, "return": argparse.Namespace},
+            main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        self.assertEqual(
+            typing.get_type_hints(amicable)["LARGE_RUN_THRESHOLD"], int | None
+        )
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(amicable, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
+
+
 class TestAmicableProperties(unittest.TestCase):
     @given(st.integers(min_value=4, max_value=500))
     def test_sieve_nonnegative(self, limit):
@@ -464,6 +522,27 @@ class TestEntryPointGuard(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("220", proc.stdout)
+
+    def _run_as(self, name):
+        """Run amicable.py as module `name` with SIZE 9, which main() refuses."""
+        with (
+            unittest.mock.patch.object(sys, "argv", ["amicable.py", "9"]),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(amicable.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 1)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("amicable", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")
 
 
 class _FailAfterLines(io.TextIOBase):
