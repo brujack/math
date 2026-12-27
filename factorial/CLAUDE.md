@@ -62,7 +62,7 @@ Module-level constants:
 
 Sieve:
 
-- `_sieve(n)`: bytearray Sieve of Eratosthenes; returns a sorted `list[int]` of all primes ≤ n. Returns `[]` for `n < 2`. Each prime `i` marks its `n // i` multiples with one slice assignment, which raises if the count is wrong.
+- `_sieve(n)`: bytearray Sieve of Eratosthenes; returns a sorted `list[int]` of all primes ≤ n. Returns `[]` for `n` 0 and 1; callers never pass a negative `n`. Each prime `i` marks its `n // i` multiples with one slice assignment, which raises if the count is wrong.
 
 Swing computation:
 
