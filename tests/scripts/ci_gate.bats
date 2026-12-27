@@ -48,6 +48,35 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
+# GitHub once left a finished check-run at in_progress with its conclusion set (math#294), and
+# the gate polled it until the timeout. A check-run has a conclusion only once it is finished.
+@test "a check with a conclusion counts as finished whatever its status says → exit 0" {
+    export MOCK_GH_CHECK_RUNS='{"id":1,"suite":1,"name":"mutation-rs-plan","status":"in_progress","conclusion":"success"}
+{"id":2,"suite":2,"name":"Test pi-rs","status":"completed","conclusion":"success"}'
+    export CI_GATE_MAX_POLLS=2
+    run "${REPO_ROOT}/scripts/ci-gate.sh" 42
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"All required checks passed."* ]]
+}
+
+@test "a failed conclusion under a stale status still blocks the merge → exit 1 naming it" {
+    export MOCK_GH_CHECK_RUNS='{"id":1,"suite":1,"name":"Test pi-rs","status":"in_progress","conclusion":"failure"}'
+    export CI_GATE_MAX_POLLS=2
+    run bash -c "'${REPO_ROOT}/scripts/ci-gate.sh' 42 2>&1"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Required checks failed:"*"Test pi-rs"* ]]
+}
+
+@test "an unfinished check that is not required is still waited for → exit 1 with timeout message" {
+    printf 'secret-scan\nmutation-pr\n' > "${REQUIRED_CHECKS_FILE}"
+    export MOCK_GH_CHECK_RUNS='{"id":1,"suite":1,"name":"mutation-pr","status":"completed","conclusion":"success"}
+{"id":2,"suite":2,"name":"Test pi-rs","status":"queued","conclusion":""}'
+    export CI_GATE_MAX_POLLS=2
+    run bash -c "'${REPO_ROOT}/scripts/ci-gate.sh' 42 2>&1"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Timeout"* ]]
+}
+
 @test "timeout when checks remain in-progress → exit 1 with timeout message" {
     export MOCK_GH_CHECK_RUNS_1='{"name":"Test pi-rs","status":"in_progress","conclusion":""}'
     export CI_GATE_MAX_POLLS=1
