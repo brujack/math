@@ -85,11 +85,20 @@ class TestGenerateRecords(unittest.TestCase):
         records = list(generate_records(20))
         self.assertEqual(records[-2:], [(9, 19), (18, 20)])
 
-    def test_cache_has_one_entry_per_number(self):
+    def test_cache_has_one_four_byte_entry_per_number(self):
         # At SIZE 9 the cache is 4 GB, so its size matters.
         with patch.object(collatz, "collatz_length", return_value=0) as length:
             list(generate_records(10))
-        self.assertEqual({len(call.args[1]) for call in length.call_args_list}, {11})
+        caches = [call.args[1] for call in length.call_args_list]
+        self.assertEqual({(len(cache), cache.itemsize) for cache in caches}, {(11, 4)})
+
+    def test_a_walk_stops_at_the_first_cached_number(self):
+        cache = array.array("I", [0] * 11)
+        cache[1] = 1
+        collatz_length(3, cache)  # caches 3, 10, 5, 8, 4 and 2 on the way
+        with patch.object(collatz, "collatz_next", wraps=collatz_next) as step:
+            self.assertEqual(collatz_length(6, cache), 8)
+        self.assertEqual([call.args for call in step.call_args_list], [(6,)])
 
     def test_ascending_n_order(self):
         records = list(generate_records(10))
@@ -181,7 +190,7 @@ class TestGetExponent(unittest.TestCase):
             with self.subTest(size=size, how="prompt"):
                 out = io.StringIO()
                 with (
-                    patch("builtins.input", return_value=str(size)),
+                    patch("builtins.input", side_effect=[str(size)]),
                     redirect_stdout(out),
                 ):
                     self.assertEqual(get_exponent(self._ns(None)), size)
