@@ -71,7 +71,7 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Test coverage
 
-99% line coverage (`fib.py`), 77 tests. The CLI-contract classes are `TestParseArgs`, `TestCliContractConstants`, `TestRefuseLargeRun`; large-run proceed/refuse is covered with a mocked `generate_fibonacci`.
+100% line coverage (`fib.py`), 83 tests. The CLI-contract classes are `TestParseArgs`, `TestCliContractConstants`, `TestRefuseLargeRun`; large-run proceed/refuse is covered with a mocked `generate_fibonacci`.
 
 | Class                          | Tests                                                                                                           |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -79,24 +79,21 @@ make coverage  # pytest --cov, fails under 90%
 | `TestParseArgs`                | 7 — no-arg on a TTY, size, `--show`/`--yes`, non-integer exits, bare non-TTY exits 2, `--smoke` sets size and clears show, `--smoke` with size exits 2 |
 | `TestCliContractConstants`     | 2 — pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`                                                                 |
 | `TestRefuseLargeRun`           | 3 — one below threshold passes, at threshold exits 1 naming `--yes`, at threshold with `--yes` passes          |
-| `TestGetExponent`              | 8 — boundary validation, sys.exit for out-of-range and negative; exact exit-code assertion; large without `--yes` exits 1 |
+| `TestGetExponent`              | 9 — boundary validation (6 is out of range even with `--yes`), sys.exit for out-of-range and negative; exact exit-code assertion; large without `--yes` exits 1 |
 | `TestGetExponentInteractive`   | 6 — interactive prompt: valid, low/high boundary, retries on out-of-range/zero/non-integer                      |
-| `TestMain`                     | 20 — file always written, `--show` echo (before the summary), buffered (X=2), streaming (X=3), `--smoke`, mocked large-run proceed/refuse, refusal before any file write, interactive X≥4 abort/proceed with a mocked generator, X=4 past the 4,300-digit cap, rerun overwrites |
+| `TestMain`                     | 21 — banner, file always written, `--show` echo (before the summary), buffered (X=2), streaming (X=3), `--smoke`, mocked large-run proceed/refuse, refusal before any file write, interactive X≥4 abort/proceed with a mocked generator, X=4 past the 4,300-digit cap, rerun overwrites |
 | `TestFibonacciProperties`      | 3 — property tests: all positive, recurrence holds, strictly increasing after first two                         |
-| `TestEntryPoint`               | 1 — module runs via subprocess (exercises `if __name__ == "__main__"`)                                          |
+| `TestEntryPoint`               | 3 — module runs via subprocess; the `__main__` guard compares by value, and an import under any other name runs nothing |
+| `TestAnnotations`              | 2 — resolved type hints are exact; every function with a union is listed (Python 3.14 never evaluates annotations) |
 | `TestClosedStdin`              | 5 — subprocess with stdin closed: small X saves, X≥4 refused without prompting, bare run exits 2; EOF at the X prompt exits 1 with the SIZE message, also after a bad answer |
 | `TestAskYes`                   | 5 — EOF reads as no, yes forms, other answers are no, Ctrl-C propagates, EOF newline on stdout at the X prompt |
 | `TestFileWritePermissionError` | 1 — `main()` exits 1 on `PermissionError` when writing output file                                              |
 | `TestKeyboardInterrupt`        | 1 — `main()` exits 1 on KeyboardInterrupt during generation                                                     |
 | `TestStdoutThatGoesAway`       | 6 — the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, small and streamed sizes |
 
-## Equivalent mutants
+## Mutation testing
 
-`cosmic-ray.toml` is rendered from a template and carries no prose; these mutants cannot be killed by any valid input:
-
-- `open(filename, "w", buffering=8 * 1024 * 1024)` in the streaming branch: arithmetic or constant changes to the buffer size alter write-flush granularity only, never the bytes written.
-- `__name__ == "__main__"` guard: `<=` and `is` behave identically (`"fib" <= "__main__"` is False on import; CPython interns the literal).
-- `print("=" * 40)` in `main()`: the width of a decorative banner has no effect on the numbers, file or count.
+`make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
 
 ## Keeping This File Up To Date
 

@@ -2,16 +2,20 @@
 
 import argparse
 import contextlib
+import inspect
 import io
 import os
 import pathlib
+import runpy
 import subprocess
 import sys
 import tempfile
+import typing
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
+import annotationlib
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -169,6 +173,16 @@ class TestGetExponent(unittest.TestCase):
             get_exponent(self._args(6))
         self.assertEqual(cm.exception.code, 1)
 
+    def test_one_above_the_maximum_is_out_of_range_even_with_yes(self):
+        # Without --yes the large-run refusal exits 1 too and would hide this.
+        with (
+            redirect_stderr(io.StringIO()) as err,
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            get_exponent(argparse.Namespace(size=6, yes=True))
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(err.getvalue(), "Error: X must be between 1 and 5.\n")
+
 
 class TestGetExponentInteractive(unittest.TestCase):
     """Cover the interactive prompt branch of get_exponent (args.size is None)."""
@@ -238,6 +252,17 @@ class TestMain(unittest.TestCase):
             lines = f.read().splitlines()
         self.assertEqual(lines[:6], ["1", "1", "2", "3", "5", "8"])
         self.assertNotIn(lines[-1], out.splitlines())
+
+    def test_banner(self):
+        lines = self._run_main(["1"]).splitlines()
+        self.assertEqual(
+            lines[:3],
+            [
+                "Fibonacci Number Generator (Python)",
+                "=" * 40,
+                "Generating all Fibonacci numbers with up to 10^1 = 10 digits",
+            ],
+        )
 
     def test_small_x_show_prints_each_line_and_still_writes(self):
         out = self._run_main(["1", "--show"])
@@ -456,6 +481,54 @@ class TestEntryPoint(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Fibonacci", proc.stdout)
+
+    def _run_as(self, name):
+        """Run fib.py as module `name` with SIZE 9, which main() refuses."""
+        with (
+            patch.object(sys, "argv", ["fib.py", "9"]),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(fib.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 1)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("fib", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")
+
+
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            parse_args: {"argv": argv, "return": argparse.Namespace},
+            main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        self.assertEqual(typing.get_type_hints(fib)["LARGE_RUN_THRESHOLD"], int | None)
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(fib, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
 
 
 class TestFibonacciProperties(unittest.TestCase):
