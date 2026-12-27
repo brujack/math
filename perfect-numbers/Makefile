@@ -74,6 +74,9 @@ export DIFF_ABS STATUS_OUT_ABS SURVIVORS_OUT_ABS
 # directory also holds <crate>-rs/target (up to ~1.8 GB). The scratch dir and TMPDIR live in the
 # project's gitignored .mutants-tmp, not /tmp (tmpfs, RAM): cosmic-ray kills tests mid-write and
 # their tempfile dirs would otherwise leak; here cleanup removes them with the scratch copy.
+# The mutants run with unittest's -f: one failing test kills a mutant, so running the others only costs
+# time (a survivor still runs them all). cosmic-ray.toml keeps the exact command that
+# mutation_weakening.py requires.
 MUTANTS_BODY = $(MUTANTS_CAP); \
 	  proj="$$(pwd)"; \
 	  out="$${WEAKENING_OUT_DIR:-$$proj}"; sp="$$SESSION"; rp="$$REPORT"; \
@@ -123,7 +126,8 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	    python3 ../scripts/cosmic_ray_session.py trim-job "$$SESSION" "$${WEAKENING_JOB}" || exit 64; \
 	  fi; \
 	  if [ "$$MODE" = head ]; then cp -- "$$SESSION" "$$SESSION.pre" || exit 1; fi; \
-	  cosmic-ray exec cosmic-ray.toml "$$SESSION" || exit 1; \
+	  sed "s/^test-command = \"python3 -m unittest /&-f /" cosmic-ray.toml > "$$work/exec.toml" || exit 1; \
+	  cosmic-ray exec "$$work/exec.toml" "$$SESSION" || exit 1; \
 	  cr-report "$$SESSION" --show-output --show-diff > "$$REPORT" || exit 1; \
 	  cr-report "$$SESSION" | tail -5; \
 	  cp -- "$$SESSION" "$$REPORT" "$$out/" || exit 1; \

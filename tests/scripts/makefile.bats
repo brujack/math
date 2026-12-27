@@ -1993,7 +1993,7 @@ _calls_line() {
     local b i e r s
     b="$(_calls_line '^cosmic-ray baseline')"
     i="$(_calls_line '^cosmic-ray init cosmic-ray.toml cosmic-ray-session.sqlite')"
-    e="$(_calls_line '^cosmic-ray exec cosmic-ray.toml cosmic-ray-session.sqlite')"
+    e="$(_calls_line '^cosmic-ray exec .*/exec.toml cosmic-ray-session.sqlite')"
     r="$(_calls_line '^cr-report')"
     s="$(_calls_line 'cosmic_ray_cell_status')"
     [ "${b}" -lt "${i}" ] && [ "${i}" -lt "${e}" ] && [ "${e}" -lt "${r}" ] && [ "${r}" -lt "${s}" ]
@@ -2339,9 +2339,9 @@ PYEOF
 #!/usr/bin/env bash
 printf 'cosmic-ray %s\n' "$1" >> "${CALLS}"
 case "$1" in
-    baseline) exit "${STUB_BASELINE_RC:-0}" ;;
+    baseline) cp -- "$2" "${BATS_TEST_TMPDIR}/baseline.toml"; exit "${STUB_BASELINE_RC:-0}" ;;
     init) printf 'fresh\n' > "$3"; exit 0 ;;
-    exec) exit "${STUB_EXEC_RC:-0}" ;;
+    exec) cp -- "$2" "${BATS_TEST_TMPDIR}/exec.toml"; exit "${STUB_EXEC_RC:-0}" ;;
 esac
 SHEOF
     cat > "${BATS_TEST_TMPDIR}/bin/cr-report" <<'SHEOF'
@@ -2592,6 +2592,28 @@ _pd_order() {
     for f in cosmic-ray-diff-session.sqlite cosmic-ray-diff-session.sqlite-journal mutants-diff-report.txt; do
         command grep -qxF "${f}" "${REPO_ROOT}/.gitignore"
     done
+}
+
+# A mutant is killed by its first failing test, so the rest of the suite only costs time. The
+# tracked config keeps the exact command that the weakening gate requires (ADR-0048, R8), and
+# the baseline must still run every test.
+@test "python mutants stop at the first failing test in every project, the baseline does not" {
+    _pd_setup
+    local cfg module count=0
+    while IFS= read -r cfg; do
+        cp "${REPO_ROOT}/${cfg}" "${PROJ}/cosmic-ray.toml"
+        module="$(sed -n 's/^module-path = "\(.*\)\.py"$/\1/p' "${REPO_ROOT}/${cfg}")"
+        rm -f "${BATS_TEST_TMPDIR}/exec.toml" "${BATS_TEST_TMPDIR}/baseline.toml"
+        STUB_STATUS_RC=0 run _pd_make -C "${PROJ}" mutants-diff DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -eq 0 ]
+        cmp "${REPO_ROOT}/${cfg}" "${BATS_TEST_TMPDIR}/baseline.toml"
+        cmp "${REPO_ROOT}/${cfg}" "${PROJ}/cosmic-ray.toml"
+        run diff "${REPO_ROOT}/${cfg}" "${BATS_TEST_TMPDIR}/exec.toml"
+        [ "$(command grep -c '^>' <<< "${output}")" -eq 1 ]
+        [[ "${output}" == *"> test-command = \"python3 -m unittest -f test_${module}\""* ]]
+        count=$((count + 1))
+    done < <(git -C "${REPO_ROOT}" ls-files ':(glob)*/cosmic-ray.toml')
+    [ "${count}" -eq 11 ]
 }
 
 @test "python mutants-diff grades the fresh session, not a stale one left in the project" {
