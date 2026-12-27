@@ -570,6 +570,9 @@ class TestKeyboardInterruptDuringCompute(unittest.TestCase):
     """main() handles KeyboardInterrupt during calculation."""
 
     def test_exits_nonzero_on_keyboard_interrupt(self):
+        # main ignores SIGINT once it is interrupted.
+        old = signal.getsignal(signal.SIGINT)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
         from factorial import main
 
         buf = io.StringIO()
@@ -684,6 +687,8 @@ class TestMainCtrlC(unittest.TestCase):
                 factorial_module.main(["10"])
             except SystemExit as stopped:
                 return stopped.code, out.getvalue()
+            except KeyboardInterrupt:
+                self.fail("a Ctrl-C ended the program")
         return None, out.getvalue()
 
     def test_another_ctrl_c_after_the_first_changes_nothing(self):

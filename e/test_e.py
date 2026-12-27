@@ -1646,6 +1646,9 @@ class TestMain(unittest.TestCase):
         self.assertIn("Error:", buf.getvalue())
 
     def test_keyboard_interrupt_path(self):
+        # main ignores SIGINT once it is interrupted.
+        old = signal.getsignal(signal.SIGINT)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
         with (
             unittest.mock.patch("e.calculate_e", side_effect=KeyboardInterrupt),
             redirect_stdout(io.StringIO()) as buf,
@@ -1975,6 +1978,8 @@ class TestMainCtrlC(unittest.TestCase):
                 e_module.main(["10"])
             except SystemExit as stopped:
                 return stopped.code, out.getvalue()
+            except KeyboardInterrupt:
+                self.fail("a Ctrl-C ended the program")
         return None, out.getvalue()
 
     def test_another_ctrl_c_after_the_first_changes_nothing(self):

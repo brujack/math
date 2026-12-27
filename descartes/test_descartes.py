@@ -3886,7 +3886,10 @@ class TestMainCtrlC(unittest.TestCase):
             contextlib.redirect_stderr(err),
             self.assertRaises(SystemExit) as caught,
         ):
-            descartes.main(argv)
+            try:
+                descartes.main(argv)
+            except KeyboardInterrupt:
+                self.fail("a Ctrl-C ended the program")
         return caught.exception.code, out.getvalue(), err.getvalue()
 
     def test_each_mode_prints_one_line_and_exits_1(self):
