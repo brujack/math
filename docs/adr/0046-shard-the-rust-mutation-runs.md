@@ -64,11 +64,11 @@ Rule: a shard past about 50 minutes lowers B before merge.
 
 ## Amendment (2026-12-27): B = 40
 
-`B` is now 40 mutants per shard. Wherever this record says 75, read 40; the measurements above were taken at 75.
+`B` is now 40 mutants per shard, so decision 1 gives `n = max(1, ceil(K/40))` shards. The per-mutant times in decision 7 and the measurements above are for 75 and stay as they were written.
 
 By the rule above, B was due to be lowered. The slowest zeta-rs shard took 55 minutes on math#342, 50 on math#357 and 54 on math#369, against the 60-minute limit. On math#369:
 
-- The baseline test took 32 to 60 s, depending on the runner GitHub gave the job. The same number of mutants took 25 minutes on a fast runner and 54 on a slow one.
+- The baseline test took 31 to 60 s, depending on the runner GitHub gave the job, and the 16 shards took 25 to 54 minutes.
 - The slowest shard spent 40.6 minutes in tests, 4.9 in builds and 10 of the test minutes in two timeouts (304 s each).
 
 At 40, zeta-rs (1,194 mutants) gets 30 shards. The slowest shard of math#369 scales to about 30 minutes. All 15 crates together get 118 shards instead of 66, inside the 256 limit. GitHub ran up to 40 jobs at once on this repository (math#367), so the extra shards shorten the wait.
@@ -77,7 +77,7 @@ Rejected: building the tests with `opt-level = 1`. On the five zeta-rs mutants t
 
 ## Consequences
 
-- A Rust mutation job reaches the 60-minute limit at B = 40 only when the average time per mutant exceeds about 80 s (about 42 s at the original B = 75).
+- At B = 40 a Rust mutation job reaches the 60-minute limit when the average time per mutant is about 85 s, allowing 3 to 4 minutes for setup and the baseline. At the original B = 75 that was about 45 s, and math#369's slowest shard averaged 44 s.
 - Total CI minutes rise by the baseline cost of every extra shard; wall time falls because shards run in parallel.
 - The matrix limit of 256 bounds the plan; a plan past it is red rather than silently truncated.
 - Every shard is checked against its planned count, so a plan that disagrees with the runner (different list, different diff) goes red instead of passing on a subset.
