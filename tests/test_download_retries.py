@@ -17,11 +17,6 @@ _REPO = Path(__file__).resolve().parents[1]
 _CURL = "curl -fsSL --retry 6 --retry-all-errors "
 _PIP = re.compile(r"(?<![\w.-])pip(?:3(?:\.\d+)?)?(?![\w./-])")
 
-# The push gate in ai-config binds its exception for this pull_request_target workflow to
-# the file's exact contents, so every edit needs the operator to approve it again. Add
-# PIP_RETRIES the next time the file changes for another reason, and remove this entry.
-_WITHOUT_PIP_RETRIES = {"mutation-gate-items.yml"}
-
 
 def _ci_files(root: Path) -> list[Path]:
     """Every workflow and composite action under root's .github."""
@@ -85,7 +80,7 @@ class DownloadRetriesTest(unittest.TestCase):
             for path in _ci_files(_REPO)
             if _pip_without_retries(path.read_text(encoding="utf-8"))
         }
-        self.assertEqual(found, _WITHOUT_PIP_RETRIES)
+        self.assertEqual(found, set())
 
     def test_every_curl_download_in_ci_retries(self) -> None:
         downloads = 0

@@ -76,6 +76,7 @@ OPERATOR_LINE = (
 ITEMS_GATE_PATHS = (
     "scripts/mutation_gate_items.py",
     "scripts/mutation-gate-items.sh",
+    "scripts/mutation-install-cargo-mutants.sh",
     ".github/workflows/mutation-gate-items.yml",
     "scripts/cosmic_ray_prune.py",
 )

@@ -22,8 +22,10 @@ SHA_USES = re.compile(r"^[\w./-]+@[0-9a-f]{40}$")
 EXPECTED_RUNS = {
     'git fetch --no-tags origin "+refs/pull/${PR}/head"',
     "pip install cosmic-ray==8.7.0 pyyaml==6.0.3",
+    "scripts/mutation-install-cargo-mutants.sh",
     'scripts/mutation-gate-items.sh "$(git rev-parse HEAD)" "${HEAD_SHA}"',
 }
+EXPECTED_ACTIONS = ["actions/checkout", "actions/setup-python"]
 EXPECTED_CHECKOUT_KEYS = {"ref", "fetch-depth", "persist-credentials"}
 
 
@@ -243,22 +245,17 @@ class PinnedTooling(unittest.TestCase):
                 f"{dist_for.get(mod, mod)}==", pip, f"{mod} not pip-installed"
             )
 
-    def test_cargo_mutants_pinned_with_no_fallback(self):
-        installs = [
-            s
-            for s in steps()
-            if s.get("uses", "").startswith("taiki-e/install-action@")
-        ]
-        self.assertEqual(len(installs), 1)
-        self.assertEqual(installs[0]["with"]["tool"], "cargo-mutants@27.1.0")
-        self.assertEqual(installs[0]["with"]["fallback"], "none")
+    def test_only_github_actions_run_in_the_privileged_job(self):
+        """cargo-mutants comes from our own checked download, and listing mutants needs
+        no newer Rust than the runner's own."""
+        actions = [s["uses"].split("@")[0] for s in steps() if "uses" in s]
+        self.assertEqual(actions, EXPECTED_ACTIONS)
 
-    def test_rust_toolchain_present(self):
-        self.assertTrue(
-            any(
-                s.get("uses", "").startswith("dtolnay/rust-toolchain@") for s in steps()
-            )
-        )
+    def test_cargo_mutants_is_installed_before_the_gate_runs(self):
+        runs = [s.get("run", "") for s in steps()]
+        install = runs.index("scripts/mutation-install-cargo-mutants.sh")
+        self.assertLess(install, len(runs) - 1)
+        self.assertIn("scripts/mutation-gate-items.sh", runs[-1])
 
 
 if __name__ == "__main__":

@@ -13,6 +13,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PIP_RETRIES: "8" # pip's default gives up after 8 seconds; this lasts about a minute
+
 concurrency:
   group: mutation-gate-items-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -47,14 +50,9 @@ jobs:
       - name: Install cosmic-ray
         run: pip install cosmic-ray==8.7.0 pyyaml==6.0.3
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
-
+      # The runner's own stable Rust is enough: cargo-mutants only lists mutants here.
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
-        with:
-          tool: cargo-mutants@27.1.0
-          fallback: none
+        run: scripts/mutation-install-cargo-mutants.sh
 
       - name: Run mutation-gate-items
         env:

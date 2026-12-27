@@ -52,6 +52,7 @@ INSTALL_ACTION = "taiki-e/install-action@"
 AUDITABLE = "cargo-auditable"
 DENY = "cargo-deny"
 MUTANTS = "cargo-mutants"
+GATE_INSTALLER = REPO_ROOT / "scripts/mutation-install-cargo-mutants.sh"
 CI_ONLY_TOOLS = (AUDITABLE, DENY, MUTANTS)
 RUST_INSTALLERS = sorted(REPO_ROOT.glob("*/*-rs/install_deps.sh"))
 _ACTION_SHA = re.compile(r"^taiki-e/install-action@(?P<sha>[0-9a-f]{40})$")
@@ -68,21 +69,16 @@ def install_action_steps(workflows=None):
                     yield path.name, step
 
 
-# mutation-gate-items.yml runs on pull_request_target, so renovate.json routes its
-# action bumps to their own held PR. Its install-action SHA therefore moves on a
-# separate schedule; one repo-wide SHA would make both Renovate PRs fail forever.
-PRIVILEGED_SCOPE = "mutation-gate-items.yml"
-SHARED_SCOPE = "shared"
+def action_shas(steps):
+    """The install-action SHAs in use (None for a pin that is not a full SHA)."""
+    matches = [_ACTION_SHA.match(step["uses"]) for _, step in steps]
+    return {match["sha"] if match else None for match in matches}
 
 
-def sha_scopes(steps):
-    """Map pin scope -> set of install-action SHAs (None for a non-SHA pin)."""
-    scopes = {}
-    for name, step in steps:
-        scope = PRIVILEGED_SCOPE if name == PRIVILEGED_SCOPE else SHARED_SCOPE
-        match = _ACTION_SHA.match(step["uses"])
-        scopes.setdefault(scope, set()).add(match["sha"] if match else None)
-    return scopes
+def gate_mutants_version(text):
+    """The version the privileged workflow's own installer downloads."""
+    (version,) = re.findall(r'(?m)^readonly CM_VERSION="([^"]*)"$', text)
+    return version
 
 
 def has_fallback_none(step):
@@ -233,7 +229,6 @@ class TestInstallActionPins(unittest.TestCase):
                 "scripts.yml",
                 "cargo-deny.yml",
                 "auto-merge.yml",
-                "mutation-gate-items.yml",
                 "mutation-pr.yml",
                 "mutation-testing.yml",
             },
@@ -282,36 +277,18 @@ class TestInstallActionPins(unittest.TestCase):
                     f"not pinned by a full commit SHA: {step['uses']}",
                 )
 
-    def test_each_pin_scope_uses_one_sha(self):
-        scopes = sha_scopes(install_action_steps())
-        self.assertEqual(set(scopes), {SHARED_SCOPE, PRIVILEGED_SCOPE}, scopes)
-        for scope, shas in scopes.items():
-            with self.subTest(scope=scope):
-                self.assertEqual(len(shas), 1, shas)
+    def test_every_step_uses_one_sha(self):
+        self.assertEqual(len(action_shas(install_action_steps())), 1)
 
-    def test_fixture_privileged_file_may_lag_the_shared_sha(self):
-        old, new = "a" * 40, "b" * 40
-        steps = [
-            ("pi-rs.yml", {"uses": INSTALL_ACTION + new}),
-            ("scripts.yml", {"uses": INSTALL_ACTION + new}),
-            (PRIVILEGED_SCOPE, {"uses": INSTALL_ACTION + old}),
-        ]
-        self.assertEqual(
-            sha_scopes(steps), {SHARED_SCOPE: {new}, PRIVILEGED_SCOPE: {old}}
-        )
-
-    def test_fixture_two_shas_in_the_shared_scope_are_kept_apart(self):
+    def test_fixture_differing_and_unpinned_shas_are_kept_apart(self):
         old, new = "a" * 40, "b" * 40
         steps = [
             ("pi-rs.yml", {"uses": INSTALL_ACTION + new}),
             ("scripts.yml", {"uses": INSTALL_ACTION + old}),
+            ("e-rs.yml", {"uses": INSTALL_ACTION + "v2"}),
         ]
-        self.assertEqual(sha_scopes(steps), {SHARED_SCOPE: {old, new}})
-
-    def test_fixture_empty_and_unpinned_steps(self):
-        self.assertEqual(sha_scopes([]), {})
-        steps = [("pi-rs.yml", {"uses": INSTALL_ACTION + "v2"})]
-        self.assertEqual(sha_scopes(steps), {SHARED_SCOPE: {None}})
+        self.assertEqual(action_shas([]), set())
+        self.assertEqual(action_shas(steps), {old, new, None})
 
     def test_fixture_tag_pin_is_rejected(self):
         for bad in ("v2", "v2.1.0", "abc1234", "A" * 40, "a" * 39):
@@ -383,6 +360,15 @@ class TestInstallActionPins(unittest.TestCase):
             self.assertIn(workflow, versions, sorted(versions))
         merged = set().union(*versions.values())
         self.assertEqual(len(merged), 1, versions)
+
+    def test_the_items_gate_installs_the_same_cargo_mutants(self):
+        versions = {
+            _version_of(entry)
+            for _, step in install_action_steps()
+            for entry in action_tools(step)
+            if entry.startswith(MUTANTS + "@")
+        }
+        self.assertEqual({gate_mutants_version(GATE_INSTALLER.read_text())}, versions)
 
 
 class TestPyrightPins(unittest.TestCase):
