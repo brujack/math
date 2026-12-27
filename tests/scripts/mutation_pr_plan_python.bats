@@ -89,9 +89,9 @@ print(len(u))
 
 prune_out() {
     # prune_out <dir> <excluded> <kept> <lines>
-    local dir="$1" excl="$2" kept="$3" lines="$4"
+    local dir="$1" excl="$2" kept="$3" line_list="$4"
     printf 'excluded %s of %s (re-confirm: diff, 0 on changed lines)\nkept %s of %s (lines %s)\n' \
-        "${excl}" "$((excl + kept))" "${kept}" "$((excl + kept))" "${lines}" >"${FIX}/${dir}.out"
+        "${excl}" "$((excl + kept))" "${kept}" "$((excl + kept))" "${line_list}" >"${FIX}/${dir}.out"
 }
 
 @test "n for K=0 gives no units and a green zero-mutants line" {

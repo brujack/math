@@ -516,7 +516,7 @@ class TestGitleaksPinned(unittest.TestCase):
     def test_installed_version_is_asserted(self):
         self.assertRegex(
             self.run_text,
-            r'(?m)^\s*gitleaks version \| grep -qx "\$\{GITLEAKS_VER\}"\s*$',
+            r'(?m)^\s*grep -qx "\$\{GITLEAKS_VER\}" <<< "\$\(gitleaks version\)"\s*$',
         )
 
 

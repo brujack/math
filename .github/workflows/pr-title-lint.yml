@@ -22,7 +22,7 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           printf 'PR title: %s\n' "${PR_TITLE}"
-          if ! printf '%s' "${PR_TITLE}" | grep -qE '^(feat|fix|docs|ci|refactor|test|chore|perf|build|style|revert)(\([^)]+\))?(!)?: .+'; then
+          if ! grep -qE '^(feat|fix|docs|ci|refactor|test|chore|perf|build|style|revert)(\([^)]+\))?(!)?: .+' <<< "${PR_TITLE}"; then
             printf 'ERROR: PR title must follow Conventional Commits format.\n'
             printf 'Expected: <type>[(<scope>)][!]: <description>\n'
             printf 'Types: feat fix docs ci refactor test chore perf build style revert\n'
