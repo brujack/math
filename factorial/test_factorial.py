@@ -16,7 +16,7 @@ import typing
 import unittest
 import unittest.mock
 from concurrent.futures import ProcessPoolExecutor
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 import factorial as factorial_module
@@ -661,6 +661,91 @@ class _PoolInterruptedAtItsEnd:
 
     def __del__(self) -> None:
         self._reach("freed")
+
+
+class TestMainCtrlC(unittest.TestCase):
+    """An interrupted run ends with its one line and exit code 1, whatever is pressed next."""
+
+    def setUp(self) -> None:
+        # A job started in the background inherits an ignored SIGINT.
+        old = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, old)
+
+    def _run_main(
+        self, calculate: typing.Callable[..., object] | type[BaseException]
+    ) -> tuple[object, str]:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            contextlib.chdir(folder),
+            unittest.mock.patch("factorial.calculate_factorial", side_effect=calculate),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            try:
+                factorial_module.main(["10"])
+            except SystemExit as stopped:
+                return stopped.code, out.getvalue()
+        return None, out.getvalue()
+
+    def test_another_ctrl_c_after_the_first_changes_nothing(self):
+        def press(*_a: object, **_k: object) -> None:
+            os.kill(os.getpid(), signal.SIGINT)
+
+        code, out = self._run_main(press)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("\nComputation interrupted.\n"), out)
+        # Python is still shutting down after this, where a press raised KeyboardInterrupt.
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_a_ctrl_c_while_the_line_is_printed_changes_nothing(self):
+        class PressedWhilePrinting(io.StringIO):
+            def write(self, text: str) -> int:
+                if "interrupted" in text:
+                    os.kill(os.getpid(), signal.SIGINT)
+                return super().write(text)
+
+        out = PressedWhilePrinting()
+        with (
+            unittest.mock.patch(
+                "factorial.calculate_factorial", side_effect=KeyboardInterrupt
+            ),
+            redirect_stdout(out),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            try:
+                factorial_module.main(["10"])
+            except KeyboardInterrupt:
+                self.fail("the second Ctrl-C ended the program")
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertTrue(
+            out.getvalue().endswith("\nComputation interrupted.\n"), out.getvalue()
+        )
+
+    def test_a_ctrl_c_just_before_the_next_ones_are_ignored_changes_nothing(self):
+        # Seen while Python was busy freeing large numbers.
+        with unittest.mock.patch.object(
+            factorial_module, "_ignore_ctrl_c", side_effect=[KeyboardInterrupt, None]
+        ) as ignore:
+            code, out = self._run_main(KeyboardInterrupt)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("\nComputation interrupted.\n"), out)
+        self.assertEqual(ignore.call_count, 2)
+
+    def test_a_ctrl_c_already_noted_meets_a_handler_that_does_nothing(self):
+        # Meeting SIG_IGN instead, it makes Python print a traceback.
+        with unittest.mock.patch("signal.signal") as set_handler:
+            factorial_module._ignore_ctrl_c()
+        (_, takes_it), last = (call.args for call in set_handler.call_args_list)
+        self.assertIsNone(takes_it(signal.SIGINT, None))
+        self.assertEqual(last, (signal.SIGINT, signal.SIG_IGN))
+
+    def test_a_failed_run_leaves_ctrl_c_alone(self):
+        def fail(*_a: object, **_k: object) -> None:
+            raise ValueError("boom")
+
+        with redirect_stderr(io.StringIO()):
+            code, _out = self._run_main(fail)
+        self.assertEqual(code, 1)
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
 
 
 class TestPoolCtrlC(unittest.TestCase):
