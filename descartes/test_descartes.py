@@ -3871,6 +3871,57 @@ class _PoolInterruptedAtItsEnd:
         self._reach("freed")
 
 
+class TestMainCtrlC(unittest.TestCase):
+    """An interrupted run ends with one line on stderr and exit code 1."""
+
+    def setUp(self) -> None:
+        before = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, before)
+
+    def interrupted(self, name: str, argv: list[str]) -> tuple[object, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(descartes, name, side_effect=KeyboardInterrupt),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as caught,
+        ):
+            descartes.main(argv)
+        return caught.exception.code, out.getvalue(), err.getvalue()
+
+    def test_each_mode_prints_one_line_and_exits_1(self):
+        solve = ["--solve", "-1,0,0", "2,0.5,0", "3,0,0.6666666666666666"]
+        for name, argv in (
+            ("get_exponent", ["3"]),
+            ("pack_with_workers", ["1", "--no-draw"]),
+            ("solve", solve),
+            ("_check_svg_path", ["1", "--svg", "x.svg"]),
+        ):
+            with (
+                self.subTest(name),
+                tempfile.TemporaryDirectory() as tmp,
+                contextlib.chdir(tmp),
+            ):
+                self.assertEqual(
+                    self.interrupted(name, argv), (1, "", "\nInterrupted.\n")
+                )
+
+    def test_another_ctrl_c_does_not_disturb_the_exit(self):
+        with contextlib.chdir(tempfile.gettempdir()):
+            self.interrupted("get_exponent", ["3"])
+        self.assertEqual(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_an_undisturbed_run_leaves_the_handler_alone(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            contextlib.chdir(tmp),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            descartes.main(["1", "--no-draw"])
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+
 class TestPoolCtrlC(unittest.TestCase):
     """A Ctrl-C while the pool starts is kept, and one while it runs ends the workers."""
 

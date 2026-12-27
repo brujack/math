@@ -1215,7 +1215,18 @@ def _run_solve(args: argparse.Namespace) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     """Main entry point."""
-    args = parse_args(argv)
+    try:
+        _run(parse_args(argv))
+    except KeyboardInterrupt:
+        signal.signal(
+            signal.SIGINT, signal.SIG_IGN
+        )  # Another one would garble the exit.
+        print("\nInterrupted.", file=sys.stderr)
+        sys.exit(1)
+
+
+def _run(args: argparse.Namespace) -> None:
+    """Run the mode that the arguments ask for."""
     if args.svg is not None:
         _check_svg_path(args.svg)
     if args.solve is not None:
