@@ -216,6 +216,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestFallbackTruncates`              | 3     | The mpmath fallback against an integer series at every length to 400, and at 5,000 digits without gmpy2 |
 | `TestConvertMpmathWorker`            | 1     | Direct dispatch of `_convert_mpmath_worker`                             |
 | `TestPwriteAllStall`                 | 1     | Stall path in `_pwrite_all` (returns 0)                                 |
+| `TestEstimateConversionTime`         | 1     | exact estimate on both sides of every limit (the same class is in `test_pi.py`) |
 | `TestSaveEEstimateAndProgress`       | 2     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
 | `TestMirroredHelpers`                | 25    | Mirrored helpers: render goldens, `_io_workers` table, estimate ordering properties, `_format_mantissa` |
 | `TestSaveEToFilePhaseAFallback`      | 1     | OSError triggers serial fallback in `save_e_to_file`                    |
