@@ -45,6 +45,7 @@ from pi import (
     _CHU_A,
     _CHU_B,
     _CHU_C3_OVER_24,
+    _HAS_GMPY2,
     LARGE_RUN_THRESHOLD,
     SMOKE_SIZE,
     _convert_gmpy2_worker,
@@ -216,7 +217,7 @@ class TestPwriteAll(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestChudnovskyBS(unittest.TestCase):
     """Tests for _chudnovsky_bs (requires gmpy2)."""
 
@@ -281,7 +282,7 @@ class TestChudnovskyBS(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestBsChunkWorker(unittest.TestCase):
     """Tests for _bs_chunk_worker (requires gmpy2)."""
 
@@ -424,7 +425,7 @@ _OVER_EXP_LIMIT_BITS = 1 << 30
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestGmpy2Conversions(unittest.TestCase):
     """From Q and T to digits, and to the preview's mpfr, below and past mpfr's exponent cap."""
 
@@ -565,13 +566,13 @@ class TestTruncation(unittest.TestCase):
                 self.assertEqual(len(text), digits + 2)
                 self.assertTrue(text.endswith(ending), text[-8:])
 
-    @unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_series_conversion(self):
         P, Q, T = pi_module._chudnovsky_bs(0, 80)
         del P
         self.check(lambda digits: _gmpy2_str_from_QT(int(Q), int(T), digits))
 
-    @unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_preview_conversion_leaves_the_context_alone(self):
         import gmpy2
 
@@ -582,7 +583,7 @@ class TestTruncation(unittest.TestCase):
         self.check(lambda digits: _gmpy2_mpfr_to_str(value, digits))
         self.assertEqual((ctx.precision, ctx.round), before)
 
-    @unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_failed_conversion_restores_the_rounding_mode(self):
         import gmpy2
 
@@ -593,7 +594,7 @@ class TestTruncation(unittest.TestCase):
             _gmpy2_mpfr_to_str(value, 5)
         self.assertEqual(gmpy2.get_context().round, before)
 
-    @unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_converts_no_more_digits_than_it_prints(self):
         # The 100-digit preview of a huge result must not convert the whole result.
         value = unittest.mock.Mock()
@@ -635,7 +636,7 @@ class TestTruncation(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestConvertGmpy2Worker(unittest.TestCase):
     """_convert_gmpy2_worker returns the same string as _gmpy2_str_from_QT."""
 
@@ -802,7 +803,7 @@ class TestSavePiToFile(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestCalculatePiParallel(unittest.TestCase):
     """_calculate_pi_gmpy2 parallel path (n_workers > 1)."""
 
@@ -827,7 +828,7 @@ class TestCalculatePiParallel(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestCalculatePiGmpy2PhaseAFallback(unittest.TestCase):
     """_calculate_pi_gmpy2 serial fallback when ProcessPoolExecutor raises OSError."""
 
@@ -954,7 +955,7 @@ class TestParseArgs(unittest.TestCase):
             parse_args(["abc"])
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestPiToStrNegativeSign(unittest.TestCase):
     """Cover the negative-sign branch in `_gmpy2_mpfr_to_str`."""
 
@@ -1607,7 +1608,7 @@ class TestRequireGmpy2(unittest.TestCase):
         ):
             pi_module._require_gmpy2()
 
-    @unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_returns_module_when_present(self):
         self.assertIs(pi_module._require_gmpy2(), pi_module._gmpy2)
 
@@ -2247,7 +2248,7 @@ class TestPoolCtrlC(unittest.TestCase):
             save_pi_to_file(mpmath.mpf(3), 5, os.path.join(folder, "pi.txt"))
         self.assertEqual(spy.call_args.args[2], 1)
 
-    @unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+    @unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
     def test_the_computation_gets_one_worker_per_job(self) -> None:
         real = pi_module._pool_futures
         with (
@@ -2365,6 +2366,16 @@ class TestConstants(unittest.TestCase):
             loaded = runpy.run_path(pi_module.__file__, run_name="pi_copy")
         self.assertEqual(loaded["_CPU_COUNT"], 1)
 
+    def test_the_gmpy2_flag_follows_the_import(self) -> None:
+        self.assertIs(_HAS_GMPY2, _gmpy2 is not None)
+        for gmpy2, want in ((unittest.mock.MagicMock(), True), (None, False)):
+            with (
+                self.subTest(installed=want),
+                unittest.mock.patch.dict(sys.modules, {"gmpy2": gmpy2}),
+            ):
+                loaded = runpy.run_path(pi_module.__file__, run_name="pi_copy")
+                self.assertIs(loaded["_HAS_GMPY2"], want)
+
     def test_defaults(self) -> None:
         self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
         self.addCleanup(
@@ -2403,7 +2414,7 @@ class TestEstimateConversionTime(unittest.TestCase):
                 )
 
 
-@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
 class TestSeriesRanges(unittest.TestCase):
     """How _chudnovsky_bs and _calculate_pi_gmpy2 cut [0, N) up."""
 
@@ -2436,6 +2447,7 @@ class TestSeriesRanges(unittest.TestCase):
             (999, 3, [(0, 333), (333, 666), (666, 999)]),
             (1000, 3, [(0, 334), (334, 668), (668, 1000)]),
             (1001, 3, [(0, 334), (334, 668), (668, 1001)]),
+            (101, 2, [(0, 100), (100, 101)]),
             (200, 2, [(0, 100), (100, 200)]),
             # Never fewer than 100 terms in a chunk, whatever the core count.
             (250, 4, [(0, 100), (100, 200), (200, 250)]),

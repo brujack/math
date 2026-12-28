@@ -111,6 +111,7 @@ Main functions:
 Module-level constants / state:
 
 - `_gmpy2`: the gmpy2 module, or `None` when the import failed. Code checks `_gmpy2 is not None` (pyright does not carry a caller's check into a callee); gmpy2-only functions call `_require_gmpy2()`, which raises `RuntimeError` when it is `None`. Tests simulate absence by patching `_gmpy2` to `None`.
+- `_HAS_GMPY2`: `True` if gmpy2 imported successfully at startup; used only by tests for `skipUnless`, never by `pi.py` logic.
 - `_gmpy2_QT_cache`: `(Q_int, T_int)` from the most recent gmpy2 calculation; used to pass picklable data to the subprocess worker.
 - `_CPU_COUNT`: result of `os.cpu_count()`.
 - `_IO_WORKERS`: number of I/O worker threads (scales with cores, capped at 8).
@@ -226,7 +227,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |
 | `TestPoolCtrlC`                      | 17    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
-| `TestConstants`                      | 4     | I/O chunk size, series constant, unknown core count, default arguments |
+| `TestConstants`                      | 5     | I/O chunk size, series constant, unknown core count, gmpy2 flag, default arguments |
 | `TestEstimateConversionTime`         | 1     | exact estimate on both sides of every limit (the same class is in `test_e.py`) |
 | `TestSeriesRanges`                   | 6     | how the terms are cut into chunks, when a pool starts, exact progress output |
 | `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
@@ -243,7 +244,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 #### Adding new tests
 
 - Add tests to `test_pi.py` alongside any new or changed function.
-- Use `@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")` on classes that require gmpy2.
+- Use `@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")` on classes that require gmpy2.
 - Accuracy tests should verify against the `PI_REF` constant (first 50 known decimal places of π).
 - Use `_quiet_pi(digits)` (defined in the test file) to suppress stdout when calling `calculate_pi_high_precision` inside tests.
 

@@ -36,8 +36,11 @@ import mpmath.libmp
 
 try:
     import gmpy2 as _gmpy2
+
+    _HAS_GMPY2 = True
 except ImportError:
     _gmpy2 = None
+    _HAS_GMPY2 = False
 
 
 def _require_gmpy2():
