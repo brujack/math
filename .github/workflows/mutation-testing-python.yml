@@ -186,10 +186,8 @@ jobs:
       - name: Report surviving mutants
         if: always()
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARTIFACT_DIR: artifact
           EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
-          REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REF: ${{ github.ref_name }}
           EVENT: ${{ github.event_name }}
@@ -214,6 +212,12 @@ jobs:
           ISSUE_TITLE: "mutation-testing-python: monthly run failed"
           ISSUE_LABEL: mutation-failure-python
           UNIT_NOUN: sub-project
+          FIX_HINT: >-
+            If a sub-project below has survivors, kill each one with a test (`make -C <project> mutants`
+            runs the project locally), or declare a mutant that can change no result in
+            `<project>/mutants-equivalent.toml`. All locations are in the run's artifact
+            `mutants-survivors-python`. For any other red line, see the run log. Then merge and dispatch this
+            workflow with no sub-project: only a green full sweep closes this issue. ADR-0062.
           REPO: ${{ github.repository }}
           EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
           FULL_SWEEP: ${{ format('{0}', inputs.subproject) == '' && 'true' || 'false' }}

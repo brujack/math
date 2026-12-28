@@ -2052,14 +2052,25 @@ _calls_line() {
     _py_stub_setup
     run _py_make mutants
     [ "${status}" -eq 0 ]
-    grep -qE '^python3 \.\./scripts/cosmic_ray_cell_status\.py cosmic-ray-session\.sqlite fib ulimit=' "${CALLS}"
+    grep -qE '^python3 \.\./scripts/cosmic_ray_cell_status\.py cosmic-ray-session\.sqlite fib --max-survivors 0 ulimit=' "${CALLS}"
 }
 
 @test "python mutants forwards CELL_LABEL, STATUS_OUT and SURVIVORS_OUT intact" {
     _py_stub_setup
-    run env CELL_LABEL="fib 'x\$y\"z" env -u MAKEFLAGS -u MAKELEVEL make -C "${STUBDIR}" mutants STATUS_OUT=out/s.txt SURVIVORS_OUT=out/v.txt
+    mkdir "${STUBDIR}/out"
+    run env CELL_LABEL="fib 'x\$y\"z" env -u MAKEFLAGS -u MAKELEVEL make -C "${STUBDIR}" mutants STATUS_OUT="${STUBDIR}/out/s.txt" SURVIVORS_OUT="${STUBDIR}/out/v.txt"
     [ "${status}" -eq 0 ]
-    grep -qF "cosmic_ray_cell_status.py cosmic-ray-session.sqlite fib 'x\$y\"z --out out/s.txt --survivors out/v.txt " "${CALLS}"
+    grep -qF "cosmic_ray_cell_status.py cosmic-ray-session.sqlite fib 'x\$y\"z --max-survivors 0 --survivors ${STUBDIR}/out/v.txt " "${CALLS}"
+}
+
+@test "python mutants fails on a survivor and STATUS_OUT receives the full cell_status stdout" {
+    _pd_setup
+    run _pd_make -C "${PROJ}" mutants STATUS_OUT="${BATS_TEST_TMPDIR}/status.txt" SURVIVORS_OUT="${BATS_TEST_TMPDIR}/surv.txt"
+    [ "${status}" -ne 0 ]
+    [ "$(cat "${BATS_TEST_TMPDIR}/status.txt")" = "red: sq - 1 surviving exceeds --max-survivors 0" ]
+    [[ "${output}" == *"red: sq - 1 surviving"* ]]
+    [[ "$(cat "${CALLS}"; printf .)" == *$'  --max-survivors\n  0\n  --survivors\n  '"${BATS_TEST_TMPDIR}"$'/surv.txt\n'* ]]
+    ! command grep -q -- '--out' "${CALLS}"
 }
 
 # Scratch-copy cases. The recipe's work dir is project-local (.mutants-tmp), whatever the caller's

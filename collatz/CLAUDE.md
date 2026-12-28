@@ -58,7 +58,7 @@ make coverage  # pytest --cov, fails under 90%
 | Class                 | Tests |
 |-----------------------|-------|
 | `TestCollatzNext`          | 3     |
-| `TestCollatzLength`        | 6     |
+| `TestCollatzLength`        | 8     |
 | `TestGenerateRecords`      | 7     |
 | `TestGetExponent`          | 14    |
 | `TestMain`                 | 11    |

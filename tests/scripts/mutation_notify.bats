@@ -1184,3 +1184,48 @@ print("\n".join(out))
         return 1
     fi
 }
+
+@test "a body over GitHub's limit is cut and still posted, with the run link" {
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/long-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    export RUN_URL="https://example.invalid/run/9"
+    run -0 post_issue 17 "$(printf 'x%.0s' {1..70000})"
+    [ "$(wc -c < "${MOCK_CALLS_FILE}")" -lt 65536 ]
+    grep -qF 'Cut here. The rest is in the run: https://example.invalid/run/9' "${MOCK_CALLS_FILE}"
+}
+
+@test "a body within the limit is posted whole" {
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/whole-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    run -0 post_issue 17 "$(printf 'x%.0s' {1..60000})"
+    ! command grep -q 'Cut here' "${MOCK_CALLS_FILE}"
+}
+
+@test "a body cut inside a red unit's detail shows the run link outside any code block" {
+    # The detail fences are indented into a list item, so an unindented line closes them.
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/fence-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    run -0 post_issue 17 "$(printf -- '- u: red\n  ~~~~~\n'; printf '  %s\n' {1..20000})"
+    run ! grep -q '^~~~~~' "${MOCK_CALLS_FILE}"
+}
+
+@test "FIX_HINT comes before the red units, and nothing is added without it" {
+    mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/status"
+    printf 'red: pi-3 - 1 surviving\n' > "${ARTIFACT_DIR}/status/pi-3"
+    body="$(build_body verdicts-present)"
+    [[ "${body}" != *"Do this"* ]]
+    body="$(FIX_HINT='Do this.' build_body verdicts-present)"
+    [[ "${body}" == *$'\n\nDo this.\n\nFailing '*"- pi-3: red"* ]]
+}
+
+@test "FIX_HINT is still in an issue whose long unit list is cut" {
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/hint-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/status"
+    for i in {1..60}; do
+        { printf 'red: pi-%s - 30 surviving\n' "${i}"; printf 'pi.py:%0100d\n' {1..30}; } > "${ARTIFACT_DIR}/status/pi-${i}"
+    done
+    run -0 post_issue 17 "$(FIX_HINT='Do this.' build_body verdicts-present)"
+    grep -qF 'Cut here' "${MOCK_CALLS_FILE}"
+    grep -qF 'Do this.' "${MOCK_CALLS_FILE}"
+}

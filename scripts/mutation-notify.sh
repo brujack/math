@@ -98,6 +98,7 @@ render_red_units() {
     done
 }
 
+# FIX_HINT (optional) tells the reader of a red verdict what to do.
 build_body() {
     local _token="${1}"
     local _detail
@@ -106,7 +107,8 @@ build_body() {
         verdicts-present)
             local _names
             _names=$(render_red_units)
-            _detail="Failing ${UNIT_NOUN}s:"$'\n'"${_names:-- (none flagged; see run log)}"
+            # The hint goes first: post_issue cuts a long body at its end.
+            _detail="${FIX_HINT:+${FIX_HINT}$'\n\n'}Failing ${UNIT_NOUN}s:"$'\n'"${_names:-- (none flagged; see run log)}"
             ;;
         loop-began-no-verdict)
             _detail="The loop began and no verdict was written. At least one ${UNIT_NOUN} ran \`make mutants\`, and the job stopped before the first status file was written."
@@ -135,6 +137,11 @@ build_body() {
 post_issue() {
     local _existing="${1}"
     local _body="${2}"
+
+    # GitHub refuses a body over 65536 characters; a tool bump can turn every shard red.
+    if [[ "${#_body}" -gt 60000 ]]; then
+        _body="${_body:0:60000}"$'\n\nCut here. The rest is in the run: '"${RUN_URL}"
+    fi
 
     if [[ -n "${_existing}" ]]; then
         gh issue comment "${_existing}" --repo "${REPO}" --body "${_body}" || return 1

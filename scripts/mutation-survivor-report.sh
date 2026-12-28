@@ -5,15 +5,11 @@
 # verdict line written by scripts/cosmic_ray_cell_status.py, and
 # ARTIFACT_DIR/survivors/<dir>-<k>.txt holding `<module>:<line> <operator>`
 # lines), writes OUT_DIR/survivors/<dir>.txt per sub-project, appends a
-# markdown table to GITHUB_STEP_SUMMARY and posts it to the open
-# mutation-report-python issue (creating the issue when none is open).
+# markdown table to GITHUB_STEP_SUMMARY.
 #
-# Survivors are a finding to read, not a failure: the exit status is 0 on any
-# counts. It is non-zero only when a required input is missing or a gh call
-# (other than the best-effort label create) fails.
-
-readonly REPORT_LABEL="mutation-report-python"
-readonly REPORT_TITLE="mutation-testing-python: survivor report"
+# The exit status is 0 on any counts and non-zero only when a required input is
+# missing: a cell with survivors is already red (ADR-0062), and
+# scripts/mutation-notify.sh files the issue.
 
 # Unit directory is everything before the last '-' (perfect-numbers-0 ->
 # perfect-numbers), because sub-project names themselves contain '-'.
@@ -23,7 +19,7 @@ unit_dir() {
 
 check_inputs() {
     local _var
-    for _var in ARTIFACT_DIR EXPECTED_STATUS_UNITS REPO RUN_URL REF EVENT OUT_DIR GITHUB_STEP_SUMMARY; do
+    for _var in ARTIFACT_DIR EXPECTED_STATUS_UNITS RUN_URL REF EVENT OUT_DIR GITHUB_STEP_SUMMARY; do
         if [[ -z "${!_var:-}" ]]; then
             printf 'mutation-survivor-report: required env %s is unset or empty\n' "${_var}" >&2
             return 1
@@ -58,6 +54,7 @@ build_table() {
     local -a _dirs=()
     local -A _expected=() _reporting=() _red=() _jobs=() _surv=() _timed=()
     local _re='^green: .* — ([0-9]+) surviving, ([0-9]+) timed out, ([0-9]+) jobs'
+    local _red_re='^red: .* — ([0-9]+) surviving exceeds '
 
     read -rd '' -a _units <<< "${EXPECTED_STATUS_UNITS}" || true
     UNITS_REPORTING=0
@@ -85,8 +82,9 @@ build_table() {
             _timed[${_dir}]=$((_timed[${_dir}] + BASH_REMATCH[2]))
             _jobs[${_dir}]=$((_jobs[${_dir}] + BASH_REMATCH[3]))
         else
-            # Red, or anything that is not a green line: counts as reporting
-            # but contributes no numbers.
+            # Red, or anything that is not a green line: counts as reporting.
+            # Only a line that is red for its survivors has a number to add.
+            [[ "${_line}" =~ ${_red_re} ]] && _surv[${_dir}]=$((_surv[${_dir}] + BASH_REMATCH[1]))
             _red[${_dir}]=$((_red[${_dir}] + 1))
         fi
     done
@@ -118,29 +116,12 @@ build_report() {
     printf '%s' "${TABLE_ROWS}"
 }
 
-post_report() {
-    local _body="${1}"
-    local _existing
-
-    _existing=$(gh issue list --repo "${REPO}" --state open --label "${REPORT_LABEL}" \
-        --json number --jq '.[0].number // empty') || return 1
-    if [[ -n "${_existing}" ]]; then
-        gh issue comment "${_existing}" --repo "${REPO}" --body "${_body}" || return 1
-    else
-        gh label create "${REPORT_LABEL}" --repo "${REPO}" --color 0E8A16 \
-            --description "Monthly Python mutation survivor report" 2>/dev/null || true
-        gh issue create --repo "${REPO}" --title "${REPORT_TITLE}" \
-            --label "${REPORT_LABEL}" --body "${_body}" || return 1
-    fi
-}
-
 main() {
     check_inputs || return 1
     build_table || return 1
     local _report
     _report=$(build_report) || return 1
     printf '%s\n' "${_report}" >> "${GITHUB_STEP_SUMMARY}" || return 1
-    post_report "${_report}" || return 1
 }
 
 [[ "${BASH_SOURCE[0]}" != "${0}" ]] && return 0

@@ -598,7 +598,7 @@ class TestSaveEToFile(unittest.TestCase):
 
 
 class TestETostrEdgeCases(unittest.TestCase):
-    """Cover the negative-sign and no-decimal-point branches."""
+    """Cover the negative-sign branch."""
 
     def test_mpmath_negative_value_branch(self):
         # Forces the `mantissa.startswith('-')` sign-strip path on the gmpy2 branch
@@ -620,7 +620,7 @@ class TestETostrEdgeCases(unittest.TestCase):
 class TestShowEPreviewNoDecimal(unittest.TestCase):
     """show_e_preview with a string that has no `.`."""
 
-    def test_no_decimal_point_branch(self):
+    def test_no_decimal_point(self):
         from e import show_e_preview
 
         class FakeE:
@@ -2531,8 +2531,9 @@ class TestGuardDigits(unittest.TestCase):
         with unittest.mock.patch.object(
             e_module, "_gmpy2", unittest.mock.Mock(mpfr=FakeMpfr)
         ):
-            self.assertEqual(_e_to_str(FakeMpfr(), 8), "2.71828182")
-        self.assertEqual(FakeMpfr.asked, [(10, 13)])
+            # 7, because 8 | 5 is 13 as well as 8 + 5.
+            self.assertEqual(_e_to_str(FakeMpfr(), 7), "2.7182818")
+        self.assertEqual(FakeMpfr.asked, [(10, 12)])
 
 
 class TestStartMethod(unittest.TestCase):

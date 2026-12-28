@@ -10,8 +10,6 @@ setup() {
     export OUT_DIR="${BATS_TEST_TMPDIR}/out"
     export GITHUB_STEP_SUMMARY="${BATS_TEST_TMPDIR}/summary.md"
     export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/calls"
-    # Malformed spec so a leaked real gh fails in its own argument parser.
-    export REPO="invalid-repo-spec-no-slash"
     export RUN_URL="https://github.com/brujack/math/actions/runs/456"
     export REF="refs/heads/master"
     export EVENT="schedule"
@@ -40,14 +38,6 @@ write_all_cells() {
     write_cell perfect-numbers-1 0 0 15
 }
 
-assert_all_gh_calls_carry_repo() {
-    local _total _with_repo
-    _total=$(grep -c '^gh ' "${MOCK_CALLS_FILE}")
-    _with_repo=$(grep '^gh ' "${MOCK_CALLS_FILE}" | grep -c -- "--repo")
-    [ "${_total}" -gt 0 ]
-    [ "${_total}" -eq "${_with_repo}" ]
-}
-
 @test "table sums green cells per sub-project" {
     write_all_cells
     run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
@@ -56,40 +46,30 @@ assert_all_gh_calls_carry_repo() {
     grep -qF '| perfect-numbers | 2/2 | 35 | 5 | 2 | 5 |' "${GITHUB_STEP_SUMMARY}"
 }
 
-@test "header fields reach summary and issue body" {
+@test "header fields reach the summary" {
     write_all_cells
     run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
     [ "${status}" -eq 0 ]
-    for _f in "${GITHUB_STEP_SUMMARY}" "${MOCK_CALLS_FILE}"; do
-        grep -qF "${REF}" "${_f}"
-        grep -qF "${EVENT}" "${_f}"
-        grep -qF "${RUN_URL}" "${_f}"
-        grep -qF '4 of 4' "${_f}"
-        grep -qF 'mutants-survivors-python' "${_f}"
-    done
+    grep -qF "${REF}" "${GITHUB_STEP_SUMMARY}"
+    grep -qF "${EVENT}" "${GITHUB_STEP_SUMMARY}"
+    grep -qF "${RUN_URL}" "${GITHUB_STEP_SUMMARY}"
+    grep -qF '4 of 4' "${GITHUB_STEP_SUMMARY}"
+    grep -qF 'mutants-survivors-python' "${GITHUB_STEP_SUMMARY}"
 }
 
-@test "open issue -> comment on it" {
+@test "a cell that is red for its survivors still counts them" {
     write_all_cells
-    export MOCK_GH_ISSUE_LIST=17
+    printf 'red: fib-1 — 12 surviving exceeds --max-survivors 0\nfib.py:10 col 4 op function "f"\n--- a\n' > "${ARTIFACT_DIR}/status/fib-1"
     run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
     [ "${status}" -eq 0 ]
-    grep -q '^gh issue comment 17 ' "${MOCK_CALLS_FILE}"
-    run ! grep -q '^gh issue create' "${MOCK_CALLS_FILE}"
-    assert_all_gh_calls_carry_repo
+    grep -qF '| fib | 2/2 | 10 | 15 | 1 | 5 | 1 red |' "${GITHUB_STEP_SUMMARY}"
 }
 
-@test "no open issue -> label create then issue create" {
+@test "nothing is posted to GitHub" {
     write_all_cells
-    export MOCK_GH_ISSUE_LIST=
     run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
     [ "${status}" -eq 0 ]
-    _label=$(grep -n '^gh label create mutation-report-python' "${MOCK_CALLS_FILE}" | cut -d: -f1)
-    _create=$(grep -n '^gh issue create' "${MOCK_CALLS_FILE}" | cut -d: -f1)
-    [ -n "${_label}" ]
-    [ "${_label}" -lt "${_create}" ]
-    grep -q -- '--label mutation-report-python' "${MOCK_CALLS_FILE}"
-    assert_all_gh_calls_carry_repo
+    [ ! -s "${MOCK_CALLS_FILE}" ]
 }
 
 @test "missing cell marks the sub-project incomplete" {
@@ -143,48 +123,13 @@ assert_all_gh_calls_carry_repo() {
 
 @test "missing required env -> non-zero with message" {
     write_all_cells
-    for _v in ARTIFACT_DIR EXPECTED_STATUS_UNITS REPO RUN_URL REF EVENT OUT_DIR GITHUB_STEP_SUMMARY; do
+    for _v in ARTIFACT_DIR EXPECTED_STATUS_UNITS RUN_URL REF EVENT OUT_DIR GITHUB_STEP_SUMMARY; do
         : > "${MOCK_CALLS_FILE}"
         run env -u "${_v}" bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
         [ "${status}" -ne 0 ]
         [[ "${output}" == *"${_v}"* ]]
         [ ! -s "${MOCK_CALLS_FILE}" ]
     done
-}
-
-@test "issue create failure -> non-zero" {
-    write_all_cells
-    export MOCK_GH_ISSUE_LIST=
-    export MOCK_GH_EXIT_ISSUE_CREATE=1
-    run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
-    [ "${status}" -ne 0 ]
-}
-
-@test "issue comment failure -> non-zero" {
-    write_all_cells
-    export MOCK_GH_ISSUE_LIST=17
-    export MOCK_GH_EXIT_ISSUE_COMMENT=1
-    run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
-    [ "${status}" -ne 0 ]
-}
-
-@test "label create failure is tolerated" {
-    write_all_cells
-    export MOCK_GH_ISSUE_LIST=
-    export MOCK_GH_EXIT_LABEL_CREATE=1
-    run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
-    [ "${status}" -eq 0 ]
-    grep -q '^gh issue create' "${MOCK_CALLS_FILE}"
-}
-
-@test "issue list failure -> non-zero and no create or comment" {
-    write_all_cells
-    export MOCK_GH_EXIT_ISSUE_LIST=1
-    run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
-    [ "${status}" -ne 0 ]
-    grep -q '^gh issue list' "${MOCK_CALLS_FILE}"
-    run grep -E '^gh (issue create|issue comment|label create)' "${MOCK_CALLS_FILE}"
-    [ "${status}" -ne 0 ]
 }
 
 @test "malformed expected units warn on stderr and stay out of the table" {

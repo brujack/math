@@ -254,6 +254,14 @@ class NotifyJobTests(unittest.TestCase):
             "${{ needs.setup.outputs.units }}",
         )
         self.assertEqual(notify[0]["env"]["ISSUE_LABEL"], "mutation-failure-python")
+        hint = notify[0]["env"]["FIX_HINT"]
+        self.assertNotIn("\n", hint.strip())
+        for part in (
+            "make -C <project> mutants",
+            "mutants-equivalent.toml",
+            "ADR-0062",
+        ):
+            self.assertIn(part, hint)
 
     def test_survivor_report_and_upload(self):
         report = [
@@ -263,6 +271,7 @@ class NotifyJobTests(unittest.TestCase):
         ]
         self.assertEqual(len(report), 1)
         self.assertEqual(report[0]["if"], "always()")
+        self.assertNotIn("GH_TOKEN", report[0]["env"])
         self.assertEqual(
             report[0]["env"]["EXPECTED_STATUS_UNITS"],
             "${{ needs.setup.outputs.units }}",
