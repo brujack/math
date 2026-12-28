@@ -542,7 +542,7 @@ def _pwrite_all(fd, data, offset):
     written = 0
     while written < len(view):
         n = os.pwrite(fd, view[written:], offset + written)
-        if not n:
+        if n == 0:
             raise OSError("os.pwrite returned 0 — file write stalled")
         written += n
     return written

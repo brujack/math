@@ -216,7 +216,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestSavePiToFilePhaseAFallback`     | 1     | OSError triggers serial fallback in `save_pi_to_file`                   |
 | `TestMain`                           | 14    | Always-write, `--show` (returned string, ordering), overwrite, refusal before any write, `--yes` proceed, error handlers |
 | `TestEntryPointGuard`                | 2     | Module runs via subprocess (`if __name__ == "__main__"` block)          |
-| `TestPiProperties`                   | 1     | every size gives a string that starts with 3. (hypothesis) |
+| `TestPiProperties`                   | 1     | sampled sizes from 1 to 20 give a string that starts with 3. (hypothesis) |
 | `TestProcessPoolPermissionError`     | 1     | PermissionError triggers serial fallback in `save_pi_to_file`           |
 | `TestProcessPoolSemaphoreExhaustion` | 2     | OSError and errno.ENOSPC trigger serial fallback in `save_pi_to_file`   |
 | `TestMissingGmpy2`                   | 1     | mpmath path used when `_gmpy2` is patched to None                       |
@@ -230,7 +230,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestEstimateConversionTime`         | 1     | exact estimate on both sides of every limit (the same class is in `test_e.py`) |
 | `TestSeriesRanges`                   | 6     | how the terms are cut into chunks, when a pool starts, exact progress output |
 | `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
-| `TestPwriteAllPartial`               | 2     | `_pwrite_all` when `os.pwrite` writes less or reports more |
+| `TestPwriteAllPartial`               | 3     | `_pwrite_all` when `os.pwrite` writes less or reports more |
 | `TestRunOutput`                      | 8     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |
 | `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
 | `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |

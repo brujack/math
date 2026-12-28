@@ -2310,14 +2310,17 @@ class TestPoolCtrlC(unittest.TestCase):
 
 
 class _DoneFuture:
-    """A finished future; `not_done` makes done() say no that many times first."""
+    """A finished future; `not_done` makes done() say no that many times first.
+
+    A caller that asks again after a yes gets StopIteration, not an endless loop.
+    """
 
     def __init__(self, value: object, not_done: int = 0) -> None:
-        self.value, self.not_done = value, not_done
+        self.value = value
+        self.answers = iter([False] * not_done + [True])
 
     def done(self) -> bool:
-        self.not_done -= 1
-        return self.not_done < 0
+        return next(self.answers)
 
     def result(self) -> object:
         return self.value
@@ -2536,10 +2539,15 @@ class TestPwriteAllPartial(unittest.TestCase):
 
         def three_bytes(_fd: int, data: memoryview, offset: int) -> int:
             seen.append((bytes(data), offset))
+            self.assertLess(len(seen), 9, "the loop does not advance")
             return min(3, len(data))
 
         self.assertEqual(self._write(three_bytes), 8)
         self.assertEqual(seen, [(b"abcdefgh", 100), (b"defgh", 103), (b"gh", 106)])
+
+    def test_only_a_count_of_zero_is_a_stall(self) -> None:
+        # os.pwrite raises rather than return a negative count.
+        self.assertEqual(self._write(iter([-1, 9])), 8)
 
     def test_a_count_past_the_end_stops_the_loop(self) -> None:
         # One value only: a loop that goes on fails at its second call.
@@ -2791,7 +2799,7 @@ class TestMainSteps(unittest.TestCase):
 
 
 class TestAnnotations(unittest.TestCase):
-    """Python 3.14 never evaluates annotations, so resolve the unions here."""
+    """Python 3.14 does not evaluate annotations until asked, so ask here."""
 
     def test_optional_argv(self) -> None:
         for function in (parse_args, main):
