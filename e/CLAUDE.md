@@ -201,30 +201,30 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestTaylorBS`                       | 7     | Skipped without gmpy2                                                   |
 | `TestBsChunkWorker`                  | 3     | Skipped without gmpy2                                                   |
 | `TestEToStr`                         | 6     | Format + known-digit checks                                             |
-| `TestEAccuracy`                      | 4     | End-to-end vs reference e                                               |
+| `TestEAccuracy`                      | 5     | End-to-end vs reference e                                               |
 | `TestMpmathFallback`                 | 2     | Always runs                                                             |
 | `TestCalculateEParallel`             | 1     | Skipped without gmpy2                                                   |
 | `TestCalculateEGmpy2PhaseAFallback`  | 1     | OSError triggers serial fallback in `_calculate_e_gmpy2`                |
-| `TestGetTargetDigits`                | 5     | Argument parsing; includes minimum value (digits=1)                     |
+| `TestGetTargetDigits`                | 7     | Argument parsing; includes minimum value (digits=1)                     |
 | `TestParseArgs`                      | 7     | CLI flag parsing                                                        |
 | `TestShowEPreview`                   | 4     | stdout capture                                                          |
-| `TestSaveEToFile`                    | 5     | File write + content checks                                             |
+| `TestSaveEToFile`                    | 6     | File write + content checks                                             |
 | `TestETostrEdgeCases`                | 1     | Negative-mpfr sign-strip branch in `_e_to_str`                          |
-| `TestShowEPreviewNoDecimal`          | 1     | Else branch when preview string lacks `.`                               |
+| `TestShowEPreviewNoDecimal`          | 1     | preview string without `.`                                               |
 | `TestGmpy2WorkerFunctions`           | 2     | Direct dispatch of `_gmpy2_str_from_PQ` and `_convert_gmpy2_worker`     |
 | `TestBugExponentOverflow`            | 9     | P, Q above 2^30 bits (the 1e9-digit crash), the cap pinned to the largest width finite under rounding, `_mpfr_shift` at and over the cap, shift sized by the larger operand, truncation, ratio below 1, one decimal |
 | `TestFallbackTruncates`              | 3     | The mpmath fallback against an integer series at every length to 400, and at 5,000 digits without gmpy2 |
 | `TestConvertMpmathWorker`            | 1     | Direct dispatch of `_convert_mpmath_worker`                             |
 | `TestPwriteAllStall`                 | 1     | Stall path in `_pwrite_all` (returns 0)                                 |
 | `TestEstimateConversionTime`         | 1     | exact estimate on both sides of every limit (the same class is in `test_pi.py`) |
-| `TestSaveEEstimateAndProgress`       | 2     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
+| `TestSaveEEstimateAndProgress`       | 3     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
 | `TestMirroredHelpers`                | 25    | Mirrored helpers: render goldens, `_io_workers` table, estimate ordering properties, `_format_mantissa` |
 | `TestSaveEToFilePhaseAFallback`      | 1     | OSError triggers serial fallback in `save_e_to_file`                    |
-| `TestGetTargetDigitsInteractive`     | 5     | Interactive prompt: valid, retries, large-N decline + accept            |
-| `TestMain`                           | 15    | Always-save, --show, large-run refusal/--yes, error handlers            |
+| `TestGetTargetDigitsInteractive`     | 9     | Interactive prompt: valid, retries, large-N decline + accept            |
+| `TestMain`                           | 13    | Always-save, --show, large-run refusal/--yes, error handlers            |
 | `TestCliContractConstants`           | 2     | Pins SMOKE_SIZE and LARGE_RUN_THRESHOLD                                 |
 | `TestRefuseLargeRun`                 | 1     | Threshold boundaries                                                    |
-| `TestEntryPointGuard`                | 1     | Module runs via subprocess (`if __name__ == "__main__"` block)          |
+| `TestEntryPointGuard`                | 3     | Module runs via subprocess (`if __name__ == "__main__"` block)          |
 | `TestProcessPoolPermissionError`     | 1     | PermissionError triggers serial fallback in `save_e_to_file`            |
 | `TestProcessPoolSemaphoreExhaustion` | 2     | OSError and errno.ENOSPC trigger serial fallback in `save_e_to_file`    |
 | `TestMissingGmpy2`                   | 1     | mpmath path used when `_gmpy2` is patched to None                       |
@@ -234,6 +234,16 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |
 | `TestPoolCtrlC`                      | 17    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
+| `TestEProperties`                    | 2     | property tests |
+| `TestConstants`                      | 4     | I/O chunk size, unknown core count, gmpy2 flag, default arguments |
+| `TestSeriesRanges`                   | 8     | series leaves, number of terms, working precision, how the terms are cut into chunks, when a pool starts, exact progress output |
+| `TestGuardDigits`                    | 1     | `_e_to_str` asks MPFR for 4 significant digits more than it keeps |
+| `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
+| `TestPwriteAllPartial`               | 3     | `_pwrite_all` when `os.pwrite` writes less or reports more |
+| `TestRunOutput`                      | 8     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |
+| `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
+| `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |
+| `TestEntryPointNames`                | 3     | module and process names that do and do not start `main()` |
 
 #### Type checking
 
