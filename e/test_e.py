@@ -9,12 +9,15 @@ or:
 gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 """
 
+import concurrent.futures
 import contextlib
 import io
+import itertools
 import multiprocessing
 import os
 import pathlib
 import re
+import runpy
 import signal
 import struct
 import subprocess
@@ -24,6 +27,7 @@ import time
 import typing
 import unittest
 import unittest.mock
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -44,7 +48,9 @@ from e import (
     _bs_chunk_worker,
     _e_to_str,
     _format_mantissa,
+    _gmpy2,
     _io_workers,
+    _pwrite_all,
     _tree_combine,
     calculate_e,
     estimate_conversion_time,
@@ -55,6 +61,8 @@ from e import (
     render_bar,
     render_conversion_tick,
     render_write_progress,
+    save_e_to_file,
+    show_e_preview,
 )
 
 # Known decimal expansion of e — used for accuracy assertions.
@@ -116,7 +124,8 @@ class TestTreeCombine(unittest.TestCase):
         self.assertEqual(result_a, result_b)
 
     def test_empty_list_raises(self):
-        with self.assertRaises(IndexError):
+        # No elements to combine: there is no result to unpack.
+        with self.assertRaises(ValueError):
             _tree_combine([])
 
     def test_merge_formula(self):
@@ -2303,6 +2312,577 @@ class TestEstimateConversionTime(unittest.TestCase):
                 self.assertAlmostEqual(
                     estimate_conversion_time(digits, False), slow, places=9
                 )
+
+
+class _DoneFuture:
+    """A finished future; `not_done` makes done() say no that many times first.
+
+    A caller that asks again after a yes gets StopIteration, not an endless loop.
+    """
+
+    def __init__(self, value: object, not_done: int = 0) -> None:
+        self.value = value
+        self.answers = iter([False] * not_done + [True])
+
+    def done(self) -> bool:
+        return next(self.answers)
+
+    def result(self) -> object:
+        return self.value
+
+
+class _FlushedOut(io.StringIO):
+    """A stdout that keeps what each flush would have made visible."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.shown: list[str] = []
+
+    def flush(self) -> None:
+        self.shown.append(self.getvalue().rpartition("\r")[2])
+
+
+def _inline_pool(calls: list[tuple]) -> typing.Callable[..., object]:
+    """A _pool_futures that runs every job at once and records how it was called."""
+
+    @contextlib.contextmanager
+    def pool(worker, jobs, n_workers, context):
+        calls.append((list(jobs), n_workers, context.get_start_method()))
+        futures = []
+        for job in jobs:
+            futures.append(concurrent.futures.Future())
+            futures[-1].set_result(worker(*job))
+        yield futures
+
+    return pool
+
+
+class TestConstants(unittest.TestCase):
+    def test_io_chunk_is_4_mebibytes(self) -> None:
+        self.assertEqual(e_module._PWRITE_CHUNK, 4_194_304)
+
+    def test_an_unknown_core_count_means_one_core(self) -> None:
+        with unittest.mock.patch("os.cpu_count", return_value=None):
+            loaded = runpy.run_path(e_module.__file__, run_name="e_copy")
+        self.assertEqual(loaded["_CPU_COUNT"], 1)
+
+    def test_the_gmpy2_flag_follows_the_import(self) -> None:
+        self.assertIs(_HAS_GMPY2, _gmpy2 is not None)
+        for gmpy2, want in ((unittest.mock.MagicMock(), True), (None, False)):
+            with (
+                self.subTest(installed=want),
+                unittest.mock.patch.dict(sys.modules, {"gmpy2": gmpy2}),
+            ):
+                loaded = runpy.run_path(e_module.__file__, run_name="e_copy")
+                self.assertIs(loaded["_HAS_GMPY2"], want)
+
+    def test_defaults(self) -> None:
+        self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
+        self.addCleanup(setattr, e_module, "_gmpy2_PQ_cache", e_module._gmpy2_PQ_cache)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            value = calculate_e()
+            show_e_preview(value)
+        self.assertIn("Calculating e to 1,000 decimal places...", buf.getvalue())
+        self.assertIn("Generating preview of e (100 digits)...", buf.getvalue())
+
+
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+class TestSeriesRanges(unittest.TestCase):
+    """How _taylor_bs and _calculate_e_gmpy2 cut [0, N) up."""
+
+    def test_leaves(self) -> None:
+        for a in (0, 1, 2, 99):
+            with self.subTest(a=a):
+                self.assertEqual(e_module._taylor_bs(a, a + 1), (a + 1, a + 1))
+
+    def test_number_of_terms(self) -> None:
+        for digits, terms in (
+            (0, 20),
+            (1, 20),
+            (2, 54),
+            (3, 55),
+            (5, 57),
+            (10, 64),
+            (20, 72),
+            (50, 92),
+            (100, 121),
+            (1000, 503),
+            (5000, 1834),
+            (1_000_000, 205_414),
+            (100_000_000, 14_855_625),
+        ):
+            with self.subTest(digits=digits):
+                self.assertEqual(self._serial(digits)[1], terms)
+
+    def test_working_precision(self) -> None:
+        for digits, bits in ((1, 103), (2, 106), (1000, 3421), (100_000, 332_292)):
+            with self.subTest(digits=digits):
+                self.assertEqual(self._serial(digits)[0].precision, bits)
+
+    def _serial(self, digits: int) -> tuple[typing.Any, int]:
+        """The value for *digits* on one core and its number of terms; no real series."""
+        one = _gmpy2.mpz(1) if _gmpy2 is not None else 1
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", 1),
+            unittest.mock.patch.object(
+                e_module, "_taylor_bs", return_value=(one, one)
+            ) as series,
+        ):
+            value = e_module._calculate_e_gmpy2(digits)[0]
+        series.assert_called_once()
+        first, terms = series.call_args.args
+        self.assertEqual(first, 0)
+        return value, terms
+
+    def test_an_empty_range_is_an_error_not_a_term(self) -> None:
+        with self.assertRaises(RecursionError):
+            e_module._taylor_bs(5, 5)
+
+    def _ranges(self, digits: int, cores: int) -> tuple[list, str]:
+        """The jobs sent to the pool for *digits* digits on *cores* cores, and stdout."""
+        calls: list[tuple] = []
+        out = _FlushedOut()
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", cores),
+            unittest.mock.patch.object(e_module, "_pool_futures", _inline_pool(calls)),
+            redirect_stdout(out),
+        ):
+            e_module._calculate_e_gmpy2(digits)
+        ((jobs, n_workers, _),) = calls
+        self.assertEqual(n_workers, len(jobs))
+        self.shown = out.shown
+        return jobs, out.getvalue()
+
+    def test_terms_are_cut_into_one_equal_chunk_per_core(self) -> None:
+        for digits, cores, want in (
+            (2399, 3, [(0, 333), (333, 666), (666, 999)]),
+            (2402, 3, [(0, 334), (334, 668), (668, 1000)]),
+            (2405, 3, [(0, 334), (334, 668), (668, 1001)]),
+            (64, 2, [(0, 100), (100, 101)]),
+            (259, 2, [(0, 100), (100, 200)]),
+            # Never fewer than 100 terms in a chunk, whatever the core count.
+            (370, 4, [(0, 100), (100, 200), (200, 250)]),
+        ):
+            with self.subTest(digits=digits, cores=cores):
+                self.assertEqual(self._ranges(digits, cores)[0], want)
+
+    def test_one_chunk_needs_no_pool(self) -> None:
+        real = e_module._taylor_bs
+        for digits, terms in ((50, 92), (61, 99), (62, 100)):
+            with (
+                self.subTest(digits=digits),
+                unittest.mock.patch.object(e_module, "_CPU_COUNT", 8),
+                unittest.mock.patch.object(
+                    e_module, "_pool_futures", side_effect=AssertionError("pool")
+                ),
+                unittest.mock.patch.object(
+                    e_module, "_taylor_bs", side_effect=real
+                ) as series,
+            ):
+                e_module._calculate_e_gmpy2(digits)
+                self.assertEqual(series.call_args_list[0].args, (0, terms))
+
+    def test_no_terms_start_no_pool(self) -> None:
+        # No size gives fewer than 20 terms, so int() is faked to give N = -10.
+        one = _gmpy2.mpz(1) if _gmpy2 is not None else 1
+        with (
+            unittest.mock.patch.object(e_module, "int", create=True, return_value=-60),
+            unittest.mock.patch.object(
+                e_module, "_pool_futures", side_effect=AssertionError("pool")
+            ),
+            unittest.mock.patch.object(
+                e_module, "_taylor_bs", return_value=(one, one)
+            ) as series,
+        ):
+            e_module._calculate_e_gmpy2(1000)
+        series.assert_called_once_with(0, -10)
+
+    def test_progress_output_is_exact_and_shown_at_once(self) -> None:
+        _, out = self._ranges(2399, 3)
+        full, empty = _BAR_FULL, _BAR_EMPTY
+        bars = [
+            f"  [{full * 10 * k + empty * 10 * (3 - k)}] {k}/3 chunks"
+            for k in (1, 2, 3)
+        ]
+        self.assertEqual(
+            out,
+            "  Parallel series: 3 workers x ~333 terms each\n"
+            + "".join("\r" + bar for bar in bars)
+            + "\n  Combining chunks...\r  Combination complete.   \n",
+        )
+        self.assertEqual(self.shown, [*bars, bars[-1] + "\n  Combining chunks..."])
+
+
+class TestGuardDigits(unittest.TestCase):
+    def test_mpfr_is_asked_for_5_significant_digits_more(self) -> None:
+        class FakeMpfr:
+            asked: typing.ClassVar[list[tuple[int, int]]] = []
+
+            def digits(self, base: int, count: int) -> tuple[str, int, int]:
+                self.asked.append((base, count))
+                return "2718281828459045", 1, 53
+
+        with unittest.mock.patch.object(
+            e_module, "_gmpy2", unittest.mock.Mock(mpfr=FakeMpfr)
+        ):
+            self.assertEqual(_e_to_str(FakeMpfr(), 8), "2.71828182")
+        self.assertEqual(FakeMpfr.asked, [(10, 13)])
+
+
+class TestStartMethod(unittest.TestCase):
+    def test_fork_on_linux_and_spawn_anywhere_else(self) -> None:
+        # "aix" sorts before "linux" and "win32" after it.
+        for platform, want in (
+            ("linux", "fork"),
+            ("darwin", "spawn"),
+            ("aix", "spawn"),
+            ("win32", "spawn"),
+        ):
+            with self.subTest(platform=platform):
+                self.assertEqual(self._methods(platform), {want})
+
+    def _methods(self, platform: str) -> set[str]:
+        """The start methods used by the series and by the string conversion."""
+        methods: set[str] = set()
+
+        def context(method: str) -> typing.NoReturn:
+            methods.add(method)
+            raise LookupError
+
+        with (
+            unittest.mock.patch.object(e_module.sys, "platform", platform),
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", 2),
+            unittest.mock.patch.object(
+                e_module.multiprocessing, "get_context", side_effect=context
+            ) as asked,
+            redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaises(LookupError):
+                save_e_to_file(mpmath.mpf(2), 5, "never-written")
+            if _gmpy2 is not None:
+                with self.assertRaises(LookupError):
+                    e_module._calculate_e_gmpy2(5000)
+        self.assertEqual(asked.call_count, 1 if _gmpy2 is None else 2)
+        return methods
+
+
+class TestPwriteAllPartial(unittest.TestCase):
+    """_pwrite_all when os.pwrite does not write exactly what it was given."""
+
+    def _write(self, pwrite: typing.Callable[..., int] | Iterator[int]) -> int:
+        with unittest.mock.patch("os.pwrite", side_effect=pwrite):
+            return _pwrite_all(9, b"abcdefgh", 100)
+
+    def test_partial_writes_continue_where_the_last_one_stopped(self) -> None:
+        seen: list[tuple[bytes, int]] = []
+
+        def three_bytes(_fd: int, data: memoryview, offset: int) -> int:
+            seen.append((bytes(data), offset))
+            self.assertLess(len(seen), 9, "the loop does not advance")
+            return min(3, len(data))
+
+        self.assertEqual(self._write(three_bytes), 8)
+        self.assertEqual(seen, [(b"abcdefgh", 100), (b"defgh", 103), (b"gh", 106)])
+
+    def test_only_a_count_of_zero_is_a_stall(self) -> None:
+        # os.pwrite raises rather than return a negative count.
+        self.assertEqual(self._write(iter([-1, 9])), 8)
+
+    def test_a_count_past_the_end_stops_the_loop(self) -> None:
+        # One value only: a loop that goes on fails at its second call.
+        self.assertEqual(self._write(iter([10])), 10)
+
+
+class TestRunOutput(unittest.TestCase):
+    """Exact output of a whole calculation and save, with fake clocks."""
+
+    DIGITS = "2." + "7182818284" * 3  # 32 characters: 5 chunks of 7
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = os.path.join(folder.name, "e.txt")
+
+    def _calculate(self, cores: int, gmpy2: bool) -> str:
+        fake = unittest.mock.Mock(
+            **{
+                "version.return_value": "2.0",
+                "mp_version.return_value": "GMP 6",
+                "mpfr_version.return_value": "MPFR 4",
+            }
+        )
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", cores),
+            unittest.mock.patch.object(e_module, "_gmpy2", fake if gmpy2 else None),
+            unittest.mock.patch.object(e_module, "_gmpy2_PQ_cache", ()),
+            unittest.mock.patch.object(
+                e_module, "_calculate_e_gmpy2", return_value=("e", 7, 8)
+            ),
+            unittest.mock.patch("e.time.time", side_effect=[10.0, 32.25]),
+            redirect_stdout(io.StringIO()) as buf,
+        ):
+            calculate_e(1000)
+        return buf.getvalue()
+
+    def test_calculation_output(self) -> None:
+        self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
+        for cores, text in ((0, "0 CPU cores"), (1, "1 CPU core"), (2, "2 CPU cores")):
+            head = f"Calculating e to 1,000 decimal places...\nRunning on {text}...\n"
+            tail = "\nCalculation completed in 22.25 seconds\n"
+            with self.subTest(cores=cores):
+                self.assertEqual(
+                    self._calculate(cores, True),
+                    f"{head}Backend: Taylor series / gmpy2 2.0 (GMP GMP 6, MPFR MPFR 4)\n"
+                    + tail,
+                )
+                self.assertEqual(
+                    self._calculate(cores, False),
+                    f"{head}Backend: mpmath {mpmath.__version__} (install gmpy2 for "
+                    "faster computation - see install_deps.sh)\n"
+                    "This may take a while for high precision calculations...\n" + tail,
+                )
+
+    def test_mpmath_works_with_50_guard_digits(self) -> None:
+        self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
+        self._calculate(1, False)
+        self.assertEqual(mpmath.mp.dps, 1050)
+
+    def _save(self, cores: int, workers: int, ticks: int = 0) -> str:
+        """Save DIGITS in 7-byte chunks on one thread; the clocks step evenly."""
+        monotonic = itertools.count(100.0, 0.5)
+
+        @contextlib.contextmanager
+        def pool(*_args: object):
+            yield (_DoneFuture(self.DIGITS, ticks),)
+
+        self.out = _FlushedOut()
+        executor = concurrent.futures.ThreadPoolExecutor
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", cores),
+            unittest.mock.patch.object(e_module, "_IO_WORKERS", workers),
+            unittest.mock.patch.object(e_module, "_PWRITE_CHUNK", 7),
+            unittest.mock.patch.object(e_module, "_pool_futures", pool),
+            unittest.mock.patch(
+                "e.concurrent.futures.ThreadPoolExecutor",
+                side_effect=lambda max_workers: executor(1),
+            ) as threads,
+            unittest.mock.patch("e.time.sleep"),
+            unittest.mock.patch("e.time.time", side_effect=[10.0, 32.25]),
+            unittest.mock.patch(
+                "e.time.monotonic", side_effect=lambda: next(monotonic)
+            ),
+            redirect_stdout(self.out),
+        ):
+            save_e_to_file(mpmath.mpf(2), 30, self.path)
+        threads.assert_called_once_with(max_workers=workers)
+        return self.out.getvalue()
+
+    def _saved(self, cores: str, io_workers: int, writers: str, ticks: int) -> str:
+        """The output _save should give; each clock reading is half a second on."""
+        shown = [render_conversion_tick(30, 0.5 * (k + 1), 1.0) for k in range(ticks)]
+        shown.append(f"\rString conversion completed in 22.25 seconds{' ' * 50}\n")
+        shown.append(f"Writing to {self.path} using {writers}...\n")
+        shown += [render_write_progress(k, 5, 32, 7, k / 2) for k in range(1, 6)]
+        return (
+            "Starting conversion of 30 digits...\n"
+            "Estimated conversion time: 1.0 seconds (mpmath)\n"
+            f"Using {cores} ({io_workers} I/O workers for file write)\n"
+            + "".join(shown)
+            + "\nFile write completed in 3.00 seconds\n"
+            "Total file operation time: 25.25 seconds\n"
+        )
+
+    def test_save_output(self) -> None:
+        for cores, workers, cores_text, writers in (
+            (0, 0, "0 CPU cores", "0 parallel I/O workers"),
+            (1, 1, "1 CPU core", "1 parallel I/O worker"),
+            (2, 2, "2 CPU cores", "2 parallel I/O workers"),
+        ):
+            with self.subTest(cores=cores):
+                self.assertEqual(
+                    self._save(cores, workers),
+                    self._saved(cores_text, workers, writers, 0),
+                )
+
+    def test_save_shows_progress_at_once(self) -> None:
+        out = self._save(1, 1, ticks=2)
+        self.assertEqual(out, self._saved("1 CPU core", 1, "1 parallel I/O worker", 2))
+        ticks = [render_conversion_tick(30, t, 1.0) for t in (0.5, 1.0)]
+        writes = [render_write_progress(k, 5, 32, 7, k / 2) for k in range(1, 6)]
+        self.assertEqual(self.out.shown, [text[1:] for text in ticks + writes])
+
+    def test_the_file_is_sized_once_and_replaces_a_longer_one(self) -> None:
+        with open(self.path, "wb") as fh:
+            fh.write(b"x" * 1000)
+        with (
+            unittest.mock.patch("os.ftruncate", wraps=os.ftruncate) as sized,
+            unittest.mock.patch("os.open", wraps=os.open) as opened,
+        ):
+            self._save(1, 1)
+        opened.assert_called_once_with(
+            self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644
+        )
+        size = os.path.getsize(self.path)
+        self.assertEqual([call.args[1] for call in sized.call_args_list], [size])
+        with open(self.path, encoding="utf-8") as fh:
+            self.assertEqual(
+                fh.read(),
+                f"e calculated to 30 decimal places using mpmath\n{'=' * 60}\n\n"
+                f"{self.DIGITS}\n\nTotal decimal places: 30",
+            )
+
+    def test_the_open_flags_are_combined_bit_by_bit(self) -> None:
+        # The real flags share no bit, so adding them would look the same.
+        with (
+            unittest.mock.patch.multiple(os, O_WRONLY=3, O_CREAT=5, O_TRUNC=6),
+            unittest.mock.patch("os.open", side_effect=LookupError) as opened,
+            self.assertRaises(LookupError),
+        ):
+            self._save(1, 1)
+        opened.assert_called_once_with(self.path, 7, 0o644)
+
+    def test_an_error_in_a_write_thread_reaches_the_caller(self) -> None:
+        real = e_module._pwrite_all
+
+        def fail_on_the_second_chunk(fd: int, data: bytes, offset: int) -> int:
+            if data == self.DIGITS[7:14].encode():
+                raise OSError("disk full")
+            return real(fd, data, offset)
+
+        with (
+            unittest.mock.patch.object(
+                e_module, "_pwrite_all", side_effect=fail_on_the_second_chunk
+            ),
+            self.assertRaisesRegex(OSError, "disk full"),
+        ):
+            self._save(1, 1)
+
+    def test_serial_conversion_uses_the_values_of_its_own_backend(self) -> None:
+        with (
+            unittest.mock.patch.object(
+                e_module, "_pool_futures", side_effect=OSError("no semaphores")
+            ),
+            unittest.mock.patch.object(
+                e_module, "_gmpy2_str_from_PQ", return_value="2.7"
+            ) as from_qt,
+            unittest.mock.patch.object(
+                e_module, "_e_to_str", return_value="2.7"
+            ) as to_str,
+            unittest.mock.patch.object(e_module, "_gmpy2_PQ_cache", (7, 8)),
+            redirect_stdout(io.StringIO()),
+        ):
+            save_e_to_file(mpmath.mpf(2), 1, self.path)
+            to_str.assert_called_once_with(mpmath.mpf(2), 1)
+            from_qt.assert_not_called()
+            if _gmpy2 is not None:
+                save_e_to_file(_gmpy2.mpfr(2), 1, self.path)
+                from_qt.assert_called_once_with(7, 8, 1)
+                to_str.assert_called_once()
+
+
+class TestMainSteps(unittest.TestCase):
+    """Which steps main() takes, with the calculation and the save faked."""
+
+    def _main(self, *argv: str) -> tuple[str, unittest.mock.Mock]:
+        with (
+            unittest.mock.patch.object(e_module, "calculate_e", return_value="value"),
+            unittest.mock.patch.object(e_module, "save_e_to_file"),
+            unittest.mock.patch.object(e_module, "show_e_preview") as preview,
+            redirect_stdout(io.StringIO()) as buf,
+        ):
+            main(list(argv))
+        return buf.getvalue(), preview
+
+    def test_preview_up_to_a_million_digits(self) -> None:
+        for size, shown in ((1, 1), (99, 99), (100, 100), (101, 100), (1_000_000, 100)):
+            with self.subTest(size=size):
+                out, preview = self._main(str(size))
+                preview.assert_called_once_with("value", shown)
+                self.assertNotIn("Skipping preview", out)
+
+    def test_no_preview_past_a_million_digits(self) -> None:
+        for size in (1_000_001, 1_000_002):
+            with self.subTest(size=size):
+                out, preview = self._main(str(size), "--yes")
+                preview.assert_not_called()
+                self.assertEqual(
+                    out,
+                    f"High-Precision e Calculator\n{'=' * 40}\n"
+                    f"\nSkipping preview for {size:,} digits "
+                    "(too large for quick preview)\n"
+                    f"\nSaving {size:,} digits to e_{size}_digits.txt...\n"
+                    f"\nFull precision e saved to e_{size}_digits.txt\n",
+                )
+
+    def test_a_size_past_the_limit_is_refused_too(self) -> None:
+        for size in (LARGE_RUN_THRESHOLD, LARGE_RUN_THRESHOLD + 1):
+            with (
+                self.subTest(size=size),
+                redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as ctx,
+            ):
+                refuse_large_run(size, False)
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_the_prompt_accepts_one_digit(self) -> None:
+        with (
+            unittest.mock.patch("builtins.input", side_effect=["-1", "0", "1", "2"]),
+            redirect_stdout(io.StringIO()) as buf,
+        ):
+            got = get_target_digits(
+                typing.cast(typing.Any, unittest.mock.Mock(size=None))
+            )
+        self.assertEqual(got, 1)
+        self.assertEqual(buf.getvalue().count("Please enter a positive number."), 2)
+
+
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 does not evaluate annotations until asked, so ask here."""
+
+    def test_optional_argv(self) -> None:
+        for function in (parse_args, main):
+            with self.subTest(function=function.__name__):
+                self.assertEqual(
+                    typing.get_type_hints(function)["argv"], list[str] | type(None)
+                )
+
+
+class TestEntryPointNames(unittest.TestCase):
+    """When running the file starts main(), by module name and by process name."""
+
+    def _starts(self, module: str, process: str = "MainProcess") -> bool:
+        """Whether main() runs; it refuses SIZE 0 with exit code 1."""
+        with (
+            unittest.mock.patch.object(sys, "argv", ["e.py", "0"]),
+            unittest.mock.patch.object(
+                multiprocessing.current_process(), "_name", process
+            ),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            try:
+                runpy.run_path(e_module.__file__, run_name=module)
+            except SystemExit as stop:
+                self.assertEqual(stop.code, 1)
+                return True
+        return False
+
+    def test_names_are_compared_by_value(self) -> None:
+        # Names built at run time are equal to the literals but not the same objects.
+        self.assertTrue(
+            self._starts(str(b"__main__", "ascii"), str(b"MainProcess", "ascii"))
+        )
+
+    def test_other_module_names_do_not_start_it(self) -> None:
+        for name in ("e", "A", "__init__", "__mp_main__"):
+            with self.subTest(name=name):
+                self.assertFalse(self._starts(name))
+
+    def test_worker_processes_do_not_start_it(self) -> None:
+        for name in ("ForkProcess-1", "SpawnProcess-1"):
+            with self.subTest(name=name):
+                self.assertFalse(self._starts("__main__", name))
 
 
 if __name__ == "__main__":

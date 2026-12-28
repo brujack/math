@@ -189,8 +189,7 @@ def _taylor_bs(a, b):
     sum_{k=a}^{b-1} 1/k! can be recovered from Q(a,b) / P(a,b).
 
     Leaf values:
-        a=0: P=1, Q=1   (represents 1/0! = 1)
-        a>0: P=a+1, Q=a+1
+        P=a+1, Q=a+1    (a=0: P=1, Q=1, the term 1/0! = 1)
 
     Merge rule for adjacent ranges [a,m) and [m,b):
         P(a,b) = P(a,m) * P(m,b)
@@ -199,10 +198,7 @@ def _taylor_bs(a, b):
     Final result: e = Q(0,N) / P(0,N)
     """
     if b - a == 1:
-        gm = _require_gmpy2()
-        if a == 0:
-            return gm.mpz(1), gm.mpz(1)
-        val = gm.mpz(a + 1)
+        val = _require_gmpy2().mpz(a + 1)
         return val, val
     m = (a + b) >> 1
     Pl, Ql = _taylor_bs(a, m)
@@ -339,16 +335,14 @@ def _tree_combine(pq_list):
         Q(a,b) = Q(a,m) * P(m,b) + Q(m,b)
     """
     while len(pq_list) > 1:
-        next_level = []
-        for i in range(0, len(pq_list), 2):
-            if i + 1 < len(pq_list):
-                Pl, Ql = pq_list[i]
-                Pr, Qr = pq_list[i + 1]
-                next_level.append((Pl * Pr, Ql * Pr + Qr))
-            else:
-                next_level.append(pq_list[i])
-        pq_list = next_level
-    return pq_list[0]
+        lefts, rights = pq_list[::2], pq_list[1::2]
+        unpaired = lefts[len(rights) :]
+        pq_list = [
+            (Pl * Pr, Ql * Pr + Qr)
+            for (Pl, Ql), (Pr, Qr) in zip(lefts, rights, strict=False)
+        ] + unpaired
+    (combined,) = pq_list
+    return combined
 
 
 def _calculate_e_gmpy2(digits):
@@ -381,11 +375,7 @@ def _calculate_e_gmpy2(digits):
     # Divide [0, N) into at most _CPU_COUNT chunks.
     # Minimum 100 terms per chunk so each worker does meaningful work.
     chunk_size = max(100, (N + _CPU_COUNT - 1) // _CPU_COUNT)
-    ranges = []
-    start = 0
-    while start < N:
-        ranges.append((start, min(start + chunk_size, N)))
-        start += chunk_size
+    ranges = [(start, min(start + chunk_size, N)) for start in range(0, N, chunk_size)]
     n_workers = len(ranges)
 
     if n_workers > 1:
@@ -484,10 +474,8 @@ def show_e_preview(e_value, preview_digits=100):
     actual_preview = min(preview_digits, 200)
     print(f"Generating preview of e ({actual_preview} digits)...")
     e_str = _e_to_str(e_value, actual_preview)
-    if "." in e_str:
-        integer_part, decimal_part = e_str.split(".", 1)
-    else:
-        integer_part, decimal_part = e_str, ""
+    integer_part, _, decimal_part = e_str.partition(".")
+
     print(f"\ne = {integer_part}.{decimal_part}...")
     print(f"(Showing first {len(decimal_part)} decimal places)")
 
@@ -590,16 +578,11 @@ def save_e_to_file(e_value, digits, filename):  # noqa: C901 — multi-backend p
 
     class ProgressIndicator:
         def __init__(self, estimated_duration):
-            self.running = False
             self.start_time = None
             self.estimated_duration = estimated_duration
 
         def start(self):
-            self.running = True
             self.start_time = time.monotonic()
-
-        def stop(self):
-            self.running = False
 
         def show_one_tick(self):
             if self.start_time is None:
@@ -655,8 +638,6 @@ def save_e_to_file(e_value, digits, filename):  # noqa: C901 — multi-backend p
             e_str = _gmpy2_str_from_PQ(P_int, Q_int, digits)
         else:
             e_str = _e_to_str(e_value, digits)
-    finally:
-        progress.stop()
     conversion_time = time.time() - conversion_start
     print(f"\rString conversion completed in {conversion_time:.2f} seconds" + " " * 50)
 
@@ -956,10 +937,4 @@ def _calculate_and_save(target_digits: int, show: bool) -> None:
 if __name__ == "__main__":
     # Guard against re-execution in multiprocessing worker subprocesses.
     if multiprocessing.current_process().name == "MainProcess":
-        try:
-            import mpmath
-        except ImportError:
-            print("Error: mpmath is required.  Run: pip install mpmath")
-            sys.exit(1)
-
         main()

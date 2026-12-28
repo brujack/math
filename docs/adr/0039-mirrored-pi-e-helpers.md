@@ -44,7 +44,7 @@ Spec: `docs/superpowers/specs/2026-11-03-worldclass-slice2-pi-e-mutation-survivo
   listed in the spec.
 - `save_*_to_file` still scores C901 12 (from 21), so its `# noqa: C901` stays.
 
-## Amendment (2026-12-28): no accepted survivors in pi
+## Amendment (2026-12-28): no accepted survivors
 
 Decision 3 is replaced. The operator's target for every Python project is 0 surviving
 mutants, and the accepted survivors in `estimate_conversion_time` were 71 of the 278
@@ -56,10 +56,10 @@ left in `pi/pi.py`.
 - Writing the table showed that four of the function's minimum times and two of its
   digit-count terms could never apply. They are removed from both copies; no estimate changes.
 - Section 5 of the spec accepted more survivors: precision margins, the series partition, the
-  start method, the entry guards and `flush=True`. For pi that whole list is replaced:
-  `test_pi.py` kills them all. For e the rest of the list stands until its survivors are killed.
-- So the second consequence above no longer holds for pi, and for e only its
-  precision-margin half does. What stays in pi is declared in `pi/mutants-equivalent.toml`.
+  start method, the entry guards and `flush=True`. That whole list is replaced:
+  `test_pi.py` and `test_e.py` kill them all.
+- So the second consequence above no longer holds. What stays is declared in the
+  `mutants-equivalent.toml` of each project.
 
 ## Related
 
