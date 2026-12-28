@@ -373,11 +373,7 @@ def _calculate_pi_gmpy2(digits):
     # Divide [0, N) into at most _CPU_COUNT chunks.
     # Minimum 100 terms per chunk so each worker does meaningful work.
     chunk_size = max(100, (N + _CPU_COUNT - 1) // _CPU_COUNT)
-    ranges = []
-    start = 0
-    while start < N:
-        ranges.append((start, min(start + chunk_size, N)))
-        start += chunk_size
+    ranges = [(start, min(start + chunk_size, N)) for start in range(0, N, chunk_size)]
     n_workers = len(ranges)
 
     if n_workers > 1:
