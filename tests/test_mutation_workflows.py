@@ -263,6 +263,7 @@ class NotifyJobTests(unittest.TestCase):
         ]
         self.assertEqual(len(report), 1)
         self.assertEqual(report[0]["if"], "always()")
+        self.assertNotIn("GH_TOKEN", report[0]["env"])
         self.assertEqual(
             report[0]["env"]["EXPECTED_STATUS_UNITS"],
             "${{ needs.setup.outputs.units }}",

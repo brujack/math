@@ -37,7 +37,14 @@ attribute() {
         return 0
     fi
 
-    # "The loop began" is: the artifact contains any ROOT-LEVEL entry other
+    # The sharded Python sweep merges only status/, survivors/ and marker/, so
+    # its cell script leaves a mark of its own.
+    if [[ -e "${_dir}/marker/loop-began" ]]; then
+        printf 'loop-began-no-verdict'
+        return 0
+    fi
+
+    # Otherwise "the loop began" is: the artifact contains any ROOT-LEVEL entry other
     # than marker/ and status/ (-maxdepth 1 -- marker/job-began itself sits
     # one level deeper and must not match). This must stay tool-agnostic --
     # cargo-mutants uploads mutants.out/, cosmic-ray uploads
@@ -135,6 +142,11 @@ build_body() {
 post_issue() {
     local _existing="${1}"
     local _body="${2}"
+
+    # GitHub refuses a body over 65536 characters; a tool bump can turn every shard red.
+    if [[ "${#_body}" -gt 60000 ]]; then
+        _body="${_body:0:60000}"$'\n\n~~~~~\n\nCut here. The rest is in the run: '"${RUN_URL}"
+    fi
 
     if [[ -n "${_existing}" ]]; then
         gh issue comment "${_existing}" --repo "${REPO}" --body "${_body}" || return 1

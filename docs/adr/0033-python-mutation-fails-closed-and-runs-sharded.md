@@ -1,7 +1,7 @@
 # ADR-0033: Python Mutation Testing Fails Closed and Runs as an 8 × 10 Sharded Matrix
 
 **Date:** 2026-10-30
-**Status:** Accepted. Spec: `docs/superpowers/specs/2026-10-30-python-mutation-baseline-and-sharding-design.md` (R1-R23, R8 amended).
+**Status:** Accepted; partly superseded by ADR-0062 (survivors, report issue). Spec: `docs/superpowers/specs/2026-10-30-python-mutation-baseline-and-sharding-design.md` (R1-R23, R8 amended).
 
 ## Context
 

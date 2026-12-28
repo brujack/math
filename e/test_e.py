@@ -598,7 +598,7 @@ class TestSaveEToFile(unittest.TestCase):
 
 
 class TestETostrEdgeCases(unittest.TestCase):
-    """Cover the negative-sign and no-decimal-point branches."""
+    """Cover the negative-sign branch."""
 
     def test_mpmath_negative_value_branch(self):
         # Forces the `mantissa.startswith('-')` sign-strip path on the gmpy2 branch
@@ -620,7 +620,7 @@ class TestETostrEdgeCases(unittest.TestCase):
 class TestShowEPreviewNoDecimal(unittest.TestCase):
     """show_e_preview with a string that has no `.`."""
 
-    def test_no_decimal_point_branch(self):
+    def test_no_decimal_point(self):
         from e import show_e_preview
 
         class FakeE:

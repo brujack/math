@@ -40,6 +40,9 @@ main() {
     fi
     rm -f "${_out}" "${_surv}" || return 1
 
+    # Read by attribute() in mutation-notify.sh: this cell got as far as make.
+    mkdir -p "${GITHUB_WORKSPACE}/marker" && : > "${GITHUB_WORKSPACE}/marker/loop-began" || return 1
+
     local _rc=0
     make -C "${_dir}" mutants MUTANT_SHARD="${_k}/${_n}" CELL_LABEL="${_unit}" \
         STATUS_OUT="${_out}" SURVIVORS_OUT="${_surv}" || _rc=$?

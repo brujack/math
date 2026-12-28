@@ -123,6 +123,14 @@ assert_all_gh_calls_carry_repo() {
     [[ "${body}" == *"- twin primes-rs"* ]]
 }
 
+@test "marker/loop-began, no status -> loop-began-no-verdict (sharded python artifact)" {
+    mkdir -p "${ARTIFACT_DIR}/marker"
+    : > "${ARTIFACT_DIR}/marker/job-began"
+    : > "${ARTIFACT_DIR}/marker/loop-began"
+    result="$(attribute)"
+    [ "${result}" = "loop-began-no-verdict" ]
+}
+
 @test "marker + mutants.out, no status -> loop-began-no-verdict" {
     mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/pi-rs/mutants.out"
 
@@ -1183,4 +1191,20 @@ print("\n".join(out))
         printf 'issue created for a successful publish job\n' >&2
         return 1
     fi
+}
+
+@test "a body over GitHub's limit is cut and still posted, with the run link" {
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/long-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    export RUN_URL="https://example.invalid/run/9"
+    run -0 post_issue 17 "$(printf 'x%.0s' {1..70000})"
+    [ "$(wc -c < "${MOCK_CALLS_FILE}")" -lt 65536 ]
+    grep -qF 'Cut here. The rest is in the run: https://example.invalid/run/9' "${MOCK_CALLS_FILE}"
+}
+
+@test "a body within the limit is posted whole" {
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/whole-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    run -0 post_issue 17 "$(printf 'x%.0s' {1..60000})"
+    ! command grep -q 'Cut here' "${MOCK_CALLS_FILE}"
 }

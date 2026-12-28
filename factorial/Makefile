@@ -63,7 +63,7 @@ SURVIVORS_OUT_ABS = $(call ABS_OF,$(SURVIVORS_OUT))
 export DIFF_ABS STATUS_OUT_ABS SURVIVORS_OUT_ABS
 
 # One body for the three scratch-copy runs, parameterised by the environment the recipes set:
-#   MODE     full (mutants: whole session, equivalents --full-run), plan (mutants-diff-plan: prune only,
+#   MODE     full (mutants: whole session, equivalents --full-run, max-survivors 0), plan (mutants-diff-plan: prune only,
 #            nothing written in the project) or exec (mutants-diff: prune to the diff, run, max-survivors 0)
 #            or head (mutants-weakening: as exec, but keep SESSION.pre, the pre-exec session, and stop before
 #            the survivor gate)
@@ -134,11 +134,6 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	  if [ "$$MODE" = head ]; then exit 0; fi; \
 	  cd "$$proj" || exit 1; \
 	  set -- "$$sp" "$${CELL_LABEL}"; \
-	  if [ "$$MODE" = full ]; then \
-	    if [ -n "$${STATUS_OUT}" ]; then set -- "$$@" --out "$${STATUS_OUT}"; fi; \
-	    if [ -n "$${SURVIVORS_OUT}" ]; then set -- "$$@" --survivors "$${SURVIVORS_OUT}"; fi; \
-	    python3 ../scripts/cosmic_ray_cell_status.py "$$@"; exit $$?; \
-	  fi; \
 	  set -- "$$@" --max-survivors 0; \
 	  if [ -n "$${SURVIVORS_OUT_ABS}" ]; then set -- "$$@" --survivors "$${SURVIVORS_OUT_ABS}"; fi; \
 	  python3 ../scripts/cosmic_ray_cell_status.py "$$@" > "$$work/status.out"; rc=$$?; \
@@ -148,6 +143,8 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 
 # `env` rather than a VAR=... prefix: dash does not exec a command that carries assignments, which would
 # leave an extra sh between make and bash that dies on the group TERM and lets make exit mid-cleanup.
+# STATUS_OUT (here and in mutants-diff) receives cell_status's whole stdout (verdict, survivor keys, diffs),
+# not just its first line.
 mutants: mutants-baseline
 	@env -u WEAKENING_JOB -u WEAKENING_OUT_DIR MODE=full WORK=mutants SESSION=cosmic-ray-session.sqlite REPORT=mutants-report.txt bash -c '$(MUTANTS_BODY)'
 
@@ -162,7 +159,6 @@ mutants-diff-plan:
 	@$(MAKE) --no-print-directory mutants-baseline
 	@env -u WEAKENING_JOB -u WEAKENING_OUT_DIR MODE=plan WORK=mutants-diff SESSION=cosmic-ray-diff-session.sqlite REPORT=mutants-diff-report.txt bash -c '$(MUTANTS_BODY)'
 
-# STATUS_OUT receives cell_status's whole stdout (verdict, survivor keys, diffs), not just its first line.
 mutants-diff:
 	@$(DIFF_GUARD)
 	@$(MAKE) --no-print-directory mutants-baseline

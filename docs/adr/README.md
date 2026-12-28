@@ -36,7 +36,7 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0030](0030-one-cli-contract-for-the-python-programs.md) | One CLI contract for the Python programs, checked by a shared harness | 2026-10-25 | Accepted (amended 2026-11-02) |
 | [0031](0031-vendored-exact-gmpy2-type-stub.md) | A vendored, exact gmpy2 type stub, so every Python project runs pyright standard | 2026-10-25 | Accepted               |
 | [0032](0032-per-project-files-rendered-from-templates.md) | Per-project build and CI files are rendered from one template per kind | 2026-10-25 | Accepted               |
-| [0033](0033-python-mutation-fails-closed-and-runs-sharded.md) | Python mutation testing fails closed and runs as an 8 × 10 sharded matrix | 2026-10-30 | Accepted               |
+| [0033](0033-python-mutation-fails-closed-and-runs-sharded.md) | Python mutation testing fails closed and runs as an 8 × 10 sharded matrix | 2026-10-30 | Accepted (partly superseded by 0062) |
 | [0034](0034-master-scoped-gmp-cache.md) | GMP/MPFR build cache is saved only by a master-scoped warm workflow | 2026-10-31 | Accepted               |
 | [0035](0035-mit-licence-cargo-deny-and-lgpl-notices.md) | MIT licence, cargo-deny replaces cargo-audit, LGPL notices for statically linked GMP | 2026-10-31 | Accepted               |
 | [0036](0036-edition-2024-no-msrv-and-ruff-defaults.md) | Edition 2024 with unsafe forbidden and no MSRV; ruff extends its default rules | 2026-10-31 | Accepted               |
@@ -65,3 +65,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0059](0059-every-crate-is-tested-on-macos.md) | Every crate is tested on macOS in CI | 2026-12-25 | Accepted |
 | [0060](0060-a-refused-thread-means-a-serial-run.md) | A Rust program whose threads are refused runs serially | 2026-12-25 | Accepted |
 | [0061](0061-prime-counts-are-uncertified-sums.md) | The prime counts of `zeta --primes` are uncertified `f64` sums | 2026-12-27 | Accepted |
+| [0062](0062-python-sweep-holds-zero-survivors.md) | The Python mutation sweep holds zero survivors | 2026-12-28 | Accepted |

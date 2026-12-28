@@ -47,6 +47,16 @@ setup() {
     [ "$(cat "${MOCK_CALLS_FILE}")" = "make -C perfect-numbers mutants MUTANT_SHARD=3/10 CELL_LABEL=perfect-numbers-3 STATUS_OUT=${ws}/status/perfect-numbers-3 SURVIVORS_OUT=${ws}/survivors/perfect-numbers-3.txt" ]
 }
 
+@test "the loop-began mark is in marker/ before make runs, also when make leaves nothing" {
+    run -1 bash "${SCRIPT}" fib 0 10
+    [ -e "${GITHUB_WORKSPACE}/marker/loop-began" ]
+}
+
+@test "arguments that are refused leave no loop-began mark" {
+    run -2 bash "${SCRIPT}" nope 0 10
+    [ ! -e "${GITHUB_WORKSPACE}/marker/loop-began" ]
+}
+
 @test "status is appended to the step summary" {
     export MOCK_MAKE_EXIT=2
     run -2 bash "${SCRIPT}" fib 0 10

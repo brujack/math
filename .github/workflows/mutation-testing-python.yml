@@ -186,10 +186,8 @@ jobs:
       - name: Report surviving mutants
         if: always()
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARTIFACT_DIR: artifact
           EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
-          REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REF: ${{ github.ref_name }}
           EVENT: ${{ github.event_name }}
