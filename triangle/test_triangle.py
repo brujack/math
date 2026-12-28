@@ -38,6 +38,7 @@ from triangle import (
     _determining_names,
     _fmt3,
     _kahan_angle,
+    _kahan_area,
     _label_cell,
     _project,
     _reject_reason,
@@ -143,14 +144,19 @@ class TestNumericalAccuracy(unittest.TestCase):
         t = solve({"a": 1e-4, "b": 1, "c": 1.00009}).solutions[0]
         self.assertLessEqual(_rel(t.area, 0.00002179547544280278274504), 1e-12)
 
+    def test_kahan_area_of_sides_that_do_not_meet_is_an_error(self):
+        # a > 2b only happens when the sides fit no triangle.
+        with self.assertRaises(ValueError):
+            _kahan_area(5.0, 2.0, 1.0)
+
     def test_kahan_angle_for_every_order_of_the_sides(self):
-        # The third side is the longest, the middle one and the shortest in
-        # turn, and the longest is more than twice the shortest.
+        # The third side is the middle one, the longest and the shortest in turn.
         for p, q, r in ((10.0, 1.0, 9.5), (1.0, 2.0, 2.5), (5.0, 4.0, 3.0)):
             want = math.acos((p * p + q * q - r * r) / (2 * p * q))
             with self.subTest(p=p, q=q, r=r):
                 self.assertLessEqual(_rel(_kahan_angle(p, q, r), want), 1e-14)
-                self.assertEqual(_kahan_angle(q, p, r), _kahan_angle(p, q, r))
+        # Without the reordering these two differ in the last bit.
+        self.assertEqual(_kahan_angle(0.1, 0.7, 0.65), _kahan_angle(0.7, 0.1, 0.65))
 
 
 class TestNearFlat(unittest.TestCase):
@@ -573,6 +579,18 @@ class TestExtras(unittest.TestCase):
         self.assertEqual(solutions[0].a, 1.0)
         self.assertAlmostEqual(solutions[0].b, math.sin(0.6) / math.sin(0.5))
 
+    def test_extras_are_measured_against_the_first_solution(self):
+        # No real input has both extras and two solutions, so the solver is faked.
+        t345 = solve({"a": 3, "b": 4, "c": 5}).solutions[0]
+        t543 = solve({"a": 5, "b": 4, "c": 3}).solutions[0]
+        with mock.patch.object(
+            triangle, "_solve_determined", return_value=([t345, t543], {"b"})
+        ):
+            extras = solve({"a": 0.75, "b": 0.75, "A": 40}).extras
+        self.assertEqual(
+            extras, [Extra("a", 0.75, 3.0), Extra("A", 40, math.degrees(t345.A))]
+        )
+
     def test_a_third_angle_is_left_out_of_the_determining_set(self):
         values = {"b": 1.0, "A": 0.5, "B": 0.6, "C": 0.7}
         self.assertEqual(_determining_names(values), {"b", "A", "B"})
@@ -716,20 +734,23 @@ class TestSSA(unittest.TestCase):
         self.assertLessEqual(_rel(t.c, 3 * math.sqrt(3) + math.sqrt(55)), 1e-14)
 
     def test_tangency_band_edges(self):
-        # sin is exactly 0.5 here, so the height is 0.5 and the band is
-        # 4 epsilon * 0.5 = 2 epsilon on each side of it.
-        angle, eps = math.asin(0.5), sys.float_info.epsilon
-        self.assertEqual(math.sin(angle), 0.5)
+        # The sine of 2**-30 rounds to 2**-30 in every libm, so with y = 1 the
+        # height is exactly 2**-30.  Below it the band is 4 epsilon of the height.
+        angle = height = 2.0**-30
+        self.assertEqual(math.sin(angle), height)
+        unit = sys.float_info.epsilon * height
         tangent = [(math.cos(angle), 0.0)]
-        self.assertEqual(_ssa_third_sides(angle, 0.5 - 2 * eps, 1.0), tangent)
-        self.assertEqual(_ssa_third_sides(angle, 0.5, 1.0), tangent)
-        self.assertEqual(_ssa_third_sides(angle, 0.5 + 2 * eps, 1.0), tangent)
-        below = math.nextafter(0.5 - 2 * eps, 0)
+        for x in (height - 4 * unit, height, height + 4 * unit):
+            with self.subTest(x=x):
+                self.assertEqual(_ssa_third_sides(angle, x, 1.0), tangent)
+        below = math.nextafter(height - 4 * unit, 0)
         self.assertEqual(_ssa_third_sides(angle, below, 1.0), [])
-        self.assertEqual(len(_ssa_third_sides(angle, 0.5 + 2.5 * eps, 1.0)), 2)
-        # Above the height the band is 4 epsilon of x: here x = 1, height 1 - 4 epsilon.
-        y = 2 - 8 * eps
-        self.assertEqual(_ssa_third_sides(angle, 1.0, y), [(y * math.cos(angle), 0.0)])
+        self.assertEqual(len(_ssa_third_sides(angle, height + 5 * unit, 1.0)), 2)
+        # Above the height the band is 4 epsilon of x: this y puts it on the edge.
+        y = 1 - 4 * sys.float_info.epsilon
+        self.assertEqual(
+            _ssa_third_sides(angle, height, y), [(y * math.cos(angle), 0.0)]
+        )
 
     def test_acute_angle_near_90_is_refused_by_height(self):
         with self.assertRaisesRegex(NoTriangle, "side a is shorter than the height"):
@@ -1043,6 +1064,14 @@ class TestRender(unittest.TestCase):
             t = solve({"a": a, "b": b, "c": c}).solutions[0]
             with self.subTest(a=a, b=b, c=c):
                 self.assertEqual(_project(t, w, h), want)
+
+    def test_a_missing_vertex_is_an_error_not_a_missing_label(self):
+        pts = [(2, 7), (9, 7)]
+        with (
+            mock.patch.object(triangle, "_project", return_value=pts),
+            self.assertRaises(ValueError),
+        ):
+            render(self._t345(), 6, 3)
 
     def test_small_drawings_exact(self):
         # The centroid of each has a fractional coordinate that decides a label.

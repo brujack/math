@@ -55,6 +55,7 @@ def _kahan_angle(p: float, q: float, r: float) -> float:
     other two sides are labelled so that p >= q.  The parentheses matter.
     """
     p, q = max(p, q), min(p, q)
+    # Kahan's r - (p - q) when q >= r, else q - (p - r).
     mu = min(q, r) - (p - max(q, r))
     ratio = ((p - q) + r) * mu / ((p + (q + r)) * ((p - r) + q))
     return 2.0 * math.atan(math.sqrt(ratio))
@@ -63,10 +64,8 @@ def _kahan_angle(p: float, q: float, r: float) -> float:
 def _kahan_area(a: float, b: float, c: float) -> float:
     """Heron's formula in Kahan's stable form (sides sorted a >= b >= c)."""
     a, b, c = sorted((a, b, c), reverse=True)
-    # Kahan writes c - (a - b) and c + (a - b); b - a is -(a - b) to the last bit.
-    return 0.25 * math.sqrt(
-        (a + (b + c)) * (c + (b - a)) * (c - (b - a)) * (a + (b - c))
-    )
+    gap = a - b
+    return 0.25 * math.sqrt((a + (b + c)) * (c - gap) * (c + gap) * (a + (b - c)))
 
 
 def _from_sides(a: float, b: float, c: float) -> Triangle:
@@ -444,15 +443,13 @@ def solve(values: dict[str, float], radians: bool = False) -> Solved:
         _check_scaled_range(t)
         _check(t)
     solutions = [_unscale(t, exponent) for t in solutions]
-    # Extras need a fourth value, and only three-value SSA has a second solution.
-    first, *_ = solutions
     extras = [
         Extra(
             name,
             values[name],
-            getattr(first, name)
+            getattr(solutions[0], name)
             if name in _SIDES
-            else _to_unit(getattr(first, name), radians),
+            else _to_unit(getattr(solutions[0], name), radians),
         )
         for name in _SIDES + _ANGLES
         if name in values and name not in used
@@ -552,8 +549,8 @@ def render(t: Triangle, width: int, height: int) -> list[str]:
             cells[y // 4][x // 2] |= _DOT_BITS[x % 2][y % 4]
     rows = [[chr(cell) for cell in row] for row in cells]
     centre = (sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3)
-    for i, label in enumerate("ABC"):
-        row, col = _label_cell(pts[i], centre)
+    for label, vertex in zip("ABC", pts, strict=True):
+        row, col = _label_cell(vertex, centre)
         rows[row][col] = label
     return ["".join(row) for row in rows]
 
@@ -761,9 +758,9 @@ def _report(
 ) -> None:
     given = set(values)
     width, height = _canvas_size()
-    many = bool(solved.solutions[1:])
+    _, *others = solved.solutions
     for i, t in enumerate(solved.solutions, start=1):
-        if many:
+        if others:
             print(f"Solution {i}")
         _print_table(t, given, args.precision, args.radians)
         if svg_names:
