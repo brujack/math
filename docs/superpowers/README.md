@@ -89,6 +89,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-25 | [pfactor-factor-list](plans/2026-12-25-pfactor-factor-list.md) | [spec](specs/2026-12-25-pfactor-factor-list-design.md) | Done (math#352) |
 | 2026-12-25 | [zeta-published-count](plans/2026-12-25-zeta-published-count.md) | [spec](specs/2026-12-25-zeta-theta-check-design.md) | Done (math#357) |
 | 2026-12-26 | [zeta-primes](plans/2026-12-26-zeta-primes.md) | [spec](specs/2026-12-26-zeta-primes-design.md) | Done (#369) |
+| 2026-12-28 | none yet                                                                                                     | [kani-trial](specs/2026-12-28-kani-trial-design.md)                                                                               | Draft                                                                     |
 
 ---
 
