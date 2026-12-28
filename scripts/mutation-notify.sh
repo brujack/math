@@ -107,7 +107,8 @@ build_body() {
         verdicts-present)
             local _names
             _names=$(render_red_units)
-            _detail="Failing ${UNIT_NOUN}s:"$'\n'"${_names:-- (none flagged; see run log)}${FIX_HINT:+$'\n\n'${FIX_HINT}}"
+            # The hint goes first: post_issue cuts a long body at its end.
+            _detail="${FIX_HINT:+${FIX_HINT}$'\n\n'}Failing ${UNIT_NOUN}s:"$'\n'"${_names:-- (none flagged; see run log)}"
             ;;
         loop-began-no-verdict)
             _detail="The loop began and no verdict was written. At least one ${UNIT_NOUN} ran \`make mutants\`, and the job stopped before the first status file was written."

@@ -30,7 +30,8 @@ standing report issue.
 ## Consequences
 
 - A survivor that appears without a code change turns the monthly sweep red. To close the issue,
-  kill the survivor locally with `make -C <project> mutants`, merge, and dispatch
+  kill the survivor locally with `make -C <project> mutants`, or declare a true equivalent in
+  `<project>/mutants-equivalent.toml`, merge, and dispatch
   `mutation-testing-python.yml` with no `subproject`: only a green full sweep closes it.
 - A bump of `cosmic-ray` or Python can add survivors. Its PR runs a full sweep on its branch first.
 - A red sweep changes only the "run" badge in the README, as for Rust; the scores stay at the last green run.

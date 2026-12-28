@@ -213,9 +213,11 @@ jobs:
           ISSUE_LABEL: mutation-failure-python
           UNIT_NOUN: sub-project
           FIX_HINT: >-
-            To close this issue, kill each survivor with a test (`make -C <project> mutants` runs the
-            project locally), merge, and dispatch this workflow with no sub-project: only a green full
-            sweep closes it. All locations are in the run's artifact `mutants-survivors-python`. ADR-0062.
+            If a sub-project below has survivors, kill each one with a test (`make -C <project> mutants`
+            runs the project locally), or declare a mutant that can change no result in
+            `<project>/mutants-equivalent.toml`. All locations are in the run's artifact
+            `mutants-survivors-python`. Any other red line names its own cause. Then merge and dispatch this
+            workflow with no sub-project: only a green full sweep closes this issue. ADR-0062.
           REPO: ${{ github.repository }}
           EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
           FULL_SWEEP: ${{ format('{0}', inputs.subproject) == '' && 'true' || 'false' }}

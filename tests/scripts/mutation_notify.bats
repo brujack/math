@@ -1209,11 +1209,23 @@ print("\n".join(out))
     run ! grep -q '^~~~~~' "${MOCK_CALLS_FILE}"
 }
 
-@test "FIX_HINT follows the red units, and nothing is added without it" {
+@test "FIX_HINT comes before the red units, and nothing is added without it" {
     mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/status"
     printf 'red: pi-3 - 1 surviving\n' > "${ARTIFACT_DIR}/status/pi-3"
     body="$(build_body verdicts-present)"
     [[ "${body}" != *"Do this"* ]]
     body="$(FIX_HINT='Do this.' build_body verdicts-present)"
-    [[ "${body}" == *"- pi-3: red"*$'\n\nDo this.\n\nRun: '* ]]
+    [[ "${body}" == *$'\n\nDo this.\n\nFailing '*"- pi-3: red"* ]]
+}
+
+@test "FIX_HINT is still in an issue whose long unit list is cut" {
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/hint-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/status"
+    for i in {1..60}; do
+        { printf 'red: pi-%s - 30 surviving\n' "${i}"; printf 'pi.py:%0100d\n' {1..30}; } > "${ARTIFACT_DIR}/status/pi-${i}"
+    done
+    run -0 post_issue 17 "$(FIX_HINT='Do this.' build_body verdicts-present)"
+    grep -qF 'Cut here' "${MOCK_CALLS_FILE}"
+    grep -qF 'Do this.' "${MOCK_CALLS_FILE}"
 }
