@@ -27,6 +27,7 @@ import time
 import typing
 import unittest
 import unittest.mock
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -973,7 +974,7 @@ class TestPiToStrNegativeSign(unittest.TestCase):
 
 
 class TestShowPiPreviewNoDecimal(unittest.TestCase):
-    """Cover the `else` branch (no '.' character in preview string)."""
+    """show_pi_preview with a string that has no `.`."""
 
     def test_no_decimal_point_branch(self):
         from pi import show_pi_preview
@@ -2362,6 +2363,10 @@ class TestConstants(unittest.TestCase):
         self.assertEqual(loaded["_CPU_COUNT"], 1)
 
     def test_defaults(self) -> None:
+        self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
+        self.addCleanup(
+            setattr, pi_module, "_gmpy2_QT_cache", pi_module._gmpy2_QT_cache
+        )
         buf = io.StringIO()
         with redirect_stdout(buf):
             value = calculate_pi_high_precision()
@@ -2522,7 +2527,7 @@ class TestStartMethod(unittest.TestCase):
 class TestPwriteAllPartial(unittest.TestCase):
     """_pwrite_all when os.pwrite does not write exactly what it was given."""
 
-    def _write(self, pwrite: typing.Callable[..., int]) -> int:
+    def _write(self, pwrite: typing.Callable[..., int] | Iterator[int]) -> int:
         with unittest.mock.patch("os.pwrite", side_effect=pwrite):
             return _pwrite_all(9, b"abcdefgh", 100)
 
@@ -2537,7 +2542,8 @@ class TestPwriteAllPartial(unittest.TestCase):
         self.assertEqual(seen, [(b"abcdefgh", 100), (b"defgh", 103), (b"gh", 106)])
 
     def test_a_count_past_the_end_stops_the_loop(self) -> None:
-        self.assertEqual(self._write(lambda _fd, data, _offset: len(data) + 2), 10)
+        # One value only: a loop that goes on fails at its second call.
+        self.assertEqual(self._write(iter([10])), 10)
 
 
 class TestRunOutput(unittest.TestCase):
@@ -2572,6 +2578,7 @@ class TestRunOutput(unittest.TestCase):
         return buf.getvalue()
 
     def test_calculation_output(self) -> None:
+        self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
         for cores, text in ((0, "0 CPU cores"), (1, "1 CPU core"), (2, "2 CPU cores")):
             head = f"Calculating π to 1,000 decimal places...\nRunning on {text}...\n"
             tail = "\nCalculation completed in 22.25 seconds\n"

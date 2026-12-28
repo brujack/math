@@ -209,7 +209,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestParseArgs`                      | 7     | Flags, `--smoke`, non-TTY exit 2                                        |
 | `TestTruncation`                     | 6     | Last digits before the run of nines at 762, both backends, no gmpy2     |
 | `TestPiToStrNegativeSign`            | 1     | Negative-mpfr sign-strip branch in `_gmpy2_mpfr_to_str`                 |
-| `TestShowPiPreviewNoDecimal`         | 1     | Else branch when preview string lacks `.`                               |
+| `TestShowPiPreviewNoDecimal`         | 1     | preview string without `.` |
 | `TestGetTargetDigitsInteractive`     | 9     | Interactive prompt: valid, retries, large-N decline + accept            |
 | `TestSavePiEstimateAndProgress`      | 3     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
 | `TestMirroredHelpers`                | 25    | Mirrored helpers: render goldens, `_io_workers` table, estimate ordering properties, `_format_mantissa` |
