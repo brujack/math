@@ -579,6 +579,11 @@ class TestExtras(unittest.TestCase):
         self.assertEqual(solutions[0].a, 1.0)
         self.assertAlmostEqual(solutions[0].b, math.sin(0.6) / math.sin(0.5))
 
+    def test_other_sides_keep_the_order_of_sides(self):
+        # The order decides the last bit of an ASA or AAS area.
+        want = {s: tuple(n for n in "abc" if n != s) for s in "abc"}
+        self.assertEqual(triangle._OTHER_SIDES, want)
+
     def test_extras_are_measured_against_the_first_solution(self):
         # No real input has both extras and two solutions, so the solver is faked.
         t345 = solve({"a": 3, "b": 4, "c": 5}).solutions[0]
@@ -1073,34 +1078,17 @@ class TestRender(unittest.TestCase):
         ):
             render(self._t345(), 6, 3)
 
-    def test_small_drawings_exact(self):
-        # The centroid of each has a fractional coordinate that decides a label.
-        blank = _BLANK * 6
-        cases = (
-            (
-                (3, 4, 5),
-                3,
-                [
-                    "\u2800\u2800\u2800C\u2800\u2800",
-                    "A\u28e0\u28d4\u28d1\u28c4B",
-                    blank,
-                ],
-            ),
-            (
-                (6, 6, 3),
-                4,
-                [
-                    "\u2800\u2800\u2800C\u2800\u2800",
-                    "\u2800\u2800\u28a0\u2847\u2800\u2800",
-                    "\u2800A\u28dc\u28f8B\u2800",
-                    blank,
-                ],
-            ),
-        )
-        for (a, b, c), h, want in cases:
-            t = solve({"a": a, "b": b, "c": c}).solutions[0]
-            with self.subTest(a=a, b=b, c=c):
-                self.assertEqual(render(t, 6, h), want)
+    def test_small_drawing_exact(self):
+        # The centroid has a fractional x and y, and each decides a label.
+        t = solve({"a": 3, "b": 5, "c": 6}).solutions[0]
+        want = [
+            "\u2800\u2800\u2800\u2800\u2800C\u2800\u2800",
+            "\u2800\u2800\u2800\u2800\u2800\u2840\u2800\u2800",
+            "\u2800\u2880\u2860\u2814\u2809\u2818\u2844\u2800",
+            "A\u2809\u2809\u2809\u2809\u2809\u2809B",
+            _BLANK * 8,
+        ]
+        self.assertEqual(render(t, 8, 5), want)
 
     def test_line_dots_in_every_direction(self):
         self.assertEqual(_bresenham(0, 0, 1, 2), [(0, 0), (1, 1), (1, 2)])
@@ -1385,7 +1373,9 @@ class TestCLI(unittest.TestCase):
                 )
 
     def test_help_calls_sides_sides_and_angles_angles(self):
-        text = triangle._build_parser().format_help()
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            os.environ.pop("FORCE_COLOR", None)
+            text = triangle._build_parser().format_help()
         for name in ("a", "b", "c"):
             self.assertRegex(text, rf"-{name} {name.upper()}\s+side {name}\n")
             self.assertRegex(

@@ -758,9 +758,9 @@ def _report(
 ) -> None:
     given = set(values)
     width, height = _canvas_size()
-    _, *others = solved.solutions
+    many = bool(solved.solutions[1:])
     for i, t in enumerate(solved.solutions, start=1):
-        if others:
+        if many:
             print(f"Solution {i}")
         _print_table(t, given, args.precision, args.radians)
         if svg_names:
