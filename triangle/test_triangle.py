@@ -579,10 +579,19 @@ class TestExtras(unittest.TestCase):
         self.assertEqual(solutions[0].a, 1.0)
         self.assertAlmostEqual(solutions[0].b, math.sin(0.6) / math.sin(0.5))
 
-    def test_other_sides_keep_the_order_of_sides(self):
-        # The order decides the last bit of an ASA or AAS area.
-        want = {s: tuple(n for n in "abc" if n != s) for s in "abc"}
-        self.assertEqual(triangle._OTHER_SIDES, want)
+    def test_area_multiplies_the_given_side_by_the_first_other_side(self):
+        # The other pairing is as good mathematically, but for each of these
+        # inputs it gives an area that differs in the last bit.
+        cases: tuple[tuple[dict[str, float], str, str], ...] = (
+            ({"a": 1, "B": 25, "C": 55}, "b", "C"),
+            ({"b": 1, "A": 45, "C": 60}, "a", "C"),
+            ({"c": 1, "A": 55, "B": 15}, "a", "B"),
+        )
+        for values, other, between in cases:
+            t = solve(values).solutions[0]
+            want = 0.5 * getattr(t, other) * math.sin(getattr(t, between))
+            with self.subTest(values=values):
+                self.assertEqual(t.area, want)
 
     def test_extras_are_measured_against_the_first_solution(self):
         # No real input has both extras and two solutions, so the solver is faked.
@@ -1373,8 +1382,8 @@ class TestCLI(unittest.TestCase):
                 )
 
     def test_help_calls_sides_sides_and_angles_angles(self):
-        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
-            os.environ.pop("FORCE_COLOR", None)
+        # PYTHON_COLORS outranks NO_COLOR and FORCE_COLOR.
+        with mock.patch.dict(os.environ, {"PYTHON_COLORS": "0"}):
             text = triangle._build_parser().format_help()
         for name in ("a", "b", "c"):
             self.assertRegex(text, rf"-{name} {name.upper()}\s+side {name}\n")
