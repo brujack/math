@@ -6,6 +6,7 @@ Standard library only.
 
 import argparse
 import contextlib
+import itertools
 import math
 import os
 import shutil
@@ -53,9 +54,9 @@ def _kahan_angle(p: float, q: float, r: float) -> float:
     Kahan, "Miscalculating Area and Angles of a Needle-like Triangle".  The
     other two sides are labelled so that p >= q.  The parentheses matter.
     """
-    if p < q:
-        p, q = q, p
-    mu = r - (p - q) if q >= r else q - (p - r)
+    p, q = max(p, q), min(p, q)
+    # Kahan's r - (p - q) when q >= r, else q - (p - r).
+    mu = min(q, r) - (p - max(q, r))
     ratio = ((p - q) + r) * mu / ((p + (q + r)) * ((p - r) + q))
     return 2.0 * math.atan(math.sqrt(ratio))
 
@@ -63,9 +64,8 @@ def _kahan_angle(p: float, q: float, r: float) -> float:
 def _kahan_area(a: float, b: float, c: float) -> float:
     """Heron's formula in Kahan's stable form (sides sorted a >= b >= c)."""
     a, b, c = sorted((a, b, c), reverse=True)
-    return 0.25 * math.sqrt(
-        (a + (b + c)) * (c - (a - b)) * (c + (a - b)) * (a + (b - c))
-    )
+    gap = a - b
+    return 0.25 * math.sqrt((a + (b + c)) * (c - gap) * (c + gap) * (a + (b - c)))
 
 
 def _from_sides(a: float, b: float, c: float) -> Triangle:
@@ -89,6 +89,7 @@ def _from_sides(a: float, b: float, c: float) -> Triangle:
 
 _SIDES = ("a", "b", "c")
 _ANGLES = ("A", "B", "C")
+_OTHER_SIDES = {"a": ("b", "c"), "b": ("a", "c"), "c": ("a", "b")}
 _OPPOSITE = {"a": "A", "b": "B", "c": "C", "A": "a", "B": "b", "C": "c"}
 # Each pair of sides with the angle they include (the angle opposite the third side).
 _SAS_SETS = ((("a", "b"), "C"), (("a", "c"), "B"), (("b", "c"), "A"))
@@ -105,7 +106,7 @@ def _from_angles_and_side(
     k = side / sines[_OPPOSITE[side_name]]
     sides = {n: k * sines[_OPPOSITE[n]] for n in _SIDES}
     sides[side_name] = side
-    other, third = (n for n in _SIDES if n != side_name)
+    other, third = _OTHER_SIDES[side_name]
     # Half the product of two sides and their included angle: Heron on the
     # rounded law-of-sines sides cancels for a sliver angle.
     area = 0.5 * side * sides[other] * sines[_OPPOSITE[third]]
@@ -123,11 +124,11 @@ def _close_angles(known: float, p: float, q: float) -> tuple[float, float]:
     each keeps its direct value.  SSA needs this; SAS does not (its two
     atan2 angles were never measured to miss pi), so SAS does not call it.
     """
-    if p >= q and p >= math.pi / 4:
+    if max(p, q) < math.pi / 4:
+        return p, q
+    if p >= q:
         return (math.pi - known) - q, q
-    if q > p and q >= math.pi / 4:
-        return p, (math.pi - known) - p
-    return p, q
+    return p, (math.pi - known) - p
 
 
 def _build(sides: dict[str, float], angles: dict[str, float], area: float) -> Triangle:
@@ -195,12 +196,13 @@ def _ssa_third_sides(angle: float, x: float, y: float) -> list[tuple[float, floa
     if x >= y:
         root = math.sqrt(x - h) * math.sqrt(x + h)
         return [(y * cos_x + root, root)]
-    if abs(x - h) <= 4.0 * sys.float_info.epsilon * max(x, h):
+    margin = 4.0 * sys.float_info.epsilon * max(x, h)
+    if x - h < -margin:
+        return []
+    if x - h <= margin:
         # Tangent: the right angle is opposite y.  The square root would
         # amplify the 1-ulp error in h into a visibly non-right angle.
         return [(y * cos_x, 0.0)]
-    if x < h:
-        return []
     root = math.sqrt(x - h) * math.sqrt(x + h)
     z1 = y * cos_x + root
     return [(z1, root), ((y - x) * (y + x) / z1, -root)]
@@ -211,7 +213,7 @@ def _solve_ssa(
 ) -> list[Triangle]:
     angle_name = next(n for n in names if n in _ANGLES)
     x_name = _OPPOSITE[angle_name]
-    y_name = next(n for n in names if n in _SIDES and n != x_name)
+    y_name = next(n for n in names if n in _OTHER_SIDES[x_name])
     z_name = next(n for n in _SIDES if n not in (x_name, y_name))
     angle, x, y = values[angle_name], values[x_name], values[y_name]
     third_sides = _ssa_third_sides(angle, x, y)
@@ -255,7 +257,7 @@ def _solve_determined(
     """Pick the determining set, solve it, and return the names it used."""
     sides = [n for n in _SIDES if n in values]
     angles = [n for n in _ANGLES if n in values]
-    if len(sides) == 3:
+    if all(n in values for n in _SIDES):
         a, b, c = values["a"], values["b"], values["c"]
         if a + b <= c or a + c <= b or b + c <= a:
             raise NoTriangle(
@@ -294,7 +296,7 @@ def _determining_names(values: dict[str, float]) -> set[str]:
     """The names _solve_determined uses, in the same precedence order."""
     sides = [n for n in _SIDES if n in values]
     angles = [n for n in _ANGLES if n in values]
-    if len(sides) == 3:
+    if all(n in values for n in _SIDES):
         return set(_SIDES)
     for (s1, s2), included in _SAS_SETS:
         if s1 in values and s2 in values and included in values:
@@ -365,7 +367,7 @@ def _check(t: Triangle) -> None:
     parts = (t.a, t.b, t.c, t.A, t.B, t.C)
     if not all(p > 0 and math.isfinite(p) for p in parts):
         raise RuntimeError(f"solver produced a non-positive or non-finite value: {t}")
-    if abs(t.A + t.B + t.C - math.pi) > 1e-12 * math.pi:
+    if not math.isclose(t.A + t.B + t.C, math.pi, rel_tol=1e-12):
         raise RuntimeError(f"solver produced angles that do not sum to pi: {t}")
 
 
@@ -492,11 +494,16 @@ def _project(t: Triangle, width: int, height: int) -> list[tuple[int, int]]:
     ]
 
 
+def _step(difference: float) -> int:
+    """1 or -1, the direction of a signed difference; 0 counts as positive."""
+    return -1 if difference < 0 else 1
+
+
 def _bresenham(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
     """Integer points on the line between two dots, ends included."""
     dx, dy = abs(x1 - x0), -abs(y1 - y0)
-    step_x = 1 if x0 < x1 else -1
-    step_y = 1 if y0 < y1 else -1
+    step_x = _step(x1 - x0)
+    step_y = _step(y1 - y0)
     err = dx + dy
     points = []
     while True:
@@ -520,8 +527,8 @@ def _label_cell(
     row, col = vertex[1] // 4, vertex[0] // 2
     # Compare in cells: a cell is 2 dots wide and 4 dots tall.
     if abs(dx) / 2 >= abs(dy) / 4:
-        return row, col + (1 if dx >= 0 else -1)
-    return row + (1 if dy >= 0 else -1), col
+        return row, col + _step(dx)
+    return row + _step(dy), col
 
 
 def render(t: Triangle, width: int, height: int) -> list[str]:
@@ -535,13 +542,12 @@ def render(t: Triangle, width: int, height: int) -> list[str]:
             f"canvas {width}x{height} is too small, need at least "
             f"{_MIN_WIDTH}x{_MIN_HEIGHT}"
         )
-    cells = [[0] * width for _ in range(height)]
+    cells = [[_BRAILLE_BASE] * width for _ in range(height)]
     pts = _project(t, width, height)
-    for i in range(3):
-        (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % 3]
-        for x, y in _bresenham(x0, y0, x1, y1):
+    for start, end in itertools.pairwise([*pts, pts[0]]):
+        for x, y in _bresenham(*start, *end):
             cells[y // 4][x // 2] |= _DOT_BITS[x % 2][y % 4]
-    rows = [[chr(_BRAILLE_BASE + bits) for bits in row] for row in cells]
+    rows = [[chr(cell) for cell in row] for row in cells]
     centre = (sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3)
     for label, vertex in zip("ABC", pts, strict=True):
         row, col = _label_cell(vertex, centre)
@@ -752,7 +758,7 @@ def _report(
 ) -> None:
     given = set(values)
     width, height = _canvas_size()
-    many = len(solved.solutions) > 1
+    many = bool(solved.solutions[1:])
     for i, t in enumerate(solved.solutions, start=1):
         if many:
             print(f"Solution {i}")
