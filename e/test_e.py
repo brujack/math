@@ -2910,6 +2910,20 @@ except KeyboardInterrupt:
 else:
     print("lost")
 """
+        self.assertEqual(self._output(script), ("Ctrl-C 3\n", ""))
+
+    def test_a_process_that_blocks_ctrl_c_still_does_after_the_import(self) -> None:
+        # A pool worker imports the program again and must not see the signal.
+        script = """
+import signal
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+import e
+print(signal.pthread_sigmask(signal.SIG_BLOCK, ()) == {signal.SIGINT})
+"""
+        self.assertEqual(self._output(script), ("True\n", ""))
+
+    def _output(self, script: str) -> tuple[str, str]:
+        """The stdout and stderr of a new Python that runs *script* beside the program."""
         run = subprocess.run(
             [sys.executable, "-c", script],
             cwd=os.path.dirname(os.path.abspath(__file__)),
@@ -2918,7 +2932,7 @@ else:
             timeout=60,
             check=False,
         )
-        self.assertEqual((run.stdout, run.stderr), ("Ctrl-C 3\n", ""))
+        return run.stdout, run.stderr
 
 
 if __name__ == "__main__":

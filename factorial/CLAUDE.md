@@ -190,7 +190,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestStdoutThatGoesAway`             | 6     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, time shown |
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |
 | `TestPoolCtrlC`                      | 16    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
-| `TestCtrlCWhileGmpy2Starts`          | 1     | a Ctrl-C while gmpy2 registers its types arrives after the import, and gmpy2 still pickles |
+| `TestCtrlCWhileGmpy2Starts`          | 2     | a Ctrl-C while gmpy2 registers its types arrives after the import, and gmpy2 still pickles; a blocked SIGINT stays blocked |
 
 #### Adding new tests
 
