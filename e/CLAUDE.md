@@ -210,7 +210,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestShowEPreview`                   | 4     | stdout capture                                                          |
 | `TestSaveEToFile`                    | 6     | File write + content checks                                             |
 | `TestETostrEdgeCases`                | 1     | Negative-mpfr sign-strip branch in `_e_to_str`                          |
-| `TestShowEPreviewNoDecimal`          | 1     | Else branch when preview string lacks `.`                               |
+| `TestShowEPreviewNoDecimal`          | 1     | preview string without `.`                                               |
 | `TestGmpy2WorkerFunctions`           | 2     | Direct dispatch of `_gmpy2_str_from_PQ` and `_convert_gmpy2_worker`     |
 | `TestBugExponentOverflow`            | 9     | P, Q above 2^30 bits (the 1e9-digit crash), the cap pinned to the largest width finite under rounding, `_mpfr_shift` at and over the cap, shift sized by the larger operand, truncation, ratio below 1, one decimal |
 | `TestFallbackTruncates`              | 3     | The mpmath fallback against an integer series at every length to 400, and at 5,000 digits without gmpy2 |
@@ -237,7 +237,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestEProperties`                    | 2     | property tests |
 | `TestConstants`                      | 4     | I/O chunk size, unknown core count, gmpy2 flag, default arguments |
 | `TestSeriesRanges`                   | 8     | series leaves, number of terms, working precision, how the terms are cut into chunks, when a pool starts, exact progress output |
-| `TestGuardDigits`                    | 1     | `_e_to_str` asks MPFR for 5 digits more than it keeps |
+| `TestGuardDigits`                    | 1     | `_e_to_str` asks MPFR for 4 significant digits more than it keeps |
 | `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
 | `TestPwriteAllPartial`               | 3     | `_pwrite_all` when `os.pwrite` writes less or reports more |
 | `TestRunOutput`                      | 8     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |

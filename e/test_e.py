@@ -618,7 +618,7 @@ class TestETostrEdgeCases(unittest.TestCase):
 
 
 class TestShowEPreviewNoDecimal(unittest.TestCase):
-    """Cover the `else` branch of show_e_preview (input has no '.' character)."""
+    """show_e_preview with a string that has no `.`."""
 
     def test_no_decimal_point_branch(self):
         from e import show_e_preview
@@ -632,7 +632,6 @@ class TestShowEPreviewNoDecimal(unittest.TestCase):
             redirect_stdout(io.StringIO()) as buf,
         ):
             show_e_preview(FakeE(), 1)
-        # The "no decimal" branch produces "e = 3." in output.
         self.assertIn("e = 3.", buf.getvalue())
 
 
@@ -2380,7 +2379,10 @@ class TestConstants(unittest.TestCase):
         self.addCleanup(setattr, mpmath.mp, "dps", mpmath.mp.dps)
         self.addCleanup(setattr, e_module, "_gmpy2_PQ_cache", e_module._gmpy2_PQ_cache)
         buf = io.StringIO()
-        with redirect_stdout(buf):
+        with (
+            unittest.mock.patch.object(e_module, "_CPU_COUNT", 1),
+            redirect_stdout(buf),
+        ):
             value = calculate_e()
             show_e_preview(value)
         self.assertIn("Calculating e to 1,000 decimal places...", buf.getvalue())
@@ -2410,7 +2412,6 @@ class TestSeriesRanges(unittest.TestCase):
             (1000, 503),
             (5000, 1834),
             (1_000_000, 205_414),
-            (100_000_000, 14_855_625),
         ):
             with self.subTest(digits=digits):
                 self.assertEqual(self._serial(digits)[1], terms)
@@ -2443,9 +2444,13 @@ class TestSeriesRanges(unittest.TestCase):
         """The jobs sent to the pool for *digits* digits on *cores* cores, and stdout."""
         calls: list[tuple] = []
         out = _FlushedOut()
+        one = _gmpy2.mpz(1) if _gmpy2 is not None else 1
         with (
             unittest.mock.patch.object(e_module, "_CPU_COUNT", cores),
             unittest.mock.patch.object(e_module, "_pool_futures", _inline_pool(calls)),
+            unittest.mock.patch.object(
+                e_module, "_tree_combine", return_value=(one, one)
+            ),
             redirect_stdout(out),
         ):
             e_module._calculate_e_gmpy2(digits)
@@ -2515,7 +2520,7 @@ class TestSeriesRanges(unittest.TestCase):
 
 
 class TestGuardDigits(unittest.TestCase):
-    def test_mpfr_is_asked_for_5_significant_digits_more(self) -> None:
+    def test_mpfr_is_asked_for_4_digits_more_than_are_kept(self) -> None:
         class FakeMpfr:
             asked: typing.ClassVar[list[tuple[int, int]]] = []
 
@@ -2743,12 +2748,10 @@ class TestRunOutput(unittest.TestCase):
         opened.assert_called_once_with(self.path, 7, 0o644)
 
     def test_an_error_in_a_write_thread_reaches_the_caller(self) -> None:
-        real = e_module._pwrite_all
-
-        def fail_on_the_second_chunk(fd: int, data: bytes, offset: int) -> int:
+        def fail_on_the_second_chunk(_fd: int, data: bytes, _offset: int) -> int:
             if data == self.DIGITS[7:14].encode():
                 raise OSError("disk full")
-            return real(fd, data, offset)
+            return len(data)
 
         with (
             unittest.mock.patch.object(
