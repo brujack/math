@@ -37,14 +37,7 @@ attribute() {
         return 0
     fi
 
-    # The sharded Python sweep merges only status/, survivors/ and marker/, so
-    # its cell script leaves a mark of its own.
-    if [[ -e "${_dir}/marker/loop-began" ]]; then
-        printf 'loop-began-no-verdict'
-        return 0
-    fi
-
-    # Otherwise "the loop began" is: the artifact contains any ROOT-LEVEL entry other
+    # "The loop began" is: the artifact contains any ROOT-LEVEL entry other
     # than marker/ and status/ (-maxdepth 1 -- marker/job-began itself sits
     # one level deeper and must not match). This must stay tool-agnostic --
     # cargo-mutants uploads mutants.out/, cosmic-ray uploads
@@ -105,6 +98,7 @@ render_red_units() {
     done
 }
 
+# FIX_HINT (optional) tells the reader of a red verdict what to do.
 build_body() {
     local _token="${1}"
     local _detail
@@ -113,7 +107,7 @@ build_body() {
         verdicts-present)
             local _names
             _names=$(render_red_units)
-            _detail="Failing ${UNIT_NOUN}s:"$'\n'"${_names:-- (none flagged; see run log)}"
+            _detail="Failing ${UNIT_NOUN}s:"$'\n'"${_names:-- (none flagged; see run log)}${FIX_HINT:+$'\n\n'${FIX_HINT}}"
             ;;
         loop-began-no-verdict)
             _detail="The loop began and no verdict was written. At least one ${UNIT_NOUN} ran \`make mutants\`, and the job stopped before the first status file was written."
@@ -145,7 +139,7 @@ post_issue() {
 
     # GitHub refuses a body over 65536 characters; a tool bump can turn every shard red.
     if [[ "${#_body}" -gt 60000 ]]; then
-        _body="${_body:0:60000}"$'\n\n~~~~~\n\nCut here. The rest is in the run: '"${RUN_URL}"
+        _body="${_body:0:60000}"$'\n\nCut here. The rest is in the run: '"${RUN_URL}"
     fi
 
     if [[ -n "${_existing}" ]]; then

@@ -16,14 +16,13 @@ since ADR-0042.
 
 1. **`make mutants` passes `--max-survivors 0`**, as `make mutants-diff` does. One survivor makes
    the cell red, in CI and locally. A timeout still counts as a kill.
-2. **The failure issue names the survivor.** `STATUS_OUT` receives the whole output of
-   `cosmic_ray_cell_status.py`, so the `mutation-failure-python` issue lists line, column,
-   operator and diff of each survivor, at most 20 lines for each cell. A body over GitHub's limit is cut.
+2. **The failure issue names the survivors.** `STATUS_OUT` receives the whole output of
+   `cosmic_ray_cell_status.py`: the verdict, then line, column and operator of every survivor,
+   then the diffs. The `mutation-failure-python` issue shows the first 20 lines of each red cell
+   and says what to do. A body over GitHub's limit is cut.
 3. **The monthly comment on the `mutation-report-python` issue stops.** It would say 0 every month,
    and a survivor has the failure issue. The table stays in the run's summary, and the locations
    stay for 90 days in artifact `mutants-survivors-python`.
-4. **A cell leaves `marker/loop-began` before it calls `make`**, so the issue names the right cause
-   when a runner dies during the run.
 
 This supersedes two parts of ADR-0033: "survivors are reported and never make a cell red", and the
 standing report issue.

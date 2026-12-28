@@ -59,10 +59,10 @@ write_all_cells() {
 
 @test "a cell that is red for its survivors still counts them" {
     write_all_cells
-    printf 'red: fib-1 — 2 surviving exceeds --max-survivors 0\nfib.py:10 col 4 op function "f"\n--- a\n' > "${ARTIFACT_DIR}/status/fib-1"
+    printf 'red: fib-1 — 12 surviving exceeds --max-survivors 0\nfib.py:10 col 4 op function "f"\n--- a\n' > "${ARTIFACT_DIR}/status/fib-1"
     run bash "${REPO_ROOT}/scripts/mutation-survivor-report.sh" </dev/null
     [ "${status}" -eq 0 ]
-    grep -qF '| fib | 2/2 | 10 | 5 | 1 | 5 | 1 red |' "${GITHUB_STEP_SUMMARY}"
+    grep -qF '| fib | 2/2 | 10 | 15 | 1 | 5 | 1 red |' "${GITHUB_STEP_SUMMARY}"
 }
 
 @test "nothing is posted to GitHub" {

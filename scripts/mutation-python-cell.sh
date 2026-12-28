@@ -40,19 +40,17 @@ main() {
     fi
     rm -f "${_out}" "${_surv}" || return 1
 
-    # Read by attribute() in mutation-notify.sh: this cell got as far as make.
-    mkdir -p "${GITHUB_WORKSPACE}/marker" && : > "${GITHUB_WORKSPACE}/marker/loop-began" || return 1
-
     local _rc=0
     make -C "${_dir}" mutants MUTANT_SHARD="${_k}/${_n}" CELL_LABEL="${_unit}" \
         STATUS_OUT="${_out}" SURVIVORS_OUT="${_surv}" || _rc=$?
 
-    if [[ ! -f "${_out}" ]]; then
+    # Empty when the status script died before it printed a verdict.
+    if [[ ! -s "${_out}" ]]; then
         [[ "${_rc}" -eq 0 ]] && _rc=1
         printf 'red: %s — make mutants failed (exit %s)\n' "${_unit}" "${_rc}" > "${_out}" || return 1
     fi
     if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-        cat "${_out}" >> "${GITHUB_STEP_SUMMARY}" || return 1
+        head -n 1 "${_out}" >> "${GITHUB_STEP_SUMMARY}" || return 1
     fi
     return "${_rc}"
 }

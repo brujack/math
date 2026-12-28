@@ -16,9 +16,9 @@ written via temp files and renamed only once both writes succeed; the verdict pr
 and a write failure turns the verdict red.
 --max-survivors N (a plain non-negative decimal; anything else exits 2) makes more
 than N survivors red. Stdout is then the verdict line `red: <label> — S surviving
-exceeds --max-survivors N` followed, per survivor, by the full-key line
+exceeds --max-survivors N` followed by a full-key line for every survivor,
 `<module_path>:<row> col <col> <operator_name> function "<definition_name>"` (row
-1-based, col 0-based) and that mutant's work_results.diff. --out gets only the
+1-based, col 0-based), and then by every work_results.diff in the same order. --out gets only the
 verdict line; --survivors keeps its format. Without the flag nothing changes.
 """
 
@@ -93,7 +93,7 @@ def survivor_lines(conn: sqlite3.Connection) -> list[str]:
 
 
 def survivor_report(conn: sqlite3.Connection) -> str:
-    """Full-key line plus mutant diff for every survivor, sorted by the key."""
+    """Every survivor's full-key line, then every mutant diff, both in key order."""
     rows = conn.execute(
         "SELECT m.module_path, m.start_pos_row, m.start_pos_col, m.operator_name, "
         "m.definition_name, r.diff "
@@ -102,13 +102,14 @@ def survivor_report(conn: sqlite3.Connection) -> str:
         "ORDER BY m.module_path, m.start_pos_row, m.start_pos_col, m.operator_name, "
         "m.definition_name, r.diff"
     ).fetchall()
-    blocks = []
+    keys = []  # First, so that a reader who caps the output still sees every name.
+    diffs = []
     for path, row, col, op, definition, diff in rows:
         function = definition or ""  # NULL for module-level mutants
-        key = f'{path}:{row} col {col} {op} function "{function}"\n'
+        keys.append(f'{path}:{row} col {col} {op} function "{function}"\n')
         text = diff or ""
-        blocks.append(key + text + ("" if text.endswith("\n") or not text else "\n"))
-    return "".join(blocks)
+        diffs.append(text + ("" if text.endswith("\n") or not text else "\n"))
+    return "".join(keys + diffs)
 
 
 def write_atomically(targets: list[tuple[pathlib.Path, str]]) -> None:

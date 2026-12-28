@@ -47,14 +47,18 @@ setup() {
     [ "$(cat "${MOCK_CALLS_FILE}")" = "make -C perfect-numbers mutants MUTANT_SHARD=3/10 CELL_LABEL=perfect-numbers-3 STATUS_OUT=${ws}/status/perfect-numbers-3 SURVIVORS_OUT=${ws}/survivors/perfect-numbers-3.txt" ]
 }
 
-@test "the loop-began mark is in marker/ before make runs, also when make leaves nothing" {
-    run -1 bash "${SCRIPT}" fib 0 10
-    [ -e "${GITHUB_WORKSPACE}/marker/loop-began" ]
+@test "an empty status file counts as none: the red line replaces it" {
+    # cosmic_ray_cell_status.py died before it printed a verdict.
+    export MOCK_MAKE_EMPTY_STATUS=1 MOCK_MAKE_EXIT=2
+    run -2 bash "${SCRIPT}" fib 0 10
+    [ "$(cat "${GITHUB_WORKSPACE}/status/fib-0")" = "red: fib-0 — make mutants failed (exit 2)" ]
 }
 
-@test "arguments that are refused leave no loop-began mark" {
-    run -2 bash "${SCRIPT}" nope 0 10
-    [ ! -e "${GITHUB_WORKSPACE}/marker/loop-began" ]
+@test "only the verdict line of a longer status reaches the step summary" {
+    export MOCK_MAKE_STATUS_LINE=$'red: fib-0 — 1 surviving exceeds --max-survivors 0\nfib.py:10 col 4 op\n--- a/fib.py' MOCK_MAKE_EXIT=2
+    run -2 bash "${SCRIPT}" fib 0 10
+    [ "$(cat "${GITHUB_STEP_SUMMARY}")" = "red: fib-0 — 1 surviving exceeds --max-survivors 0" ]
+    [ "$(wc -l < "${GITHUB_WORKSPACE}/status/fib-0")" -eq 3 ]
 }
 
 @test "status is appended to the step summary" {

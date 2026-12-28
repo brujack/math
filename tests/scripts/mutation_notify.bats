@@ -123,14 +123,6 @@ assert_all_gh_calls_carry_repo() {
     [[ "${body}" == *"- twin primes-rs"* ]]
 }
 
-@test "marker/loop-began, no status -> loop-began-no-verdict (sharded python artifact)" {
-    mkdir -p "${ARTIFACT_DIR}/marker"
-    : > "${ARTIFACT_DIR}/marker/job-began"
-    : > "${ARTIFACT_DIR}/marker/loop-began"
-    result="$(attribute)"
-    [ "${result}" = "loop-began-no-verdict" ]
-}
-
 @test "marker + mutants.out, no status -> loop-began-no-verdict" {
     mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/pi-rs/mutants.out"
 
@@ -1207,4 +1199,21 @@ print("\n".join(out))
     export REPO="invalid-repo-spec-no-slash"
     run -0 post_issue 17 "$(printf 'x%.0s' {1..60000})"
     ! command grep -q 'Cut here' "${MOCK_CALLS_FILE}"
+}
+
+@test "a body cut inside a red unit's detail shows the run link outside any code block" {
+    # The detail fences are indented into a list item, so an unindented line closes them.
+    export MOCK_CALLS_FILE="${BATS_TEST_TMPDIR}/fence-calls"
+    export REPO="invalid-repo-spec-no-slash"
+    run -0 post_issue 17 "$(printf -- '- u: red\n  ~~~~~\n'; printf '  %s\n' {1..20000})"
+    run ! grep -q '^~~~~~' "${MOCK_CALLS_FILE}"
+}
+
+@test "FIX_HINT follows the red units, and nothing is added without it" {
+    mkdir -p "${ARTIFACT_DIR}/marker" "${ARTIFACT_DIR}/status"
+    printf 'red: pi-3 - 1 surviving\n' > "${ARTIFACT_DIR}/status/pi-3"
+    body="$(build_body verdicts-present)"
+    [[ "${body}" != *"Do this"* ]]
+    body="$(FIX_HINT='Do this.' build_body verdicts-present)"
+    [[ "${body}" == *"- pi-3: red"*$'\n\nDo this.\n\nRun: '* ]]
 }

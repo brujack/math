@@ -212,6 +212,10 @@ jobs:
           ISSUE_TITLE: "mutation-testing-python: monthly run failed"
           ISSUE_LABEL: mutation-failure-python
           UNIT_NOUN: sub-project
+          FIX_HINT: >-
+            To close this issue, kill each survivor with a test (`make -C <project> mutants` runs the
+            project locally), merge, and dispatch this workflow with no sub-project: only a green full
+            sweep closes it. All locations are in the run's artifact `mutants-survivors-python`. ADR-0062.
           REPO: ${{ github.repository }}
           EXPECTED_STATUS_UNITS: ${{ needs.setup.outputs.units }}
           FULL_SWEEP: ${{ format('{0}', inputs.subproject) == '' && 'true' || 'false' }}

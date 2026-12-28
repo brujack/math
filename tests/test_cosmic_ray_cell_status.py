@@ -186,6 +186,24 @@ class TestMaxSurvivors(CellStatusTestCase):
         proc = run_status(str(self.db), "cell", "--max-survivors", "12")
         self.assert_red(proc, "13 surviving exceeds --max-survivors 12")
 
+    def test_every_key_comes_before_the_first_diff_and_diffs_keep_the_order(
+        self,
+    ) -> None:
+        proc = run_status(str(self.db), "cell", "--max-survivors", "0")
+        lines = proc.stdout.splitlines()
+        self.assertTrue(all(SURVIVOR_LINE.match(line) for line in lines[1:14]), lines)
+        self.assertFalse(any(SURVIVOR_LINE.match(line) for line in lines[14:]))
+        with sqlite3.connect(self.db) as conn:
+            diffs = conn.execute(
+                "SELECT r.diff FROM work_results r JOIN mutation_specs m USING (job_id) "
+                "WHERE r.test_outcome = 'SURVIVED' ORDER BY m.module_path, "
+                "m.start_pos_row, m.start_pos_col, m.operator_name, m.definition_name, r.diff"
+            ).fetchall()
+        self.assertEqual(len(diffs), 13)
+        self.assertEqual(
+            "\n".join(lines[14:]), "\n".join(d.rstrip("\n") for (d,) in diffs)
+        )
+
     def test_red_output_lists_full_key_then_diff(self) -> None:
         self.keep_one_survivor()
         proc = run_status(str(self.db), "cell", "--max-survivors", "0")

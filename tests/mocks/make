@@ -30,6 +30,12 @@ if [[ -n "${MOCK_MAKE_KILL_DIR:-}" && "${target}" == */"${MOCK_MAKE_KILL_DIR}" ]
     kill -KILL "${PPID}"
     exit 1
 fi
+# Opt-in: emulate a recipe whose status script died, leaving an empty STATUS_OUT file.
+if [[ -n "${MOCK_MAKE_EMPTY_STATUS:-}" ]]; then
+    for arg in "$@"; do
+        [[ "${arg}" == STATUS_OUT=* ]] && : > "${arg#STATUS_OUT=}"
+    done
+fi
 # Opt-in: emulate a recipe that wrote its cell status file via STATUS_OUT=<path>.
 if [[ -n "${MOCK_MAKE_STATUS_LINE:-}" ]]; then
     for arg in "$@"; do
