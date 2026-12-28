@@ -2677,6 +2677,16 @@ class TestRunOutput(unittest.TestCase):
                 f"{self.DIGITS}\n\nTotal decimal places: 30",
             )
 
+    def test_the_open_flags_are_combined_bit_by_bit(self) -> None:
+        # The real flags share no bit, so adding them would look the same.
+        with (
+            unittest.mock.patch.multiple(os, O_WRONLY=3, O_CREAT=5, O_TRUNC=6),
+            unittest.mock.patch("os.open", side_effect=LookupError) as opened,
+            self.assertRaises(LookupError),
+        ):
+            self._save(1, 1)
+        opened.assert_called_once_with(self.path, 7, 0o644)
+
     def test_an_error_in_a_write_thread_reaches_the_caller(self) -> None:
         real = pi_module._pwrite_all
 

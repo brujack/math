@@ -231,7 +231,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestSeriesRanges`                   | 6     | how the terms are cut into chunks, when a pool starts, exact progress output |
 | `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
 | `TestPwriteAllPartial`               | 2     | `_pwrite_all` when `os.pwrite` writes less or reports more |
-| `TestRunOutput`                      | 7     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |
+| `TestRunOutput`                      | 8     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |
 | `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
 | `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |
 | `TestEntryPointNames`                | 3     | module and process names that do and do not start `main()` |
