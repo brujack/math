@@ -26,6 +26,9 @@ from collections.abc import Callable, Iterable, Iterator
 from multiprocessing.context import BaseContext
 from typing import Any, TextIO, TypeVar, cast
 
+# A Ctrl-C during gmpy2's start-up is discarded and can leave gmpy2 half set up, so it waits
+# until the import is done.
+_old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
 try:
     import gmpy2 as _gmpy2
 
@@ -33,6 +36,8 @@ try:
 except ImportError:
     _gmpy2 = None
     _HAS_GMPY2 = False
+finally:
+    signal.pthread_sigmask(signal.SIG_SETMASK, _old_mask)
 
 SMOKE_SIZE = 1000
 LARGE_RUN_THRESHOLD: int | None = None

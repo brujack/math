@@ -4419,5 +4419,51 @@ class AddressSpaceCapTest(unittest.TestCase):
             self.assertFalse(_cap_address_space(1 << 30))
 
 
+class TestCtrlCWhileGmpy2Starts(unittest.TestCase):
+    def test_it_comes_after_the_import_and_leaves_gmpy2_whole(self) -> None:
+        # gmpy2 registers its pickling from C and drops any exception raised there.
+        script = """
+import copyreg, os, pickle, signal
+signal.pthread_sigmask(signal.SIG_SETMASK, ())
+signal.signal(signal.SIGINT, signal.default_int_handler)
+register = copyreg.pickle
+def press_ctrl_c(kind, *args):
+    if kind.__module__ == "gmpy2":
+        os.kill(os.getpid(), signal.SIGINT)
+    register(kind, *args)
+copyreg.pickle = press_ctrl_c
+try:
+    import pfactor
+except KeyboardInterrupt:
+    import gmpy2
+    print("Ctrl-C", pickle.loads(pickle.dumps(gmpy2.mpz(3))))
+else:
+    print("lost")
+"""
+        self.assertEqual(self._output(script), ("Ctrl-C 3\n", ""))
+
+    def test_a_process_that_blocks_ctrl_c_still_does_after_the_import(self) -> None:
+        # A pool worker imports the program again and must not see the signal.
+        script = """
+import signal
+signal.pthread_sigmask(signal.SIG_SETMASK, {signal.SIGINT})
+import pfactor
+print(signal.pthread_sigmask(signal.SIG_BLOCK, ()) == {signal.SIGINT})
+"""
+        self.assertEqual(self._output(script), ("True\n", ""))
+
+    def _output(self, script: str) -> tuple[str, str]:
+        """The stdout and stderr of a new Python that runs *script* beside the program."""
+        run = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        return run.stdout, run.stderr
+
+
 if __name__ == "__main__":
     unittest.main()

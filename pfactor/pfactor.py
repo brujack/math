@@ -16,8 +16,14 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Any, Literal, TextIO
 
-import gmpy2
-from gmpy2 import mpz
+# A Ctrl-C during gmpy2's start-up is discarded and can leave gmpy2 half set up, so it waits
+# until the import is done.
+_old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+try:
+    import gmpy2
+    from gmpy2 import mpz
+finally:
+    signal.pthread_sigmask(signal.SIG_SETMASK, _old_mask)
 
 CONTRACT_ARGS = ["360"]
 CONTRACT_EXPECT = "360 = 2^3 × 3^2 × 5"
