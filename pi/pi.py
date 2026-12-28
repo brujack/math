@@ -36,11 +36,8 @@ import mpmath.libmp
 
 try:
     import gmpy2 as _gmpy2
-
-    _HAS_GMPY2 = True
 except ImportError:
     _gmpy2 = None
-    _HAS_GMPY2 = False
 
 
 def _require_gmpy2():
@@ -76,20 +73,20 @@ def estimate_conversion_time(digits, using_gmpy2):
     if using_gmpy2:
         # GMP's string conversion is ~10x faster than mpmath's
         if digits <= 100_000:
-            return max(0.05, digits * 5e-8)
+            return 0.05
         if digits <= 1_000_000:
             return max(0.1, digits * 2e-7)
         if digits <= 10_000_000:
-            return max(1.0, digits * 5e-6)
-        return max(10.0, digits * 1e-5)
+            return digits * 5e-6
+        return digits * 1e-5
     else:
         if digits <= 100_000:
-            return max(1.0, 0.1 + digits * 5e-6)
+            return 1.0
         if digits <= 1_000_000:
             return max(2.0, 0.5 + digits * 2e-6)
         if digits <= 10_000_000:
-            return max(30.0, digits * 5e-5)
-        return max(60.0, digits * 1e-4)
+            return digits * 5e-5
+        return digits * 1e-4
 
 
 def render_conversion_tick(digits, elapsed, estimated):
@@ -346,16 +343,14 @@ def _tree_combine(pqt_list):
         T(a,b) = Q(m,b) * T(a,m)  +  P(a,m) * T(m,b)
     """
     while len(pqt_list) > 1:
-        next_level = []
-        for i in range(0, len(pqt_list), 2):
-            if i + 1 < len(pqt_list):
-                Pl, Ql, Tl = pqt_list[i]
-                Pr, Qr, Tr = pqt_list[i + 1]
-                next_level.append((Pl * Pr, Ql * Qr, Qr * Tl + Pl * Tr))
-            else:
-                next_level.append(pqt_list[i])
-        pqt_list = next_level
-    return pqt_list[0]
+        lefts, rights = pqt_list[::2], pqt_list[1::2]
+        unpaired = lefts[len(rights) :]
+        pqt_list = [
+            (Pl * Pr, Ql * Qr, Qr * Tl + Pl * Tr)
+            for (Pl, Ql, Tl), (Pr, Qr, Tr) in zip(lefts, rights, strict=False)
+        ] + unpaired
+    (combined,) = pqt_list
+    return combined
 
 
 def _calculate_pi_gmpy2(digits):
@@ -547,7 +542,7 @@ def _pwrite_all(fd, data, offset):
     written = 0
     while written < len(view):
         n = os.pwrite(fd, view[written:], offset + written)
-        if n == 0:
+        if not n:
             raise OSError("os.pwrite returned 0 — file write stalled")
         written += n
     return written
@@ -712,10 +707,7 @@ def show_pi_preview(pi_value, preview_digits=100):
     actual_preview = min(preview_digits, 200)
     print(f"Generating preview of π ({actual_preview} digits)...")
     pi_str = _pi_to_str(pi_value, actual_preview)
-    if "." in pi_str:
-        integer_part, decimal_part = pi_str.split(".", 1)
-    else:
-        integer_part, decimal_part = pi_str, ""
+    integer_part, _, decimal_part = pi_str.partition(".")
     print(f"\nπ = {integer_part}.{decimal_part}...")
     print(f"(Showing first {len(decimal_part)} decimal places)")
 
@@ -755,16 +747,11 @@ def save_pi_to_file(pi_value, digits, filename):  # noqa: C901 — multi-backend
 
     class ProgressIndicator:
         def __init__(self, estimated_duration):
-            self.running = False
             self.start_time = None
             self.estimated_duration = estimated_duration
 
         def start(self):
-            self.running = True
             self.start_time = time.monotonic()
-
-        def stop(self):
-            self.running = False
 
         def show_one_tick(self):
             if self.start_time is None:
@@ -822,8 +809,6 @@ def save_pi_to_file(pi_value, digits, filename):  # noqa: C901 — multi-backend
             pi_str = _gmpy2_str_from_QT(Q_int, T_int, digits)
         else:
             pi_str = _pi_to_str(pi_value, digits)
-    finally:
-        progress.stop()
     conversion_time = time.time() - conversion_start
     print(f"\rString conversion completed in {conversion_time:.2f} seconds" + " " * 50)
 
@@ -994,10 +979,4 @@ if __name__ == "__main__":
     # the process name ensures main() runs only in the original process;
     # workers are named "SpawnProcess-N" / "ForkProcess-N".
     if multiprocessing.current_process().name == "MainProcess":
-        try:
-            import mpmath
-        except ImportError:
-            print("Error: mpmath is required.  Run: pip install mpmath")
-            sys.exit(1)
-
         main()

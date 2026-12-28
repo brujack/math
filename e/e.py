@@ -77,20 +77,20 @@ def estimate_conversion_time(digits, using_gmpy2):
     if using_gmpy2:
         # MPFR string conversion is ~10x faster than mpmath
         if digits <= 100_000:
-            return max(0.05, digits * 5e-8)
+            return 0.05
         if digits <= 1_000_000:
             return max(0.1, digits * 2e-7)
         if digits <= 10_000_000:
-            return max(1.0, digits * 5e-6)
-        return max(10.0, digits * 1e-5)
+            return digits * 5e-6
+        return digits * 1e-5
     else:
         if digits <= 100_000:
-            return max(1.0, 0.1 + digits * 5e-6)
+            return 1.0
         if digits <= 1_000_000:
             return max(2.0, 0.5 + digits * 2e-6)
         if digits <= 10_000_000:
-            return max(30.0, digits * 5e-5)
-        return max(60.0, digits * 1e-4)
+            return digits * 5e-5
+        return digits * 1e-4
 
 
 def render_conversion_tick(digits, elapsed, estimated):

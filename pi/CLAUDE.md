@@ -111,7 +111,6 @@ Main functions:
 Module-level constants / state:
 
 - `_gmpy2`: the gmpy2 module, or `None` when the import failed. Code checks `_gmpy2 is not None` (pyright does not carry a caller's check into a callee); gmpy2-only functions call `_require_gmpy2()`, which raises `RuntimeError` when it is `None`. Tests simulate absence by patching `_gmpy2` to `None`.
-- `_HAS_GMPY2`: `True` if gmpy2 imported successfully at startup; used only by tests for `skipUnless`, never by `pi.py` logic.
 - `_gmpy2_QT_cache`: `(Q_int, T_int)` from the most recent gmpy2 calculation; used to pass picklable data to the subprocess worker.
 - `_CPU_COUNT`: result of `os.cpu_count()`.
 - `_IO_WORKERS`: number of I/O worker threads (scales with cores, capped at 8).
@@ -192,7 +191,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestTreeCombine`                    | 7     | Pure Python — always runs; includes empty-list boundary                 |
 | `TestPwriteAll`                      | 4     | POSIX pwrite — always runs                                              |
 | `TestPwriteAllStall`                 | 1     | Error path — always runs                                                |
-| `TestChudnovskyBS`                   | 7     | Skipped without gmpy2                                                   |
+| `TestChudnovskyBS`                   | 8     | Skipped without gmpy2                                                   |
 | `TestBsChunkWorker`                  | 3     | Skipped without gmpy2                                                   |
 | `TestGmpy2Conversions`               | 14    | Skipped without gmpy2                                                   |
 | `TestConvertGmpy2Worker`             | 2     | Skipped without gmpy2                                                   |
@@ -211,12 +210,13 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestTruncation`                     | 6     | Last digits before the run of nines at 762, both backends, no gmpy2     |
 | `TestPiToStrNegativeSign`            | 1     | Negative-mpfr sign-strip branch in `_gmpy2_mpfr_to_str`                 |
 | `TestShowPiPreviewNoDecimal`         | 1     | Else branch when preview string lacks `.`                               |
-| `TestGetTargetDigitsInteractive`     | 5     | Interactive prompt: valid, retries, large-N decline + accept            |
-| `TestSavePiEstimateAndProgress`      | 2     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
+| `TestGetTargetDigitsInteractive`     | 9     | Interactive prompt: valid, retries, large-N decline + accept            |
+| `TestSavePiEstimateAndProgress`      | 3     | `estimate_conversion_time` tiers via patched ProcessPool; multi-chunk pwrite (`_PWRITE_CHUNK` = 7) |
 | `TestMirroredHelpers`                | 25    | Mirrored helpers: render goldens, `_io_workers` table, estimate ordering properties, `_format_mantissa` |
 | `TestSavePiToFilePhaseAFallback`     | 1     | OSError triggers serial fallback in `save_pi_to_file`                   |
-| `TestMain`                           | 13    | Always-write, `--show` (returned string, ordering), overwrite, refusal before any write, `--yes` proceed, error handlers |
-| `TestEntryPointGuard`                | 1     | Module runs via subprocess (`if __name__ == "__main__"` block)          |
+| `TestMain`                           | 14    | Always-write, `--show` (returned string, ordering), overwrite, refusal before any write, `--yes` proceed, error handlers |
+| `TestEntryPointGuard`                | 2     | Module runs via subprocess (`if __name__ == "__main__"` block)          |
+| `TestPiProperties`                   | 1     | every size gives a string that starts with 3. (hypothesis) |
 | `TestProcessPoolPermissionError`     | 1     | PermissionError triggers serial fallback in `save_pi_to_file`           |
 | `TestProcessPoolSemaphoreExhaustion` | 2     | OSError and errno.ENOSPC trigger serial fallback in `save_pi_to_file`   |
 | `TestMissingGmpy2`                   | 1     | mpmath path used when `_gmpy2` is patched to None                       |
@@ -226,6 +226,15 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |
 | `TestPoolCtrlC`                      | 17    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
+| `TestConstants`                      | 4     | I/O chunk size, series constant, unknown core count, default arguments |
+| `TestEstimateConversionTime`         | 1     | exact estimate on both sides of every limit (the same class is in `test_e.py`) |
+| `TestSeriesRanges`                   | 6     | how the terms are cut into chunks, when a pool starts, exact progress output |
+| `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
+| `TestPwriteAllPartial`               | 2     | `_pwrite_all` when `os.pwrite` writes less or reports more |
+| `TestRunOutput`                      | 7     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |
+| `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
+| `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |
+| `TestEntryPointNames`                | 3     | module and process names that do and do not start `main()` |
 
 #### Type checking
 
@@ -234,7 +243,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 #### Adding new tests
 
 - Add tests to `test_pi.py` alongside any new or changed function.
-- Use `@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")` on classes that require gmpy2.
+- Use `@unittest.skipUnless(_gmpy2 is not None, "gmpy2 not installed")` on classes that require gmpy2.
 - Accuracy tests should verify against the `PI_REF` constant (first 50 known decimal places of π).
 - Use `_quiet_pi(digits)` (defined in the test file) to suppress stdout when calling `calculate_pi_high_precision` inside tests.
 

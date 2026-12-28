@@ -2280,5 +2280,30 @@ class TestPoolCtrlC(unittest.TestCase):
             signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
+class TestEstimateConversionTime(unittest.TestCase):
+    def test_exact_estimate_on_both_sides_of_every_limit(self) -> None:
+        cases = (
+            (1, 0.05, 1.0),
+            (100_000, 0.05, 1.0),
+            (100_001, 0.1, 2.0),
+            (400_000, 0.1, 2.0),
+            (600_000, 0.12, 2.0),
+            (800_000, 0.16, 2.1),
+            (1_000_000, 0.2, 2.5),
+            (1_000_001, 5.000005, 50.00005),
+            (10_000_000, 50.0, 500.0),
+            (10_000_001, 100.00001, 1000.0001),
+            (30_000_000, 300.0, 3000.0),
+        )
+        for digits, fast, slow in cases:
+            with self.subTest(digits=digits):
+                self.assertAlmostEqual(
+                    estimate_conversion_time(digits, True), fast, places=9
+                )
+                self.assertAlmostEqual(
+                    estimate_conversion_time(digits, False), slow, places=9
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
