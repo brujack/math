@@ -159,7 +159,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 
 `make mutants` leaves no survivor, and `mutants-equivalent.toml` is empty. Keep it so: a new union in a type hint needs a line in `TestAnnotations.expected`.
 
-#### Test coverage (99% line coverage, 124 tests)
+#### Test coverage
 
 | Class                                | Tests | Notes                                                                        |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------- |

@@ -2864,6 +2864,7 @@ class TestCtrlCWhileGmpy2Starts(unittest.TestCase):
         # gmpy2 registers its pickling from C and drops any exception raised there.
         script = """
 import copyreg, os, pickle, signal
+signal.pthread_sigmask(signal.SIG_SETMASK, ())
 signal.signal(signal.SIGINT, signal.default_int_handler)
 register = copyreg.pickle
 def press_ctrl_c(kind, *args):
@@ -2885,7 +2886,7 @@ else:
         # A pool worker imports the program again and must not see the signal.
         script = """
 import signal
-signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+signal.pthread_sigmask(signal.SIG_SETMASK, {signal.SIGINT})
 import pi
 print(signal.pthread_sigmask(signal.SIG_BLOCK, ()) == {signal.SIGINT})
 """
