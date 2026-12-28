@@ -69,6 +69,15 @@ class TestCollatzLength(unittest.TestCase):
         cache = self._make_cache(6)  # indices 0..5, limit = 5
         self.assertEqual(collatz_length(3, cache), 7)
 
+    def test_a_value_one_past_the_last_index_is_not_looked_up(self):
+        # The chain of 3 goes to 10, and indices stop at 9.
+        self.assertEqual(collatz_length(3, self._make_cache(10)), 7)
+
+    def test_the_last_index_is_cached(self):
+        cache = self._make_cache(7)
+        self.assertEqual(collatz_length(6, cache), 8)
+        self.assertEqual(cache[6], 9)
+
 
 class TestGenerateRecords(unittest.TestCase):
     def test_limit_1_yields_one_record(self):
