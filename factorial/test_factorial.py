@@ -1138,6 +1138,38 @@ class TestPoolCtrlC(unittest.TestCase):
             signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+class TestCtrlCWhileGmpy2Starts(unittest.TestCase):
+    def test_it_comes_after_the_import_and_leaves_gmpy2_whole(self) -> None:
+        # gmpy2 registers its pickling from C and drops any exception raised there.
+        script = """
+import copyreg, os, pickle, signal
+signal.signal(signal.SIGINT, signal.default_int_handler)
+register = copyreg.pickle
+def press_ctrl_c(kind, *args):
+    if kind.__module__ == "gmpy2":
+        os.kill(os.getpid(), signal.SIGINT)
+    register(kind, *args)
+copyreg.pickle = press_ctrl_c
+try:
+    import factorial
+except KeyboardInterrupt:
+    import gmpy2
+    print("Ctrl-C", pickle.loads(pickle.dumps(gmpy2.mpz(3))))
+else:
+    print("lost")
+"""
+        run = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual((run.stdout, run.stderr), ("Ctrl-C 3\n", ""))
+
+
 if __name__ == "__main__":
     unittest.main()
 

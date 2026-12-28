@@ -28,20 +28,26 @@ from collections.abc import Callable, Iterable, Iterator
 from multiprocessing.context import BaseContext
 from typing import Any, TextIO, TypeVar, cast
 
-import mpmath
-import mpmath.libmp
-
 # ---------------------------------------------------------------------------
 # Optional fast backend: gmpy2 (GMP + MPFR)
 # ---------------------------------------------------------------------------
 
+# A Ctrl-C during gmpy2's start-up is discarded and can leave gmpy2 half set up, so it waits
+# until the imports are done. mpmath imports gmpy2 too.
+_old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
 try:
-    import gmpy2 as _gmpy2
+    import mpmath
+    import mpmath.libmp
 
-    _HAS_GMPY2 = True
-except ImportError:
-    _gmpy2 = None
-    _HAS_GMPY2 = False
+    try:
+        import gmpy2 as _gmpy2
+
+        _HAS_GMPY2 = True
+    except ImportError:
+        _gmpy2 = None
+        _HAS_GMPY2 = False
+finally:
+    signal.pthread_sigmask(signal.SIG_SETMASK, _old_mask)
 
 
 def _require_gmpy2():
