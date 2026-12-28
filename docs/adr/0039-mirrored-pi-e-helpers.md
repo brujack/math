@@ -1,7 +1,7 @@
 # ADR-0039: pi and e mirror their display helpers in-file, guarded by an AST test
 
 **Date:** 2026-11-03
-**Status:** Accepted
+**Status:** Accepted (decision 3 amended 2026-12-28)
 
 ## Context
 
@@ -29,7 +29,7 @@ Spec: `docs/superpowers/specs/2026-11-03-worldclass-slice2-pi-e-mutation-survivo
 2. **`tests/test_pi_e_mirror.py` keeps the copies identical** by comparing each
    function's `ast.dump` across the two files, with no normaliser, and fails when one
    copy changes alone.
-3. **Display constants are not restated in tests.** The ETA coefficients are tuning
+3. *(Replaced by the amendment below.)* **Display constants are not restated in tests.** The ETA coefficients are tuning
    guesses, so `estimate_conversion_time` is tested by ordering properties only; its
    threshold and constant mutants are accepted survivors.
 4. **`_format_mantissa` raises `ValueError` for `exp < 1`**, which no π or e value
@@ -43,6 +43,19 @@ Spec: `docs/superpowers/specs/2026-11-03-worldclass-slice2-pi-e-mutation-survivo
   survivors there are the accepted ETA constants and the precision-margin equivalents
   listed in the spec.
 - `save_*_to_file` still scores C901 12 (from 21), so its `# noqa: C901` stays.
+
+## Amendment (2026-12-28): the estimate constants are pinned
+
+Decision 3 is replaced. The operator's target for every Python project is 0 surviving
+mutants, and the accepted survivors in `estimate_conversion_time` were the largest group
+left in `pi/pi.py`.
+
+- `TestEstimateConversionTime`, the same class in `test_pi.py` and `test_e.py`, checks the
+  exact estimate on both sides of every limit. The ordering test stays.
+- A change to an estimate needs the same edit to the table in both test files.
+- Writing the table showed that four of the function's minimum times and two of its
+  digit-count terms could never apply. They are removed from both copies; no estimate changes.
+- The consequence above that names the ETA constants as remaining survivors no longer holds.
 
 ## Related
 
