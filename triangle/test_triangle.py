@@ -9,12 +9,13 @@ import os
 import pathlib
 import random
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
 import typing
 import unittest
-from dataclasses import replace
+from dataclasses import FrozenInstanceError, replace
 from unittest import mock
 
 import annotationlib
@@ -24,15 +25,27 @@ from triangle import (
     _RANGE_ERROR,
     CONTRACT_ARGS,
     CONTRACT_EXPECT,
+    Extra,
     NoTriangle,
     Solved,
     Triangle,
     TriangleInputError,
+    _bresenham,
     _check,
+    _check_angle_pairs,
+    _check_scaled_range,
     _close_angles,
+    _determining_names,
     _fmt3,
+    _kahan_angle,
     _label_cell,
     _project,
+    _reject_reason,
+    _scale_sides,
+    _solve_determined,
+    _ssa_third_sides,
+    _unscale,
+    _validate,
     main,
     render,
     solve,
@@ -93,6 +106,19 @@ class TestSSS(unittest.TestCase):
             "no triangle: the sides do not satisfy the triangle inequality",
         )
 
+    def test_results_are_read_only(self):
+        solved = solve({"a": 3, "b": 4, "c": 5})
+        for thing, field in (
+            (solved, "extras"),
+            (solved.solutions[0], "area"),
+            (Extra("A", 1.0, 2.0), "given"),
+        ):
+            with (
+                self.subTest(type=type(thing).__name__),
+                self.assertRaises(FrozenInstanceError),
+            ):
+                setattr(thing, field, 0.0)
+
 
 class TestNumericalAccuracy(unittest.TestCase):
     """References: mpmath at 60 digits from the double inputs, pasted as literals."""
@@ -116,6 +142,15 @@ class TestNumericalAccuracy(unittest.TestCase):
     def test_thin_triangle_area(self):
         t = solve({"a": 1e-4, "b": 1, "c": 1.00009}).solutions[0]
         self.assertLessEqual(_rel(t.area, 0.00002179547544280278274504), 1e-12)
+
+    def test_kahan_angle_for_every_order_of_the_sides(self):
+        # The third side is the longest, the middle one and the shortest in
+        # turn, and the longest is more than twice the shortest.
+        for p, q, r in ((10.0, 1.0, 9.5), (1.0, 2.0, 2.5), (5.0, 4.0, 3.0)):
+            want = math.acos((p * p + q * q - r * r) / (2 * p * q))
+            with self.subTest(p=p, q=q, r=r):
+                self.assertLessEqual(_rel(_kahan_angle(p, q, r), want), 1e-14)
+                self.assertEqual(_kahan_angle(q, p, r), _kahan_angle(p, q, r))
 
 
 class TestNearFlat(unittest.TestCase):
@@ -359,6 +394,29 @@ class TestFloatRange(unittest.TestCase):
         self.assertEqual(out, "")
         self.assertIn("floating-point range", err)
 
+    def test_smallest_normal_double_is_accepted(self):
+        tiny = sys.float_info.min
+        self.assertEqual(
+            _scale_sides({"a": 0.75, "b": tiny}), ({"a": 0.75, "b": tiny}, 0)
+        )
+        t = replace(solve({"a": 3, "b": 4, "c": 5}).solutions[0], area=tiny)
+        _check_scaled_range(t)
+        self.assertEqual(_unscale(t, 0), t)
+        values = {"a": 1.0, "b": 1.0, "A": tiny}
+        self.assertEqual(_validate(values, radians=True), values)
+
+    def test_just_below_the_smallest_normal_double_is_refused(self):
+        below = math.nextafter(sys.float_info.min, 0)
+        t = replace(solve({"a": 3, "b": 4, "c": 5}).solutions[0], area=below)
+        with self.assertRaises(TriangleInputError):
+            _scale_sides({"a": 0.75, "b": below})
+        with self.assertRaises(TriangleInputError):
+            _check_scaled_range(t)
+        with self.assertRaises(TriangleInputError):
+            _unscale(t, 0)
+        with self.assertRaises(TriangleInputError):
+            _validate({"a": 1.0, "b": 1.0, "A": below}, radians=True)
+
 
 class TestSAS(unittest.TestCase):
     def test_acute_included_angle(self):
@@ -400,6 +458,14 @@ class TestCloseAngles(unittest.TestCase):
 
     def test_small_derived_angles_keep_their_direct_values(self):
         self.assertEqual(_close_angles(3.0, 0.1, 0.04), (0.1, 0.04))
+
+    def test_threshold_is_exactly_pi_over_4(self):
+        at = math.pi / 4
+        below = math.nextafter(at, 0)
+        self.assertEqual(_close_angles(1.0, at, 0.1), ((math.pi - 1.0) - 0.1, 0.1))
+        self.assertEqual(_close_angles(1.0, 0.1, at), (0.1, (math.pi - 1.0) - 0.1))
+        self.assertEqual(_close_angles(1.0, below, 0.1), (below, 0.1))
+        self.assertEqual(_close_angles(1.0, 0.1, below), (0.1, below))
 
 
 class TestBuiltPaths(unittest.TestCase):
@@ -497,6 +563,22 @@ class TestExtras(unittest.TestCase):
 
     def test_no_extras_for_exactly_three_values(self):
         self.assertEqual(solve({"a": 3, "b": 4, "C": 90}).extras, [])
+
+    def test_determining_set_is_the_first_side_and_first_two_angles(self):
+        # b disagrees with the triangle that a, A and B fix, so using it shows.
+        values = {"a": 1.0, "b": 9.0, "A": 0.5, "B": 0.6}
+        self.assertEqual(_determining_names(values), {"a", "A", "B"})
+        solutions, used = _solve_determined(values, 0)
+        self.assertEqual(used, {"a", "A", "B"})
+        self.assertEqual(solutions[0].a, 1.0)
+        self.assertAlmostEqual(solutions[0].b, math.sin(0.6) / math.sin(0.5))
+
+    def test_a_third_angle_is_left_out_of_the_determining_set(self):
+        values = {"b": 1.0, "A": 0.5, "B": 0.6, "C": 0.7}
+        self.assertEqual(_determining_names(values), {"b", "A", "B"})
+        solutions, used = _solve_determined(values, 0)
+        self.assertEqual(used, {"b", "A", "B"})
+        self.assertAlmostEqual(solutions[0].C, math.pi - 1.1)
 
 
 class TestSSA(unittest.TestCase):
@@ -628,6 +710,31 @@ class TestSSA(unittest.TestCase):
         t = solve({"a": 8.0000000001, "b": 8, "A": 120}).solutions[0]
         self.assertLessEqual(_rel(t.c, 2.0000001654432427876e-10), 1e-6)
 
+    def test_acute_angle_opposite_the_longer_side_third_side(self):
+        # c = b cos A + sqrt(a^2 - (b sin A)^2) = 3 sqrt(3) + sqrt(55).
+        t = solve({"a": 8, "b": 6, "A": 30}).solutions[0]
+        self.assertLessEqual(_rel(t.c, 3 * math.sqrt(3) + math.sqrt(55)), 1e-14)
+
+    def test_tangency_band_edges(self):
+        # sin is exactly 0.5 here, so the height is 0.5 and the band is
+        # 4 epsilon * 0.5 = 2 epsilon on each side of it.
+        angle, eps = math.asin(0.5), sys.float_info.epsilon
+        self.assertEqual(math.sin(angle), 0.5)
+        tangent = [(math.cos(angle), 0.0)]
+        self.assertEqual(_ssa_third_sides(angle, 0.5 - 2 * eps, 1.0), tangent)
+        self.assertEqual(_ssa_third_sides(angle, 0.5, 1.0), tangent)
+        self.assertEqual(_ssa_third_sides(angle, 0.5 + 2 * eps, 1.0), tangent)
+        below = math.nextafter(0.5 - 2 * eps, 0)
+        self.assertEqual(_ssa_third_sides(angle, below, 1.0), [])
+        self.assertEqual(len(_ssa_third_sides(angle, 0.5 + 2.5 * eps, 1.0)), 2)
+        # Above the height the band is 4 epsilon of x: here x = 1, height 1 - 4 epsilon.
+        y = 2 - 8 * eps
+        self.assertEqual(_ssa_third_sides(angle, 1.0, y), [(y * math.cos(angle), 0.0)])
+
+    def test_acute_angle_near_90_is_refused_by_height(self):
+        with self.assertRaisesRegex(NoTriangle, "side a is shorter than the height"):
+            solve({"a": 1, "b": 2, "A": 80})
+
 
 class TestInputErrors(unittest.TestCase):
     def _msg(self, values, **kw):
@@ -732,6 +839,13 @@ class TestInputErrors(unittest.TestCase):
     def test_unknown_name(self):
         self.assertEqual(self._msg({"a": 3, "b": 4, "x": 5}), "unknown value x")
 
+    def test_an_angle_pair_is_refused_by_either_unit_alone(self):
+        fits, over = {"A": 1.0, "B": 1.0}, {"A": 100.0, "B": 100.0}
+        _check_angle_pairs(fits, fits, 180.0, "180 degrees")
+        for values, internal in ((over, fits), (fits, over)):
+            with self.subTest(values=values), self.assertRaises(TriangleInputError):
+                _check_angle_pairs(values, internal, 180.0, "180 degrees")
+
 
 class TestPostCheck(unittest.TestCase):
     def test_check_rejects_bad_triangles(self):
@@ -760,6 +874,20 @@ class TestPostCheck(unittest.TestCase):
     def test_angle_sum_tolerance_accepts_rounding(self):
         good = solve({"a": 3, "b": 4, "c": 5}).solutions[0]
         _check(replace(good, A=good.A + 9e-16))
+
+    def test_check_rejects_a_negative_side(self):
+        t = solve({"a": 3, "b": 4, "c": 5}).solutions[0]
+        with self.assertRaisesRegex(RuntimeError, "non-positive"):
+            _check(replace(t, a=-3.0))
+
+    def test_angle_sum_tolerance_is_relative_to_pi(self):
+        # 1e-12 of pi is 3.14e-12.
+        t = solve({"a": 3, "b": 4, "c": 5}).solutions[0]
+        for off in (-3e-12, 3e-12):
+            _check(replace(t, A=t.A + off))
+        for off in (-3.3e-12, 3.3e-12):
+            with self.subTest(off=off), self.assertRaisesRegex(RuntimeError, "sum"):
+                _check(replace(t, A=t.A + off))
 
 
 class TestAreaPerimeter(unittest.TestCase):
@@ -904,6 +1032,69 @@ class TestRender(unittest.TestCase):
         for line in render(self._t345(), 20, 10):
             for ch in line:
                 self.assertTrue("\u2800" <= ch <= "\u28ff" or ch in "ABC")
+
+    def test_projection_exact_points(self):
+        cases = (
+            ((3, 4, 5), 10, 3, [(6, 7), (13, 7), (10, 4)]),
+            # A is obtuse, so C is left of A.
+            ((7, 4, 5), 20, 10, [(7, 31), (37, 31), (2, 8)]),
+        )
+        for (a, b, c), w, h, want in cases:
+            t = solve({"a": a, "b": b, "c": c}).solutions[0]
+            with self.subTest(a=a, b=b, c=c):
+                self.assertEqual(_project(t, w, h), want)
+
+    def test_small_drawings_exact(self):
+        # The centroid of each has a fractional coordinate that decides a label.
+        blank = _BLANK * 6
+        cases = (
+            (
+                (3, 4, 5),
+                3,
+                [
+                    "\u2800\u2800\u2800C\u2800\u2800",
+                    "A\u28e0\u28d4\u28d1\u28c4B",
+                    blank,
+                ],
+            ),
+            (
+                (6, 6, 3),
+                4,
+                [
+                    "\u2800\u2800\u2800C\u2800\u2800",
+                    "\u2800\u2800\u28a0\u2847\u2800\u2800",
+                    "\u2800A\u28dc\u28f8B\u2800",
+                    blank,
+                ],
+            ),
+        )
+        for (a, b, c), h, want in cases:
+            t = solve({"a": a, "b": b, "c": c}).solutions[0]
+            with self.subTest(a=a, b=b, c=c):
+                self.assertEqual(render(t, 6, h), want)
+
+    def test_line_dots_in_every_direction(self):
+        self.assertEqual(_bresenham(0, 0, 1, 2), [(0, 0), (1, 1), (1, 2)])
+        self.assertEqual(_bresenham(1, 2, 0, 0), [(1, 2), (0, 1), (0, 0)])
+        self.assertEqual(_bresenham(3, 0, 0, 0), [(3, 0), (2, 0), (1, 0), (0, 0)])
+        self.assertEqual(_bresenham(4, 4, 4, 2), [(4, 4), (4, 3), (4, 2)])
+        self.assertEqual(_bresenham(5, 5, 5, 5), [(5, 5)])
+
+    def test_label_cell_ties_and_half_dots(self):
+        cases = (
+            # 4 dots across and 8 down are both 2 cells: horizontal wins.
+            ((44, 40), (40.0, 32.0), (10, 23)),
+            # On the centroid the label goes right.
+            ((40, 40), (40.0, 40.0), (10, 21)),
+            # Half a dot off is enough to choose the side.
+            ((40, 40), (39.5, 40.0), (10, 21)),
+            ((40, 40), (40.5, 40.0), (10, 19)),
+            ((40, 40), (40.0, 39.5), (11, 20)),
+            ((40, 40), (40.0, 40.5), (9, 20)),
+        )
+        for vertex, centre, want in cases:
+            with self.subTest(vertex=vertex, centre=centre):
+                self.assertEqual(_label_cell(vertex, centre), want)
 
 
 EXPECTED_345: list[str] = [
@@ -1133,6 +1324,45 @@ class TestCLI(unittest.TestCase):
         drawing = [ln for ln in out.splitlines() if _BRAILLE.search(ln)]
         self.assertEqual((len(drawing), {len(ln) for ln in drawing}), (20, {60}))
 
+    def test_extra_smaller_than_given_has_a_negative_diff(self):
+        rc, out, _, _ = _run(
+            ["-a", "3", "-b", "4", "-c", "5", "-B", "60", "--precision=2", "--no-draw"]
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("extra B given 60 solved 53.1301 diff -6.8699\n", out)
+
+    def test_smoke_is_the_3_4_5_run(self):
+        smoke, flags = _run(["--smoke"]), _run(["-a", "3", "-b", "4", "-c", "5"])
+        self.assertEqual(smoke[:3], flags[:3])
+
+    def test_prompts_name_each_value_and_the_angle_unit(self):
+        for flags, unit in (([], "degrees"), (["--radians"], "radians")):
+            answers = ["3", "4", "5", "", "", ""]
+            _, _, _, fake_input = _run(flags, stdin_tty=True, answers=answers)
+            with self.subTest(unit=unit):
+                self.assertEqual(
+                    [c.args[0] for c in fake_input.call_args_list],
+                    ["a: ", "b: ", "c: ", *(f"{n} ({unit}): " for n in "ABC")],
+                )
+
+    def test_reject_reason_around_zero(self):
+        for text in ("0.5", "1", "5e-324"):
+            with self.subTest(text=text):
+                self.assertIsNone(_reject_reason(text))
+        for text in ("0", "-0.5"):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    _reject_reason(text), f"{text!r} must be greater than zero"
+                )
+
+    def test_help_calls_sides_sides_and_angles_angles(self):
+        text = triangle._build_parser().format_help()
+        for name in ("a", "b", "c"):
+            self.assertRegex(text, rf"-{name} {name.upper()}\s+side {name}\n")
+            self.assertRegex(
+                text, rf"-{name.upper()} {name.upper()}\s+angle {name.upper()}\n"
+            )
+
 
 class TestSubprocess(unittest.TestCase):
     def test_runs_as_program(self):
@@ -1147,6 +1377,27 @@ class TestSubprocess(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0)
         self.assertIn("6.0000", done.stdout)
+
+    def _run_as(self, name: str) -> str:
+        """Run triangle.py as module `name` with one value, which main() refuses."""
+        with (
+            mock.patch.object(sys, "argv", ["triangle.py", "-a", "3"]),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(triangle.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as ctx:
+            self._run_as(str(b"__main__", "ascii"))
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_importing_under_another_name_does_not_run_the_cli(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("triangle", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self._run_as(name), "")
 
 
 class TestSvg(unittest.TestCase):
