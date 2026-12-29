@@ -209,16 +209,10 @@ pub struct Packing {
 /// the pool's thread count when `n >= PARALLEL_MIN_N`, the frontier left seeds
 /// and the pool has more than one thread. The result is identical either way.
 /// Same checks and errors as `pack`; a pool that cannot be built is not an
-/// error here, use `pack_reporting` to see it.
+/// error here, use `pack_with_builder` to see it.
 pub fn pack_with_workers(root: [i64; 4], n: i64) -> Result<(i64, Vec<u64>, usize), DescartesError> {
-    let packing = pack_reporting(root, n)?;
+    let packing = pack_with_builder(root, n, default_pool)?;
     Ok((packing.count, packing.bitmap, packing.workers))
-}
-
-/// `pack_with_workers` that also reports a pool-build failure (R11), so the
-/// caller can tell the user why the run was serial.
-pub fn pack_reporting(root: [i64; 4], n: i64) -> Result<Packing, DescartesError> {
-    pack_with_builder(root, n, default_pool)
 }
 
 /// The production pool: rayon's default sizing (`RAYON_NUM_THREADS`, else the CPU count).
