@@ -66,10 +66,10 @@ fn perfect_power(m: &Integer) -> Option<(Integer, u32)> {
 
 /// Splits the composite `part` into two pending parts, or parks it when ECM gives up.
 ///
-/// A perfect power becomes its root plus root^(k-1), so the power divides out of the other copy
-/// once the root is isolated and no stage that cannot see a repeated factor runs. A part equal
-/// to a parked one is parked at once: rho and ECM are deterministic, so a second run would find
-/// nothing again.
+/// A perfect power becomes its root plus root^(k-1), and the root divides out of the other copy
+/// once it is isolated. Rho and ECM would have to find the prime itself, so a power of a large
+/// prime would stay whole. A part equal to a parked one is parked at once: rho and ECM are
+/// deterministic, so a second run would find nothing again.
 fn split_or_park(
     part: Part,
     pending: &mut Vec<Part>,

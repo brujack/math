@@ -847,10 +847,10 @@ def _pieces(
 ) -> list[_Part]:
     """The two parts the composite `part` splits into, or none when it must be parked.
 
-    A perfect power becomes its root plus root^(k-1), so the power divides out of the other
-    copy once the root is isolated, and no stage that cannot see a repeated factor runs. A
-    part equal to a parked one is not tried: rho and ECM are deterministic, so a second run
-    would find nothing again.
+    A perfect power becomes its root plus root^(k-1), and the root divides out of the other
+    copy once it is isolated. Rho and ECM would have to find the prime itself, so a power of
+    a large prime would stay whole. A part equal to a parked one is not tried: rho and ECM
+    are deterministic, so a second run would find nothing again.
     """
     power = _perfect_power(part.value)
     if power is not None:
