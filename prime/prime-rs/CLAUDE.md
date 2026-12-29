@@ -139,7 +139,7 @@ Every test must cover more than the happy path. Three categories are required fo
 
 Tests live in three places:
 
-- `src/main.rs` `mod tests`: sieve and driver tests, and every `run` path through injected streams.
+- `src/main.rs` `mod tests`: sieve tests (`test_sieve_segment_at_large_starts` covers starts up to 10^18, ADR-0063), driver tests, and every `run` path through injected streams.
 - `src/lib.rs` `mod tests`: pins `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD`.
 - `tests/cli.rs`: the binary, including the stderr-lock deadlock regression (N = 8) and a `/dev/full` stderr run.
 

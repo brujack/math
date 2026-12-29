@@ -355,6 +355,36 @@ mod tests {
     }
 
     #[test]
+    fn test_sieve_segment_at_large_starts() {
+        // At small numbers a value squeezed into u32, i32 or f64 still comes out
+        // right. These starts sit just below the numbers where that goes
+        // wrong, and just below the program's largest N. BIG_PRIME is the
+        // largest prime a full run sieves with, and only it divides its square.
+        const BIG_PRIME: u64 = 999_999_937;
+        let mut primes = small_sieve(200);
+        primes.push(BIG_PRIME);
+        let edges =
+            [1u64 << 31, 1 << 32, 5 << 32, 1 << 53, BIG_PRIME * BIG_PRIME, 10u64.pow(18) - 40_000];
+        for edge in edges {
+            for back in [1, 3, 9, 1_001] {
+                for (seg, limit) in [(64, edge + 5), (4_096, edge + 5), (4_096, edge + 30_000)] {
+                    let lo = (edge - back) | 1;
+                    let expected: Vec<u64> = (lo..=limit)
+                        .step_by(2)
+                        .take(seg / 2)
+                        .filter(|n| primes[1..].iter().all(|p| n % p != 0))
+                        .collect();
+                    assert_eq!(
+                        sieve_segment(lo, limit, &primes, seg as u64),
+                        expected,
+                        "lo = {lo}, limit = {limit}, seg = {seg}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_sieve_segment_empty_when_lo_exceeds_limit() {
         // lo > limit → empty.
         let sp = vec![2u64, 3, 5];
