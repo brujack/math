@@ -26,7 +26,9 @@ bench:
 # cleanup ignores TERM/HUP/INT so a repeated signal (a group-wide TERM plus the one make forwards to this shell) cannot stop the rm;
 # the TERM/HUP traps call on_signal, which ignores further signals and runs cleanup before exiting (a bare exit let a second TERM abandon the cleanup).
 # MUTANTS_SETUP is the whole shared preamble (caps, TMPDIR, traps) of the mutants and mutants-diff targets, so a cap changes here once.
+# Four threads, as on CI's runners: a rayon pool per test with a thread per core runs out of the 8 GiB cap on a many-core machine.
 MUTANTS_SETUP = rm -rf mutants.out; \
+	  export RUST_TEST_THREADS="$${RUST_TEST_THREADS:-4}" RAYON_NUM_THREADS="$${RAYON_NUM_THREADS:-4}"; \
 	  t="$$(pwd)/target/mutants-tmp"; rm -rf -- "$$t"; mkdir -p "$$t"; export TMPDIR="$$t"; ulimit -f 262144 2>/dev/null || { printf "error: cannot set the 256 MiB file-size cap (ulimit -f).\n" >&2; exit 1; }; ulimit -c 0 2>/dev/null || { printf "error: cannot disable core dumps (ulimit -c 0).\n" >&2; exit 1; }; cleanup() { trap "" TERM HUP INT; rm -rf -- "$$t"; }; on_signal() { trap "" TERM HUP INT; cleanup; trap - EXIT; exit "$$1"; }; trap cleanup EXIT; trap "on_signal 143" TERM; trap "on_signal 129" HUP; \
 	  if [ -n "$${MUTANTS_UNCAPPED}" ]; then \
 	    printf "warning: MUTANTS_UNCAPPED set — running without a memory cap.\n" >&2; \

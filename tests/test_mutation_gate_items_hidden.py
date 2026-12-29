@@ -279,6 +279,16 @@ class FunctionIdsTest(unittest.TestCase):
         got = mgi.function_ids("fn f() -> impl Iterator<Item = u32> { g() }")
         self.assertEqual(got, {("f",)})
 
+    def test_ends_are_the_line_and_column_of_each_closing_brace(self) -> None:
+        text = (
+            "fn f() {}\nimpl X {\n    fn f() {\n        g();\n    }\n}\n"
+            "#[cfg(a)] fn é() { 1; } #[cfg(b)] fn é() {}\n"
+        )
+        self.assertEqual(
+            mgi.function_ends(text),
+            {("f",): {(1, 9)}, ("impl X", "f"): {(5, 5)}, ("é",): {(7, 23), (7, 43)}},
+        )
+
 
 class HiddenFixtureCase(RustCase):
     """The collector on a crate copy: head differs from base by one edit."""

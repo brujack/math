@@ -163,11 +163,20 @@ NESTED = {
 }
 
 
+NESTED_ITEMS = {
+    "fn": "fn impl Timer::keep",
+    "impl": "fn impl Timer::impl Q::keep",
+    "mod": "fn impl Timer::q::keep",
+    "display": "fn impl Timer::impl fmt :: Display for L::fmt",
+    "fn_without_operator": "fn impl Timer::keep",
+}
+
+
 class NestedItemsInNewTest(HiddenFixtureCase):
     """cargo-mutants skips everything inside `impl X { fn new }`, nested items too.
 
-    Every nested name already exists in the base file, so a nested item never raises an
-    item of its own and only the judgment of `new` decides.
+    So a nested function is an item of its own, although a listed function of the same
+    name exists in the base file, and it keeps the outer `new` an item too.
     """
 
     def setUp(self) -> None:
@@ -184,11 +193,44 @@ class NestedItemsInNewTest(HiddenFixtureCase):
             with self.subTest(nested=name):
                 self.setUp()
                 self.append_lib(timer_with(inner))
-                self.assertEqual(self.new_texts(), ["fn impl Timer::new"])
+                expected = {"fn impl Timer::new", NESTED_ITEMS[name]}
+                texts = self.new_texts()
+                self.assertEqual((set(texts), len(texts)), (expected, 2))
 
     def test_the_same_new_without_a_nested_item_clears(self) -> None:
         self.append_lib(timer_with(""))
         self.assertEqual(self.hidden(), [])
+
+
+class SameNameTest(HiddenFixtureCase):
+    """A listed function must not vouch for another one of the same name (ADR-0048)."""
+
+    IMPL = "impl Timer {\n    pub fn new(a: u32) -> u32 { a + 1 }\n}\n"
+    FREE = "pub fn new(a: u32) -> bool { a > 1 }\n"
+
+    def test_a_listed_free_new_does_not_excuse_an_impl_new(self) -> None:
+        self.append_lib(TIMER + self.FREE + self.IMPL)
+        self.assertEqual(self.texts(), ["fn impl Timer::new"])
+
+    def test_a_listed_free_new_alone_is_no_item(self) -> None:
+        self.append_lib(self.FREE)
+        self.assertEqual(self.texts(), [])
+
+    def test_every_cfg_version_of_a_function_must_be_listed(self) -> None:
+        # cargo-mutants skips the unsafe version, so the listed one must not cover it.
+        self.append_lib(
+            "#[cfg(unix)]\npub fn hook(a: u32) -> bool { a > 1 }\n"
+            "#[cfg(not(unix))]\npub unsafe fn hook(a: u32) -> bool { a > 2 }\n"
+        )
+        self.assertEqual(self.texts(), ["fn hook"])
+
+    def test_two_listed_functions_of_one_name_are_no_items(self) -> None:
+        # The attribute and doc comment put the listed start above the `fn` keyword.
+        self.append_lib(
+            TIMER + "/// d\n#[inline]\npub fn over(a: u32) -> bool { a > 1 }\n"
+            "impl Timer {\n    /// é\n    pub fn over(&self) -> bool { self.t > 1 }\n}\n"
+        )
+        self.assertEqual(self.texts(), [])
 
 
 class UnrenamedNewTest(HiddenFixtureCase):

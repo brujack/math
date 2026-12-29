@@ -1353,20 +1353,33 @@ def _has_body(toks: list[RustTok], i: int) -> bool:
     return toks[end - 1].text == "}"
 
 
-def function_ids(text: str) -> set[tuple[str, ...]]:
-    """(container labels..., name) of each non-test function with a body in `text`."""
+def _line_column(text: str, pos: int) -> tuple[int, int]:
+    """The 1-based line and column of offset `pos`, as cargo-mutants reports them."""
+    return text.count("\n", 0, pos) + 1, pos - text.rfind("\n", 0, pos)
+
+
+def function_ends(text: str) -> dict[tuple[str, ...], set[tuple[int, int]]]:
+    """Per (container labels..., name) of a non-test function with a body in `text`, the
+    places of its closing brace: one per definition (`cfg` can give a name several).
+    """
     toks = rust_tokens(text)
     mask = test_mask(toks)
     containers = _containers(toks)
-    found = set()
+    found: dict[tuple[str, ...], set[tuple[int, int]]] = {}
     for i, tok in enumerate(toks[:-1]):
         if mask[i] or tok.text != "fn" or toks[i + 1].kind != "ident":
             continue
         if _is_test_fn(toks, i) or not _has_body(toks, i):
             continue
         path = tuple(lbl for lo, hi, lbl in containers if lo < i < hi)
-        found.add((*path, toks[i + 1].text))
+        end = _line_column(text, toks[_item_end(toks, i) - 1].pos)
+        found.setdefault((*path, toks[i + 1].text), set()).add(end)
     return found
+
+
+def function_ids(text: str) -> set[tuple[str, ...]]:
+    """(container labels..., name) of each non-test function with a body in `text`."""
+    return set(function_ends(text))
 
 
 def _function_item(crate: str, file: str, ident: tuple[str, ...]) -> Item:
@@ -1379,10 +1392,21 @@ def _unqualified(mutant: Mutant) -> str:
     return name.rsplit("::", 1)[-1]
 
 
+def _listed_end(mutant: Mutant) -> tuple[str, int, int]:
+    """(file, line, column) of the closing brace of a listed mutant's function.
+
+    The place, not the name: cargo-mutants skips every `impl X { fn new }`, and a free
+    `fn new` in the same file is listed under the same last name. No two functions share
+    a closing brace. The listed end column is one past it.
+    """
+    end = ((mutant.get("function") or {}).get("span") or {}).get("end") or {}
+    return str(mutant.get("file", "")), end.get("line", 0), end.get("column", 0) - 1
+
+
 def _head_listed_functions(
     ctx: Context, crate: str
-) -> tuple[set[tuple[str, str]], Item | None, Path]:
-    """(file, function) pairs with a mutant in the head `--no-config` listing.
+) -> tuple[set[tuple[str, int, int]], Item | None, Path]:
+    """`_listed_end` of every mutant in the head `--no-config` listing.
 
     Also the scratch tree that was listed, for the checks that rewrite a copy of it.
     """
@@ -1395,7 +1419,7 @@ def _head_listed_functions(
     if listing is None:
         marker = _rust_marker(crate, "list-failed", ctx.blob_id(ctx.head, crate))
         return set(), marker, tree
-    return {(str(m.get("file", "")), _unqualified(m)) for m in listing}, None, tree
+    return {_listed_end(m) for m in listing}, None, tree
 
 
 def _text_at(ctx: Context, sha: str, path: str) -> str:
@@ -1636,7 +1660,12 @@ def _hidden_for_crate(ctx: Context, crate: str) -> list[Item]:
     if marker is not None:
         return [*items, marker]
     for file, fresh in new_functions.items():
-        unlisted = [i for i in sorted(fresh) if (file, i[-1]) not in listed]
+        ends = function_ends(_text_at(ctx, ctx.head, f"{crate}/{file}"))
+        unlisted = [
+            ident
+            for ident in sorted(fresh)
+            if not all((file, *end) in listed for end in ends[ident])
+        ]
         cleared = _cleared_new_functions(ctx, crate, tree, file, unlisted)
         items += [
             _function_item(crate, file, ident)
@@ -1906,6 +1935,8 @@ def _workflow_item(ctx: Context, path: str) -> Item | None:
 
 RENDERED_RUST_RE = re.compile(r"^([a-z][a-z0-9-]*)/([a-z][a-z0-9-]*)-rs/Makefile$")
 RENDERED_PYTHON_RE = re.compile(r"^([a-z][a-z0-9-]*)/Makefile$")
+# GNU make reads these before `Makefile`, so one beside it replaces every target.
+SHADOW_MAKEFILES = ("GNUmakefile", "makefile")
 RUST_TEMPLATE_PATH = "scripts/crate_templates/Makefile"
 PYTHON_TEMPLATE_PATH = "scripts/crate_templates/python/Makefile"
 
@@ -2041,9 +2072,10 @@ def _makefile_item(ctx: Context, path: str) -> Item | None:
 def _gate_item(ctx: Context, path: str) -> Item | None:
     if _is_workflow(path):
         return _workflow_item(ctx, path)
-    if _is_listed_gate_path(path):
+    name = path.rsplit("/", 1)[-1]
+    if _is_listed_gate_path(path) or name in SHADOW_MAKEFILES:
         return Item("gate", "gate", (path, ctx.blob_id(ctx.head, path)))
-    if path.rsplit("/", 1)[-1] == "Makefile":
+    if name == "Makefile":
         return _makefile_item(ctx, path)
     return None
 
