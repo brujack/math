@@ -1536,7 +1536,8 @@ setup_test_rust() {
     run env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS -u JOBS GIT_DIR=/nonexistent make -C "${REPO_ROOT}" -n test-rust --no-print-directory
     [ "${status}" -eq 0 ]
     [[ "${output}" == *"twin-primes/twin-primes-rs"* ]]
-    [ "$(printf '%s\n' "${output}" | grep -o '[a-z-]*/[a-z-]*-rs' | sort -u | wc -l)" -eq 15 ]
+    # Drop the checkout path first: a worktree named <x>-rs would count as a crate.
+    [ "$(printf '%s\n' "${output//"${REPO_ROOT}"/}" | grep -o '[a-z-]*/[a-z-]*-rs' | sort -u | wc -l)" -eq 15 ]
 }
 
 # The concurrency probe in the make mock records, per call, how many calls were live

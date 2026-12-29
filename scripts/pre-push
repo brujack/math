@@ -730,7 +730,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
     check_claude_md_budget "${local_sha}"
 
-    if [[ "${remote_sha}" = "0000000000000000000000000000000000000000" ]]; then
+    # A remote commit this clone lacks (a force-push over commits nobody fetched) cannot
+    # start a diff, and a failed diff would select no suite: treat it as a new branch.
+    if [[ "${remote_sha}" = "0000000000000000000000000000000000000000" ]] \
+        || ! git cat-file -e "${remote_sha}^{commit}" 2> /dev/null; then
         base="$(git merge-base "${local_sha}" origin/master 2>/dev/null \
             || git rev-list --max-parents=0 "${local_sha}")"
         range="${base}..${local_sha}"
