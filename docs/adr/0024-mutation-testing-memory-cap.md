@@ -64,6 +64,12 @@ failure branch. Written the other way it is consulted only when `ulimit -v` fail
 which never happens on Linux, so the flag would silently do nothing on the only
 platform CI runs on and mean two different things by operating system.
 
+**Run the tests on four threads (added 2026-12-29).** The recipe sets
+`RUST_TEST_THREADS` and `RAYON_NUM_THREADS` to 4, as on CI's runners, unless the
+caller sets them. A test that builds a rayon pool starts one thread per core, and
+each thread takes address space. On a 48-thread machine the unmutated baseline of
+`pfactor-rs` hit the cap (`os error 11`), so no mutant could be tested there.
+
 **Classify on `outcomes.json` counts, not the exit code alone.** The stateless
 rule is:
 

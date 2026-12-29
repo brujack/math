@@ -40,7 +40,11 @@ INSTALL_HINT = "cargo install cargo-mutants --locked --version 27.1.0"
 
 
 def check_exclusions(patterns: list[str], listed: list[str]) -> list[str]:
-    """Return problems: an empty list, a stale entry, or a mutant claimed twice."""
+    """Return problems: an empty list, or an entry and a mutant that are not one to one.
+
+    An entry that matches several mutants can hide a killable one behind an equivalent
+    one, as a perfect-numbers-rs entry did (math#330).
+    """
     if not patterns:
         return ["exclude_re is empty"]
     problems = []
@@ -49,6 +53,8 @@ def check_exclusions(patterns: list[str], listed: list[str]) -> list[str]:
         hits = [line for line in listed if re.search(pattern, line)]
         if not hits:
             problems.append(f"stale entry matches no listed mutant: {pattern}")
+        elif len(hits) > 1:
+            problems.append(f"entry matches {len(hits)} mutants, not 1: {pattern}")
         for line in hits:
             claimed.setdefault(line, []).append(pattern)
     for line, owners in claimed.items():
@@ -97,8 +103,9 @@ class CheckExclusionsTest(unittest.TestCase):
             check_exclusions([r"lib\.rs:1:1", r"lib\.rs:2:1"], self.LISTED), []
         )
 
-    def test_one_entry_may_match_several_mutants(self) -> None:
-        self.assertEqual(check_exclusions([r"src/lib\.rs"], self.LISTED), [])
+    def test_an_entry_that_matches_two_mutants_fails(self) -> None:
+        problems = check_exclusions([r"src/lib\.rs"], self.LISTED)
+        self.assertEqual(problems, [r"entry matches 2 mutants, not 1: src/lib\.rs"])
 
     def test_stale_entry_fails(self) -> None:
         problems = check_exclusions([r"lib\.rs:1:1", r"lib\.rs:99:1"], self.LISTED)

@@ -502,6 +502,7 @@ for arg in "$@"; do printf 'arg %s\n' "${arg}" >> "${CALLS}.args"; done
 printf 'tmpdir %s\n' "${TMPDIR}" >> "${CALLS}"
 printf 'fsize=%s\n' "$(ulimit -f)" >> "${CALLS}"
 printf 'core=%s\n' "$(ulimit -c)" >> "${CALLS}"
+printf 'threads test=%s rayon=%s\n' "${RUST_TEST_THREADS-unset}" "${RAYON_NUM_THREADS-unset}" >> "${CALLS}"
 # The recipe must create TMPDIR itself and wipe a stale one before cargo runs.
 if [ -n "${TMPDIR}" ] && [ ! -d "${TMPDIR}" ]; then printf 'tmpdir-missing\n' >> "${CALLS}"; fi
 if [ -n "${TMPDIR}" ] && [ -e "${TMPDIR}/old" ]; then printf 'stale\n' >> "${CALLS}"; fi
@@ -632,6 +633,24 @@ _tmpdir_run() {
     MUTANTS_UNCAPPED=1 run env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS make -C "${CRATE}" mutants
     [ "${status}" -eq 0 ]
     grep -qxF "fsize=262144" "${CALLS}"
+}
+
+# A pool per test with a thread per core runs out of the 8 GiB address space on a many-core
+# machine, so the unmutated baseline failed there. Both targets use CI's four threads.
+@test "make mutants and mutants-diff run the tests on four threads unless told otherwise" {
+    _rs_stub_setup
+    printf 'diff\n' > "${BATS_TEST_TMPDIR}/pr.diff"
+    local target
+    for target in mutants mutants-diff; do
+        : > "${CALLS}"
+        run env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS -u RUST_TEST_THREADS -u RAYON_NUM_THREADS make -C "${CRATE}" "${target}" DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -eq 0 ]
+        grep -qxF "threads test=4 rayon=4" "${CALLS}"
+        : > "${CALLS}"
+        run env -u MAKEFLAGS -u MAKELEVEL -u MFLAGS RUST_TEST_THREADS=2 RAYON_NUM_THREADS=3 make -C "${CRATE}" "${target}" DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -eq 0 ]
+        grep -qxF "threads test=2 rayon=3" "${CALLS}"
+    done
 }
 
 # MUTANTS_UNCAPPED=1 skips only the memory cap: cargo must inherit this shell's own `ulimit -v`
