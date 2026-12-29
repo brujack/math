@@ -1392,6 +1392,74 @@ class TestCLI(unittest.TestCase):
             )
 
 
+class TestTableNumbers(unittest.TestCase):
+    """Fixed-point inside the sane band, scientific outside it."""
+
+    def test_the_small_edge_follows_the_precision(self):
+        # Below the edge, fixed-point would show fewer than 3 significant digits.
+        for decimals, edge in ((3, 0.1), (4, 0.01), (5, 0.001)):
+            below = math.nextafter(edge, 0.0)
+            with self.subTest(decimals=decimals):
+                self.assertEqual(
+                    triangle._fmt_value(edge, decimals), f"{edge:.{decimals}f}"
+                )
+                self.assertEqual(
+                    triangle._fmt_value(below, decimals), f"{below:.{decimals}e}"
+                )
+
+    def test_one_and_above_is_fixed_at_any_low_precision(self):
+        for decimals, fixed, small in ((0, "1", "1e+00"), (1, "1.0", "1.0e+00")):
+            below = math.nextafter(1.0, 0.0)
+            with self.subTest(decimals=decimals):
+                self.assertEqual(triangle._fmt_value(1.0, decimals), fixed)
+                self.assertEqual(triangle._fmt_value(below, decimals), small)
+        self.assertEqual(triangle._fmt_value(3.0, 0), "3")
+
+    def test_the_large_edge(self):
+        below = math.nextafter(1e15, 0.0)
+        self.assertEqual(triangle._fmt_value(below, 4), f"{below:.4f}")
+        self.assertEqual(triangle._fmt_value(1e15, 4), "1.0000e+15")
+
+    def test_zero_and_negative_values(self):
+        self.assertEqual(triangle._fmt_value(0.0, 4), "0.0000")
+        self.assertEqual(triangle._fmt_value(-3.0, 4), "-3.0000")
+        self.assertEqual(triangle._fmt_value(-0.001, 4), "-1.0000e-03")
+        self.assertEqual(triangle._fmt_value(-1e15, 4), "-1.0000e+15")
+
+    def test_a_precision_past_the_float_range_stays_fixed(self):
+        self.assertEqual(triangle._fmt_value(0.5, 400), f"{0.5:.400f}")
+
+    def test_a_tiny_triangle_is_not_printed_as_zeros(self):
+        argv = ["-a", "1e-6", "-b", "1e-6", "-c", "1e-6", "--no-draw"]
+        rc, out, _, _ = _run(argv)
+        self.assertEqual(rc, 0)
+        lines = out.splitlines()
+        self.assertIn("a               1.0000e-06  given", lines)
+        self.assertIn("A                  60.0000  derived", lines)
+        self.assertIn("area            4.3301e-13", lines)
+        self.assertIn("perimeter       3.0000e-06", lines)
+
+    def test_a_huge_triangle_is_not_printed_as_a_long_integer(self):
+        argv = ["-a", "1e100", "-b", "1e100", "-c", "1e100", "--no-draw"]
+        rc, out, _, _ = _run(argv)
+        self.assertEqual(rc, 0)
+        lines = out.splitlines()
+        self.assertIn("a              1.0000e+100  given", lines)
+        self.assertIn("area           4.3301e+199", lines)
+
+    def test_an_extra_angle_uses_the_same_band_two_decimals_wider(self):
+        # The solved value of an extra carries precision + 2 decimals.
+        out = io.StringIO()
+        extras = [Extra("C", 1e-6, 1e-6), Extra("B", 60.0, 53.13010235415598)]
+        with contextlib.redirect_stdout(out):
+            triangle._print_extras(Solved([], extras), 4)
+        self.assertEqual(
+            out.getvalue(),
+            "extra C given 1e-06 solved 1.000000e-06 diff +0\n"
+            "extra B given 60 solved 53.130102 diff -6.8699\n",
+        )
+
+
 class TestSubprocess(unittest.TestCase):
     def test_runs_as_program(self):
         script = pathlib.Path(__file__).with_name("triangle.py")
