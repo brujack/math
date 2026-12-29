@@ -1,4 +1,4 @@
-"""Every `.cargo/mutants.toml` `exclude_re` entry must still match a real mutant.
+"""Every `.cargo/mutants.toml` `exclude_re` entry must match exactly one real mutant.
 
 An exclusion embeds a source line number, so an edit above it can leave the regex
 matching nothing (stale, silently un-excluding or excluding the wrong mutant) or

@@ -1935,8 +1935,12 @@ def _workflow_item(ctx: Context, path: str) -> Item | None:
 
 RENDERED_RUST_RE = re.compile(r"^([a-z][a-z0-9-]*)/([a-z][a-z0-9-]*)-rs/Makefile$")
 RENDERED_PYTHON_RE = re.compile(r"^([a-z][a-z0-9-]*)/Makefile$")
-# GNU make reads these before `Makefile`, so one beside it replaces every target.
-SHADOW_MAKEFILES = ("GNUmakefile", "makefile")
+# Files that can replace what `make` reads from `Makefile`: it prefers the first two names,
+# and its built-in rules rebuild a makefile from `Makefile.sh`, `Makefile.c`, `Makefile,v`,
+# `s.Makefile` and more. No rule reads `.bats`, and tests/scripts/makefile.bats exists.
+SHADOW_MAKEFILE_RE = re.compile(
+    r"(GNUm|m)akefile|(GNUm|[Mm])akefile[.,](?!bats$).*|s\.(GNUm|[Mm])akefile"
+)
 RUST_TEMPLATE_PATH = "scripts/crate_templates/Makefile"
 PYTHON_TEMPLATE_PATH = "scripts/crate_templates/python/Makefile"
 
@@ -2073,7 +2077,7 @@ def _gate_item(ctx: Context, path: str) -> Item | None:
     if _is_workflow(path):
         return _workflow_item(ctx, path)
     name = path.rsplit("/", 1)[-1]
-    if _is_listed_gate_path(path) or name in SHADOW_MAKEFILES:
+    if _is_listed_gate_path(path) or SHADOW_MAKEFILE_RE.fullmatch(name):
         return Item("gate", "gate", (path, ctx.blob_id(ctx.head, path)))
     if name == "Makefile":
         return _makefile_item(ctx, path)
