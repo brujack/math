@@ -192,7 +192,7 @@ Report: [round1.md](2026-12-28-kani-trial-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Measured | Confirmed on the real `prime` crate: five planted large-number slips, 0 caught by the tests of `f8ac371`, 5 by a test with starts near 2^31, 2^32, 2^53 and 10^18 (0.02 s). Stage 2 would have ended "not worth it" by construction. The operator retired the trial. | unjudged | |
+| F1.1 | Measured | Confirmed on the real `prime` crate: five planted large-number slips, 0 caught by the tests of `f8ac371`, 5 by a test with starts near 2^31, 2^32, 2^53 and 10^18 (0.02 s). This was a first version of the test; ADR-0063 lists the slips tried on the merged one. Stage 2 would have ended "not worth it" by construction. The operator retired the trial. | unjudged | |
 | F1.2 | Fixed | The trial is retired, so this rule is not used. | unjudged | |
 | F1.3 | Fixed | The trial is retired, so this rule is not used. | unjudged | |
 | F1.4 | Fixed | The trial is retired, so this rule is not used. | unjudged | |
