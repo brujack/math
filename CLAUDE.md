@@ -152,7 +152,7 @@ A sweep leg is red when any mutant is missed, `caught < 1`, its count is off-pla
 `notify` (`needs: [setup, mutants, publish-mutation-badges], if: always()`; that job runs `scripts/publish-mutation-badges.sh` on master full sweeps), label `mutation-failure` (`-python` via `ISSUE_LABEL`); needs `FULL_SWEEP`; only a full sweep closes. → ai-config/docs/knowledge/math-testing-policy.md § Mutation notification
 A new Rust crate's `Makefile` gets a `mutants` `.PHONY` entry and target; each missed changed-line mutant gets a killing test, glue included; `exclude_re` only for true equivalents. → ai-config/docs/knowledge/math-testing-policy.md § Mutation notification
 
-Exclude equivalent mutants via the crate's `.cargo/mutants.toml` `exclude_re` regexes matched against `src/lib.rs:<line>:<col>: <description>`; only `#[mutants::skip]` on items works, not `// mutants::skip`; its patterns embed line numbers, so update them when code shifts; `tests/test_mutants_exclusions.py` checks drift (also pre-push). → ai-config/docs/knowledge/math-testing-policy.md § Equivalent mutations
+Exclude equivalent mutants via the crate's `.cargo/mutants.toml` `exclude_re` regexes matched against `src/lib.rs:<line>:<col>: <description>`; only `#[mutants::skip]` on items works, not `// mutants::skip`; its patterns embed line numbers, so update them when code shifts; `tests/test_mutants_exclusions.py`: one mutant per entry (also pre-push). → ai-config/docs/knowledge/math-testing-policy.md § Equivalent mutations
 
 ## CI
 

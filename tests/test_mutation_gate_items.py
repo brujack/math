@@ -376,15 +376,31 @@ class GateItemTest(ItemsCase):
         self.assertEqual([i.key[0] for i in self.items("gate")], ["Makefile"])
 
     def test_a_file_make_prefers_to_makefile_is_an_item(self) -> None:
-        # GNU make reads GNUmakefile, then makefile, before Makefile.
-        for path in ("GNUmakefile", "makefile", "e/e-rs/GNUmakefile", "e/makefile"):
+        # GNU make reads GNUmakefile, then makefile, before Makefile, and its built-in
+        # rules rebuild a makefile from Makefile.sh, Makefile.c, Makefile,v and others.
+        for path in (
+            "GNUmakefile",
+            "makefile",
+            "e/e-rs/GNUmakefile",
+            "e/makefile",
+            "Makefile.sh",
+            "e/e-rs/makefile.c",
+            "e/GNUmakefile.y",
+            "e/RCS/Makefile,v",
+            "e/SCCS/s.Makefile",
+        ):
             with self.subTest(path=path):
                 self.write(path, "lint:\n\techo lint\n")
                 self.commit(f"add {path}")
                 self.assertIn(path, [i.key[0] for i in self.items("gate")])
 
     def test_other_names_like_makefile_are_not_items(self) -> None:
-        for path in ("Makefile.bak", "gnumakefile", "docs/makefile.md"):
+        for path in (
+            "tests/makefile.bats",
+            "gnumakefile",
+            "Makefiles",
+            "myMakefile.sh",
+        ):
             self.write(path, "mutants:\n\ttrue\n")
         self.commit("not read by make")
         self.assertEqual(self.items("gate"), [])
