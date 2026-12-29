@@ -31,7 +31,7 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/factorial
 - `--show` also prints the digits and one newline to stdout, after the file is written. Without it, stdout holds only the prompt.
 - `--yes` is needed from `LARGE_RUN_THRESHOLD` (37000000) up; without it the run is refused with exit 1 before anything is computed or written. At 20000000 a run takes 27.35 s, 448 MB and a 137 MB file; 37000000 does not finish in 60 s. **Never run or test at or above the threshold with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (1000) without `--show`; it conflicts with SIZE.
-- Progress lines go to stderr and name the file, not its path; one that cannot be written is dropped (`status`) and the run goes on. An I/O error prints `Error: <e>` and exits 1.
+- Progress lines go to stderr and name the file, not its path; one that cannot be written is dropped (`status`) and the run goes on. A result file that cannot be created or written prints `Error: cannot write <file>: <e>`; any other I/O error prints `Error: <e>`; both exit 1.
 
 ## rug Arithmetic Note
 

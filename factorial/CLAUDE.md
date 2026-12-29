@@ -22,11 +22,11 @@ The recursion bottoms out at `n = 0` (returns 1). At each level:
 
 1. `_sieve(n)` builds a bytearray sieve of Eratosthenes up to `n`, returns a sorted list of all primes ≤ n.
 2. `_compute_swing(n, primes)` computes `swing(n)` by dealing the primes out in turn to `_CPU_COUNT` chunks and dispatching each chunk to a subprocess worker via `ProcessPoolExecutor`. On macOS the `spawn` multiprocessing context is used; on Linux `fork` is used. One core, or fewer than `_MIN_PARALLEL_PRIMES` (1000) primes, skips the subprocesses.
-3. Each `_compute_swing_chunk(m, prime_chunk)` worker computes `∏ p^e_p` for its slice of primes and returns a plain Python `int` (always picklable).
+3. Each `_compute_swing_chunk(m, prime_chunk)` worker computes `∏ p^e_p` for its slice of primes and returns an `mpz` with gmpy2, else a plain `int` (both picklable).
 4. `_tree_combine_int(partial_results)` merges the per-chunk products via pairwise tree reduction, keeping multiply operand sizes balanced for GMP efficiency.
 5. `_factorial_rec(n, primes)` recurses: `result = half_factorial * half_factorial * swing`.
 
-**Parallel strategy:** Chunk `i` of `_CPU_COUNT` gets every `_CPU_COUNT`-th prime from the `i`-th on, so chunk lengths differ by at most one. Each chunk is sent to a subprocess. The main process tree-combines the `int` results. For small inputs, `_compute_swing_chunk` is called directly with no subprocess overhead.
+**Parallel strategy:** Chunk `i` of `_CPU_COUNT` gets every `_CPU_COUNT`-th prime from the `i`-th on, so chunk lengths differ by at most one. Each chunk is sent to a subprocess. The main process tree-combines the chunk products and returns the swing as a plain `int`. For small inputs, `_compute_swing_chunk` is called directly with no subprocess overhead.
 
 ## Running The Script
 
@@ -66,14 +66,15 @@ Sieve:
 
 Swing computation:
 
-- `_compute_swing_chunk(m, prime_chunk)`: module-level subprocess worker. Computes `∏ p^e_p` for each prime in `prime_chunk` where `e_p` counts odd quotients in the sequence `⌊m/p⌋, ⌊m/p²⌋, …`. A prime above `m` contributes nothing. Returns a plain `int`.
+- `_compute_swing_chunk(m, prime_chunk)`: module-level subprocess worker. Computes `∏ p^e_p` for each prime in `prime_chunk` where `e_p` counts odd quotients in the sequence `⌊m/p⌋, ⌊m/p²⌋, …`. A prime above `m` contributes nothing. Returns an `mpz` with gmpy2, else a plain `int`.
+- `_one()`: the start of a product, `mpz(1)` with gmpy2 and `1` without, so GMP does every multiply. `_compute_swing_chunk` and the base case of `_factorial_rec` use it.
 - `_tree_combine_int(values)`: pairwise tree reduction of a list of integers (`int` or `gmpy2.mpz`). Returns `1` for an empty list.
 - `_sigint_blocked()`, `_ignore_sigint()`, `_stop_workers(pool)`, `_sigint_calls(stop)`, `_pool_futures(fn, jobs, workers, context)`: the only way to start a process pool here; see "Ctrl-C and the pool" below. `tests/test_pi_e_mirror.py` keeps the copies in `pi`, `e`, `factorial` and `descartes` identical.
 - `_compute_swing(m, primes)`: filters `primes` to those ≤ m, deals them out to `_CPU_COUNT` chunks, dispatches each to `_compute_swing_chunk` via `ProcessPoolExecutor` (spawn on macOS, fork on Linux). Serial with one core or fewer than 1000 primes. Returns `int`.
 
 Factorial recursion:
 
-- `_factorial_rec(n, primes)`: recursive prime swing. Base case `n = 0` returns `1`. Otherwise: `half_factorial = _factorial_rec(n // 2, primes)`, `swing = _compute_swing(n, primes)`, returns `half_factorial * half_factorial * swing`.
+- `_factorial_rec(n, primes)`: recursive prime swing. Base case `n = 0` returns `_one()`, so the whole recursion is `mpz` with gmpy2. Otherwise: `half_factorial = _factorial_rec(n // 2, primes)`, `swing = _compute_swing(n, primes)`, returns `half_factorial * half_factorial * swing`.
 
 Public API:
 
@@ -100,7 +101,7 @@ Entry point:
 
 - **Output file always written**: `_write_factorial_file` is always called. There is no preview-only mode. The file `factorial_<n>.txt` is overwritten on each run (idempotent).
 - **Return type depends on gmpy2**: `calculate_factorial` returns `gmpy2.mpz` when gmpy2 is installed, plain `int` otherwise. Tests use `int(result)` for comparison to be type-agnostic.
-- **`_compute_swing` always returns plain `int`**: the `int()` cast at the end of `_compute_swing` ensures subprocess results are not accidentally wrapped in `gmpy2.mpz` before combining. This keeps chunk results picklable.
+- **`_compute_swing` always returns plain `int`**: the chunks are multiplied and combined as `mpz` with gmpy2, and the swing is cast once, on both the serial and the pool path.
 - **Ctrl-C and the pool:** while a pool exists, a Ctrl-C raises nothing. `_pool_futures` installs a handler that stops the workers, so the futures fail at an ordinary point, and raises `KeyboardInterrupt` once the pool is shut down and freed. An exception raised at a random point was discarded by Python inside callbacks and destructors, or left one of the pool's locks held, so the run went on or hung. The workers start with SIGINT blocked and then ignore it. (With `spawn`, Python 3.11, 3.12.3 and 3.13.0 lift that block when the pool is created, so there a starting worker can print a traceback on Ctrl-C; the run still ends. 3.12.12, 3.13.11 and 3.14 keep it.) Stopping them also closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait for the rest of a large result. The body must call `result()` on every future. Do not create a `ProcessPoolExecutor` directly.
 - **Another Ctrl-C while the program ends:** `main` answers the first one, then `_ignore_ctrl_c` drops every later one until Python has exited. Call it as `main` does, once more when it raises: a Ctrl-C that arrived while Python was freeing large numbers is raised only there. Do not set `SIG_IGN` alone: for a Ctrl-C that Python has noted but not handled, that prints a traceback.
 - **Ctrl-C while gmpy2 starts:** SIGINT is blocked around the import, because gmpy2 discards an exception raised while it registers its types and would be left unable to pickle. The Ctrl-C arrives when the import is done. One during another import can still be lost, in Python's own import code; the next one works.
@@ -169,6 +170,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestComputeSwingFallback`           | 1     | OSError triggers serial fallback, result correct, whole message printed      |
 | `TestComputeSwing`                   | 9     | swing(0..6), empty primes, identity check, return type, no pool for a small level |
 | `TestSplitAcrossCores`               | 5     | when a pool starts, how the primes are dealt out, spawn or fork |
+| `TestProductsUseGmp`                 | 5     | chunk and recursion are `mpz` with gmpy2, plain `int` without; a swing is `int` serial and parallel |
 | `TestCoreCount`                      | 1     | an unknown core count means one |
 | `TestFactorialProperties`            | 2     | property tests |
 | `TestEntryPointGuard`                | 5     | subprocess run; the guard compares by value, other names and worker processes run nothing |

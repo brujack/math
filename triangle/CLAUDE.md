@@ -33,6 +33,8 @@ python3 triangle.py -a 6 -b 8 -A 30 --no-draw --svg out.svg   # writes out-1.svg
 
 Flags: `-a -b -c` sides, `-A -B -C` angles (degrees; radians with `--radians`), `--precision N` (default 4), `--no-draw`, `--smoke`, `--svg PATH`.
 
+Table values and the solved value of an `extra` line go through `_fmt_value`: fixed-point, or scientific below the smaller of 1 and 10^(2 - decimals) and from 1e15 up.
+
 Real output for `-a 3 -b 4 -c 5` (the table; the braille drawing follows it):
 
 ```text

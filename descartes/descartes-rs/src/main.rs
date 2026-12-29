@@ -3,7 +3,7 @@ use clap::{ArgAction, CommandFactory, Parser};
 use std::env;
 use std::ffi::OsString;
 use std::fmt::Display;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
@@ -55,7 +55,7 @@ struct Args {
     /// Exponent (curvature limit = 10^K, 1 to 8)
     #[arg(value_name = "K")]
     size: Option<i64>,
-    /// Root quadruple, one negative value (default -1 2 2 3)
+    /// Root quadruple, one negative value, each at most 10^8 in absolute value (default -1 2 2 3)
     #[arg(long, num_args = 4, action = ArgAction::Set, value_names = ["A", "B", "C", "D"])]
     root: Option<Vec<i64>>,
     /// Also print each result line to stdout
@@ -290,9 +290,22 @@ fn check_svg_path(path: &Path) -> Result<(), String> {
 }
 
 /// Open the SVG file before any computation, so a permission error costs nothing.
+/// Opened for append, so a run that fails before the write leaves an existing file as it was.
 fn open_svg<E: Write>(path: &Path, stderr: &mut E) -> Result<File, Stop> {
-    File::create(path)
+    OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(path)
         .map_err(|e| fail(stderr, format!("cannot write SVG '{}': {e}", path.display()), 1))
+}
+
+/// Empty the file and write `text`. A device or FIFO holds nothing to empty, and refuses it.
+fn replace_content(file: &mut File, text: &str) -> io::Result<()> {
+    if file.metadata()?.is_file() {
+        file.set_len(0)?;
+    }
+    file.write_all(text.as_bytes())?;
+    file.flush()
 }
 
 /// Write the SVG text; the caller prints `Saved SVG to <path>` at its place in the stdout order.
@@ -302,9 +315,17 @@ fn write_svg<E: Write>(
     text: &str,
     stderr: &mut E,
 ) -> Result<(), Stop> {
-    file.write_all(text.as_bytes())
-        .and_then(|()| file.flush())
+    replace_content(&mut file, text)
         .map_err(|e| fail(stderr, format!("cannot write SVG '{}': {e}", path.display()), 1))
+}
+
+/// One curvature per line, flushed so a full disk fails here and not unseen at drop.
+fn write_table(file: File, curvatures: &[impl Display]) -> io::Result<()> {
+    let mut writer = BufWriter::new(file);
+    for curvature in curvatures {
+        writeln!(writer, "{curvature}")?;
+    }
+    writer.flush()
 }
 
 /// Draw the circles on the canvas the terminal allows.
@@ -467,11 +488,8 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
         );
     }
     let curvatures = distinct(&bitmap);
-    let mut writer = BufWriter::new(file);
-    for curvature in &curvatures {
-        writeln!(writer, "{curvature}")?;
-    }
-    writer.flush()?;
+    write_table(file, &curvatures)
+        .map_err(|e| fail(stderr, format!("cannot write {filename}: {e}"), 1))?;
     // The SVG is written before any result line, as in Python, so a failed write prints none of them.
     let mut svg_shown = None;
     if let (Some(file), Some(path)) = (svg_file, args.svg.as_deref()) {
@@ -2024,5 +2042,94 @@ solution  2  6          0.16666666666666666  0.5   0.6666666666666666
         assert_eq!(run_in(&x, "", &PIPED, dir.path()).code, 0);
         assert_eq!(run_in(&y, "", &PIPED, dir.path()).code, 0);
         assert_eq!(read(&dir, "a.svg"), read(&dir, "b.svg"));
+    }
+
+    const NOT_TANGENT: [&str; 4] = ["--solve", "1,0,0", "1,9,9", "1,50,0"];
+    const TANGENT: [&str; 4] = ["--solve", "-1,0,0", "2,0.5,0", "3,0,0.6666666666666666"];
+
+    fn solve_svg(given: [&str; 4], svg: &str, dir: &tempfile::TempDir) -> Outcome {
+        let args = [given[0], given[1], given[2], given[3], "--no-draw", "--svg", svg];
+        run_in(&args, "", &PIPED, dir.path())
+    }
+
+    #[test]
+    fn a_failed_solve_leaves_the_old_svg_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        let svg = svg_arg(&dir, "old.svg");
+        std::fs::write(&svg, "old drawing\n").unwrap();
+        assert_eq!(solve_svg(NOT_TANGENT, &svg, &dir).code, 1);
+        assert_eq!(read(&dir, "old.svg"), "old drawing\n");
+    }
+
+    #[test]
+    fn an_unopenable_txt_leaves_the_old_svg_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("descartes_1e1.txt")).unwrap();
+        let svg = svg_arg(&dir, "old.svg");
+        std::fs::write(&svg, "old drawing\n").unwrap();
+        assert_eq!(run_in(&["1", "--svg", &svg], "", &PIPED, dir.path()).code, 1);
+        assert_eq!(read(&dir, "old.svg"), "old drawing\n");
+    }
+
+    #[test]
+    fn the_drawing_replaces_a_longer_or_shorter_svg_completely() {
+        let dir = tempfile::tempdir().unwrap();
+        let svg = svg_arg(&dir, "old.svg");
+        let expected = svg_packing(DEFAULT_ROOT, 1).unwrap().0;
+        for old in ["x".repeat(100_000), "x".to_string()] {
+            std::fs::write(&svg, old).unwrap();
+            let o = run_in(&["1", "--no-draw", "--svg", &svg], "", &PIPED, dir.path());
+            assert_eq!(o.code, 0);
+            assert_eq!(read(&dir, "old.svg"), expected);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_null_device_accepts_the_drawing() {
+        let dir = tempfile::tempdir().unwrap();
+        let o = solve_svg(TANGENT, "/dev/null", &dir);
+        assert_eq!((o.code, o.stderr.as_str()), (0, ""));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_fifo_receives_the_drawing_and_is_kept() {
+        use std::os::unix::fs::FileTypeExt;
+        let dir = tempfile::tempdir().unwrap();
+        let svg = svg_arg(&dir, "pipe.svg");
+        assert!(Command::new("mkfifo").arg(&svg).status().unwrap().success());
+        let path = svg.clone();
+        let reader = std::thread::spawn(move || std::fs::read_to_string(path).unwrap());
+        assert_eq!(solve_svg(TANGENT, &svg, &dir).code, 0);
+        assert!(reader.join().unwrap().ends_with("</svg>\n"));
+        assert!(std::fs::metadata(&svg).unwrap().file_type().is_fifo());
+    }
+
+    /// K = 1 fails at the final flush; K = 4 overflows the buffer and fails mid-table.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_disk_names_the_table() {
+        for k in ["1", "4"] {
+            let dir = tempfile::tempdir().unwrap();
+            let name = format!("descartes_1e{k}.txt");
+            std::os::unix::fs::symlink("/dev/full", dir.path().join(&name)).unwrap();
+            let o = run_in(&[k, "--no-draw"], "", &PIPED, dir.path());
+            assert_eq!((o.code, o.stdout.as_str()), (1, ""));
+            assert_eq!(
+                o.stderr,
+                format!("Error: cannot write {name}: No space left on device (os error 28)\n")
+            );
+        }
+    }
+
+    #[test]
+    fn help_states_the_root_cap() {
+        let dir = tempfile::tempdir().unwrap();
+        let o = run_in(&["--help"], "", &PIPED, dir.path());
+        let help = o.stdout.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(help.contains(
+            "Root quadruple, one negative value, each at most 10^8 in absolute value (default -1 2 2 3)"
+        ));
     }
 }

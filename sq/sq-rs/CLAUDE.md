@@ -54,7 +54,7 @@ Options: `SIZE` (N, only 1), `--show`, `--yes` (accepted, no effect: there is no
 - `fn write_squares(max_digits, path, show, out) -> io::Result<u64>` — streams the squares to `path` through a `BufWriter`, flushes, then with `show` copies the finished file to `out`. Returns the count.
 - `fn prompt_size(input, out, err)` — asks once for SIZE; `None` means the problem was already reported.
 - `fn try_run(..) -> io::Result<i32>` — resolve SIZE, range check, `refuse_large_run`, header, write, summary.
-- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and returns 1.
+- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and returns 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`.
 - `fn main()` — parses the CLI and calls `run` against `current_dir()` with unlocked stdout and stderr.
 
 ## Important Behavior

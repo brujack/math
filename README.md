@@ -283,6 +283,8 @@ One exclusion pattern can exclude several mutants, and timeouts count as caught 
 
 ### Python CLI contract
 
+The Python programs need Python 3.10.7 or later: they use `int | None` annotations (3.10), and `fib` and `factorial` call `sys.set_int_max_str_digits` (3.10.7). CI tests 3.14 only.
+
 The size-N Python programs share one command line (`<module>` is pi, fib, sq, e, factorial, perfect_numbers, collatz or amicable); triangle and descartes have their own flags (see their sections):
 
 ```bash

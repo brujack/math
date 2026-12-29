@@ -6,6 +6,7 @@ use crate::record::{Factor, Factorization, FoundBy, Param, Proof};
 use crate::rho::rho;
 use crate::trial::trial_divide;
 use rug::Integer;
+use rug::ops::Pow;
 use std::io::Write;
 
 /// A composite or prime part waiting for the pipeline, tagged with the method that made it.
@@ -18,7 +19,8 @@ struct Part {
 
 /// Factors `n` (n >= 1) into primes, recording how each was found and proved.
 ///
-/// ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`.
+/// ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`. A composite
+/// part that is a perfect power is replaced by its root before rho and ECM.
 pub fn factorize(
     n: &Integer,
     max_level: u32,
@@ -35,18 +37,61 @@ pub fn factorize(
     while let Some(part) = pending.pop() {
         if let Some(proof) = classify(&part.value) {
             isolate(&mut factors, &mut pending, part, proof);
-        } else if let Some((d, found_by, param)) = split(&part.value, max_level, pool, progress) {
-            let other = Integer::from(&part.value / &d);
-            let (smaller, larger) = if d <= other { (d, other) } else { (other, d) };
-            pending.push(Part { value: larger, found_by, param });
-            pending.push(Part { value: smaller, found_by, param });
         } else {
-            parked.push(part);
+            split_or_park(part, &mut pending, &mut parked, max_level, pool, progress);
         }
     }
     let unfactored = settle(&mut factors, parked);
     factors.sort_by(|a, b| a.prime.cmp(&b.prime));
     Factorization { n: n.clone(), factors, unfactored }
+}
+
+/// Every prime above `B0` exceeds 2^16, so a part of b bits has at most (b - 1) / 16 of them.
+const PRIME_FACTOR_BITS: u32 = 16;
+
+/// The largest k for which a part of `bits` bits, free of primes up to `B0`, can be a k-th power:
+/// root^k >= 2^(16k) (`B0` + 3 = 100003 > 65536) so k <= (bits - 1) / 16.
+fn max_exponent(bits: u32) -> u32 {
+    (bits - 1) / PRIME_FACTOR_BITS
+}
+
+/// The root and smallest exponent k >= 2 with root^k == m, or `None`. The smallest k is a
+/// prime; a composite k shows up as a power of the root, which the pipeline tests again.
+fn perfect_power(m: &Integer) -> Option<(Integer, u32)> {
+    (2..=max_exponent(m.significant_bits())).find_map(|k| {
+        let root = Integer::from(m.root_ref(k));
+        (Integer::from((&root).pow(k)) == *m).then_some((root, k))
+    })
+}
+
+/// Splits the composite `part` into two pending parts, or parks it when ECM gives up.
+///
+/// A perfect power becomes its root plus root^(k-1), and the root divides out of the other copy
+/// once it is isolated. Rho and ECM would have to find the prime itself, so a power of a large
+/// prime would stay whole. A part equal to a parked one is parked at once: rho and ECM are
+/// deterministic, so a second run would find nothing again.
+fn split_or_park(
+    part: Part,
+    pending: &mut Vec<Part>,
+    parked: &mut Vec<Part>,
+    max_level: u32,
+    pool: &rayon::ThreadPool,
+    progress: &mut dyn Write,
+) {
+    if let Some((root, k)) = perfect_power(&part.value) {
+        let (found_by, param) = (part.found_by, part.param);
+        pending.push(Part { value: Integer::from((&root).pow(k - 1)), found_by, param });
+        pending.push(Part { value: root, found_by, param });
+    } else if parked.iter().any(|other| other.value == part.value) {
+        parked.push(part);
+    } else if let Some((d, found_by, param)) = split(&part.value, max_level, pool, progress) {
+        let other = Integer::from(&part.value / &d);
+        let (smaller, larger) = if d <= other { (d, other) } else { (other, d) };
+        pending.push(Part { value: larger, found_by, param });
+        pending.push(Part { value: smaller, found_by, param });
+    } else {
+        parked.push(part);
+    }
 }
 
 /// The parking pass: once nothing is pending, divides every isolated prime out of the parked
@@ -488,10 +533,107 @@ mod tests {
         assert_eq!(progress, format!("{l15}{l20}"));
     }
 
+    #[test]
+    fn the_largest_exponent_follows_the_bit_length() {
+        // Every prime factor of a part exceeds 2^16, so k <= (bits - 1) / 16.
+        let got: Vec<u32> = [1, 16, 32, 33, 47, 48, 49, 80, 81].map(max_exponent).to_vec();
+        assert_eq!(got, vec![0, 0, 1, 2, 2, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn a_power_gives_its_root_and_smallest_exponent() {
+        let t = int("100000000000000000039");
+        for (root, k) in
+            [(int("100003"), 2u32), (int("100003"), 3), (int("100003"), 5), (t.clone(), 2)]
+        {
+            let m = root.clone().pow(k);
+            assert_eq!(perfect_power(&m), Some((root, k)));
+        }
+        assert_eq!(perfect_power(&int("100003").pow(4u32)), Some((int("100003").pow(2u32), 2)));
+        assert_eq!(perfect_power(&int("100003").pow(6u32)), Some((int("100003").pow(3u32), 2)));
+    }
+
+    #[test]
+    fn a_non_power_has_no_root() {
+        let t = int("100000000000000000039") * int("100000000000000000151");
+        for m in [int("100003") * int("100019"), t, int("100003").pow(2u32) * int("100019")] {
+            assert_eq!(perfect_power(&m), None);
+        }
+        assert_eq!(perfect_power(&(int("100003").pow(5u32) + 2u32)), None);
+    }
+
+    #[test]
+    fn the_square_of_a_40_digit_prime_is_found_without_rho_or_ecm() {
+        let p = int("1000000000000000000000000000000000000003");
+        assert!(p.is_probably_prime(30) != rug::integer::IsPrime::No);
+        let (f, progress) = run(&Integer::from(&p * &p), 15);
+        assert_eq!(rows(&f), vec![(p, 2, FoundBy::PrimeTest, Param::None, Proof::Bpsw)]);
+        assert!(f.unfactored.is_empty());
+        assert_eq!(progress, "");
+    }
+
+    #[test]
+    fn a_cube_a_fourth_and_a_fifth_power_of_a_prime() {
+        let p = int("100000000000000000000000000319");
+        assert!(p.is_probably_prime(30) != rug::integer::IsPrime::No);
+        for (n, e) in [(p.clone().pow(3u32), 3), (p.clone().pow(4u32), 4)] {
+            let (f, progress) = run(&n, 15);
+            assert_eq!(
+                rows(&f),
+                vec![(p.clone(), e, FoundBy::PrimeTest, Param::None, Proof::Bpsw)]
+            );
+            assert_eq!(progress, "");
+        }
+        let (f, _) = run(&int("100003").pow(5u32), 15);
+        assert_eq!(
+            rows(&f),
+            vec![row("100003", 5, FoundBy::PrimeTest, Param::None, Proof::TrialBound)]
+        );
+    }
+
+    #[test]
+    fn the_root_of_a_power_goes_on_to_be_split() {
+        // The product of the two primes of the sigma-6 test above, squared: the root splits
+        // exactly as it does there, so each prime has exponent two.
+        let n = (int("10000000992523") * int("1000000000000000000000000004609")).pow(2u32);
+        let (f, progress) = run(&n, 15);
+        let ecm_param = Param::Ecm { sigma: 6, b1: 2000 };
+        assert_eq!(
+            rows(&f),
+            vec![
+                row("10000000992523", 2, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+                row("1000000000000000000000000004609", 2, FoundBy::Ecm, ecm_param, Proof::Bpsw),
+            ]
+        );
+        assert!(f.unfactored.is_empty());
+        assert_eq!(progress, "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n");
+    }
+
+    #[test]
+    fn an_unsplittable_root_is_reported_once_per_copy_and_tried_once() {
+        let t = int("100000000000000000039") * int("100000000000000000151");
+        let (f, progress) = run(&t.clone().pow(3u32), 15);
+        assert!(f.factors.is_empty());
+        assert_eq!(f.unfactored, vec![t.clone(), t.clone(), t]);
+        assert_eq!(progress, "pfactor: ECM level 15 digits (B1 = 2000, 25 curves)\n");
+    }
+
+    #[test]
+    fn a_power_after_trial_division_keeps_the_trial_primes() {
+        let p = int("1000000000000000000000000000000000000003");
+        let (f, _) = run(&(Integer::from(&p * &p) * 8u32), 15);
+        assert_eq!(
+            rows(&f),
+            vec![
+                row("2", 3, FoundBy::Trial, Param::None, Proof::Divides),
+                (p, 2, FoundBy::PrimeTest, Param::None, Proof::Bpsw),
+            ]
+        );
+    }
+
     mod properties {
         use super::*;
         use proptest::prelude::*;
-        use rug::ops::Pow;
 
         const PRIMES: [u32; 12] = [
             2,

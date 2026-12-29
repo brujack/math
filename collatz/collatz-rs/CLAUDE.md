@@ -38,7 +38,7 @@ collatz                         # at a terminal, prompts once for SIZE
 - `warn_large_run(size, err)` — the large-N warning, when `warns_large_n(size)`; a failed write is dropped
 - `write_records(limit, path, show, out)` — scans, then writes the file (and each record to `out` with `--show`), returns the count
 - `prompt_size(input, out, err)` — the one terminal prompt
-- `run(cli, stdin_is_tty, input, out, err, dir) -> exit code` — I/O errors print `Error: <e>` and return 1
+- `run(cli, stdin_is_tty, input, out, err, dir) -> exit code` — I/O errors print `Error: <e>` and return 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`
 - `main()` — clap arg parse; excluded from tarpaulin with `#[cfg(not(tarpaulin_include))]`
 
 ## Important Behavior

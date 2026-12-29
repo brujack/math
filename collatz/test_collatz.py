@@ -6,6 +6,7 @@ import os
 import runpy
 import sys
 import tempfile
+import tracemalloc
 import typing
 import unittest
 import unittest.mock
@@ -100,6 +101,17 @@ class TestGenerateRecords(unittest.TestCase):
             list(generate_records(10))
         caches = [call.args[1] for call in length.call_args_list]
         self.assertEqual({(len(cache), cache.itemsize) for cache in caches}, {(11, 4)})
+
+    def test_building_the_cache_peaks_at_the_cache_itself(self):
+        # The large-N warning states 4 bytes per number, so no temporary may sit beside it.
+        limit = 100_000
+        tracemalloc.start()
+        try:
+            next(generate_records(limit))
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 6 * limit)
 
     def test_a_walk_stops_at_the_first_cached_number(self):
         cache = array.array("I", [0] * 11)

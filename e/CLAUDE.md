@@ -9,7 +9,7 @@ This directory contains a Python CLI for calculating Euler's number _e_ to high 
 Current structure:
 
 - `e.py`: interactive calculator script (Python, gmpy2/GMP + mpmath fallback)
-- `e-rs/`: Rust implementation -- Taylor series + Rayon + rug/GMP/MPFR
+- `e-rs/`: Rust implementation -- Taylor series + Rayon + rug/GMP
 - `install_deps.sh`: rendered from `scripts/crate_templates/python/install_deps.sh`: GMP + MPFR (Homebrew, apt or dnf/yum) and every pinned Python package
 - `test_e.py`: unit tests
 
@@ -20,7 +20,7 @@ The Rust binary targets large digit workloads where the Python subprocess IPC ov
 Key differences from Python:
 
 - Uses `rayon::join()` for recursive parallel binary splitting -- threads share memory, zero IPC/serialisation cost
-- `rug` wraps GMP (`Integer`) and MPFR (`Float`) directly -- same C libraries as Python's gmpy2
+- `rug` wraps GMP (`Integer`) directly -- the same C library as Python's gmpy2; e-rs does no MPFR arithmetic
 - Parallel file I/O via `FileExt::write_at` (POSIX pwrite equivalent) dispatched by rayon
 
 See `e-rs/CLAUDE.md` for detailed Rust guidance.

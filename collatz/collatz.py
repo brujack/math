@@ -45,7 +45,7 @@ def generate_records(limit: int):
 
     Allocates array.array('I', ...) of size limit+1 (4 bytes per entry).
     """
-    cache: array.array = array.array("I", [0] * (limit + 1))
+    cache: array.array = array.array("I", [0]) * (limit + 1)
     cache[1] = 1
     max_len = -math.inf
     for n in range(1, limit + 1):

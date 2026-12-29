@@ -251,6 +251,31 @@ teardown() {
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test" "${MOCK_CALLS_FILE}"
 }
 
+@test "a remote commit this clone lacks falls back to the merge-base" {
+    # A force-push over commits nobody fetched: a diff from that sha is fatal, and the
+    # hook then selected no suite at all.
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="pi/pi.py"
+    export MOCK_GIT_MISSING_COMMIT="${REMOTE_SHA}"
+    export MOCK_GIT_REMOTE_URL="${PUSH_URL}"
+    export MOCK_GIT_REMOTE_HEAD="${REMOTE_SHA}"
+    run bash "${PG_HOOK}" origin "${PUSH_URL}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    grep -qxF "git diff --name-only ${MOCK_GIT_MERGE_BASE}..${LOCAL_SHA}" "${MOCK_CALLS_FILE}"
+    assert_no_match "^git diff --name-only ${REMOTE_SHA}"
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree/pi test" "${MOCK_CALLS_FILE}"
+}
+
+@test "a remote commit this clone has is the start of the range" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="pi/pi.py"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    grep -qxF "git diff --name-only ${REMOTE_SHA}..${LOCAL_SHA}" "${MOCK_CALLS_FILE}"
+}
+
 @test "rust-only change does not drag in the python sibling suite" {
     # CI scopes the Python workflow with the single-level glob `pi/*.py`, which
     # cannot match a file under pi/pi-rs/. The hook must not be broader than the

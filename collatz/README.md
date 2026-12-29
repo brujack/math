@@ -128,7 +128,7 @@ Path values above the limit are walked and counted but never stored, because the
 
 - **Time:** one walk per n, with a short average length (empirical, see above); total time is roughly linear in 10^N.
 - **Memory:** 4 bytes per table entry, so about 4 × 10^N bytes. This is the practical limit on N (see Performance).
-- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0] * (limit + 1))`, which first creates a temporary list of 8-byte pointers, so its peak is about 12 bytes per entry (3 times the table itself), and its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow. Rust walks in `u64` and checks every 3n + 1 for overflow, because orbits climb far above their start: 12327829503 (below 10^11) peaks at 20722398914405051728, above 2^64 − 1. `collatz_next` returns `None` there and `walk_above_u64` continues in `u128` until a value fits in `u64` again. Those values are counted but never stored, since they are above the limit. The check costs almost nothing, while a walk entirely in `u128` measured up to 1.3 times slower.
+- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0]) * (limit + 1)`, which repeats a one-entry array in place, so its peak is also 4 bytes per entry, but its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow. Rust walks in `u64` and checks every 3n + 1 for overflow, because orbits climb far above their start: 12327829503 (below 10^11) peaks at 20722398914405051728, above 2^64 − 1. `collatz_next` returns `None` there and `walk_above_u64` continues in `u128` until a value fits in `u64` again. Those values are counted but never stored, since they are above the limit. The check costs almost nothing, while a walk entirely in `u128` measured up to 1.3 times slower.
 
 ### From math to code
 
@@ -169,7 +169,7 @@ Output file: `collatz_1eN.txt` in the current directory, one line per record, `<
 
 Exit codes: 0 success; 1 N outside 1..12, end of input at the prompt, `KeyboardInterrupt` or a `PermissionError` writing the file; 2 argument error (non-integer `N`, `--smoke` with `N`, no `N` with stdin not a terminal).
 
-Warnings depend on how N is given. With N as an argument, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` to stderr. At the interactive prompt, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow.` to stdout instead. The figure understates the real peak (see Performance).
+Warnings depend on how N is given. With N as an argument, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` to stderr. At the interactive prompt, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow.` to stdout instead. The figure is the table, 4 bytes per entry; the interpreter adds a few MB (see Performance).
 
 ### Rust
 
@@ -203,18 +203,18 @@ Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-
 | 3   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
 | 4   | 0.05 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
 | 5   | 0.14 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
-| 6   | 1.09 s      | 12.6 MiB              | 0.03 s            | — (run < 1 s) |
-| 7   | 10.74 s     | 47.0 MiB              | 0.39 s            | — (run < 1 s) |
-| 8   | 109.80 s    | 1.04 GiB              | 4.37 s            | 383 MiB           |
-| 9   | > 10 min    | 11.2 GiB at the limit | 43.64 s           | 3.73 GiB          |
+| 6   | 1.09 s      | 11.4 MiB              | 0.03 s            | — (run < 1 s) |
+| 7   | 10.74 s     | 45.8 MiB              | 0.39 s            | — (run < 1 s) |
+| 8   | 109.80 s    | 389 MiB               | 4.37 s            | 383 MiB           |
+| 9   | > 10 min    | 3.73 GiB at the limit | 43.64 s           | 3.73 GiB          |
 | 10  | not run     | not run               | 436.69 s          | 37.3 GiB          |
 | 11  | not run     | not run               | failed (exit 134) | failed (exit 134) |
 
-Time grows about 10 times per step in N in both implementations, and Rust is faster than Python by 36 times at N = 6, 27.5 times at N = 7 and 25.1 times at N = 8. Rust's 0.03 s at N = 6 is recorded to a resolution of 0.01 s, so that first ratio could lie anywhere from about 31 to 44. Python memory above N = 7 is about 12 bytes per entry (the temporary list, see Algorithm), against 4 bytes per entry for Rust.
+Time grows about 10 times per step in N in both implementations, and Rust is faster than Python by 36 times at N = 6, 27.5 times at N = 7 and 25.1 times at N = 8. Rust's 0.03 s at N = 6 is recorded to a resolution of 0.01 s, so that first ratio could lie anywhere from about 31 to 44. The Python memory column was measured again on 2026-12-29, after the table stopped being built from a temporary list: N = 6 to 9 on the same host and Python 3.14.8, sampling anonymous memory every 20 ms, with other work running on the host. Both implementations use about 4 bytes per entry. The times are those of 2026-12-03.
 
-**Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 with `--yes` aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; its higher per-entry cost would put N = 10 (about 120 GB) out of reach on most machines.
+**Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 with `--yes` aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; N = 10 needs the same 40 GB table as Rust and, at its speed, hours.
 
-The Python warning prints `~4000 MB` at N = 9 and counts only the 4 bytes of the final table, so it understates the measured peak of 12 GB.
+The Python warning prints `~4000 MB` at N = 9, and the measured peak there was 3.73 GiB, about 4000 MB.
 
 ## Correctness
 

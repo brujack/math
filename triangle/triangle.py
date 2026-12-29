@@ -730,15 +730,26 @@ def _canvas_size() -> tuple[int, int]:
     return max(size.columns, _MIN_WIDTH), max(min(_MAX_HEIGHT, size.lines), _MIN_HEIGHT)
 
 
+def _fmt_value(value: float, decimals: int) -> str:
+    """Fixed-point with `decimals`, or scientific where fixed-point would mislead."""
+    size = abs(value)
+    # Under this, fixed-point keeps fewer than 3 significant digits.  It stops at
+    # 1, so a low precision still prints whole numbers as whole numbers.
+    smallest = min(1.0, 10.0 ** (2 - decimals))
+    # From 1e15 the digits run past what a double holds.
+    kind = "e" if (size and size < smallest) or size >= 1e15 else "f"
+    return f"{value:.{decimals}{kind}}"
+
+
 def _print_table(t: Triangle, given: set[str], precision: int, radians: bool) -> None:
     for name in _ALL_NAMES:
         value = getattr(t, name)
         if name in _ANGLES:
             value = _to_unit(value, radians)
         status = "given" if name in given else "derived"
-        print(f"{name:<10}{value:>{precision + 12}.{precision}f}  {status}")
-    print(f"{'area':<10}{t.area:>{precision + 12}.{precision}f}")
-    print(f"{'perimeter':<10}{t.perimeter:>{precision + 12}.{precision}f}")
+        print(f"{name:<10}{_fmt_value(value, precision):>{precision + 12}}  {status}")
+    print(f"{'area':<10}{_fmt_value(t.area, precision):>{precision + 12}}")
+    print(f"{'perimeter':<10}{_fmt_value(t.perimeter, precision):>{precision + 12}}")
 
 
 def _print_extras(solved: Solved, precision: int) -> None:
@@ -746,7 +757,7 @@ def _print_extras(solved: Solved, precision: int) -> None:
     for e in solved.extras:
         print(
             f"extra {e.name} given {format(e.given, 'g')} "
-            f"solved {e.solved:.{precision + 2}f} diff {e.solved - e.given:+.6g}"
+            f"solved {_fmt_value(e.solved, precision + 2)} diff {e.solved - e.given:+.6g}"
         )
 
 
