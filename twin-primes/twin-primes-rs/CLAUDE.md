@@ -44,7 +44,7 @@ twin-primes [SIZE] [--show] [--yes] [--smoke]
   11 about three minutes). There is no large-run warning.
 - `--smoke` runs `SIZE = 3` (`SMOKE_SIZE`), ignores `--show` and conflicts with `SIZE`.
 - The pairs are always written to `twin-primes_1e<N>.txt` in the current directory.
-- An I/O error prints `Error: <e>` and exits 1. If it happens while the file is
+- A result file that cannot be created or written prints `Error: cannot write <file>: <e>`; any other I/O error prints `Error: <e>`; both exit 1. If it happens while the file is
   being written, the file left behind is partial.
 
 ## Build

@@ -47,7 +47,7 @@ The `exclude_re` entries in `.cargo/mutants.toml` are anchored on line:column in
 - `prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once; `None` means the problem was reported
 - `calculate(n, show, out, dir) -> io::Result<()>` — sieve, file, optional echo, summary
 - `try_run(cli, stdin_is_tty, input, out, err, dir) -> io::Result<i32>` — size, range check, refusal, warning, run
-- `run(..) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and exits 1
+- `run(..) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and exits 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`
 - `main()` — thin wrapper; excluded from tarpaulin with `#[cfg(not(tarpaulin_include))]`
 
 ## Important Behavior
@@ -57,7 +57,7 @@ The `exclude_re` entries in `.cargo/mutants.toml` are anchored on line:column in
 - **No SIZE:** without a terminal on stdin, usage goes to stderr and the exit code is 2. At a terminal there is one prompt. End of input prints a newline to stdout and `Error: no input; pass SIZE as an argument (e.g. goldbach 3).` to stderr, and exits 1. An unusable answer exits 1 without asking again.
 - **N range:** 1–8. Anything else, negatives included, gives `Error: N must be between 1 and 8.` and exit 1.
 - **Large runs:** N >= 6 is refused without `--yes` (exit 1, nothing written). A confirmed run warns on stderr before the header: `Warning: N=<v> writes more than 30 GB, and each step up in N writes about 80 times more.`
-- **Output file:** `goldbach_1e{N}.txt` in the current directory, always written — one pair per line: `n p q` with p ≤ q. A second run overwrites it. An error while writing it gives `Error: <e>` and exit 1, and the file is then partial.
+- **Output file:** `goldbach_1e{N}.txt` in the current directory, always written — one pair per line: `n p q` with p ≤ q. A second run overwrites it. An error while creating or writing it gives `Error: cannot write <file>: <e>` and exit 1, and the file is then partial.
 - **`--show`:** the finished, flushed file is copied to stdout before the summary; pairs are not held in memory.
 - **Stdout that fails mid-run:** once the sieve starts, output goes through `KeepFirstError`. A stdout that goes away, as with `| head`, no longer stops the run: the file is saved whole, then the run exits 1 with the first error.
 - **stdout:** names the output file, never its path. Neither stdout nor stderr is locked.

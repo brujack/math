@@ -87,7 +87,7 @@ Helpers:
 - `fn prompt_size(input, out, err) -> io::Result<Option<i64>>`: asks once for SIZE; `None` after end of input or a non-integer answer.
 - `fn calculate(n, show, out, dir)`: header, streams to `primes_1e<N>.txt` through a `WRITE_BUFFER` (8 MiB) `BufWriter`, copies the file to `out` for `--show`, summary.
 - `fn try_run(...)`: resolve SIZE, range check, `refuse_large_run`, `warn_large_run`, `calculate`; returns the exit code.
-- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32`: `try_run`, reporting an I/O error as `Error: <e>` with exit 1.
+- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32`: `try_run`, reporting an I/O error as `Error: <e>` with exit 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`.
 - `fn main()`: thin stdio wrapper. Never lock stdout or stderr (a held `StderrLock` deadlocks the progress thread's writes).
 
 ### Bitset Representation
@@ -115,7 +115,7 @@ Uses `\r` to overwrite in place; a final line is printed after the thread is joi
 - Without SIZE: at a terminal, one prompt (no retry); otherwise usage on stderr, exit 2. End of input at the prompt prints `Error: no input; pass SIZE as an argument (e.g. prime 3).` and exits 1; a bad answer exits 1.
 - N ≥ 11 without `--yes`: `Error: 11 is a large run; pass --yes to proceed.`, exit 1, nothing written. With `--yes`, a two-line warning goes to stderr before the header.
 - `--smoke` runs N = 3 and ignores `--show`.
-- `primes_1e<N>.txt` is always written to the current directory, one prime per line, streamed block by block. An error while writing it gives `Error: <e>` and exit 1; the file is then partial.
+- `primes_1e<N>.txt` is always written to the current directory, one prime per line, streamed block by block. An error while creating or writing it gives `Error: cannot write <file>: <e>` and exit 1; the file is then partial.
 - stdout order: title, 40 `=`, `Finding all primes up to ...`, `Backend: ...`, blank, `Saving to <name>…`, then with `--show` every prime (copied from the finished file, never held in memory), `Found ...`, `Saved to <name>`, `Total time: ...`.
 - A failed stderr progress write is ignored and the run completes.
 

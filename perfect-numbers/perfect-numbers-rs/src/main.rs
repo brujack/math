@@ -87,19 +87,29 @@ fn scan(n: u32, out: &mut impl Write) -> io::Result<Vec<Integer>> {
     Ok(results)
 }
 
+/// Names the result file in an error from creating or writing it. The kind is kept.
+fn cannot_write(path: &Path, e: io::Error) -> io::Error {
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    io::Error::new(e.kind(), format!("cannot write {name}: {e}"))
+}
+
 /// Writes every perfect number up to 10^n to path once the scan has finished,
 /// echoes each to out when show is set, and returns how many there were.
 fn write_numbers(n: u32, path: &Path, show: bool, out: &mut impl Write) -> io::Result<usize> {
     let mut out = KeepFirstError::new(out);
     let results = scan(n, &mut out)?;
-    let mut file = BufWriter::new(File::create(path)?);
-    for pn in &results {
-        writeln!(file, "{pn}")?;
-        if show {
-            writeln!(out, "{pn}")?;
-        }
-    }
-    file.flush()?;
+    File::create(path)
+        .and_then(|file| {
+            let mut file = BufWriter::new(file);
+            for pn in &results {
+                writeln!(file, "{pn}")?;
+                if show {
+                    writeln!(out, "{pn}")?;
+                }
+            }
+            file.flush()
+        })
+        .map_err(|e| cannot_write(path, e))?;
     out.finish()?;
     Ok(results.len())
 }
@@ -681,5 +691,70 @@ mod tests {
         super::write_numbers(1, &path, false, &mut out).unwrap();
         assert!(out.1 > 0);
         assert_ne!(std::fs::read_to_string(&path).unwrap(), "earlier\n");
+    }
+
+    /// Runs SIZE 1 with `--show` in `dir`, writing to `out`; returns the exit code and stderr.
+    fn run_size_one(dir: &std::path::Path, out: impl std::io::Write) -> (i32, String) {
+        let cli = <super::Cli as clap::Parser>::try_parse_from(["x", "1", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = super::run(cli, false, std::io::empty(), out, &mut err, dir);
+        (code, String::from_utf8(err).unwrap())
+    }
+
+    #[test]
+    fn a_result_file_that_cannot_be_created_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("perfect-numbers_1e1.txt")).unwrap();
+        let (code, err) = run_size_one(dir.path(), std::io::sink());
+        assert_eq!(code, 1);
+        let want = "Error: cannot write perfect-numbers_1e1.txt: Is a directory (os error 21)\n";
+        assert!(err.ends_with(want), "{err}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_result_file_that_cannot_be_written_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("/dev/full", dir.path().join("perfect-numbers_1e1.txt"))
+            .unwrap();
+        let (code, err) = run_size_one(dir.path(), std::io::sink());
+        assert_eq!(code, 1);
+        assert!(err.contains("Error: cannot write perfect-numbers_1e1.txt: No space left on device (os error 28)\n"), "{err}");
+    }
+
+    /// Accepts this many writes and then fails.
+    struct FailsAfter(usize);
+
+    impl std::io::Write for FailsAfter {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.0 == 0 {
+                return Err(std::io::Error::other("stdout gone"));
+            }
+            self.0 -= 1;
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_stdout_failure_does_not_name_the_result_file() {
+        for writes in 0..40 {
+            let dir = tempfile::tempdir().unwrap();
+            let (code, err) = run_size_one(dir.path(), FailsAfter(writes));
+            assert!(!err.contains("cannot write"), "{writes}: {err}");
+            assert!(code == 0 || err.ends_with("Error: stdout gone\n"), "{writes}: {err}");
+            assert!(writes > 0 || code == 1);
+        }
+    }
+
+    #[test]
+    fn naming_the_result_file_keeps_the_error_kind() {
+        let path = std::path::Path::new("dir/out.txt");
+        let e = super::cannot_write(path, std::io::ErrorKind::BrokenPipe.into());
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe);
+        assert_eq!(e.to_string(), "cannot write out.txt: broken pipe");
     }
 }

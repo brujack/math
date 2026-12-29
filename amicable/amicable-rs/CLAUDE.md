@@ -23,7 +23,7 @@ make test      # lint, then cargo nextest and the CLI contract check
 - `write_pairs(limit, path, show, out)` — builds sieve, writes pairs to the file (and to out with `--show`), returns the count
 - `prompt_size(input, out, err)` — the one terminal prompt
 - `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold (inert here)
-- `run(...)` — resolves SIZE, checks the range, writes the file and summary; I/O errors print `Error: <e>` and return 1
+- `run(...)` — resolves SIZE, checks the range, writes the file and summary; I/O errors print `Error: <e>` and return 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`
 - `main()` — clap arg parse; excluded from tarpaulin via #[cfg(not(tarpaulin_include))]
 
 ## Important Behavior

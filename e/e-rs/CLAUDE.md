@@ -9,7 +9,7 @@ Rust CLI for calculating Euler's number _e_ to an arbitrary number of decimal pl
 Key characteristics:
 
 - `rayon::join()` for recursive parallel binary splitting -- threads share memory, zero IPC/serialisation cost
-- `rug` wraps GMP (`Integer`) and MPFR (`Float`) directly -- same C libraries as Python's gmpy2
+- `rug` wraps GMP (`Integer`) directly -- the same C library as Python's gmpy2; no MPFR arithmetic
 - Parallel file I/O via `FileExt::write_at` (POSIX pwrite equivalent) dispatched by rayon
 
 Build (requires GMP + MPFR -- run `install_deps.sh` first):
@@ -32,7 +32,7 @@ make install     # build, then copy to ${XDG_BIN_HOME:-~/.local/bin}/e
 - `--show` prints the file's full digit line (`2.718...`) after `Saving to`, once the file is written. Without it, no full digit line reaches stdout for SIZE above 100.
 - `--yes` is needed from `LARGE_RUN_THRESHOLD` (200000000) up; without it the run is refused with exit 1 before anything is computed or written. With it, `Warning: very large numbers may take a long time.` goes to stderr before the header. 100,000,000 places take 27 s and 200,000,000 do not finish in 60 s. **Never run or test at or above 100,000,000 with `--yes`.**
 - `--smoke` runs `SMOKE_SIZE` (10000) without `--show`; it conflicts with SIZE.
-- Progress lines go to stderr through `print_progress`; one that cannot be written is dropped and the run goes on, and so are the large-run warning and the serial-fallback note. Any other I/O error prints `Error: <e>` and exits 1.
+- Progress lines go to stderr through `print_progress`; one that cannot be written is dropped and the run goes on, and so are the large-run warning and the serial-fallback note. A result file that cannot be created or written prints `Error: cannot write <file>: <e>`; any other I/O error prints `Error: <e>`; both exit 1.
 
 ## rug Arithmetic Note
 

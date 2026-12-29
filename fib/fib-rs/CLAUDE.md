@@ -55,7 +55,7 @@ Or directly:
 - `fn write_numbers(max_digits, path, show, out) -> io::Result<u64>` — streams to `path` through an 8 MiB `BufWriter`, flushes, then with `show` copies the finished file to `out` (`io::copy`, never held in memory). Takes the raw digit limit.
 - `fn prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once; `None` means the problem was already reported.
 - `fn try_run(..) -> io::Result<i32>` — resolves SIZE, range check, `refuse_large_run`, warning, header, `write_numbers`, summary.
-- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and returns 1.
+- `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and returns 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`.
 - `fn main()` — thin wrapper over `run` with `current_dir()`; stdout and stderr are not locked.
 
 ## rug Integer Arithmetic

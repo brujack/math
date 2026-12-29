@@ -357,13 +357,20 @@ pub fn run(
     }
 }
 
+/// Names the result file in an error from creating or writing it. The kind is kept.
+#[cfg(unix)]
+fn cannot_write(path: &Path, e: io::Error) -> io::Error {
+    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    io::Error::new(e.kind(), format!("cannot write {name}: {e}"))
+}
+
 /// Save π to `dir` and announce the filename. Unix-only — `write_pi_file`
 /// uses `pwrite(2)` which has no portable equivalent.
 #[cfg(unix)]
 fn save_pi<W: Write>(dir: &Path, pi_str: &str, digits: usize, out: &mut W) -> io::Result<PathBuf> {
     let filename = format!("pi_{}_digits.txt", digits);
     writeln!(out, "\nSaving to {}...", filename)?;
-    write_pi_file(dir, pi_str, digits)
+    write_pi_file(dir, pi_str, digits).map_err(|e| cannot_write(Path::new(&filename), e))
 }
 
 #[cfg(not(tarpaulin_include))]
@@ -1365,5 +1372,75 @@ mod tests {
             super::pool_or_serial(refused(), &mut full).current_num_threads()
         });
         assert_eq!(threads.join().unwrap(), 1);
+    }
+
+    /// Runs SIZE 1 with `--show` in `dir`, writing to `out`; returns the exit code and stderr.
+    #[cfg(unix)]
+    fn run_size_one(dir: &std::path::Path, out: impl std::io::Write) -> (i32, String) {
+        let cli = <super::Cli as clap::Parser>::try_parse_from(["x", "1", "--show"]).unwrap();
+        let mut err = Vec::new();
+        let code = super::run(cli, false, std::io::empty(), out, &mut err, dir);
+        (code, String::from_utf8(err).unwrap())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_result_file_that_cannot_be_created_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("pi_1_digits.txt")).unwrap();
+        let (code, err) = run_size_one(dir.path(), std::io::sink());
+        assert_eq!(code, 1);
+        let want = "Error: cannot write pi_1_digits.txt: Is a directory (os error 21)\n";
+        assert!(err.ends_with(want), "{err}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_result_file_that_cannot_be_written_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("/dev/full", dir.path().join("pi_1_digits.txt")).unwrap();
+        let (code, err) = run_size_one(dir.path(), std::io::sink());
+        assert_eq!(code, 1);
+        assert!(err.contains("Error: cannot write pi_1_digits.txt: "), "{err}");
+    }
+
+    /// Accepts this many writes and then fails.
+    #[cfg(unix)]
+    struct FailsAfter(usize);
+
+    #[cfg(unix)]
+    impl std::io::Write for FailsAfter {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            if self.0 == 0 {
+                return Err(std::io::Error::other("stdout gone"));
+            }
+            self.0 -= 1;
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stdout_failure_does_not_name_the_result_file() {
+        for writes in 0..40 {
+            let dir = tempfile::tempdir().unwrap();
+            let (code, err) = run_size_one(dir.path(), FailsAfter(writes));
+            assert!(!err.contains("cannot write"), "{writes}: {err}");
+            assert!(code == 0 || err.ends_with("Error: stdout gone\n"), "{writes}: {err}");
+            assert!(writes > 0 || code == 1);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn naming_the_result_file_keeps_the_error_kind() {
+        let path = std::path::Path::new("dir/out.txt");
+        let e = super::cannot_write(path, std::io::ErrorKind::BrokenPipe.into());
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe);
+        assert_eq!(e.to_string(), "cannot write out.txt: broken pipe");
     }
 }
