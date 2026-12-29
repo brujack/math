@@ -102,6 +102,11 @@ jobs:
           SERIOUS=$(printf '%s' "${FINDINGS}" | grep -c . || true)
           echo "- \`${LATEST_TAG}\`: scanned, ${TOTAL} matches, ${SERIOUS} Critical/High" >> "$GITHUB_STEP_SUMMARY"
           [[ -z "${FINDINGS}" ]] && exit 0
+          OPEN_ISSUES=$(gh issue list --label sbom-monitor --state open \
+            --limit 1000 --json number,title)
+          # CVEs filed by this run: the list above predates them, and listing again would
+          # not help, because --label reads GitHub's search index, which can lag.
+          FILED=" "
           while read -r finding; do
             CVE_ID=$(echo "${finding}" | jq -r '.vulnerability.id')
             SEVERITY=$(echo "${finding}" | jq -r '.vulnerability.severity')
@@ -109,12 +114,15 @@ jobs:
             PACKAGE_VERSION=$(echo "${finding}" | jq -r '.artifact.version')
             FIX_VERSION=$(echo "${finding}" | jq -r '.vulnerability.fix.versions[0] // "none"')
 
+            if [[ "${FILED}" == *" ${CVE_ID} "* ]]; then
+              echo "Issue filed in this run for ${CVE_ID}; also in ${PACKAGE_NAME} ${PACKAGE_VERSION}"
+              continue
+            fi
+
             # Compare titles here: --search is a loose text match, so an issue for
             # another CVE or binary could hide this finding. The trailing space ends
             # the binary name; the release tag that follows may differ.
             TITLE_PREFIX="[SBOM Monitor] ${CVE_ID} in ${BINARY_NAME} "
-            OPEN_ISSUES=$(gh issue list --label sbom-monitor --state open \
-              --limit 1000 --json number,title)
             EXISTING=$(jq -r --arg prefix "${TITLE_PREFIX}" \
               'map(select(.title | startswith($prefix)))[0].number // empty' <<< "${OPEN_ISSUES}")
 
@@ -134,4 +142,5 @@ jobs:
 
             Non-blocking. Human judgment call on whether this warrants a patch release
             (reachability, exploitability, whether ${LATEST_TAG} is still actively downloaded)."
+            FILED+="${CVE_ID} "
           done <<< "${FINDINGS}"

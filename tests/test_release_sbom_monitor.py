@@ -63,19 +63,14 @@ if [[ "$1 $2" == "issue list" ]]; then
         shift
     done
     # Every open issue comes back: a --search is a loose text match on GitHub, so a
-    # caller must not rely on it. Issues this run created are listed too.
-    { printf '%s' "${FAKE_ISSUES_JSON:-[]}"; cat "${FAKE_GH_LOG}.issues" 2>/dev/null; } |
-        jq -rs --argjson n "${limit}" "add | .[:\$n] | ${expr}"
+    # caller must not rely on it. Issues this run created are missing, because
+    # --label also reads the search index, which can lag behind a new issue.
+    printf '%s' "${FAKE_ISSUES_JSON:-[]}" |
+        jq -r --argjson n "${limit}" ".[:\$n] | ${expr}"
     exit $?
 fi
 if [[ "$1 $2" == "issue create" ]]; then
     args="$*"
-    title=""
-    while [[ $# -gt 0 ]]; do
-        [[ "$1" == "--title" ]] && title="$2"
-        shift
-    done
-    jq -cn --arg t "${title}" '[{number: 900, title: $t}]' >> "${FAKE_GH_LOG}.issues"
     printf '%s\n' "${args//$'\n'/ }" >> "${FAKE_GH_LOG}"  # one line per call
     exit 0
 fi
@@ -327,10 +322,15 @@ class TestFilterFindings(unittest.TestCase):
         self.assertEqual(result.gh_log, "")
 
     def test_one_cve_in_two_packages_files_one_issue(self):
-        path = scan_json(self.tmp, match("CVE-1", "High"), match("CVE-1", "High"))
+        # The longer id comes first: having filed it must not hide its prefix.
+        cves = ("CVE-12", "CVE-1", "CVE-12", "CVE-1")
+        path = scan_json(self.tmp, *(match(cve, "High") for cve in cves))
         result = run_step(FILTER, {**self.ENV, "SCAN_JSON": path})
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(len(result.gh_log.splitlines()), 1, result.gh_log)
+        filed = result.gh_log.splitlines()
+        self.assertEqual(len(filed), 2, result.gh_log)
+        self.assertIn("CVE-12 in sq", filed[0])
+        self.assertIn("CVE-1 in sq", filed[1])
 
     def test_issue_list_failure_fails_the_step(self):
         path = scan_json(self.tmp, match("CVE-1", "Critical"))
