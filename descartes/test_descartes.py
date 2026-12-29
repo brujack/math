@@ -21,6 +21,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import typing
 import unittest
@@ -2953,7 +2954,7 @@ class TestPackingCli(CliTestCase):
         with mock.patch("builtins.open", side_effect=PermissionError("denied")):
             code, out, err = self.run_main("1")
         self.assertEqual((code, out), (1, ""))
-        self.assertEqual(err, "Error: denied\n")
+        self.assertEqual(err, "Error: cannot write descartes_1e1.txt: denied\n")
 
 
 class TestOutputOpenedFirst(CliTestCase):
@@ -3647,6 +3648,111 @@ class TestSvgSolve(unittest.TestCase):
 
 
 _TIE_ROOT = (-12, 25, 25, 28)
+
+
+class TestSvgKeptOnFailure(CliTestCase):
+    """A run that fails must not destroy the file already at the --svg path."""
+
+    NOT_TANGENT = ("--solve", "1,0,0", "1,9,9", "1,50,0", "--no-draw")
+    TANGENT = (
+        "--solve",
+        "-1,0,0",
+        "2,0.5,0",
+        "3,0,0.6666666666666666",
+        "--no-draw",
+    )
+
+    def test_failed_solve_leaves_the_old_file_untouched(self) -> None:
+        (self.cwd / "old.svg").write_text("old drawing\n")
+        code, _, _ = self.run_main(*self.NOT_TANGENT, "--svg", "old.svg")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.read("old.svg"), "old drawing\n")
+
+    def test_unopenable_txt_leaves_the_old_file_untouched(self) -> None:
+        (self.cwd / "descartes_1e1.txt").mkdir()
+        (self.cwd / "old.svg").write_text("old drawing\n")
+        code, _, _ = self.run_main("1", "--no-draw", "--svg", "old.svg")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.read("old.svg"), "old drawing\n")
+
+    def test_failed_run_leaves_no_new_file(self) -> None:
+        code, _, _ = self.run_main(*self.NOT_TANGENT, "--svg", "new.svg")
+        self.assertEqual(code, 1)
+        self.assertFalse((self.cwd / "new.svg").exists())
+
+    def test_interrupted_run_leaves_no_new_file(self) -> None:
+        with (
+            mock.patch.object(
+                descartes, "pack_with_workers", side_effect=KeyboardInterrupt
+            ),
+            mock.patch.object(descartes, "_ignore_ctrl_c"),
+        ):
+            code, _, _ = self.run_main("1", "--no-draw", "--svg", "new.svg")
+        self.assertEqual(code, 1)
+        self.assertFalse((self.cwd / "new.svg").exists())
+
+    def test_failed_run_keeps_a_dangling_link(self) -> None:
+        (self.cwd / "link.svg").symlink_to(self.cwd / "target.svg")
+        code, _, _ = self.run_main(*self.NOT_TANGENT, "--svg", "link.svg")
+        self.assertEqual(code, 1)
+        self.assertTrue((self.cwd / "link.svg").is_symlink())
+
+    def test_drawing_replaces_a_longer_file_completely(self) -> None:
+        (self.cwd / "old.svg").write_text("x" * 100_000)
+        code, _, _ = self.run_main("1", "--no-draw", "--svg", "old.svg")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            self.read("old.svg"), descartes.svg_packing((-1, 2, 2, 3), 1)[0]
+        )
+
+    def test_drawing_replaces_a_shorter_file_completely(self) -> None:
+        (self.cwd / "old.svg").write_text("x")
+        code, _, _ = self.run_main("1", "--no-draw", "--svg", "old.svg")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            self.read("old.svg"), descartes.svg_packing((-1, 2, 2, 3), 1)[0]
+        )
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs FIFOs")
+    def test_a_fifo_receives_the_drawing_and_is_kept(self) -> None:
+        fifo = self.cwd / "pipe.svg"
+        os.mkfifo(fifo)
+        received: list[str] = []
+        reader = threading.Thread(
+            target=lambda: received.append(fifo.read_text()), daemon=True
+        )
+        reader.start()
+        code, _, _ = self.run_main(*self.TANGENT, "--svg", "pipe.svg")
+        reader.join(timeout=30)
+        self.assertEqual(code, 0)
+        self.assertTrue(received[0].endswith("</svg>\n"))
+        self.assertTrue(fifo.is_fifo())
+
+    def test_the_null_device_accepts_the_drawing(self) -> None:
+        code, _, err = self.run_main(*self.TANGENT, "--svg", os.devnull)
+        self.assertEqual((code, err), (0, ""))
+
+
+class TestTableWriteError(CliTestCase):
+    @unittest.skipUnless(os.path.exists("/dev/full"), "needs /dev/full")
+    def test_full_disk_names_the_table(self) -> None:
+        (self.cwd / "descartes_1e1.txt").symlink_to("/dev/full")
+        code, out, err = self.run_main("1", "--no-draw")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err, "Error: cannot write descartes_1e1.txt: No space left on device\n"
+        )
+
+
+class TestRootHelp(CliTestCase):
+    def test_help_states_the_root_cap(self) -> None:
+        code, out, _ = self.run_main("--help")
+        self.assertEqual(code, 0)
+        self.assertIn(
+            "root quadruple, one negative value, each at most 10^8 in absolute "
+            "value (default -1 2 2 3)",
+            " ".join(out.split()),
+        )
 
 
 class TestWriteSvg(unittest.TestCase):

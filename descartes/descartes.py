@@ -937,7 +937,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         nargs=4,
         type=int,
         metavar=("A", "B", "C", "D"),
-        help="root quadruple, one negative value (default -1 2 2 3)",
+        help="root quadruple, one negative value, each at most 10^8 in "
+        "absolute value (default -1 2 2 3)",
     )
     parser.add_argument(
         "--show",
@@ -1072,25 +1073,40 @@ def _svg_error(path: str, error: OSError) -> NoReturn:
 
 @contextlib.contextmanager
 def _open_svg(path: str | None) -> Iterator[TextIO | None]:
-    """Open the SVG file before any computation; yield None when not asked."""
+    """Open the SVG file before any computation; yield None when not asked.
+
+    Opened for append, so a run that fails leaves an existing file as it was;
+    _write_svg empties it. A file this call created is removed on failure.
+    """
     if path is None:
         yield None
         return
+    # lexists: a dangling link was there before, so it is not ours to remove.
+    created = not os.path.lexists(path)
     with contextlib.ExitStack() as stack:
         try:
             handle = stack.enter_context(
-                open(path, "w", newline="\n", encoding="utf-8")
+                open(path, "a", newline="\n", encoding="utf-8")
             )
         except OSError as error:
             _svg_error(path, error)
-        yield handle
+        try:
+            yield handle
+        except BaseException:
+            if created:
+                with contextlib.suppress(OSError):
+                    os.remove(path)
+            raise
 
 
 def _write_svg(handle: TextIO | None, path: str | None, text: str) -> None:
-    """Write the SVG text, flushed so a full disk fails here, not at close."""
+    """Replace the file's content, flushed so a full disk fails here, not at close."""
     if handle is None or path is None:
         return
     try:
+        # A device or FIFO holds nothing to empty, and refuses a truncate.
+        if os.path.isfile(path):
+            handle.truncate(0)
         handle.write(text)
         handle.flush()
     except OSError as error:
@@ -1154,7 +1170,8 @@ def _run_packing(args: argparse.Namespace) -> None:
                 curvatures = distinct(bitmap)
                 f.writelines(f"{curvature}\n" for curvature in curvatures)
         except OSError as error:
-            _fail(error, 1)
+            reason = error.strerror or error
+            _fail(OSError(f"cannot write {filename}: {reason}"), 1)
         svg_text, svg_count = svg_packing(root, k) if svg_file else ("", None)
         _write_svg(svg_file, args.svg, svg_text)
     elapsed = time.perf_counter() - start
