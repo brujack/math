@@ -2451,6 +2451,112 @@ class IsolateTest(unittest.TestCase):
         self.assertEqual(factors, [Factor(mpz(100003), 1, "ecm", "none", "bpsw")])
 
 
+def _roots_tried(m: int) -> list[int]:
+    """The exponents k that `_perfect_power` asks gmpy2.iroot about for a non-power m."""
+    tried: list[int] = []
+    real = gmpy2.iroot
+
+    def spy(x: int, k: int) -> tuple[mpz, bool]:
+        tried.append(k)
+        return real(x, k)
+
+    with mock.patch.object(gmpy2, "iroot", spy):
+        pfactor._perfect_power(mpz(m))
+    return tried
+
+
+class PerfectPowerTest(unittest.TestCase):
+    def test_a_power_gives_its_root_and_exponent(self):
+        for root, k in (
+            (100003, 2),
+            (100003, 3),
+            (100003, 5),
+            (T21, 2),
+            (T21 * U21, 3),
+        ):
+            with self.subTest(root=root, k=k):
+                self.assertEqual(pfactor._perfect_power(mpz(root**k)), (root, k))
+
+    def test_the_smallest_exponent_wins(self):
+        self.assertEqual(pfactor._perfect_power(mpz(100003**4)), (100003**2, 2))
+        self.assertEqual(pfactor._perfect_power(mpz(100003**6)), (100003**3, 2))
+
+    def test_a_non_power_gives_none(self):
+        for m in (100003 * 100019, T21 * U21, 100003**2 * 100019, 100003**5 + 2):
+            with self.subTest(m=m):
+                self.assertIsNone(pfactor._perfect_power(mpz(m)))
+
+    def test_exponents_stop_where_a_prime_above_b0_no_longer_fits(self):
+        # Every prime factor is above 2^16, so k <= (bits - 1) // 16.
+        self.assertEqual(_roots_tried(2**31 + 1), [])
+        self.assertEqual(_roots_tried(2**32 + 1), [2])
+        self.assertEqual(_roots_tried(2**47 + 1), [2])
+        self.assertEqual(_roots_tried(2**48 + 1), [2, 3])
+        self.assertEqual(_roots_tried(2**79 + 1), [2, 3, 4])
+        self.assertEqual(_roots_tried(2**80 + 1), [2, 3, 4, 5])
+
+
+class PerfectPowerCofactorTest(unittest.TestCase):
+    """A composite cofactor that is a perfect power is split into its root before rho/ECM."""
+
+    def test_the_square_of_a_40_digit_prime_is_found_without_rho_or_ecm(self):
+        p = int(gmpy2.next_prime(10**39))
+        with _fast_ecm():
+            f, progress = _run_pipeline(p * p, 15)
+        self.assertEqual(_rows(f), [(p, 2, "prime_test", "none", "bpsw")])
+        self.assertEqual((f.unfactored, progress), ([], ""))
+
+    def test_a_cube_and_a_fifth_power_of_a_prime(self):
+        p = int(gmpy2.next_prime(10**29))
+        with _fast_ecm():
+            f3, _ = _run_pipeline(p**3, 15)
+            f5, _ = _run_pipeline(100003**5, 15)
+        self.assertEqual(_rows(f3), [(p, 3, "prime_test", "none", "bpsw")])
+        self.assertEqual(_rows(f5), [(100003, 5, "prime_test", "none", "trial_bound")])
+
+    def test_the_root_of_a_power_goes_on_to_be_split(self):
+        def curve_fn(m: mpz, sigma: int, b1: int) -> mpz | None:
+            return mpz(P1) if sigma == 6 and m == P1 * P2 else None
+
+        with _fast_ecm(curve_fn):
+            f, progress = _run_pipeline((P1 * P2) ** 2, 15)
+        self.assertEqual(
+            _rows(f), [(P1, 2, "ecm", ECM6, "bpsw"), (P2, 2, "ecm", ECM6, "bpsw")]
+        )
+        self.assertEqual((f.unfactored, progress), ([], L15))
+
+    def test_the_root_of_a_power_of_a_power_is_followed_down(self):
+        p = int(gmpy2.next_prime(10**39))
+        with _fast_ecm():
+            f, progress = _run_pipeline(p**4, 15)
+        self.assertEqual(_rows(f), [(p, 4, "prime_test", "none", "bpsw")])
+        self.assertEqual(progress, "")
+
+    def test_an_unsplittable_root_is_reported_once_per_copy_and_tried_once(self):
+        with _fast_ecm():
+            f, progress = _run_pipeline((T21 * U21) ** 3, 15)
+        self.assertEqual(f.factors, [])
+        self.assertEqual(f.unfactored, [T21 * U21] * 3)
+        self.assertEqual(progress, L15)
+
+    def test_a_power_after_trial_division_keeps_the_trial_primes(self):
+        p = int(gmpy2.next_prime(10**39))
+        with _fast_ecm():
+            f, _ = _run_pipeline(8 * p * p, 15)
+        self.assertEqual(
+            _rows(f),
+            [
+                (2, 3, "trial", "none", "divides"),
+                (p, 2, "prime_test", "none", "bpsw"),
+            ],
+        )
+
+    def test_a_non_power_composite_is_still_left_to_rho_and_ecm(self):
+        with _fast_ecm():
+            f, progress = _run_pipeline(T21 * U21, 15)
+        self.assertEqual((f.factors, f.unfactored, progress), ([], [T21 * U21], L15))
+
+
 def _known(prime: int, exponent: int) -> Factor:
     return Factor(mpz(prime), exponent, "rho", "c=1", "trial_bound")
 
@@ -4285,6 +4391,10 @@ class AnnotationTest(unittest.TestCase):
             pfactor._first_provable: {
                 "parts": Sequence[pfactor._Part],
                 "return": tuple[int, pfactor.ProofKind] | None,
+            },
+            pfactor._perfect_power: {
+                "m": mpz,
+                "return": tuple[mpz, int] | None,
             },
             pfactor._split: {
                 "m": mpz,

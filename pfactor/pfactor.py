@@ -36,6 +36,8 @@ B0 = 100_000
 # The smallest prime above B0 is 100003 (pinned by a test), so a cofactor free of factors up
 # to B0 and below 100003^2 has no composite form.
 PRIME_SQUARE_LIMIT = 100_003 * 100_003
+# Every prime above B0 exceeds 2^16, so a part of b bits has at most (b - 1) // 16 of them.
+PRIME_FACTOR_BITS = 16
 # Evaluations of f allowed per value of c (spec R8).
 RHO_BUDGET = 1 << 20
 # Gcd batch width of Brent's method.
@@ -822,15 +824,65 @@ def _split(
     return divisor, "ecm", ecm_param(sigma, b1)
 
 
+def _perfect_power(m: mpz) -> tuple[mpz, int] | None:
+    """The root and smallest exponent k >= 2 with root^k == m, or None.
+
+    Every prime factor of a part is above B0, hence above 2^16 (B0 + 3 = 100003 > 65536), so
+    root^k >= 2^(16k) and k can be at most (bits - 1) // 16. The smallest k is a prime; a
+    composite k shows up as a power of the root, which the pipeline tests again.
+    """
+    for k in range(2, (m.bit_length() - 1) // PRIME_FACTOR_BITS + 1):
+        root, exact = gmpy2.iroot(m, k)
+        if exact:
+            return root, k
+    return None
+
+
+def _split_or_park(
+    part: _Part,
+    pending: list[_Part],
+    parked: list[_Part],
+    max_level: int,
+    pool: WorkerPool,
+    progress: TextIO,
+) -> None:
+    """Splits the composite `part` into two pending parts, or parks it when ECM gives up.
+
+    A perfect power becomes its root plus root^(k-1), so the power divides out of the other
+    copy once the root is isolated, and no stage that cannot see a repeated factor runs. A
+    part equal to a parked one is parked at once: rho and ECM are deterministic, so a second
+    run would find nothing again.
+    """
+    power = _perfect_power(part.value)
+    if power is not None:
+        root = power[0]
+        pending.append(_Part(part.value // root, part.found_by, part.param))
+        pending.append(_Part(root, part.found_by, part.param))
+        return
+    if any(other.value == part.value for other in parked):
+        parked.append(part)
+        return
+    split = _split(part.value, max_level, pool, progress)
+    if split is None:
+        parked.append(part)
+        return
+    divisor, found_by, param = split
+    other = part.value // divisor
+    smaller, larger = sorted((divisor, other))
+    pending.append(_Part(larger, found_by, param))
+    pending.append(_Part(smaller, found_by, param))
+
+
 def factorize(
     n: mpz | int, max_level: int, pool: WorkerPool, progress: TextIO
 ) -> Factorization:
     """Factors n >= 1 into primes, recording how each was found and proved.
 
     ECM runs at most up to `max_level` on `pool`; its level lines go to `progress`, and one
-    that cannot be written is dropped. Each composite part restarts rho at c = 1 and ECM at
-    level 15 (R25); the smaller part of a split is processed first. A part ECM gives up on is
-    parked and settled at the end (R24).
+    that cannot be written is dropped. A composite part that is a perfect power is replaced
+    by its root before rho and ECM; any other composite part restarts rho at c = 1 and ECM at
+    level 15 (R25), and the smaller part of a split is processed first. A part ECM gives up
+    on is parked and settled at the end (R24).
     """
     factors, cofactor = trial_divide(n)
     pending: list[_Part] = []
@@ -842,16 +894,8 @@ def factorize(
         proof = classify(part.value)
         if proof is not None:
             _isolate(factors, pending, part, proof)
-            continue
-        split = _split(part.value, max_level, pool, progress)
-        if split is None:
-            parked.append(part)
-            continue
-        divisor, found_by, param = split
-        other = part.value // divisor
-        smaller, larger = sorted((divisor, other))
-        pending.append(_Part(larger, found_by, param))
-        pending.append(_Part(smaller, found_by, param))
+        else:
+            _split_or_park(part, pending, parked, max_level, pool, progress)
     unfactored = _settle(factors, parked)
     factors.sort(key=lambda factor: factor.prime)
     return Factorization(mpz(n), factors, unfactored)
