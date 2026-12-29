@@ -273,7 +273,8 @@ mod tests {
         // At small numbers a value squeezed into u32 or i32 still comes out
         // right. These starts sit just below the numbers where that goes
         // wrong, and just below the program's largest N. BIG_PRIME is the
-        // largest prime a full run sieves with, and only it divides its square.
+        // largest prime whose square is not above that N, and only it divides
+        // its square.
         const BIG_PRIME: u64 = 31_622_743;
         let mut primes = small_sieve(200);
         primes.push(BIG_PRIME);

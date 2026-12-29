@@ -27,7 +27,7 @@ The two new tests take less than 0.1 s together.
 
 ## Decision
 
-- **`prime` and `twin-primes` test `sieve_segment` at large starts.** `test_sieve_segment_at_large_starts` starts near 2^31, 2^32, 2^53, the square of the largest sieving prime and the largest N. `twin-primes` leaves out 2^53, which is above its largest N. `test_sieve_segment_marks_every_multiple_of_a_prime_above_u16` sieves a segment of the real size with the prime 65,537. The expected lists come from trial division, not from the sieve.
+- **`prime` and `twin-primes` test `sieve_segment` at large starts.** `test_sieve_segment_at_large_starts` starts near 2^31, 2^32, 2^53, the largest prime square within the program's range, and the largest N. `twin-primes` leaves out 2^53, which is above its largest N. `test_sieve_segment_marks_every_multiple_of_a_prime_above_u16` sieves a segment of the real size with the prime 65,537. The expected lists come from trial division, not from the sieve.
 - **Kani is not adopted, and the trial is not run.** Both Backlog rows are closed.
 
 ## Consequences
