@@ -269,6 +269,48 @@ mod tests {
     }
 
     #[test]
+    fn test_sieve_segment_at_large_starts() {
+        // At small numbers a value squeezed into u32 or i32 still comes out
+        // right. These starts sit just below the numbers where that goes
+        // wrong, and just below the program's largest N. BIG_PRIME is the
+        // largest prime whose square is not above that N, and only it divides
+        // its square.
+        const BIG_PRIME: u64 = 31_622_743;
+        let mut primes = small_sieve(200);
+        primes.push(BIG_PRIME);
+        let edges = [1u64 << 31, 1 << 32, 5 << 32, BIG_PRIME * BIG_PRIME, 10u64.pow(15) - 40_000];
+        for edge in edges {
+            for back in [1, 3, 9, 1_001] {
+                for (seg, limit) in [(64, edge + 5), (4_096, edge + 5), (4_096, edge + 30_000)] {
+                    let lo = (edge - back) | 1;
+                    let expected: Vec<u64> = (lo..=limit)
+                        .step_by(2)
+                        .take(seg / 2)
+                        .filter(|n| primes[1..].iter().all(|p| n % p != 0))
+                        .collect();
+                    assert_eq!(
+                        sieve_segment(lo, limit, &primes, seg as u64),
+                        expected,
+                        "lo = {lo}, limit = {limit}, seg = {seg}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_sieve_segment_marks_every_multiple_of_a_prime_above_u16() {
+        // 65,537 is the first prime that does not fit in a u16. It divides four
+        // odd numbers of this segment, which has the real size, so a wrong step
+        // from one multiple to the next shows here.
+        let lo = 10u64.pow(15) - 2 * SEG_SIZE + 1;
+        let expected: Vec<u64> =
+            (lo..lo + SEG_SIZE).step_by(2).filter(|n| n % 65_537 != 0).collect();
+        assert_eq!(SEG_SIZE / 2 - expected.len() as u64, 4);
+        assert_eq!(sieve_segment(lo, u64::MAX - 1, &[2, 65_537], SEG_SIZE), expected);
+    }
+
+    #[test]
     fn test_sieve_segment_lo_exceeds_limit() {
         // lo > limit → empty.
         let sp = vec![2u64, 3, 5];

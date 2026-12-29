@@ -92,6 +92,7 @@ make test          # lint, then cargo nextest and the CLI contract check
 Library and `run` tests are in `#[cfg(test)] mod tests` in `src/main.rs`, the size
 constants are pinned in `src/lib.rs`, and binary tests are in `tests/cli.rs`. Run with
 `make test`.
+`test_sieve_segment_at_large_starts` and `test_sieve_segment_marks_every_multiple_of_a_prime_above_u16` cover sieve starts up to 10^15 (ADR-0063).
 
 Never run N = 9 or above in a test. A refused large run is tested with writers that
 accept only the expected bytes (the binary test kills the child as soon as it prints a

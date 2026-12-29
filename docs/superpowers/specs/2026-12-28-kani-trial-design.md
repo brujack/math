@@ -1,7 +1,7 @@
 # Kani trial: does a model checker find what tests miss?
 
 - **Date:** 2026-12-28
-- **Status:** Draft, for the operator's review
+- **Status:** Retired on 2026-12-28 before any work started: the operator chose a cheap extra test instead ([ADR-0063](../../adr/0063-large-start-tests-instead-of-kani.md))
 - **Kind:** throwaway experiment. No Kani code, crate or CI job is merged.
 
 ## Problem
@@ -181,3 +181,25 @@ Finding: As Risk; the extra test used 0.05 s of its 60 s; five outcomes could be
 no past bug is known that only Kani could have found.
 Assumption: the same as in Goal-Fit.
 Disposition:
+
+## External Review
+
+### Round 1 (reviewed at `fbc04324138e87eb44a89b60dcd3b821e0afdf3b`)
+
+Report: [round1.md](2026-12-28-kani-trial-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Measured | Confirmed on the real `prime` crate: five planted large-number slips, 0 caught by the tests of `f8ac371`, 5 by a test with starts near 2^31, 2^32, 2^53 and 10^18 (0.02 s). This was a first version of the test; ADR-0063 lists the slips tried on the merged one. Stage 2 would have ended "not worth it" by construction. The operator retired the trial. | unjudged | |
+| F1.2 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+| F1.3 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+| F1.4 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+| F1.5 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+| F1.6 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+| F1.7 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+| F1.8 | Not fixed | The lines stay empty: the operator retired the trial before Step 9, and only the operator fills them. | unjudged | |
+| F1.9 | Not fixed | The trial was retired before the spec was changed for this. | unjudged | |
+
+Stopped: halted: the operator retired the trial after round 1
