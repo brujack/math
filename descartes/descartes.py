@@ -1075,8 +1075,9 @@ def _svg_error(path: str, error: OSError) -> NoReturn:
 def _open_svg(path: str | None) -> Iterator[TextIO | None]:
     """Open the SVG file before any computation; yield None when not asked.
 
-    Opened for append, so a run that fails leaves an existing file as it was;
-    _write_svg empties it. A file this call created is removed on failure.
+    Opened for append, so a run that fails before the write leaves an existing
+    file as it was; _write_svg empties it. A file this call created is removed
+    on failure.
     """
     if path is None:
         yield None

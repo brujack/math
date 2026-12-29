@@ -289,7 +289,8 @@ fn check_svg_path(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The `--svg` file, open for append so a run that fails leaves an existing one as it was.
+/// The `--svg` file, open for append so a run that fails before the write leaves an
+/// existing one as it was.
 /// `created` names a file this run made; dropping it before a successful write removes it.
 #[derive(Debug)]
 struct SvgFile {

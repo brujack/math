@@ -170,7 +170,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestComputeSwingFallback`           | 1     | OSError triggers serial fallback, result correct, whole message printed      |
 | `TestComputeSwing`                   | 9     | swing(0..6), empty primes, identity check, return type, no pool for a small level |
 | `TestSplitAcrossCores`               | 5     | when a pool starts, how the primes are dealt out, spawn or fork |
-| `TestProductsUseGmp`                 | 4     | chunk and recursion are `mpz` with gmpy2, plain `int` without; a swing is `int` serial and parallel |
+| `TestProductsUseGmp`                 | 5     | chunk and recursion are `mpz` with gmpy2, plain `int` without; a swing is `int` serial and parallel |
 | `TestCoreCount`                      | 1     | an unknown core count means one |
 | `TestFactorialProperties`            | 2     | property tests |
 | `TestEntryPointGuard`                | 5     | subprocess run; the guard compares by value, other names and worker processes run nothing |

@@ -681,6 +681,22 @@ class TestProductsUseGmp(unittest.TestCase):
                 self.assertIs(type(result), type(_gmpy2.mpz()))  # type: ignore[union-attr]
                 self.assertEqual(result, product)
 
+    def test_every_prime_power_multiplies_the_starting_value(self):
+        # A chunk built from plain ints and wrapped at the end would multiply _one() once.
+        class Recorder:
+            def __init__(self):
+                self.factors = []
+
+            def __mul__(self, factor):
+                self.factors.append(factor)
+                return self
+
+        start = Recorder()
+        with patch.object(factorial_module, "_one", return_value=start):
+            result = _compute_swing_chunk(30, [2, 3, 5, 7, 11, 17, 29])
+        self.assertIs(result, start)
+        self.assertEqual(start.factors, [2**4, 3**2, 5, 17, 29])
+
     def test_the_recursion_is_multiplied_as_mpz(self):
         for n, value in ((0, 1), (1, 1), (10, 3628800)):
             with self.subTest(n=n):
