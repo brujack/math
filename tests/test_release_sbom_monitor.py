@@ -55,6 +55,8 @@ fi
 if [[ "$1 $2" == "issue list" ]]; then
     [[ "${FAKE_GH_ISSUE_LIST_RC:-0}" -ne 0 ]] && exit "${FAKE_GH_ISSUE_LIST_RC}"
     [[ " $* " == *" --label sbom-monitor "* && " $* " == *" --state open "* ]] || exit 98
+    # Real gh returns only the --json fields, and the title match needs both.
+    [[ " $* " == *" --json number,title "* ]] || exit 98
     expr="."
     limit=30
     while [[ $# -gt 0 ]]; do
