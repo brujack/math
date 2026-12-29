@@ -4,7 +4,7 @@ Algorithm: n! = swing(n) × (floor(n/2)!)²  (Luschny prime swing)
   swing(m) = ∏ p^e_p  where e_p = Σ_{j≥1} (floor(m/p^j) mod 2)
 
 Uses gmpy2/GMP for fast arbitrary-precision arithmetic.
-Falls back to mpmath.factorial if gmpy2 is not installed.
+Falls back to plain Python int if gmpy2 is not installed.
 
 Install fast backend (recommended):
     bash install_deps.sh
@@ -68,14 +68,21 @@ def _sieve(n: int) -> list[int]:
 # ---------------------------------------------------------------------------
 
 
+def _one() -> int:
+    """Return the start of a product: an mpz with gmpy2, so GMP does every multiply."""
+    if _HAS_GMPY2:
+        return cast(int, _gmpy2.mpz(1))  # type: ignore[union-attr]
+    return 1
+
+
 def _compute_swing_chunk(m: int, prime_chunk: list[int]) -> int:
     """
     Compute product of p^e_p for each prime in prime_chunk, for swing(m).
 
     e_p = number of odd values in {floor(m/p), floor(m/p^2), ...}
-    Returns a plain Python int (always picklable).
+    Returns an mpz with gmpy2, else a plain int; both can be pickled.
     """
-    result = 1
+    result = _one()
     for p in prime_chunk:
         exp = 0
         q = m
@@ -223,7 +230,7 @@ def _compute_swing(m: int, primes: list[int]) -> int:
     workers = min(_CPU_COUNT, len(relevant))
     if workers < 2 or len(relevant) < _MIN_PARALLEL_PRIMES:
         # Serial: one core or too few primes to justify spawn overhead
-        return _compute_swing_chunk(m, relevant)
+        return int(_compute_swing_chunk(m, relevant))
 
     chunks = [relevant[i::workers] for i in range(workers)]
     ctx = multiprocessing.get_context("spawn" if sys.platform == "darwin" else "fork")
@@ -265,7 +272,7 @@ def _write_factorial_file(
 def _factorial_rec(n: int, primes: list[int]) -> int:
     """Recursive prime swing factorial: n! = swing(n) * (n//2)!^2."""
     if not n:
-        return 1
+        return _one()
     half_factorial = _factorial_rec(n // 2, primes)
     swing = _compute_swing(n, primes)
     return half_factorial * half_factorial * swing

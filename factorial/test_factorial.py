@@ -670,6 +670,44 @@ class TestMissingGmpy2(unittest.TestCase):
         self.assertIs(_HAS_GMPY2, True)
 
 
+@unittest.skipUnless(_HAS_GMPY2, "gmpy2 not installed")
+class TestProductsUseGmp(unittest.TestCase):
+    """The products are built as mpz, not only the finished factorial wrapped."""
+
+    def test_a_chunk_is_multiplied_as_mpz(self):
+        for chunk, product in (([], 1), ([7, 11], 1), ([2, 3, 5], 20)):
+            with self.subTest(chunk=chunk):
+                result = _compute_swing_chunk(6, chunk)
+                self.assertIs(type(result), type(_gmpy2.mpz()))  # type: ignore[union-attr]
+                self.assertEqual(result, product)
+
+    def test_the_recursion_is_multiplied_as_mpz(self):
+        for n, value in ((0, 1), (1, 1), (10, 3628800)):
+            with self.subTest(n=n):
+                result = factorial_module._factorial_rec(n, _sieve(n))
+                self.assertIs(type(result), type(_gmpy2.mpz()))  # type: ignore[union-attr]
+                self.assertEqual(result, value)
+
+    def test_without_gmpy2_both_stay_plain_int(self):
+        with patch.object(factorial_module, "_HAS_GMPY2", False):
+            self.assertIs(type(_compute_swing_chunk(6, [2, 3, 5])), int)
+            self.assertIs(type(factorial_module._factorial_rec(0, [])), int)
+            self.assertIs(type(factorial_module._factorial_rec(10, _sieve(10))), int)
+
+    def test_a_swing_is_a_plain_int_serial_and_parallel(self):
+        primes = _sieve(7927)
+        for cpus in (1, 2):
+            with (
+                self.subTest(cpus=cpus),
+                patch.object(factorial_module, "_CPU_COUNT", cpus),
+            ):
+                swing = _compute_swing(7927, primes)
+                self.assertIs(type(swing), int)
+                self.assertEqual(
+                    swing, math.factorial(7927) // math.factorial(3963) ** 2
+                )
+
+
 class TestCoreCount(unittest.TestCase):
     def test_an_unknown_core_count_means_one(self):
         for reported, used in ((None, 1), (6, 6)):
