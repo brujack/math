@@ -53,8 +53,23 @@ if [[ "$1 $2" == "release download" ]]; then
     exit 1
 fi
 if [[ "$1 $2" == "issue list" ]]; then
-    printf '%s\n' "${FAKE_EXISTING_ISSUE:-}"
-    exit 0
+    [[ "${FAKE_GH_ISSUE_LIST_RC:-0}" -ne 0 ]] && exit "${FAKE_GH_ISSUE_LIST_RC}"
+    [[ " $* " == *" --label sbom-monitor "* && " $* " == *" --state open "* ]] || exit 98
+    # Real gh returns only the --json fields, and the title match needs both.
+    [[ " $* " == *" --json number,title "* ]] || exit 98
+    expr="."
+    limit=30
+    while [[ $# -gt 0 ]]; do
+        [[ "$1" == "--jq" ]] && expr="$2"
+        [[ "$1" == "--limit" || "$1" == "-L" ]] && limit="$2"
+        shift
+    done
+    # Every open issue comes back: a --search is a loose text match on GitHub, so a
+    # caller must not rely on it. Issues this run created are missing, because
+    # --label also reads the search index, which can lag behind a new issue.
+    printf '%s' "${FAKE_ISSUES_JSON:-[]}" |
+        jq -r --argjson n "${limit}" ".[:\$n] | ${expr}"
+    exit $?
 fi
 if [[ "$1 $2" == "issue create" ]]; then
     args="$*"
@@ -233,6 +248,10 @@ def scan_json(tmp, *matches):
     return str(path)
 
 
+def issues(*titles):
+    return json.dumps([{"number": n, "title": t} for n, t in enumerate(titles, 7)])
+
+
 def match(cve, severity):
     return {
         "vulnerability": {
@@ -270,10 +289,56 @@ class TestFilterFindings(unittest.TestCase):
 
     def test_already_open_issue_is_not_duplicated(self):
         path = scan_json(self.tmp, match("CVE-1", "Critical"))
+        # An issue of an earlier release still covers the finding.
+        existing = issues("[SBOM Monitor] CVE-1 in sq sq-v0.0.9")
         result = run_step(
-            FILTER, {**self.ENV, "SCAN_JSON": path, "FAKE_EXISTING_ISSUE": "7"}
+            FILTER, {**self.ENV, "SCAN_JSON": path, "FAKE_ISSUES_JSON": existing}
         )
         self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.gh_log, "")
+        self.assertIn("Issue already open for CVE-1 in sq: #7", result.stdout)
+
+    def test_a_similar_open_issue_does_not_hide_a_finding(self):
+        path = scan_json(self.tmp, match("CVE-1", "Critical"))
+        for title in (
+            "[SBOM Monitor] CVE-1 in pi pi-v1.0.0",
+            "[SBOM Monitor] CVE-1 in sq-extra sq-extra-v1.0.0",
+            "[SBOM Monitor] CVE-12 in sq sq-v0.1.0",
+            "Re: [SBOM Monitor] CVE-1 in sq sq-v0.1.0",
+        ):
+            with self.subTest(title=title):
+                env = {"SCAN_JSON": path, "FAKE_ISSUES_JSON": issues(title)}
+                result = run_step(FILTER, {**self.ENV, **env})
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(len(result.gh_log.splitlines()), 1, result.stdout)
+                self.assertIn("CVE-1 in sq sq-v0.1.0", result.gh_log)
+
+    def test_an_open_issue_is_found_among_many(self):
+        path = scan_json(self.tmp, match("CVE-1", "Critical"))
+        others = [f"[SBOM Monitor] CVE-{n} in sq sq-v0.1.0" for n in range(100, 400)]
+        existing = issues(*others, "[SBOM Monitor] CVE-1 in sq sq-v0.1.0")
+        result = run_step(
+            FILTER, {**self.ENV, "SCAN_JSON": path, "FAKE_ISSUES_JSON": existing}
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.gh_log, "")
+
+    def test_one_cve_in_two_packages_files_one_issue(self):
+        # The longer id comes first: having filed it must not hide its prefix.
+        cves = ("CVE-12", "CVE-1", "CVE-12", "CVE-1")
+        path = scan_json(self.tmp, *(match(cve, "High") for cve in cves))
+        result = run_step(FILTER, {**self.ENV, "SCAN_JSON": path})
+        self.assertEqual(result.returncode, 0, result.stdout)
+        filed = result.gh_log.splitlines()
+        self.assertEqual(len(filed), 2, result.gh_log)
+        self.assertIn("CVE-12 in sq", filed[0])
+        self.assertIn("CVE-1 in sq", filed[1])
+
+    def test_issue_list_failure_fails_the_step(self):
+        path = scan_json(self.tmp, match("CVE-1", "Critical"))
+        env = {"SCAN_JSON": path, "FAKE_GH_ISSUE_LIST_RC": "1"}
+        result = run_step(FILTER, {**self.ENV, **env})
+        self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.gh_log, "")
 
     def test_missing_scan_output_fails_the_step(self):
