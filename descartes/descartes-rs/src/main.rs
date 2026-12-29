@@ -408,8 +408,8 @@ fn write_workers_line<E: Write>(stderr: &mut E, workers: usize) {
     }
 }
 
-/// Write a status line to stderr. One that cannot be written is dropped: the packing is
-/// already saved, and the rest of the output must not depend on it.
+/// Write a status line to stderr. One that cannot be written is dropped: the packing
+/// and the rest of the output must not depend on it.
 fn print_status<E: Write>(stderr: &mut E, text: std::fmt::Arguments<'_>) {
     let _ = stderr.write_fmt(text);
 }
@@ -455,6 +455,17 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
     let start = Instant::now();
     let Packing { count, bitmap, workers, fallback } =
         pack_with_builder(root, n, build).map_err(|e| fail_descartes(stderr, &e))?;
+    // Printed before any file is written, as in Python, so a failed write cannot hide it.
+    if let Some(error) = fallback {
+        print_status(
+            stderr,
+            format_args!(
+                "Parallel mode unavailable ({error}); falling back to serial.\n\
+                 Raise the process or thread limit (ulimit -u, a container pids limit) to \
+                 re-enable parallel mode.\n"
+            ),
+        );
+    }
     let curvatures = distinct(&bitmap);
     let mut writer = BufWriter::new(file);
     for curvature in &curvatures {
@@ -480,16 +491,6 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
     writeln!(stdout, "Saved to {filename}")?;
     if let Some(path) = args.svg.as_deref() {
         writeln!(stdout, "Saved SVG to {}", path.display())?;
-    }
-    if let Some(error) = fallback {
-        print_status(
-            stderr,
-            format_args!(
-                "Parallel mode unavailable ({error}); falling back to serial.\n\
-                 Raise the process or thread limit (ulimit -u, a container pids limit) to \
-                 re-enable parallel mode.\n"
-            ),
-        );
     }
     write_workers_line(stderr, workers);
     print_status(stderr, format_args!("Elapsed: {elapsed:.2}s\n"));
@@ -743,6 +744,40 @@ mod tests {
         assert_elapsed_line(o.stderr.trim_end());
     }
 
+    /// A pool build that fails as it does when the OS refuses a thread.
+    fn refused_pool() -> Result<rayon::ThreadPool, rayon::ThreadPoolBuildError> {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(2)
+            .spawn_handler(|_| Err(io::Error::other("refused")))
+            .build()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn fallback_lines_are_printed_when_the_svg_write_then_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let args = ["5", "--root", "-11", "21", "24", "28", "--no-draw", "--svg", "/dev/full"];
+        let args = Args::try_parse_from(argv(&args)).unwrap();
+        let (mut out, mut err) = (Vec::<u8>::new(), Vec::<u8>::new());
+        let result = run_packing_with_pool(
+            &args,
+            &mut "".as_bytes(),
+            &PIPED,
+            dir.path(),
+            &mut out,
+            &mut err,
+            refused_pool,
+        );
+        assert!(matches!(result, Err(Stop::Code(1))));
+        assert_eq!(String::from_utf8(out).unwrap(), "");
+        let err = String::from_utf8(err).unwrap();
+        let lines: Vec<&str> = err.lines().collect();
+        assert_eq!(lines.len(), 3, "{err}");
+        assert!(lines[0].starts_with("Parallel mode unavailable ("), "{err}");
+        assert!(lines[1].starts_with("Raise the process or thread limit ("), "{err}");
+        assert!(lines[2].starts_with("Error: cannot write SVG '/dev/full': "), "{err}");
+    }
+
     #[test]
     fn fallback_failed_pool_prints_two_lines_then_elapsed_and_matches_serial() {
         let root = ["--root", "-11", "21", "24", "28", "--no-draw"];
@@ -766,13 +801,7 @@ mod tests {
                 std::fs::read_to_string(dir.path().join(packing_filename(5, [-11, 21, 24, 28])));
             (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap(), file.unwrap())
         };
-        let refuse = || {
-            rayon::ThreadPoolBuilder::new()
-                .num_threads(2)
-                .spawn_handler(|_| Err(io::Error::other("refused")))
-                .build()
-        };
-        let (out, err, file) = run_with(refuse);
+        let (out, err, file) = run_with(refused_pool);
         let lines: Vec<&str> = err.lines().collect();
         assert_eq!(lines.len(), 3, "{err}");
         assert!(lines[0].starts_with("Parallel mode unavailable ("), "{err}");
