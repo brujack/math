@@ -3,7 +3,7 @@ use clap::{ArgAction, CommandFactory, Parser};
 use std::env;
 use std::ffi::OsString;
 use std::fmt::Display;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
@@ -289,34 +289,14 @@ fn check_svg_path(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The `--svg` file, open for append so a run that fails before the write leaves an
-/// existing one as it was.
-/// `created` names a file this run made; dropping it before a successful write removes it.
-#[derive(Debug)]
-struct SvgFile {
-    file: File,
-    created: Option<PathBuf>,
-}
-
-impl Drop for SvgFile {
-    fn drop(&mut self) {
-        if let Some(path) = &self.created {
-            // The run has already failed; a removal that also fails has nothing to add.
-            let _ = fs::remove_file(path);
-        }
-    }
-}
-
 /// Open the SVG file before any computation, so a permission error costs nothing.
-fn open_svg<E: Write>(path: &Path, stderr: &mut E) -> Result<SvgFile, Stop> {
-    // symlink_metadata: a dangling link was there before, so it is not ours to remove.
-    let absent = path.symlink_metadata().is_err();
-    let file = OpenOptions::new()
+/// Opened for append, so a run that fails before the write leaves an existing file as it was.
+fn open_svg<E: Write>(path: &Path, stderr: &mut E) -> Result<File, Stop> {
+    OpenOptions::new()
         .append(true)
         .create(true)
         .open(path)
-        .map_err(|e| fail(stderr, format!("cannot write SVG '{}': {e}", path.display()), 1))?;
-    Ok(SvgFile { file, created: absent.then(|| path.to_path_buf()) })
+        .map_err(|e| fail(stderr, format!("cannot write SVG '{}': {e}", path.display()), 1))
 }
 
 /// Empty the file and write `text`. A device or FIFO holds nothing to empty, and refuses it.
@@ -330,15 +310,13 @@ fn replace_content(file: &mut File, text: &str) -> io::Result<()> {
 
 /// Write the SVG text; the caller prints `Saved SVG to <path>` at its place in the stdout order.
 fn write_svg<E: Write>(
-    mut svg: SvgFile,
+    mut file: File,
     path: &Path,
     text: &str,
     stderr: &mut E,
 ) -> Result<(), Stop> {
-    replace_content(&mut svg.file, text)
-        .map_err(|e| fail(stderr, format!("cannot write SVG '{}': {e}", path.display()), 1))?;
-    svg.created = None;
-    Ok(())
+    replace_content(&mut file, text)
+        .map_err(|e| fail(stderr, format!("cannot write SVG '{}': {e}", path.display()), 1))
 }
 
 /// One curvature per line, flushed so a full disk fails here and not unseen at drop.
@@ -2091,24 +2069,6 @@ solution  2  6          0.16666666666666666  0.5   0.6666666666666666
         std::fs::write(&svg, "old drawing\n").unwrap();
         assert_eq!(run_in(&["1", "--svg", &svg], "", &PIPED, dir.path()).code, 1);
         assert_eq!(read(&dir, "old.svg"), "old drawing\n");
-    }
-
-    #[test]
-    fn a_failed_run_leaves_no_new_svg() {
-        let dir = tempfile::tempdir().unwrap();
-        let svg = svg_arg(&dir, "new.svg");
-        assert_eq!(solve_svg(NOT_TANGENT, &svg, &dir).code, 1);
-        assert!(!Path::new(&svg).exists());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_failed_run_keeps_a_dangling_svg_link() {
-        let dir = tempfile::tempdir().unwrap();
-        let svg = svg_arg(&dir, "link.svg");
-        std::os::unix::fs::symlink(dir.path().join("target.svg"), &svg).unwrap();
-        assert_eq!(solve_svg(NOT_TANGENT, &svg, &dir).code, 1);
-        assert!(Path::new(&svg).is_symlink());
     }
 
     #[test]

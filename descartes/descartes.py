@@ -1076,14 +1076,11 @@ def _open_svg(path: str | None) -> Iterator[TextIO | None]:
     """Open the SVG file before any computation; yield None when not asked.
 
     Opened for append, so a run that fails before the write leaves an existing
-    file as it was; _write_svg empties it. A file this call created is removed
-    on failure.
+    file as it was; _write_svg empties it.
     """
     if path is None:
         yield None
         return
-    # lexists: a dangling link was there before, so it is not ours to remove.
-    created = not os.path.lexists(path)
     with contextlib.ExitStack() as stack:
         try:
             handle = stack.enter_context(
@@ -1091,13 +1088,7 @@ def _open_svg(path: str | None) -> Iterator[TextIO | None]:
             )
         except OSError as error:
             _svg_error(path, error)
-        try:
-            yield handle
-        except BaseException:
-            if created:
-                with contextlib.suppress(OSError):
-                    os.remove(path)
-            raise
+        yield handle
 
 
 def _write_svg(handle: TextIO | None, path: str | None, text: str) -> None:

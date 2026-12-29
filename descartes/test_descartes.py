@@ -3675,28 +3675,6 @@ class TestSvgKeptOnFailure(CliTestCase):
         self.assertEqual(code, 1)
         self.assertEqual(self.read("old.svg"), "old drawing\n")
 
-    def test_failed_run_leaves_no_new_file(self) -> None:
-        code, _, _ = self.run_main(*self.NOT_TANGENT, "--svg", "new.svg")
-        self.assertEqual(code, 1)
-        self.assertFalse((self.cwd / "new.svg").exists())
-
-    def test_interrupted_run_leaves_no_new_file(self) -> None:
-        with (
-            mock.patch.object(
-                descartes, "pack_with_workers", side_effect=KeyboardInterrupt
-            ),
-            mock.patch.object(descartes, "_ignore_ctrl_c"),
-        ):
-            code, _, _ = self.run_main("1", "--no-draw", "--svg", "new.svg")
-        self.assertEqual(code, 1)
-        self.assertFalse((self.cwd / "new.svg").exists())
-
-    def test_failed_run_keeps_a_dangling_link(self) -> None:
-        (self.cwd / "link.svg").symlink_to(self.cwd / "target.svg")
-        code, _, _ = self.run_main(*self.NOT_TANGENT, "--svg", "link.svg")
-        self.assertEqual(code, 1)
-        self.assertTrue((self.cwd / "link.svg").is_symlink())
-
     def test_drawing_replaces_a_longer_file_completely(self) -> None:
         (self.cwd / "old.svg").write_text("x" * 100_000)
         code, _, _ = self.run_main("1", "--no-draw", "--svg", "old.svg")
