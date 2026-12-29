@@ -838,39 +838,35 @@ def _perfect_power(m: mpz) -> tuple[mpz, int] | None:
     return None
 
 
-def _split_or_park(
+def _pieces(
     part: _Part,
-    pending: list[_Part],
     parked: list[_Part],
     max_level: int,
     pool: WorkerPool,
     progress: TextIO,
-) -> None:
-    """Splits the composite `part` into two pending parts, or parks it when ECM gives up.
+) -> list[_Part]:
+    """The two parts the composite `part` splits into, or none when it must be parked.
 
     A perfect power becomes its root plus root^(k-1), so the power divides out of the other
     copy once the root is isolated, and no stage that cannot see a repeated factor runs. A
-    part equal to a parked one is parked at once: rho and ECM are deterministic, so a second
-    run would find nothing again.
+    part equal to a parked one is not tried: rho and ECM are deterministic, so a second run
+    would find nothing again.
     """
     power = _perfect_power(part.value)
     if power is not None:
         root = power[0]
-        pending.append(_Part(part.value // root, part.found_by, part.param))
-        pending.append(_Part(root, part.found_by, part.param))
-        return
+        return [
+            _Part(part.value // root, part.found_by, part.param),
+            _Part(root, part.found_by, part.param),
+        ]
     if any(other.value == part.value for other in parked):
-        parked.append(part)
-        return
+        return []
     split = _split(part.value, max_level, pool, progress)
     if split is None:
-        parked.append(part)
-        return
+        return []
     divisor, found_by, param = split
-    other = part.value // divisor
-    smaller, larger = sorted((divisor, other))
-    pending.append(_Part(larger, found_by, param))
-    pending.append(_Part(smaller, found_by, param))
+    smaller, larger = sorted((divisor, part.value // divisor))
+    return [_Part(larger, found_by, param), _Part(smaller, found_by, param)]
 
 
 def factorize(
@@ -894,8 +890,10 @@ def factorize(
         proof = classify(part.value)
         if proof is not None:
             _isolate(factors, pending, part, proof)
+        elif pieces := _pieces(part, parked, max_level, pool, progress):
+            pending.extend(pieces)
         else:
-            _split_or_park(part, pending, parked, max_level, pool, progress)
+            parked.append(part)
     unfactored = _settle(factors, parked)
     factors.sort(key=lambda factor: factor.prime)
     return Factorization(mpz(n), factors, unfactored)
