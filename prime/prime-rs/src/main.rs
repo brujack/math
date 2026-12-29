@@ -385,6 +385,18 @@ mod tests {
     }
 
     #[test]
+    fn test_sieve_segment_marks_every_multiple_of_a_prime_above_u16() {
+        // 65,537 is the first prime that does not fit in a u16. It divides four
+        // odd numbers of this segment, which has the real size, so a wrong step
+        // from one multiple to the next shows here.
+        let lo = 10u64.pow(18) - 2 * SEG_SIZE + 1;
+        let expected: Vec<u64> =
+            (lo..lo + SEG_SIZE).step_by(2).filter(|n| n % 65_537 != 0).collect();
+        assert_eq!(SEG_SIZE / 2 - expected.len() as u64, 4);
+        assert_eq!(sieve_segment(lo, u64::MAX - 1, &[2, 65_537], SEG_SIZE), expected);
+    }
+
+    #[test]
     fn test_sieve_segment_empty_when_lo_exceeds_limit() {
         // lo > limit → empty.
         let sp = vec![2u64, 3, 5];
