@@ -38,6 +38,8 @@ lint:
 mutants: lint
 \trun $(CAP) $$HOME
 """
+# `fmt` is no prerequisite of a mutants target, so its recipe is outside the gate's scope.
+FMT = "fmt:\n\techo fmt\n"
 MUTATION_PR = """name: mutation-pr
 jobs:
   mutation-pr:
@@ -377,7 +379,7 @@ class GateItemTest(ItemsCase):
 
     def test_a_file_make_prefers_to_makefile_is_an_item(self) -> None:
         # GNU make reads GNUmakefile, then makefile, before Makefile, and its built-in
-        # rules rebuild a makefile from Makefile.sh, Makefile.c, Makefile,v and others.
+        # rules rebuild a makefile from Makefile.sh, Makefile.c, s.Makefile and others.
         for path in (
             "GNUmakefile",
             "makefile",
@@ -388,11 +390,23 @@ class GateItemTest(ItemsCase):
             "e/GNUmakefile.y",
             "e/RCS/Makefile,v",
             "e/SCCS/s.Makefile",
+            "e/s.Makefile.sh",
         ):
             with self.subTest(path=path):
                 self.write(path, "lint:\n\techo lint\n")
                 self.commit(f"add {path}")
                 self.assertIn(path, [i.key[0] for i in self.items("gate")])
+
+    def test_a_makefile_in_the_weakening_fixtures_is_an_item_whatever_it_holds(
+        self,
+    ) -> None:
+        path = "tests/fixtures/mutation_weakening/a/Makefile"
+        self.write(path, MAKEFILE + FMT)
+        self.commit("fixture")
+        self.base = self.rev("HEAD")
+        self.write(path, MAKEFILE + FMT.replace("echo", "printf"))
+        self.commit("a change that is no item in any other Makefile")
+        self.assertEqual([i.key[0] for i in self.items("gate")], [path])
 
     def test_other_names_like_makefile_are_not_items(self) -> None:
         for path in (
@@ -406,7 +420,10 @@ class GateItemTest(ItemsCase):
         self.assertEqual(self.items("gate"), [])
 
     def test_non_recipe_makefile_change_is_not_an_item(self) -> None:
-        self.write("Makefile", MAKEFILE.replace("echo run", "echo run now"))
+        self.write("Makefile", MAKEFILE + FMT)
+        self.commit("fmt target")
+        self.base = self.rev("HEAD")
+        self.write("Makefile", MAKEFILE + FMT.replace("echo", "printf"))
         self.commit("lint recipe")
         self.assertEqual(self.items(), [])
 
