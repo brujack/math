@@ -2539,6 +2539,20 @@ class PerfectPowerCofactorTest(unittest.TestCase):
         self.assertEqual(f.unfactored, [T21 * U21] * 3)
         self.assertEqual(progress, L15)
 
+    def test_only_an_equal_parked_part_stops_a_split(self):
+        # 1000003 and 1000033: rho splits their product, so the pool is never used.
+        value = 1000003 * 1000033  # an int, so _part builds a new mpz each time
+        for other, expected in (
+            (value - 1, [1000033, 1000003]),
+            (value, []),
+            (value + 1, [1000033, 1000003]),
+        ):
+            with self.subTest(other=other):
+                pieces = pfactor._pieces(
+                    _part(value), [_part(other)], 15, mock.Mock(), io.StringIO()
+                )
+                self.assertEqual([piece.value for piece in pieces], expected)
+
     def test_a_power_after_trial_division_keeps_the_trial_primes(self):
         p = int(gmpy2.next_prime(10**39))
         with _fast_ecm():
