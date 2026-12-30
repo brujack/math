@@ -37,8 +37,9 @@ LIMITS: dict[str, tuple[int, int | None]] = {
 # ln 10 to 19 digits, as a whole number of 10 ** -18.
 _LN_10 = 2_302_585_092_994_045_684
 
-# The columns with a width of their own. The others are 23 wide in the file of a
-# method, where the counts of lmo need it, and 19 wide in the comparison file.
+# The columns with a width of their own. The others are 19 wide in the comparison
+# file and 23 wide in the file of a method. This program stops at 10 ** 13, but
+# the Rust one writes the same layout up to 10 ** 19, and its count there needs 23.
 _FORMATS = {"x": "<5", "error": ">9", "sieved to": ">15"}
 
 
@@ -55,7 +56,8 @@ def icbrt(x: int) -> int:
 def cut(x: int) -> int:
     """The largest divisor lmo opens the recursion for, for x >= 0."""
     # The factor grows with the digits of x: a larger one means more leaves and
-    # a shorter sieve.
+    # a shorter sieve. The min never changes the value. It states that y is at
+    # most sqrt(x), which the method needs.
     return min(max(1, len(str(x)) // 2) * icbrt(x), math.isqrt(x))
 
 
@@ -208,14 +210,18 @@ def _leaves_of(x: int, b: int, tables: _Tables) -> Iterator[tuple[int, int]]:
     y, primes, pi, mu, least = tables
     p = primes[b]
     quotient = x // p
-    if b in range(pi[math.isqrt(y)]):  # p * p <= y, so u is at least p.
+    # The first primes are those with p * p <= y. A range, not a comparison: at
+    # the border both loops give the same leaves, so no test could tell < from <=.
+    small = range(pi[math.isqrt(y)])
+    if b in small:
+        # y * y <= x, so u = x // (m * p) >= x // (y * p) >= y // p >= p.
         for m in range(y, y // p, -1):
             if mu[m] and least[m] > p:
                 yield quotient // m, mu[m]
     else:
-        # Every factor of m is above p > sqrt(y), so m is a prime. u >= p
-        # needs m <= quotient // p.
-        for m in reversed(primes[b + 1 : pi[min(y, quotient // p)]]):
+        # Every factor of m is above p > sqrt(y), so m is a prime. m * p > y needs
+        # no check, as m > p and p * p > y. u >= p needs m <= x // (p * p).
+        for m in reversed(primes[b + 1 : pi[min(y, x // (p * p))]]):
             yield quotient // m, -1
 
 
@@ -225,7 +231,8 @@ def _special_leaves_of(
     """The sum of the special leaves of primes[b], and the steps.
 
     standing has a 1 at each number that none of the primes below p divides. It
-    is read only for u >= p * p, which happens only for p below x ** (1 / 4).
+    is read only for u >= p * p, which happens only for p below x ** (1 / 4),
+    because m > p.
     """
     p = tables.primes[b]
     total = steps = seen = start = 0
@@ -238,8 +245,8 @@ def _special_leaves_of(
             start = u + 1
             total -= mu_m * seen
         steps += 1
-    # The leaves with u < p are each 1. Their m is a prime above x // (p * p)
-    # and above p, so mu(m) = -1.
+    # u < p happens only when p * p > y, so m is a prime: the primes above p and
+    # above x // (p * p). mu(m) = -1, and each such leaf adds 1.
     ones = len(tables.primes) - max(b + 1, tables.pi[min(tables.y, x // (p * p))])
     return total + ones, steps
 
@@ -248,8 +255,10 @@ def _special_leaves(x: int, tables: _Tables) -> tuple[int, int]:
     """The sum of all special leaves, and the steps."""
     standing = bytearray([1]) * len(tables.pi)
     standing[0] = 0
-    # Only the primes up to x ** (1 / 4) have leaves that are counted in the
-    # sieve, so no later prime needs to be crossed out.
+    # A leaf is counted in the sieve only if u >= p * p, and then p ** 4 < x,
+    # because m > p. So the primes with p ** 4 <= x are all that need crossing
+    # out. A range, not a comparison: one prime more or less at the border changes
+    # no count, so no test could tell < from <=.
     crossed_out = range(tables.pi[math.isqrt(math.isqrt(x))])
     total = steps = 0
     for b, p in enumerate(tables.primes):
@@ -262,7 +271,11 @@ def _special_leaves(x: int, tables: _Tables) -> tuple[int, int]:
 
 
 def _two_large_primes(x: int, tables: _Tables) -> tuple[int, int]:
-    """P2, the numbers up to x that are two primes above y, and its terms."""
+    """P2, the numbers up to x that are products of two primes above y, and its terms.
+
+    The term of a prime q counts the primes r with q <= r <= x // q: the products
+    q * r in which q is the smaller prime.
+    """
     y, _, pi, _, _ = tables
     total = steps = 0
     for q in range(y + 1, math.isqrt(x) + 1):
@@ -276,8 +289,8 @@ def lmo(x: int) -> tuple[int, int]:
     """pi(x) and the steps: legendre's recursion, opened only for divisors up to y.
 
     pi(x) = phi(x, a) + a - 1 - P2 with a = pi(y). phi(x, a) is the sum of the
-    ordinary and the special leaves. A step is a leaf or a term of P2 that is
-    worked out on its own.
+    ordinary and the special leaves: a leaf is a term where the recursion stops.
+    A step is a leaf or a term of P2 that is worked out on its own.
     """
     if not x:
         return 0, 0

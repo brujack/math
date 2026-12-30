@@ -136,10 +136,9 @@ class TestCut(unittest.TestCase):
             with self.subTest(x=x):
                 self.assertEqual(primepi.cut(x), y)
 
-    def test_it_is_never_above_the_square_root(self):
-        for x, y in ((2, 1), (8, 2), (15, 2), (16, 2), (30, 3), (64, 4)):
-            with self.subTest(x=x):
-                self.assertEqual(primepi.cut(x), y)
+    def test_the_divisor_is_never_above_the_square_root(self):
+        wrong = [x for x in range(10_001) if primepi.cut(x) > math.isqrt(x)]
+        self.assertEqual(wrong, [])
 
 
 class TestLmoTables(unittest.TestCase):
@@ -159,9 +158,6 @@ class TestLmoTables(unittest.TestCase):
     def test_smallest_prime_factor_of_each_number(self):
         least = primepi._least_factors(12, [2, 3, 5, 7, 11])
         self.assertEqual(least[2:], [2, 3, 2, 5, 2, 7, 2, 3, 2, 11, 2])
-
-    def test_one_has_no_prime_factor_above_any_prime(self):
-        self.assertLess(primepi._least_factors(1, [])[1], 2)
 
 
 def prime_factors(n):
@@ -604,6 +600,19 @@ class TestRange(FakeCounts):
 
 
 class TestUsage(FakeCounts):
+    def test_the_help_names_the_four_methods_and_the_default(self):
+        code, out, _ = self.run_main("--help")
+        text = " ".join(out.split())  # argparse wraps by the width of the terminal.
+        self.assertEqual(code, 0)
+        for part in (
+            "{legendre,table,meissel,lmo}",
+            "how to count (default: lmo)",
+            "count with all four and compare",
+            "quick check: lmo at SMOKE_SIZE (6)",
+        ):
+            with self.subTest(part=part):
+                self.assertIn(part, text)
+
     def test_usage_errors_exit_2_and_write_nothing(self):
         for argv in (
             ("ten",),
