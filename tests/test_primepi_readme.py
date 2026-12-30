@@ -2,8 +2,9 @@
 
 Each number is computed here and then looked for in the section of the README that
 states it. The questions of the recursions are counted by code of this file, because
-the program counts steps and not how often a question repeats. The times are
-measurements, which nothing here can check.
+the program counts steps and not how often a question repeats. The steps of legendre
+and meissel for N = 9 to 13 take too long to compute, so they are pinned here. The
+times and the memory are measurements, which no test checks.
 """
 
 import importlib.util
@@ -42,6 +43,16 @@ MATHEMATICS = [
     "### Precision",
 ]
 METHODS = ("legendre", "table", "meissel")
+# The steps of legendre and meissel for N = 9 to 13. Runs of primepi.py on 2026-12-30
+# gave legendre for N = 9 and 10 and meissel for N = 9 to 11. The others are above the
+# program's largest N and come from the separate program that README.md names.
+PINNED_STEPS = {
+    9: (19_347_499, 763_463),
+    10: (173_354_282, 5_855_520),
+    11: (1_569_273_320, 45_379_151),
+    12: (14_350_630_244, 361_394_717),
+    13: (132_257_778_836, 2_945_045_498),
+}
 
 
 class Statement(NamedTuple):
@@ -233,7 +244,7 @@ def worked_out_statements() -> list[Statement]:
         f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} |"
         for k in (8, 9, 10, 11)
     ]
-    updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 12, 13, 15)}
+    updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 12, 15)}
     per_size = [
         f"{updates[k] / (10 ** (k * 3 / 4) / math.log(10**k)):.1f} at N = {k}"
         for k in (8, 10, 12)
@@ -249,11 +260,23 @@ def worked_out_statements() -> list[Statement]:
             f"the count depends on only {needed_updates(10**8):,}",
         ),
         Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
-        Statement(STEPS, f"| {updates[13]:,} *"),
         Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
         Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
         *[Statement(STEPS, row) for row in rows],
     ]
+
+
+def large_step_statements(program: ModuleType) -> list[Statement]:
+    """The rows of the step table for N = 9 to 13. A star marks what is above a limit."""
+    found = []
+    for k, (legendre, meissel) in PINNED_STEPS.items():
+        steps = (legendre, updates_by_the_rule(10**k), meissel)
+        row = " | ".join(
+            f"{n:,}" + (" *" if k > program.LIMITS[name][0] else "")
+            for name, n in zip(METHODS, steps, strict=True)
+        )
+        found.append(Statement(STEPS, f"| {k} | {row} |"))
+    return found
 
 
 def measured_statements(program: ModuleType) -> list[Statement]:
@@ -297,10 +320,12 @@ class TestPrimepiReadme(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.readme = README.read_text(encoding="utf-8")
+        program = load_program()
         cls.statements = [
             *example_statements(),
             *worked_out_statements(),
-            *measured_statements(load_program()),
+            *measured_statements(program),
+            *large_step_statements(program),
         ]
 
     def test_the_computed_numbers_are_stated(self) -> None:

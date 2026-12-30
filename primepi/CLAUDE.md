@@ -26,7 +26,7 @@ python3 primepi.py --smoke             # table at N=6
 ## Code Layout
 
 - `legendre(x)`, `table(x)`, `meissel(x)`: each returns π(x) and its steps, for any whole x ≥ 0
-- `_phi`, `_by_recursion`: the recursion of `legendre` and `meissel`; `look_up` is the only difference
+- `_phi`, `_by_recursion`: the recursion of `legendre` and `meissel`; they differ in `look_up` and in how far the sieve reaches
 - `sieved_to(method, x)`, `icbrt(x)`, `_sieve(limit)`: how far a method sieves, and the sieve
 - `method_rows`, `compare_rows`, `file_lines`: the rows and the text of the files
 - `LIMITS`: the largest N and the `--yes` limit of each method and of `--compare`; `LARGE_RUN_THRESHOLD` is the one of `table`
@@ -35,7 +35,7 @@ python3 primepi.py --smoke             # table at N=6
 ## Important Behavior
 
 - **Largest N:** table 12, meissel 11, legendre 10, `--compare` 10. No size needs `--yes`.
-- **Exit codes:** 0 success, 1 range, prompt or write error, 2 argument error, 3 the methods disagree.
+- **Exit codes:** 0 success, 1 range, prompt or write error or Ctrl-C, 2 argument error, 3 the methods disagree.
 - **A step** is one φ(y, b) worked out or looked up, or one update of a cell. A change of the counting code that moves a step count is a change of the documented figures.
 - **No published count in the program** (ADR-0064). They are in tests and documentation only.
 - **`meissel` has no separate P2 sum:** the lookup rule applies at every level.
@@ -46,5 +46,5 @@ python3 primepi.py --smoke             # table at N=6
 
 - `test_primepi.py` reads no other file of the repository: `make mutants` runs it in a folder that holds only the module and its test.
 - `mutants-equivalent.toml` lists the mutants that change nothing, each with its reason.
-- `../tests/test_primepi_readme.py` computes the example, the steps up to N = 8, the repeats and the other counts that `README.md` states, and runs its Quick start examples. It fails when one of them or a heading under `## The mathematics` changes. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
+- `../tests/test_primepi_readme.py` computes the example, the steps up to N = 8, the steps of `table` up to N = 13, the repeats and the other counts that `README.md` states, and runs its Quick start examples. The steps of `legendre` and `meissel` for N = 9 to 13 are pinned constants in it. No test checks the times or the memory. The pre-push hook runs it when a push changes `README.md` or `primepi.py`. It fails when one of them or a heading under `## The mathematics` changes. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
 - The times in `README.md` are measurements and no test checks them. Measure again after a change of the counting code.

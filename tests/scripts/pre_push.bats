@@ -1126,6 +1126,45 @@ assert_readme_check_runs() { # <changed path>
     [[ "${output}" == *"project README check failed"* ]]
 }
 
+# --- primepi README figures ----------------------------------------------------
+# tests.test_primepi_readme computes the figures of primepi/README.md from the program.
+assert_primepi_readme_check_runs() { # <changed path>
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="$1"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c 'args=-m unittest tests.test_primepi_readme' "${MOCK_CALLS_FILE}")" -eq 1 ]
+}
+
+@test "primepi/README.md push runs the primepi README check" {
+    assert_primepi_readme_check_runs "primepi/README.md"
+}
+
+@test "primepi/primepi.py push runs the primepi README check" {
+    assert_primepi_readme_check_runs "primepi/primepi.py"
+}
+
+@test "a push of neither file does not run the primepi README check" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES=$'README.md\npi/README.md\nprimepi/test_primepi.py'
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    assert_no_match "tests.test_primepi_readme"
+}
+
+@test "failing primepi README check refuses the push" {
+    setup_harness_stub
+    export MOCK_GIT_DIFF_NAMES="primepi/README.md"
+    # The general README check also reads this file, so fail only the primepi one.
+    sed -i.bak 's/^exit 0$/[[ "$*" != *test_primepi_readme* ]]/' "${BATS_TEST_TMPDIR}/stub-bin/python3"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 1 ]
+    [[ "${output}" == *"primepi README check failed"* ]]
+}
+
 # Each of the 12 Python module paths must trigger the equivalents check on its
 # own: a typo or a dropped alternative in the trigger regex survives any single
 # example.

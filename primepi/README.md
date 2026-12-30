@@ -259,7 +259,7 @@ The code departs from the formulas in two places. `_phi` takes away all terms th
 ## Usage
 
 ```text
-python3 primepi.py [-h] [--method {legendre,table,meissel}] [--compare] [--show] [--yes] [--smoke] [N]
+python3 primepi.py [-h] [--method {legendre,table,meissel} | --compare] [--show] [--yes] [--smoke] [N]
 ```
 
 | Argument          | Meaning                                                                                            |
@@ -418,7 +418,7 @@ The number of primes up to 10^k is sequence A006880 [1] of the OEIS, the On-Line
 
 Every count of the runs under [Time and memory](#time-and-memory) equals the one in this table. The program itself does not know these numbers and does not compare with them. If it held them, a match would prove nothing. What it can do is compare its methods with each other: `--compare` stops with exit code 3 when two of them disagree.
 
-The tests in `test_primepi.py` compare each method with a plain sieve for every x from 0 to 10,000, and next to the squares and cubes of the primes up to 97, where a wrong rounding would show. They also compare the three methods with each other at random x, and the steps with fixed values at 10^6, 10^7 and 10^8. A test in `../tests/test_primepi_readme.py` works out the numbers of the example, the steps up to N = 8 and the repeats again and compares them with this page. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
+The tests in `test_primepi.py` compare each method with a plain sieve for every x from 0 to 10,000, and next to the squares and cubes of the primes up to 97, where a wrong rounding would show. They also compare the three methods with each other at random x, and the steps with fixed values at 10^6, 10^7 and 10^8. A test in `../tests/test_primepi_readme.py` works out the numbers of the example, the steps up to N = 8, the steps of `table` up to N = 13 and the repeats again and compares them with this page. It holds the steps of the other two methods for N = 9 to 13 as fixed values, and checks no time and no memory. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test
 
