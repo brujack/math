@@ -39,7 +39,7 @@ jobs:
         env:
           SUBPROJECT: ${{ inputs.subproject }}
         run: |
-          all_dirs=(amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle)
+          all_dirs=(amicable collatz descartes e factorial fib perfect-numbers pfactor pi primepi sq triangle)
           if [[ -z "${SUBPROJECT}" ]]; then
             dirs=("${all_dirs[@]}")
           else

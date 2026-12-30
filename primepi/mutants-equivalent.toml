@@ -1,0 +1,76 @@
+[[equivalent]]
+operator = "core/ReplaceComparisonOperator_Eq_LtE"
+function = "table"
+line = "if small[p] == small[p - 1]:"
+col = 20
+above = "for p in range(2, r + 1):"
+reason = "small never decreases from one v to the next, so small[p] < small[p - 1] cannot occur and == and <= agree."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "table"
+line = "large = [0] + [x // k - 1 for k in range(1, r + 1)]"
+col = 13
+above = "small = list(range(-1, r))  # small[v] starts at v - 1."
+variant = 0
+reason = "large[0] is never read: k starts at 1."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "table"
+line = "large = [0] + [x // k - 1 for k in range(1, r + 1)]"
+col = 13
+above = "small = list(range(-1, r))  # small[v] starts at v - 1."
+variant = 1
+reason = "large[0] is never read: k starts at 1."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "table"
+line = "large = [0] + [x // k - 1 for k in range(1, r + 1)]"
+col = 52
+above = "small = list(range(-1, r))  # small[v] starts at v - 1."
+variant = 0
+reason = "the extra cell large[r + 1] is never read or updated: every index used is at most r."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_LShift"
+function = "table"
+line = "large = [0] + [x // k - 1 for k in range(1, r + 1)]"
+col = 50
+above = "small = list(range(-1, r))  # small[v] starts at v - 1."
+reason = "r << 1 is at least r + 1 for r >= 1, and cells above index r are never read or updated."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "table"
+line = "if x < 2:"
+col = 11
+above = "\"\"\"pi(x) and the steps, one for each update of a cell.\"\"\""
+reason = "at x = 1 the body gives (0, 0) too: r is 1, so there is no p to loop over and large[1] is 0."
+variant = 1
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_LShift"
+function = "_sieve"
+line = "for p in range(math.isqrt(limit) + 1):"
+col = 37
+above = "prime[:2] = bytes(2)"
+reason = "p above isqrt(limit) has p * p > limit, so it crosses out nothing; p stays inside the sieve."
+
+[[equivalent]]
+operator = "core/NumberReplacer"
+function = "_by_recursion"
+line = "primes = list(itertools.compress(range(math.isqrt(x) + 1), prime))"
+col = 59
+above = "pi = array(\"i\", itertools.accumulate(prime))"
+variant = 0
+reason = "the extra primes are above sqrt(x) and at most x: each removes itself from phi and adds 1 to b, so the count is the same, and the loop of phi breaks on them without a step."
+
+[[equivalent]]
+operator = "core/ReplaceBinaryOperator_Add_LShift"
+function = "_by_recursion"
+line = "primes = list(itertools.compress(range(math.isqrt(x) + 1), prime))"
+col = 57
+above = "pi = array(\"i\", itertools.accumulate(prime))"
+reason = "the extra primes are above sqrt(x) and at most x: each removes itself from phi and adds 1 to b, so the count is the same, and the loop of phi breaks on them without a step."

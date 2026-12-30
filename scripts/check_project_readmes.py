@@ -35,6 +35,7 @@ PROJECTS: tuple[str, ...] = (
     "pfactor",
     "pi",
     "prime",
+    "primepi",
     "sq",
     "triangle",
     "twin-primes",

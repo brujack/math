@@ -19,6 +19,7 @@ Cursor agent instructions for this repo.
   - `clique/CLAUDE.md`, `clique/clique-rs/CLAUDE.md`
   - `amicable/CLAUDE.md`, `amicable/amicable-rs/CLAUDE.md`
   - `triangle/CLAUDE.md`
+  - `primepi/CLAUDE.md`
   - `descartes/CLAUDE.md`, `descartes/descartes-rs/CLAUDE.md`
   - `pfactor/CLAUDE.md`, `pfactor/pfactor-rs/CLAUDE.md`
   - `zeta/zeta-rs/CLAUDE.md`

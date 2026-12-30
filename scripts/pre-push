@@ -50,6 +50,9 @@ RUN_EQUIVALENTS_CHECK=0
 # Set when a README, a sub-project module, a crate src/, docs/ or LICENSE changed:
 # each can break the project README contract that tests.test_project_readmes pins.
 RUN_README_CHECK=0
+# Set when primepi/README.md or primepi.py changed: tests.test_primepi_readme computes
+# the README's figures from the program.
+RUN_PRIMEPI_README_CHECK=0
 # SHAs refused by the CLAUDE.md byte-ceiling check; acted on after the ref loop
 # so every pushed ref is examined and the refusal precedes all early exits.
 budget_refusals=()
@@ -744,7 +747,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # Advisory listing of mutation-gate items (R29); never changes the outcome.
     advise_mutation_items "${local_sha}" || printf "pre-push: mutation gate items: advisory step failed; push continues\n"
 
-    for dir in pi pi/pi-rs prime/prime-rs fib fib/fib-rs sq sq/sq-rs twin-primes/twin-primes-rs e e/e-rs factorial factorial/factorial-rs perfect-numbers perfect-numbers/perfect-numbers-rs pfactor pfactor/pfactor-rs collatz collatz/collatz-rs goldbach/goldbach-rs amicable amicable/amicable-rs clique/clique-rs triangle descartes descartes/descartes-rs zeta/zeta-rs; do
+    for dir in pi pi/pi-rs prime/prime-rs fib fib/fib-rs sq sq/sq-rs twin-primes/twin-primes-rs e e/e-rs factorial factorial/factorial-rs perfect-numbers perfect-numbers/perfect-numbers-rs pfactor pfactor/pfactor-rs collatz collatz/collatz-rs goldbach/goldbach-rs amicable amicable/amicable-rs clique/clique-rs triangle primepi descartes descartes/descartes-rs zeta/zeta-rs; do
         # Only trigger tests when Python or Rust source changed, not Makefiles
         # or workflow files. Makefile/CI changes don't affect test outcomes.
         #
@@ -787,12 +790,16 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         RUN_LINUX_ONLY_CHECK=1
     fi
 
-    if git diff --no-renames --name-only "${range}" | grep -qE '^[^/]+/mutants-equivalent\.toml$|^(amicable/amicable|collatz/collatz|descartes/descartes|e/e|factorial/factorial|fib/fib|perfect-numbers/perfect_numbers|pfactor/pfactor|pi/pi|sq/sq|triangle/triangle)\.py$'; then
+    if git diff --no-renames --name-only "${range}" | grep -qE '^[^/]+/mutants-equivalent\.toml$|^(amicable/amicable|collatz/collatz|descartes/descartes|e/e|factorial/factorial|fib/fib|perfect-numbers/perfect_numbers|pfactor/pfactor|pi/pi|primepi/primepi|sq/sq|triangle/triangle)\.py$'; then
         RUN_EQUIVALENTS_CHECK=1
     fi
 
-    if git diff --no-renames --name-only "${range}" | grep -qE '(^|/)README\.md$|^(amicable/amicable|collatz/collatz|descartes/descartes|e/e|factorial/factorial|fib/fib|perfect-numbers/perfect_numbers|pfactor/pfactor|pi/pi|sq/sq|triangle/triangle)\.py$|^[^/]+/[^/]+-rs/src/|^docs/|^LICENSE$'; then
+    if git diff --no-renames --name-only "${range}" | grep -qE '(^|/)README\.md$|^(amicable/amicable|collatz/collatz|descartes/descartes|e/e|factorial/factorial|fib/fib|perfect-numbers/perfect_numbers|pfactor/pfactor|pi/pi|primepi/primepi|sq/sq|triangle/triangle)\.py$|^[^/]+/[^/]+-rs/src/|^docs/|^LICENSE$'; then
         RUN_README_CHECK=1
+    fi
+
+    if git diff --no-renames --name-only "${range}" | grep -qE '^primepi/(README\.md|primepi\.py)$'; then
+        RUN_PRIMEPI_README_CHECK=1
     fi
 done <<< "${_pcg_refs}"
 fi
@@ -820,7 +827,7 @@ fi
 # Each project is (directory, program file); the harness runs from the project
 # directory because it resolves the program relative to the working directory.
 if [[ "${RUN_CLI_CONTRACT}" -eq 1 ]]; then
-    for _entry in amicable:amicable collatz:collatz e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pi:pi sq:sq triangle:triangle descartes:descartes pfactor:pfactor; do
+    for _entry in amicable:amicable collatz:collatz e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pi:pi sq:sq triangle:triangle descartes:descartes pfactor:pfactor primepi:primepi; do
         _dir="${_entry%%:*}"
         _module="${_entry##*:}"
         printf "cli-contract: %s\n" "${_dir}"
@@ -853,6 +860,11 @@ if [[ "${RUN_README_CHECK}" -eq 1 ]]; then
     printf "readme: project README check\n"
     (cd "${REPO_ROOT}" && python3 -m unittest tests.test_project_readmes) < /dev/null \
         || { printf "pre-push: project README check failed\n" >&2; exit 1; }
+fi
+if [[ "${RUN_PRIMEPI_README_CHECK}" -eq 1 ]]; then
+    printf "readme: primepi figures check\n"
+    (cd "${REPO_ROOT}" && python3 -m unittest tests.test_primepi_readme) < /dev/null \
+        || { printf "pre-push: primepi README check failed\n" >&2; exit 1; }
 fi
 
 if [[ "${#DIRS_TO_TEST[@]}" -eq 0 ]]; then

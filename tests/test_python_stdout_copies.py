@@ -14,6 +14,7 @@ COPIES = [
     "fib/fib.py",
     "perfect-numbers/perfect_numbers.py",
     "pi/pi.py",
+    "primepi/primepi.py",
 ]
 
 

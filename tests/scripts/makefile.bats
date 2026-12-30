@@ -1491,7 +1491,7 @@ STUB
         env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git -C "${REPO_ROOT}" ls-files --error-unmatch "${p}/Makefile" > /dev/null 2>&1 || continue
         projects+=("${p}")
     done < <(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git -C "${REPO_ROOT}" ls-files '*/*.py')
-    [ "${#projects[@]}" -eq 11 ]
+    [ "${#projects[@]}" -eq 12 ]
     for p in "${projects[@]}"; do
         d="${BATS_TEST_TMPDIR}/${p}"
         mkdir -p "${d}"
@@ -1613,10 +1613,10 @@ _py_recipe_line() {
     printf '%s\n' "$1" | grep -nE -- "$2" | head -1 | cut -d: -f1
 }
 
-@test "exactly 11 Python Makefiles carry a cosmic-ray.toml" {
+@test "exactly 12 Python Makefiles carry a cosmic-ray.toml" {
     local count
     count="$(_py_mutants_makefiles | wc -l)"
-    [ "${count}" -eq 11 ]
+    [ "${count}" -eq 12 ]
 }
 
 @test "every Python mutants-baseline falls back to the module's unittest on failure" {
@@ -1631,7 +1631,7 @@ _py_recipe_line() {
         grep -qE '^\.PHONY:.* mutants-baseline( |$)' "${REPO_ROOT}/${mf}" || bad="${bad}${mf}(not PHONY) "
         grep -qE '^CELL_LABEL \?= ' "${REPO_ROOT}/${mf}" || bad="${bad}${mf}(no CELL_LABEL) "
     done < <(_py_mutants_makefiles)
-    [ "${n}" -eq 11 ]
+    [ "${n}" -eq 12 ]
     [ -z "${bad}" ] || { printf 'baseline problems: %s\n' "${bad}" >&2; return 1; }
 }
 
@@ -2273,7 +2273,7 @@ _scratch_tmp() {
         [ -f "${dir}/../scripts/cosmic_ray_cell_status.py" ]
         n=$((n + 1))
     done < <(git -C "${REPO_ROOT}" ls-files ':(glob)*/cosmic-ray.toml')
-    [ "${n}" -eq 11 ]
+    [ "${n}" -eq 12 ]
 }
 
 # lint-workflows (actionlint). The fixture is a positive control: actionlint
@@ -2608,9 +2608,9 @@ _pd_order() {
     done
 }
 
-@test "python mutants-equivalent.toml is an empty file in all eleven projects except where filled" {
+@test "python mutants-equivalent.toml is an empty file in all twelve projects except where filled" {
     local d
-    for d in amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle; do
+    for d in amicable collatz descartes e factorial fib perfect-numbers pfactor pi primepi sq triangle; do
         [ -f "${REPO_ROOT}/${d}/mutants-equivalent.toml" ]
     done
     for d in amicable collatz factorial fib perfect-numbers sq; do
@@ -2644,7 +2644,7 @@ _pd_order() {
         [[ "${output}" == *"> test-command = \"python3 -m unittest -f test_${module}\""* ]]
         count=$((count + 1))
     done < <(git -C "${REPO_ROOT}" ls-files ':(glob)*/cosmic-ray.toml')
-    [ "${count}" -eq 11 ]
+    [ "${count}" -eq 12 ]
 }
 
 @test "python mutants-diff grades the fresh session, not a stale one left in the project" {

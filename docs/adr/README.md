@@ -67,3 +67,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0061](0061-prime-counts-are-uncertified-sums.md) | The prime counts of `zeta --primes` are uncertified `f64` sums | 2026-12-27 | Accepted |
 | [0062](0062-python-sweep-holds-zero-survivors.md) | The Python mutation sweep holds zero survivors | 2026-12-28 | Accepted |
 | [0063](0063-large-start-tests-instead-of-kani.md) | Test the sieve at large starts instead of adopting Kani | 2026-12-28 | Accepted |
+| [0064](0064-primepi-methods-and-default.md) | primepi counts by three methods, `table` is the default, and it does not check itself against published counts | 2026-12-30 | Accepted |

@@ -1198,6 +1198,7 @@ class RealTree(unittest.TestCase):
         self.assertEqual(
             manifest,
             {
+                "primepi/primepi.py": 1,
                 "scripts/mutation_gate_items.py": 4,
                 "scripts/mutation_weakening.py": 8,
                 "scripts/zeta_results.py": 4,
