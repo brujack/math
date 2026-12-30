@@ -5,7 +5,7 @@
 
 ## Purpose
 
-`primepi` counts primes in three ways, and the README shows how each idea grows out of the one before. The largest count costs 136 s with 32 threads (`table`, 10^16, Rust). LMO, named after Lagarias, Miller and Odlyzko, is the next idea on the same path. It is much faster and needs much less memory. With it a reader can follow the way from Legendre's recursion to a method that is still the base of record counts, and `primepi N` gives anyone who just wants the count the fast way.
+`primepi` counts primes in three ways, and the README shows how each idea grows out of the one before. The largest count costs 136 s with 32 threads (`table`, 10^16, Rust). LMO, named after Lagarias, Miller and Odlyzko, is the next idea on the same path. It is much faster, and in Rust it needs much less memory. In Python, which keeps the whole sieve, it buys time and not memory. With it a reader can follow the way from Legendre's recursion to a method that is still the base of record counts, and `primepi N` gives anyone who just wants the count the fast way.
 
 ## Measurements
 
@@ -22,7 +22,7 @@ Two throwaway programs, on `workstation` (Ryzen 9 7950X, 32 threads), 2026-12-30
 | 18 | | 9.2 s, 548 MiB | | |
 | 19 | | 64 s, 2.7 GiB | | |
 
-These runs used the rule for y in the design below (rounded slightly differently). Hand-picked values of the factor were no better than a few per cent. The Python probe needed 532 MiB at N = 13 with factor 6.
+These runs used the rule for y in the design below (rounded slightly differently). Hand-picked values of the factor were no better than a few per cent. The Python probe needed 123 MiB at N = 12 (`table`: 96 MiB) and 455 MiB at N = 13. All its times and memory are for the factor of the rule (6 and 7).
 
 10^19 is the last power of ten below 2^64. One thread of LMO already beats `table` on 32 threads. The threads are for reach: they bring 10^17 from 36 s to 1.9 s and make 10^18 and 10^19 practical.
 
@@ -65,7 +65,7 @@ Every u, and every x/q in P2, is at most x/y. So one sieve up to x/y answers eve
 
 **Python.** One full sieve up to x/y, one list of π held in four bytes for each number, and the leaves of each prime taken in order of rising u, so the count of standing numbers goes through the sieve once for each prime. Small functions with names from the README, standard library only.
 
-**Rust.** The sieve is worked through in segments that fit the processor's cache, holding odd numbers only. A chunk of segments does not know what the chunks before it counted. It works out its leaves relative to its own start and reports how many leaves need the earlier total; the totals are added in order afterwards. So chunks run at the same time on the rayon pool, and the result does not depend on how many threads there are. Leaves and π values with u ≤ y come from a table, because otherwise nearly all of them would fall into the first segment. Numbers without the factors 2, 3, 5 and 7 may start from a fixed pattern. That is a matter of speed: it must not change the leaves, the steps or `sieved to`.
+**Rust.** The sieve is worked through in segments that fit the processor's cache, holding odd numbers only. A chunk of segments does not know what the chunks before it counted. It works out its leaves relative to its own start and reports how many leaves need the earlier total; the totals are added in order afterwards. So chunks run at the same time on the rayon pool, and the result does not depend on how many threads there are. The function that does the work takes the lengths of a segment and a chunk as arguments, so that tests can make them very small; `lmo` passes the tuned ones. Leaves and π values with u ≤ y come from a table, because otherwise nearly all of them would fall into the first segment. Numbers without the factors 2, 3, 5 and 7 may start from a fixed pattern. That is a matter of speed: it must not change the leaves, the steps or `sieved to`.
 
 **Steps.** A step is one answer worked out or looked up on its own: each ordinary leaf, each special leaf with u ≥ p_b, and each prime q of P2. The leaves known to be 1 are no steps, as in stage 1. Steps depend on x only, not on language, threads or segment size. The tests hold a second, slow way that lists every leaf from the definition and counts it with a plain sieve; the values in R4 come from such a script.
 
@@ -88,18 +88,18 @@ Every u, and every x/q in P2, is at most x/y. So one sieve up to x/y answers eve
 - **R3.** Both languages use y = min(f · ⌊∛x⌋, ⌊√x⌋) with f = max(1, ⌊d/2⌋) and d the number of decimal digits of x, in whole-number arithmetic, and `sieved to` of `lmo` is ⌊x/y⌋ for x ≥ 1 and 0 for x = 0.
 - **R4.** The steps of `lmo` are the ordinary leaves (n ≤ y with μ(n) ≠ 0), the special leaves with u ≥ p_b, and the primes q with y < q ≤ √x. Tests pin them at 10^2, 10^6, 10^8 and 10^10 as 6, 1,331, 18,918 and 287,820, in both languages. For every x from 0 to 3,000 a test in each language compares count and steps with a second way written in the test, which lists the leaves from the definition and counts each with a plain sieve.
 - **R5.** Tests in both languages compare `lmo` with a sieve written in the test for every x from 0 to 10,000 and for p² − 1, p², p² + 1, p³ − 1, p³, p³ + 1 with p prime up to 97, and a property test compares it with the other methods on random x up to 10^6. A test pins `lmo` at 10^10 to 455,052,511.
-- **R6.** In Python the largest N of `lmo` is 13, and no mode needs `--yes`. In Rust it is 19, and N = 19 needs `--yes` (V1 may change this limit by amendment). The limits of `table`, `legendre`, `meissel` and `--compare` do not change. `LARGE_RUN_THRESHOLD` is the limit of `lmo` in both programs.
+- **R6.** In Python the largest N of `lmo` is 13, and no mode needs `--yes`. In Rust it is 19, and N = 19 needs `--yes` (V1 may change this limit by amendment). The limits of `table`, `legendre`, `meissel` and `--compare` do not change. `LARGE_RUN_THRESHOLD` is the limit of `lmo` in both programs, and `table` in Rust keeps its limit of 16 as a value of its own. A test shows that `--method table` at N = 16 is refused without `--yes`.
 - **R7.** In every method file the columns that were 19 characters wide are 23 wide. The columns `x`, `error` and `sieved to`, and every column of the comparison file, keep their width (`lmo` is 19 wide there).
 - **R8.** `--compare` counts with all four methods in the order legendre, table, meissel, lmo, and its file, its times, its summary line and its message for a disagreement (`internal error: the methods disagree at 10^<k>: legendre <a>, table <b>, meissel <c>, lmo <d>`) name all four in that order. `sieved to` there is that of `meissel`.
-- **R9.** In Rust a run of `lmo` uses the rayon pool, and `--compare` runs it on one thread. A test runs `lmo` with pools of 1 and 4 threads at a size with at least four chunks and requires the known values in both: 37,607,912,018 primes and 4,641,171 steps at 10^12. Another shows that it uses more than one thread of such a pool. No unsafe code.
+- **R9.** In Rust a run of `lmo` uses the rayon pool, and `--compare` runs it on one thread. A test runs `lmo` with pools of 1 and 4 threads at a size with at least four chunks and requires the known values in both: 37,607,912,018 primes and 4,641,171 steps at 10^12. The same test asserts that this run has at least four chunks. Another shows that it uses more than one thread of such a pool. The lengths of a segment and a chunk are arguments of an internal function: with segments of at most 128 numbers and chunks of one segment, a test requires the same count and steps as with the tuned lengths for every x from 0 to 3,000 and from 1,000,000 to 1,003,000. No unsafe code.
 - **R10.** The expected files for N = 6 of both languages cover `lmo` and are equal for all five modes, and the root test that keeps them equal covers `lmo`.
 - **R11.** The README derives LMO after `meissel`, in this order: why cutting the recursion at y leaves two kinds of leaves, why their sum is φ(x, a), why at most two primes above y are left and what P2 takes away, the three ways to answer a special leaf, why x/y is sieved far enough, and what the factor f trades. It says that LMO's settled leaves use the rule of `meissel`.
 - **R12.** The README works out π(100) = 25 by hand with `lmo` with the intermediate numbers 17, 16, 33, 6, 3 and 9, and the root README test compares them with numbers it computes. It also answers the three special leaves of x = 1000 with (p, m) = (5, 7), (5, 11) and (11, 13) as 9, 6 and 1, says which way answers each and why, and the root test checks these too.
-- **R13.** The README gives `lmo` a place in every table and passage that compares the methods (side by side, steps, `sieved to`, time and memory, fastest, threads, which method to choose, usage), states its growth of time and memory, and no longer calls LMO planned or 10^16 the largest size. A cause that was not measured is not given.
+- **R13.** The README gives `lmo` a place in every table and passage that compares the methods (side by side, steps, `sieved to`, time and memory, fastest, threads, which method to choose, usage), states its growth of time and memory, says that in Python `lmo` takes about as much memory as `table` up to N = 12 and grows faster after that, while in Rust it takes much less, and no longer calls LMO planned or 10^16 the largest size. A cause that was not measured is not given.
 - **R14.** `x/ln x` is 10^k / (k · ln 10) rounded to a whole number, worked out in whole numbers with ln 10 = 2.302585092994045684, in both languages. Tests pin it at k = 18 and 19 as 24,127,471,216,847,324 and 228,576,043,106,974,646, in Python on the function alone. The README's section on precision says so and gives 10^19 as the largest x.
 - **R15.** Rust adds the leaves in `i128`. A test pins the sum of the ordinary leaves at x = 10^19 (y = 21,544,340) as 47,726,993,300,396.
 - **R16.** The Rust benchmark covers `lmo` beside the other three, and the crate's description and the programs' help name four methods.
-- **R17.** A new ADR records `lmo` as the default and the new column width, and ADR-0064 names it as its successor on the default. The root README, `primepi/CLAUDE.md` and `primepi/primepi-rs/CLAUDE.md` name four methods and the new default.
+- **R17.** A new ADR records `lmo` as the default, with its memory in each language against that of `table`, and the new column width, and ADR-0064 names it as its successor on the default. The root README, `primepi/CLAUDE.md` and `primepi/primepi-rs/CLAUDE.md` name four methods and the new default.
 - **V1.** As soon as the Rust program counts right, before the README is written, time a whole run of each language's `lmo` at its largest N, and in Rust at 16, 17 and 18, on `workstation`, one run at a time, with peak memory. A `--yes` limit is the smallest N that takes more than 60 s or 8 GiB. If N = 18 takes over 60 s or N = 19 over 5 minutes, stop and ask the operator about the largest N.
 - **V2.** Compare every row of the largest runs with OEIS A006880: 19 rows in Rust and 13 in Python.
 - **V3.** Compare the Python and Rust files byte for byte for every mode and every N that both languages allow without `--yes`: 56 pairs of files.
@@ -107,7 +107,7 @@ Every u, and every x/q in P2, is at most x/y. So one sieve up to x/y answers eve
 - **V5.** Give the README alone to a reader who has not seen the spec or the code and ask why there are four methods, how LMO works, and which one to choose at a given size.
 - **V6.** Check every reason and every figure that the README gives for LMO against a measurement or a derivation.
 - **N1.** No option for a single x, and no N above 19.
-- **N2.** No option for y or the factor f.
+- **N2.** No command line option for y, the factor f, or the lengths of segments and chunks.
 - **N3.** No threads in Python.
 - **N4.** No new dependency.
 - **N5.** The programs do not compare their results with published counts.
@@ -140,3 +140,26 @@ Disposition:
 N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
 
 Changes made for these findings: R4, R7, R9, R12, V1 to V4 changed; R14 (`x/ln x`), R15 and R16 added; the old R14 is R17.
+
+### Risk, round 2 (reviewed at `dd1cc0dd4a607217e616640c3085a4977b5b50cc`, scoped to the changes)
+
+Finding: No issues. Every new number was reproduced independently.
+Assumption: as in Goal-Fit; V1 settles it.
+Disposition:
+
+## External Review
+
+### Round 1 (reviewed at `dd1cc0dd4a607217e616640c3085a4977b5b50cc`)
+
+Report: [round1.md](2026-12-30-primepi-lmo-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | R9: segment and chunk lengths are arguments of an internal function; tiny lengths are tested for x from 0 to 3,000 and from 1,000,000 to 1,003,000 (about 26 segments each, where x up to 3,000 alone would fit in one), and the run at 10^12 asserts at least four chunks. | unjudged | |
+| F1.2 | Fixed | Purpose, R13 and R17 limit the memory claim to Rust and state Python's memory against `table`. | unjudged | |
+| F1.3 | Fixed | Measured again with the rule's factor on `workstation`: N = 13 (factor 7) 5.5 s and 455 MiB, N = 12 (factor 6) 1.16 s and 123 MiB. | unjudged | |
+| F1.4 | Fixed | R6: `table` keeps 16 as its own value, with a test. | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
