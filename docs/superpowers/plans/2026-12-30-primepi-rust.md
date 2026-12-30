@@ -121,6 +121,8 @@ acceptance:
     exit_code: 0
 max_retries: 3
 files_touched:
+  - primepi/primepi-rs/Cargo.toml
+  - primepi/primepi-rs/Cargo.lock
   - primepi/primepi-rs/src/lib.rs
 depends_on: [1]
 ```
@@ -179,6 +181,8 @@ acceptance:
     exit_code: 0
 max_retries: 3
 files_touched:
+  - primepi/primepi-rs/Cargo.toml
+  - primepi/primepi-rs/Cargo.lock
   - primepi/primepi-rs/src/lib.rs
   - primepi/primepi-rs/src/main.rs
 depends_on: [2]
