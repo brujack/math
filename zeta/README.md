@@ -414,7 +414,7 @@ python3 scripts/zeta_results.py --runs-toml zeta/results/runs.toml \
     --out zeta/results/site --runs-out zeta/results/runs
 ```
 
-The counts table compares each run with the published count. The eleven runs published on 2026-11-24 were made before `zeta` checked its count, so their `equal` is evidence. Since [#357](https://github.com/brujack/math/pull/357) `zeta` refuses any other count, so the generator marks a run by any commit not in its `UNENFORCED_BINARIES` list as `equal (enforced)` and adds a note under the table.
+The counts table compares each run with the published count. The eleven runs on the page, made on 2026-11-24, predate `zeta`'s check of its count, so their `equal` is evidence. Since [#357](https://github.com/brujack/math/pull/357) `zeta` refuses any other count, so the generator marks a run by any commit not in its `UNENFORCED_BINARIES` list as `equal (enforced)` and adds a note under the table.
 
 The generator fails closed on any check (provenance from `/usr/bin/time -v`, an exact-midpoint cross-check against the CLI's printed values), so a refusal means the input needs fixing, not the generator.
 
