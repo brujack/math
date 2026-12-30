@@ -34,7 +34,7 @@ Measured in Python on `workstation` (Ryzen 9 7950X), one thread:
 - **`meissel` as the fastest method, without the table.** This was the first plan. The table is shorter, level in time at N = 11, and goes further on less memory.
 - **`meissel` in the form with P2.** With the rule at the top only it takes 598,435 steps at 10^8, 5.5 times the 108,184 of the rule at every level. With the rule at every level a separate sum changes nothing.
 - **Leave `meissel` out.** It shows that fewer steps is not less time, it is the method the books describe, and it is one rule on top of `legendre`.
-- **`legendre` with remembered answers.** At 10^8 it would evaluate 60,672 questions, a tenth of the table's updates. It needs a store that finds an answer by (y, b), and its cost was not measured. The table is the same idea without the search.
+- **`legendre` with remembered answers.** At 10^8 it would remember 60,672 answers. Finding them would still subtract 395,138 terms, against the table's 614,552 updates. (A final group of terms that are 1 counts as one term.) It needs a store that finds an answer by (y, b), and its cost was not measured. The table is the same idea without the search.
 - **Threads in `--compare`.** The methods do not split equally well, so the times would show that and not the ideas.
 - **A check against the published counts at run time.** It would make the program vouch for itself with the answer it is asked for.
 

@@ -46,5 +46,5 @@ python3 primepi.py --smoke             # table at N=6
 
 - `test_primepi.py` reads no other file of the repository: `make mutants` runs it in a folder that holds only the module and its test.
 - `mutants-equivalent.toml` lists the mutants that change nothing, each with its reason.
-- `../tests/test_primepi_readme.py` computes the example, the steps and the repeats that `README.md` states, and runs its Quick start examples. It fails when one of them or a heading under `## The mathematics` changes. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
+- `../tests/test_primepi_readme.py` computes the example, the steps up to N = 8, the repeats and the other counts that `README.md` states, and runs its Quick start examples. It fails when one of them or a heading under `## The mathematics` changes. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
 - The times in `README.md` are measurements and no test checks them. Measure again after a change of the counting code.

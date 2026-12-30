@@ -47,7 +47,7 @@ Saved primepi_1e6_compare.txt
 pi(10^6) = 78,498 (steps: legendre 29,913, table 24,652, meissel 2,362)
 ```
 
-A step is one small piece of a method's work, and `sieved to` is work that the steps do not count. Both are explained under [Steps](#steps). The program also prints the time of each row, on standard error, which is not shown here.
+A step is one small piece of a method's work, and `sieved to` is work that the steps do not count. Both are explained under [Steps](#steps). The program also prints the time of each row. It does so on standard error, a second output that programs use for messages. It is not shown here.
 
 ## The mathematics
 
@@ -64,34 +64,38 @@ A step is one small piece of a method's work, and `sieved to` is work that the s
 
 ### Why there are three methods
 
-All three rest on one idea: _cross out the multiples of the small primes, and count what is left_. The count of what is left can be worked out without writing the numbers down, by asking the same kind of question about smaller numbers: "how many numbers up to y are left when the first b primes have crossed out their multiples?" The methods differ in how they answer these questions.
+All three rest on one idea: _cross out the multiples of the small primes, and count what is left_. The count of what is left can be worked out without writing the numbers down, by asking the same kind of question about smaller numbers. Three words are needed:
+
+- **A question** is: "how many numbers up to y are left when the first b primes have crossed out their multiples?" The answer is φ(y, b). Another y or another b makes another question.
+- **A question is settled** when no composite number up to y is left. Then the answer is just a count of primes, and no more crossing out is needed to find it. Suppose the multiples of 2, 3 and 5 are crossed out. The next prime is 7, and the first composite number still there is 7 · 7 = 49. So below 49 only the 1 and the primes from 7 on are left. Up to there a count of primes gives the answer.
+- **A cell** is a place in memory for one number y. It holds the count for y as it stands after the primes used so far.
+
+The methods differ in how they answer the questions.
 
 **`legendre` asks each question when it needs the answer.** To answer one, it asks smaller ones, and so on down. This is called a recursion. It is the plain idea, and the other two are built on it.
 
 - _What it gains:_ it is short, and it needs little memory: a sieve up to √x.
-- _What it pays:_ it forgets its answers and asks the same questions again. At 10^8 it asks each different question 36.2 times on average. It also goes on asking where the answer is already settled, as explained below.
-- _When to use it:_ to understand the other two. For small x it even takes fewer steps than the table, from N = 2 to N = 5.
+- _What it pays:_ it forgets its answers and asks the same questions again. At 10^8 it asks each different question 36.2 times on average. It also goes on asking when a question is settled.
+- _When to use it:_ to understand the other two. For small x it even takes fewer steps than `table`, from N = 2 to N = 5.
 
-**`table` turns the recursion around.** It keeps one cell for each number y that can turn up, and brings all cells up to date for one prime after the other. Each answer is there when it is needed.
+**`table` turns the recursion around.** It keeps one cell for each y that can turn up. It takes one prime after the other, and for each prime it updates every cell that is not settled yet. So each answer is there when it is needed.
 
-- _What it gains:_ no question is asked twice, and a cell whose answer is settled is left alone. Of the three methods its steps grow most slowly.
-- _What it pays:_ it updates every cell that is not settled yet, whether the final answer needs it or not. At 10^8 that is 30.7 times for each cell on average. So it takes more steps than `legendre` from N = 2 to N = 5, and more steps than `meissel` from N = 2 to N = 12.
-- _When to use it:_ whenever the count is what you want. It is the default. Because its steps grow most slowly, it is also the method for very large x: [Which method to choose](#which-method-to-choose) works this out for 10^6 and for 10^15.
+- _What it gains:_ no question is asked twice, and a settled cell is never touched again. Of the three methods its steps grow most slowly from N = 5 on.
+- _What it pays:_ it updates a cell that is not settled even when the final count does not depend on it. At 10^8 each cell is updated 30.7 times on average, and the count depends on only one in five of these updates. So `table` takes more steps than `legendre` from N = 2 to N = 5, and more steps than `meissel` from N = 2 to N = 12.
+- _When to use it:_ whenever the count is what you want. It is the default, and because its steps grow most slowly it is also the method for very large x. [Which method to choose](#which-method-to-choose) works this out for 10^6 and for 10^15.
 
-**`meissel` keeps the recursion and adds one rule.** When the answer to a question is settled, it reads the answer from a sieve and does not ask further.
+**`meissel` keeps the recursion and adds one rule.** When a question is settled, it reads the answer from a sieve and does not ask further.
 
 - _What it gains:_ the fewest steps of the three from N = 2 to N = 12.
-- _What it pays:_ a larger sieve, up to about x^(2/3) where `legendre` needs √x. The sieve takes time and, above all, memory. And `meissel` still forgets its answers. At 10^8 it asks each different question 4.1 times on average, and this number goes up with N. Its steps grow faster than the table's.
-- _When to use it:_ to see how much one rule saves. In this Python program it is also a little faster than the table at N = 8 to 10, by 0.3 seconds at N = 10.
-
-**What does "settled" mean?** Suppose the multiples of 2, 3 and 5 are crossed out. The next prime is 7. The first composite number that is not crossed out is 7 · 7 = 49. So below 49 only 1 and primes are left, and crossing out more cannot change how many primes there are. Up to there the answer is just a count of primes. That is all that `table` and `meissel` know and `legendre` does not use.
+- _What it pays:_ a larger sieve, up to about x^(2/3) where `legendre` needs √x. The sieve takes time and, above all, memory. And `meissel` still forgets its answers. At 10^8 it asks each different question 4.1 times on average, and this number goes up with N.
+- _When to use it:_ to see how much one rule saves. In this Python program it is also a little faster than `table` at N = 8 to 10, by 0.3 seconds at N = 10.
 
 Two lessons come out of the comparison. The figures are under [Performance](#performance).
 
 1. **Fewer steps is not less time.** At N = 11 `meissel` takes 45 million steps and `table` 80 million, and both need about 4.5 seconds. A sieve is work too, and a step does not cost the same in every method.
-2. **What grows most slowly wins in the end.** `meissel` starts far ahead in steps. But with each digit its steps grow about 8 times and the table's about 5 times, and from N = 13 on the table takes the fewest.
+2. **What grows most slowly wins in the end.** `meissel` starts far ahead in steps. From N = 9 on its steps grow about 8 times with each digit and those of `table` about 5 times. At N = 13 `table` takes the fewest.
 
-Why does the recursion not simply remember its answers? It could, and at 10^8 it would need to remember only 60,672 of them, but the table is that idea in a form that never has to search for a remembered answer.
+Why does the recursion not simply remember its answers? It could, and at 10^8 it would need to remember only 60,672 of them, but `table` is that idea in a form that never has to search for a remembered answer.
 
 ### legendre: count what survives crossing out
 
@@ -107,13 +111,13 @@ Now φ. Sort the numbers that are crossed out by their smallest prime factor. Th
 
 This is the recursion: each φ on the right is worked out in the same way.
 
-One rule makes it stop early. Write z = ⌊y/p_i⌋. If z < p_i, then every number from 2 to z has a prime factor below p_i and is crossed out. Only the 1 is left, so the term is 1. The later terms divide y by larger primes, so they are 1 as well, as long as the prime is at most y. The program takes them all away at once.
+One rule makes it stop early. Write z = ⌊y/p_i⌋. If z < p_i, then every number from 2 to z has a prime factor below p_i and is crossed out. Only the 1 is left, so the term is 1. The later terms divide y by larger primes that are still at most y, so they are 1 as well. (All b primes are at most y: at the start they are at most √x, and further down φ(z, i − 1) is only worked out when z ≥ p_i.) The program takes them all away at once.
 
 ### The fact that both faster methods use
 
 **A composite number below p² has a prime factor below p.** This is the reason from above once more: the smallest prime factor of a composite number n is at most √n, and √n < p when n < p².
 
-So once the primes below p have done their crossing out, every composite number below p² is gone. For a number v < p² we know what is left up to v: the 1 and the primes from p to v. Nothing is left to work out except to count primes. This is what "settled" means.
+So once the primes below p have done their crossing out, every composite number below p² is gone. For a number v < p² we know what is left up to v: the 1 and the primes from p to v. Nothing is left to work out except to count primes. The question is settled.
 
 `table` uses this fact to leave cells alone. `meissel` uses it to stop the recursion.
 
@@ -123,9 +127,9 @@ In words: the recursion divides x by a prime, rounds down, divides by another pr
 
     ⌊⌊x/a⌋/b⌋ = ⌊x/(a · b)⌋
 
-For example ⌊⌊100/3⌋/2⌋ = ⌊33/2⌋ = 16 and ⌊100/6⌋ = 16. The reason: a whole number q is at most ⌊x/a⌋/b exactly when q · b is at most x/a, and that is the same as q ≤ x/(a · b). So every number that turns up is ⌊x/k⌋ for some whole number k.
+For example ⌊⌊100/3⌋/2⌋ = ⌊33/2⌋ = 16 and ⌊100/6⌋ = 16. The reason: a whole number q is at most ⌊x/a⌋/b exactly when q · b is at most ⌊x/a⌋. Since q · b is whole, that is the same as q · b ≤ x/a, or q ≤ x/(a · b). Both sides are the largest such q. So every number that turns up is ⌊x/k⌋ for some whole number k.
 
-There are few of these. For k up to √x there are at most √x of them. For larger k the value ⌊x/k⌋ is itself at most √x. Together there are about 2√x: for x = 10^8 only 19,999. So keep one cell for each.
+There are few of these. For k up to √x there are at most √x of them. For larger k the value ⌊x/k⌋ is itself at most √x. Together there are about 2√x: for x = 10^8 only 19,999. So keep one cell for each. (The program keeps one value twice for some x, see [Algorithm](#algorithm).)
 
 The cell for v holds S(v): _how many of the numbers 2, 3, …, v are not crossed out yet_. This time a prime does not cross out itself, only its larger multiples. At the start nothing is crossed out, so S(v) = v − 1. Then take each prime p up to √x in order, and update each cell with v ≥ p²:
 
@@ -137,9 +141,9 @@ After the last prime only primes are left, so S(x) = π(x).
 
 Three details:
 
-- **Only the cells with v ≥ p² change.** Below p² no composite number is left, by the fact above. Such a cell is settled: S(v) = π(v).
+- **Only the cells with v ≥ p² change.** Below p² no composite number is left, by the fact above. Such a cell is settled: S(v) = π(v). Every other cell is updated.
 - **The largest v goes first.** The update of v reads the smaller cell ⌊v/p⌋, which must still hold its value from before p.
-- **No sieve is needed.** When the turn of p comes, the cells p and p − 1 are settled. So p is prime exactly when S(p) and S(p − 1) differ.
+- **No sieve is needed.** The program goes through every number n from 2 to ⌊√x⌋. When the turn of n comes, the cells n and n − 1 are settled. So n is prime exactly when S(n) and S(n − 1) differ, and only then is there anything to cross out.
 
 This is Legendre's φ in another form. After the first i primes, for every v ≥ p_i,
 
@@ -155,9 +159,9 @@ Take a term φ(z, i − 1) of the recursion, with z = ⌊y/p_i⌋ and p_i ≤ z 
 
     φ(z, i − 1) = π(z) − (i − 1) + 1
 
-How far must the sieve reach? z is at most x/p_i, and z is below p_i². So z · z · z is below (x/p_i) · (x/p_i) · p_i² = x², which means z < x^(2/3). The program sieves up to ⌊x/⌊∛x⌋⌋, which is about x^(2/3) and never too small.
+How far must the sieve reach? z is at most x/p_i, and z is below p_i². So z · z · z is below (x/p_i) · (x/p_i) · p_i² = x², which means z < x^(2/3). The program sieves up to ⌊x/⌊∛x⌋⌋, which is about x^(2/3). It is never too small, because ⌊∛x⌋ is at most ∛x, and dividing by less gives more.
 
-Books often give Meissel's formula in another form. It uses the rule only at the top of the recursion, where the terms divide x itself. There z = ⌊x/p_i⌋ is below p_i² exactly when p_i is above ∛x. Let a = π(∛x) now. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. Collect these terms for i = a + 1, a + 2, …, π(√x). The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
+Books often give Meissel's formula [3] in another form. It uses the rule only at the top of the recursion, where the terms divide x itself. There z = ⌊x/p_i⌋ is below p_i² exactly when p_i is above ∛x. Let a = π(∛x) now. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
 
     π(x) = φ(x, a) + a − 1 − P2
 
@@ -186,25 +190,39 @@ Take x = 100. √100 = 10, and the primes up to 10 are 2, 3, 5 and 7. The answer
 
 So φ(100, 4) = 100 − 50 − 17 − 7 − 4 = 22, and π(100) = 22 + 4 − 1 = 25.
 
-**table.** S(100) starts at 99 and goes down with each prime:
+Each φ that is worked out is one step, the first one included. These are the 12 steps: φ(100, 4), φ(50, 0), φ(33, 1), φ(16, 0), φ(20, 2), φ(10, 0), φ(6, 1), φ(3, 0), φ(14, 3), φ(7, 0), φ(4, 1), φ(2, 0). The term that is known to be 1 is not a step.
 
-| Prime p | Reads                  | Takes away  | S(100) |
-| ------- | ---------------------- | ----------- | ------ |
-| 2       | S(50) = 49, S(1) = 0   | 49 − 0 = 49 | 50     |
-| 3       | S(33) = 17, S(2) = 1   | 17 − 1 = 16 | 34     |
-| 5       | S(20) = 8, S(4) = 2    | 8 − 2 = 6   | 28     |
-| 7       | S(14) = 6, S(6) = 3    | 6 − 3 = 3   | 25     |
+**table.** These are all the cells and their S(v), at the start and after each prime:
 
-So S(100) goes 99, 50, 34, 28, 25. S(33) = 17 is the value after the 2: left are 2 and the odd numbers from 3 to 33. The other cells are updated in the same way.
+| Cell v  | 100 | 50 | 33 | 25 | 20 | 16 | 14 | 12 | 11 | 10 | 9 | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 |
+| ------- | --- | -- | -- | -- | -- | -- | -- | -- | -- | -- | - | - | - | - | - | - | - | - | - |
+| start   | 99 | 49 | 32 | 24 | 19 | 15 | 13 | 11 | 10 | 9 | 8 | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
+| after 2 | 50 | 25 | 17 | 13 | 10 | 8 | 7 | 6 | 6 | 5 | 5 | 4 | 4 | 3 | 3 | 2 | 2 | 1 | 0 |
+| after 3 | 34 | 18 | 12 | 10 | 8 | 6 | 6 | 5 | 5 | 4 | 4 | 4 | 4 | 3 | 3 | 2 | 2 | 1 | 0 |
+| after 5 | 28 | 16 | 11 | 9 | 8 | 6 | 6 | 5 | 5 | 4 | 4 | 4 | 4 | 3 | 3 | 2 | 2 | 1 | 0 |
+| after 7 | 25 | 15 | 11 | 9 | 8 | 6 | 6 | 5 | 5 | 4 | 4 | 4 | 4 | 3 | 3 | 2 | 2 | 1 | 0 |
+
+Each update reads two numbers from the row above. For the cell 100:
+
+| Prime p | Reads                | Takes away  | New S(100) |
+| ------- | -------------------- | ----------- | ---------- |
+| 2       | S(50) = 49, S(1) = 0 | 49 − 0 = 49 | 50         |
+| 3       | S(33) = 17, S(2) = 1 | 17 − 1 = 16 | 34         |
+| 5       | S(20) = 8, S(4) = 2  | 8 − 2 = 6   | 28         |
+| 7       | S(14) = 6, S(6) = 3  | 6 − 3 = 3   | 25         |
+
+So S(100) goes 99, 50, 34, 28, 25. S(33) = 17 is the value after the 2: left are 2 and the odd numbers from 3 to 33. The prime 2 updates the cells from 4 up, the 3 those from 9 up, the 5 those from 25 up, and the 7 those from 49 up. The last row holds π(v) in every cell.
 
 **meissel.** The first two terms are worked out as in `legendre`, because ⌊100/2⌋ = 50 is not below 2² and ⌊100/3⌋ = 33 is not below 3². The other two are looked up:
 
 - p_3 = 5: z = 20 < 25, so φ(20, 2) = π(20) − 2 + 1 = 8 − 2 + 1 = 7.
 - p_4 = 7: z = 14 < 49, so φ(14, 3) = π(14) − 3 + 1 = 6 − 3 + 1 = 4.
 
-These are the numbers `legendre` found, so the rest is the same. `meissel` took 6 steps and `legendre` 12.
+The rest is the same. A lookup is one step, so there are only 6 steps: φ(100, 4), φ(50, 0), φ(33, 1), φ(16, 0), φ(20, 2), φ(14, 3).
 
-100 is too small to show a repeated question. At x = 1000 they appear: 1000/11, then /5, then /2 leads to φ(9, 0), and so does 1000/17, then /3, then /2. How fast the repeats grow is shown under [Repeated questions](#repeated-questions).
+At 100 all lookups are at the top. At x = 125 there is one further down. The term for 5 is φ(25, 2), and 25 is not below 5², so it is worked out: φ(25, 2) = 25 − φ(12, 0) − φ(8, 1). The last of these is looked up, because 8 < 3²: φ(8, 1) = π(8) − 1 + 1 = 4 − 1 + 1 = 4. So φ(25, 2) = 25 − 12 − 4 = 9.
+
+100 is too small to show a repeated question. At x = 1000 `legendre` has them: 1000/11, then /5, then /2 leads to φ(9, 0), and so does 1000/17, then /3, then /2. How fast the repeats grow is shown under [Repeated questions](#repeated-questions).
 
 ### Precision
 
@@ -217,9 +235,9 @@ Only `x/ln x` and `error` use decimal numbers (64-bit floating point). They are 
 The program counts π(10^k) for each k from 1 to N, each one from the beginning.
 
 - **`legendre` and `meissel`** share one recursive function. A switch says whether it may look answers up. The sieve holds one byte for each number. Beside it stands a list with π(n) for each n, four bytes each, and a list of the primes up to √x.
-- **`table`** keeps two lists. One has the cells for v = 1, 2, …, ⌊√x⌋, the other the cells for v = ⌊x/k⌋ with k = 1, 2, …, ⌊√x⌋. So each cell is found directly by its number.
+- **`table`** keeps two lists. One has the cells for v = 1, 2, …, ⌊√x⌋, the other the cells for v = ⌊x/k⌋ with k = 1, 2, …, ⌊√x⌋. So each cell is found directly by its number. When ⌊x/⌊√x⌋⌋ equals ⌊√x⌋, as at 10^8, that one value has a cell in both lists. Both are updated, and each update is a step. At x = 100 this makes 35 steps instead of 33.
 
-Everything runs on one thread.
+Everything runs on one thread, so on one processor core at a time. Nothing on this page says how the methods compare on more.
 
 ### From math to code
 
@@ -231,7 +249,7 @@ Everything runs on one thread.
 | How far each method sieves             | ⌊√x⌋, or ⌊x/⌊∛x⌋⌋                              | `primepi.py:sieved_to`     |
 | The sieve                              | cross out the multiples of each prime          | `primepi.py:_sieve`        |
 | The cube root                          | ⌊∛x⌋                                           | `primepi.py:icbrt`         |
-| The table                              | new S(v) = S(v) − (S(⌊v/p⌋) − S(p − 1))        | `primepi.py:table`         |
+| The update of a cell in `table`        | new S(v) = S(v) − (S(⌊v/p⌋) − S(p − 1))        | `primepi.py:table`         |
 | The estimate and its error             | x/ln x                                         | `primepi.py:method_rows`   |
 | Meissel's form with P2 (not used here) | π(x) = φ(x, a) + a − 1 − P2                    | —                          |
 | The prime number theorem (cited)       | π(x) / (x/ln x) tends to 1                     | —                          |
@@ -254,7 +272,7 @@ python3 primepi.py [-h] [--method {legendre,table,meissel}] [--compare] [--show]
 | `--smoke`         | A quick check: `table` at N = 6. Takes no `N`, `--method` or `--compare`, and ignores `--show`.    |
 | `-h`, `--help`    | Print the usage and exit 0.                                                                        |
 
-The largest N is 12 for `table`, 11 for `meissel`, and 10 for `legendre` and `--compare`.
+The largest N is 12 for `table`, 11 for `meissel`, and 10 for `legendre` and `--compare`. The limits keep every run short: the longest takes about 29 s on the machine under [Performance](#time-and-memory). One digit more would take `table` or `legendre` about two minutes, going by their growth, and `meissel` would sieve up to 10^8, at five bytes for each number.
 
 The file is `primepi_1eN_<method>.txt` or `primepi_1eN_compare.txt`, in the current folder. It holds no time and no date, so the same command always writes the same file. Its columns:
 
@@ -275,11 +293,13 @@ Exit codes: 0 success; 1 N outside the range, an unusable answer at the prompt, 
 
 ### The three methods side by side
 
+Memory is given in MiB (2^20 bytes, about a million) and GiB (1024 MiB).
+
 |                         | `legendre`                       | `table`                                     | `meissel`                                         |
 | ----------------------- | -------------------------------- | ------------------------------------------- | ------------------------------------------------- |
 | Idea                    | count what survives crossing out | fill in every value from the bottom         | recurse, and look settled answers up              |
-| Works by                | recursion on φ(y, b)             | updating cells, from the largest down       | recursion on φ(y, b)                              |
-| Finds the primes with   | a sieve up to √x                 | its own cells, no sieve                     | a sieve up to about x^(2/3)                       |
+| Works by                | recursion on φ(y, b)             | updating every cell that is not settled    | recursion on φ(y, b)                              |
+| Finds the primes with   | a sieve up to √x                 | its own cells, no sieve                    | a sieve up to about x^(2/3)                       |
 | Keeps in memory         | the sieve and π(n) for each n up to √x | about 2√x counts                      | the sieve and π(n) for each n up to about x^(2/3) |
 | Memory per extra digit  | about 3.2 times                  | about 3.2 times                             | about 4.6 times                                   |
 | One step is             | working out one φ(y, b)          | updating one cell                           | working out or looking up one φ(y, b)             |
@@ -290,7 +310,7 @@ Exit codes: 0 success; 1 N outside the range, an unusable answer at the prompt, 
 
 ### Steps
 
-A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and one update of a cell in `table`. Counting steps does not depend on the machine.
+A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and one update of a cell in `table`. The first question, φ(x, π(√x)), counts too. [The example](#one-example-by-hand) lists the steps at x = 100. Counting steps does not depend on the machine.
 
 | N   | `legendre`       | `table`       | `meissel`      |
 | --- | ---------------- | ------------- | -------------- |
@@ -310,7 +330,9 @@ A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and 
 
 The figures with a star are above the largest N of this program. They come from a separate program that was written to check the design and counts by the same rules.
 
-`table` has the fewest steps from N = 13 on, but not before. Its steps can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the one list, and r − p² + 1 cells of the other if that is above 0.
+At N = 13 `table` has the fewest steps, and not before. Its steps can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the one list, and r − p² + 1 cells of the other if that is above 0.
+
+This also shows why they grow about 5 times with each digit. There are about n/ln n primes up to n. So there are about 4 · x^(1/4)/ln x primes up to x^(1/4), and each updates half or more of the about 2√x cells. A larger prime p updates only x/p² cells, and all the larger primes together add an amount of the same kind. The total is some number times x^(3/4)/ln x. The counted steps agree: divided by x^(3/4)/ln x they give 11.3 at N = 8, 11.4 at N = 10 and 11.4 at N = 12. One digit more makes x^(3/4) 5.6 times as large, and ln x grows a little too, for example by 11/10 from N = 10 to 11. That leaves 5.6 · 10/11 = 5.1 times.
 
 **What the steps leave out:**
 
@@ -323,13 +345,13 @@ The figures with a star are above the largest N of this program. They come from 
   | 10  | 100,000    | 0       | 4,642,525  |
   | 11  | 316,227    | 0       | 21,547,080 |
 
-- **What a step costs in time.** It is not the same in each method, as the times below show.
-- **The memory.** It is not work, but it can decide which method is usable. It stands beside the times below.
+- **What a step costs in time.** It is not the same in each method, as [the times](#time-and-memory) show.
+- **The memory.** It is not work, but it can decide which method is usable. It stands beside the times.
 - **The terms that are known to be 1.** The recursion takes them away together and does not count them.
 
 ### Time and memory
 
-Measured on `workstation` (AMD Ryzen 9 7950X, Python 3.14.4), 2026-12-30, on one thread, one run at a time, with the machine otherwise almost idle (load below 1.3). The other READMEs of this repository were measured on another machine, `claude`, so do not compare their times with these. Each figure is the middle one of three runs and is for one count, π(10^N). The memory is the peak of the whole process, of which Python itself takes about 10 MiB.
+Measured on `workstation` (AMD Ryzen 9 7950X, Python 3.14.4), 2026-12-30, on one thread, one run at a time, with the machine otherwise almost idle (load below 1.3: on average, fewer than 1.3 programs were running or waiting to run). Most other READMEs of this repository were measured on another machine, `claude`, so do not compare their times with these. Each figure is the middle one of three runs and is for one count, π(10^N). The memory is the peak of the whole process, of which Python itself takes about 10 MiB.
 
 | N   | `legendre`      | `table`        | `meissel`       | of which sieve | of which recursion |
 | --- | --------------- | -------------- | --------------- | -------------- | ------------------ |
@@ -341,18 +363,18 @@ Measured on `workstation` (AMD Ryzen 9 7950X, Python 3.14.4), 2026-12-30, on one
 
 What the figures show:
 
-- **Fewer steps is not less time.** At N = 11 `meissel` takes 57% of the table's steps and the same time. One part of the difference is the sieve, 0.65 of the 4.5 seconds. The other part is the cost of a step: 3.9 s for 45.4 million steps is about 85 billionths of a second each, and 4.4 s for 80.3 million is about 55. Why a step of the recursion costs more was not measured.
+- **Fewer steps is not less time.** At N = 11 `meissel` takes 57% of the steps of `table` and about the same time. One part of the difference is the sieve, 0.65 of the 4.5 seconds. The other part is the cost of a step: 3.86 s for 45.4 million steps is about 85 billionths of a second each. For `table`, 4.4 s for 80.3 million is about 55. Why a step of the recursion costs more was not measured.
 - **What grows most slowly wins in the end.** From N = 10 to 11 the time of `meissel` grows 7.0 times and that of `table` 4.7 times. `meissel` is the fastest at N = 8, 9 and 10, and at 11 the two are level. Where they cross depends on the language and the machine.
 - **`legendre` is the slowest at every size measured.** At N = 10 it takes 11 times the steps of `table` and 16 times the time.
 - **The sieve costs memory.** At N = 11 `meissel` needs 128 MiB and `table` 37 MiB.
 
 To guess how long the next N takes, multiply the time of the last row: by about 8 for `legendre` (from N = 9 to 10), by about 5 for `table` (4.7 to 5.8 from N = 9 to 12), and by about 7 for `meissel` (6.4 to 7.0 from N = 9 to 11).
 
-A run counts every smaller power of ten as well. Added up from the table, a whole run takes about 29 s for `table` at 12, 17 s for `legendre` at 10, 5 s for `meissel` at 11 and 19 s for `--compare` at 10. These are the largest sizes.
+A run counts every smaller power of ten as well. Added up from the times above, a whole run takes about 29 s for `table` at 12, 17 s for `legendre` at 10, 5 s for `meissel` at 11 and 19 s for `--compare` at 10. These are the largest sizes.
 
 ### Repeated questions
 
-A question is a pair (y, b), as in φ(y, b). For `legendre` and `meissel` the table shows how many different questions there are, and how often each one is asked on average. For `table` it shows the cells, and how often each one is updated on average.
+For the methods `legendre` and `meissel` the figures below count the different questions (y, b), and how often each one is asked on average. For the method `table` they count the cells, and how often each one is updated on average.
 
 | N   | Method     | Steps     | Different questions, or cells | Steps for each |
 | --- | ---------- | --------- | ----------------------------- | -------------- |
@@ -366,7 +388,7 @@ A question is a pair (y, b), as in φ(y, b). For `legendre` and `meissel` the ta
 | 8   | table      | 614,552   | 19,999                        | 30.7           |
 | 8   | meissel    | 108,184   | 26,110                        | 4.1            |
 
-Two things stand out. The repeats of both recursions grow with every digit, those of `meissel` from a much lower start. And the 30.7 updates of `table` are not repeats: each update is for another prime. But they are many, 614,552 where `legendre` has only 60,672 different questions. That is the price of updating every cell, needed or not.
+Two things stand out. The repeats of both recursions grow with every digit, those of `meissel` from a much lower start. And the 30.7 updates of `table` are not repeats: each update is for another prime. But they are many, and most are not needed: of the 614,552 updates at 10^8, the count depends on only 122,813, one in five. That is the price of updating every cell that is not settled.
 
 ### Which method to choose
 
@@ -379,8 +401,8 @@ Two things stand out. The repeats of both recursions grow with every digit, thos
 **For 10^15: `table`.** This program stops at 10^12, so there is no measured time. What follows is an argument from growth:
 
 - **Steps.** `table` takes 58,304,573,241 steps at 10^15, counted with the rule under [Steps](#steps). `meissel` took 2.9 billion at 10^13, and its steps grew about 8 times with each of the last digits. Two more digits give about 190 billion, more than three times as many. `legendre` had 132 billion at 10^13 and grows about 9 times for each digit, which gives about 11,000 billion.
-- **Time.** If a step still cost what it cost at the largest N measured, `table` would need about an hour, `meissel` between four and five hours, and `legendre` more than ten days.
-- **Memory.** `meissel` would sieve up to 10^10. At five bytes for each number, one for the sieve and four for π(n), that is 50 GB. The memory of `table` grows about 3.2 times for each digit. From the 94 MiB at 10^12 that gives under 3 GiB.
+- **Time.** If a step still cost what it cost at the largest N measured, `table` would need about an hour, `meissel` between four and five hours (the recursion at 85 billionths of a second a step, plus about five minutes for the sieve), and `legendre` more than ten days.
+- **Memory.** `meissel` would sieve up to 10^10. At five bytes for each number, one for the sieve and four for π(n), that is about 47 GiB. The memory of `table` grows about 3.2 times for each digit. From the 94 MiB at 10^12 that gives about 3 GiB.
 
 So the method with the fewest steps at 10^6 is the wrong one at 10^15.
 
@@ -388,7 +410,7 @@ A fourth method, LMO, is planned. It is named after Lagarias, Miller and Odlyzko
 
 ## Correctness
 
-The number of primes up to 10^k is OEIS A006880 [1]:
+The number of primes up to 10^k is sequence A006880 [1] of the OEIS, the On-Line Encyclopedia of Integer Sequences:
 
 | k     | 1   | 2   | 3   | 4     | 5     | 6      | 7       | 8         | 9          | 10          | 11            | 12             |
 | ----- | --- | --- | --- | ----- | ----- | ------ | ------- | --------- | ---------- | ----------- | ------------- | -------------- |
@@ -396,7 +418,7 @@ The number of primes up to 10^k is OEIS A006880 [1]:
 
 Every count of the runs under [Time and memory](#time-and-memory) equals the one in this table. The program itself does not know these numbers and does not compare with them. If it held them, a match would prove nothing. What it can do is compare its methods with each other: `--compare` stops with exit code 3 when two of them disagree.
 
-The tests in `test_primepi.py` compare each method with a plain sieve for every x from 0 to 10,000, and next to the squares and cubes of the primes up to 97, where a wrong rounding would show. They also compare the three methods with each other at random x, and the steps with fixed values at 10^6, 10^7 and 10^8. A test in `../tests/test_primepi_readme.py` works out the numbers of the example, the steps and the repeats at N = 6 to 8 again and compares them with this page. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
+The tests in `test_primepi.py` compare each method with a plain sieve for every x from 0 to 10,000, and next to the squares and cubes of the primes up to 97, where a wrong rounding would show. They also compare the three methods with each other at random x, and the steps with fixed values at 10^6, 10^7 and 10^8. A test in `../tests/test_primepi_readme.py` works out the numbers of the example, the steps up to N = 8 and the repeats again and compares them with this page. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test
 

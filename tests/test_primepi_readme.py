@@ -2,10 +2,12 @@
 
 Each number is computed here and then looked for in the section of the README that
 states it. The questions of the recursions are counted by code of this file, because
-the program counts steps and not how often a question repeats.
+the program counts steps and not how often a question repeats. The times are
+measurements, which nothing here can check.
 """
 
 import importlib.util
+import itertools
 import math
 import pathlib
 import re
@@ -24,14 +26,17 @@ PROGRAM = REPO_ROOT / "primepi" / "primepi.py"
 WHY = "### Why there are three methods"
 MEISSEL = "### meissel: look settled answers up"
 EXAMPLE = "### One example by hand"
+DEFINITIONS = "### Definitions"
+TABLE = "### table: fill in every value from the bottom"
 STEPS = "### Steps"
+CHOICE = "### Which method to choose"
 REPEATS = "### Repeated questions"
 MATHEMATICS = [
-    "### Definitions",
+    DEFINITIONS,
     WHY,
     "### legendre: count what survives crossing out",
     "### The fact that both faster methods use",
-    "### table: fill in every value from the bottom",
+    TABLE,
     MEISSEL,
     EXAMPLE,
     "### Precision",
@@ -75,12 +80,21 @@ def missing(readme: str, statements: list[Statement]) -> list[Statement]:
 
 
 def primes_to(limit: int) -> list[int]:
-    return [n for n in range(2, limit + 1) if all(n % d for d in range(2, n))]
+    return [
+        n
+        for n in range(2, limit + 1)
+        if all(n % d for d in range(2, math.isqrt(n) + 1))
+    ]
 
 
 def survivors(y: int, primes: list[int]) -> int:
     """phi: how many of 1..y none of the primes divides."""
     return sum(all(n % p for p in primes) for n in range(1, y + 1))
+
+
+def left_after(v: int, primes: list[int]) -> int:
+    """S(v): how many of 2..v the primes have not crossed out, themselves kept."""
+    return sum(n in primes or all(n % p for p in primes) for n in range(2, v + 1))
 
 
 def different_questions(x: int, look_up: bool) -> int:
@@ -121,10 +135,57 @@ def steps_with_lookup_at_the_top(x: int) -> int:
     )
 
 
-def cells(x: int) -> int:
-    """How many different x // k there are."""
+def cells(x: int) -> list[int]:
+    """The different x // k, the largest first."""
     r = math.isqrt(x)
-    return len({x // k for k in range(1, r + 1)} | set(range(1, r + 1)))
+    return sorted({x // k for k in range(1, r + 1)} | set(range(1, r + 1)))[::-1]
+
+
+def needed_updates(x: int) -> int:
+    """How many of the table's updates the count for x depends on."""
+    primes = primes_to(math.isqrt(x))
+    needed, todo = set(), [(x, len(primes))]
+    while todo:
+        v, i = todo.pop()
+        while i and primes[i - 1] ** 2 > v:
+            i -= 1
+        if i and (v, i) not in needed:
+            needed.add((v, i))
+            todo += [(v, i - 1), (v // primes[i - 1], i - 1)]
+    return len(needed)
+
+
+def updates_by_the_rule(x: int) -> int:
+    """The steps of table by the rule in the README, without running it."""
+    r = math.isqrt(x)
+    prime = bytearray([0, 0]) + bytearray([1]) * (r - 1)
+    for p in range(2, math.isqrt(r) + 1):
+        if prime[p]:
+            prime[p * p :: p] = bytes(len(range(p * p, r + 1, p)))
+    primes = itertools.compress(range(r + 1), prime)
+    return sum(min(r, x // (p * p)) + max(0, r - p * p + 1) for p in primes)
+
+
+def cube_root(x: int) -> int:
+    root = 0
+    for step in (10**e for e in range(5, -1, -1)):
+        while (root + step) ** 3 <= x:
+            root += step
+    return root
+
+
+def list_of_steps(y: int, b: int, primes: list[int], look_up: bool) -> list[str]:
+    """Every phi that the recursion evaluates, in its order."""
+    found = [f"φ({y}, {b})"]
+    for i, p in enumerate(primes[:b]):
+        z = y // p
+        if z < p:
+            break
+        if look_up and z < p * p:
+            found.append(f"φ({z}, {i})")
+        else:
+            found += list_of_steps(z, i, primes, look_up)
+    return found
 
 
 def example_statements() -> list[Statement]:
@@ -133,17 +194,31 @@ def example_statements() -> list[Statement]:
     counted = len(primes_to(x))
     terms = [survivors(x // p, primes[:i]) for i, p in enumerate(primes)]
     left = survivors(x, primes)
-    crossed_out = [
-        sum(n in primes[:i] or all(n % p for p in primes[:i]) for n in range(2, x + 1))
-        for i in range(len(primes) + 1)
-    ]
+    crossed_out = [left_after(x, primes[:i]) for i in range(len(primes) + 1)]
     texts = [
         f"{x} − {' − '.join(map(str, terms))} = {left}",
         f"{left} + {len(primes)} − 1 = {counted}",
         ", ".join(map(str, crossed_out)),
+        f"33 − {survivors(16, [])} = {survivors(33, [2])}",
+        f"S(33) = {left_after(33, [2])} is",
+        f"{len(primes_to(8))} − 1 + 1 = {survivors(8, [2])}",
+        f"25 − {survivors(12, [])} − {survivors(8, [2])} = {survivors(25, [2, 3])}",
+        "| Cell v | " + " | ".join(map(str, cells(x))) + " |",
     ]
+    for look_up in (False, True):
+        steps = list_of_steps(x, len(primes), primes, look_up)
+        texts.append(f"{len(steps)} steps: {', '.join(steps)}.")
+    for i in range(len(primes) + 1):
+        name = f"after {primes[i - 1]}" if i else "start"
+        row = " | ".join(str(left_after(v, primes[:i])) for v in cells(x))
+        texts.append(f"| {name} | {row} |")
     for i, p in enumerate(primes):
         z = x // p
+        reads, below = left_after(z, primes[:i]), left_after(p - 1, primes[:i])
+        texts.append(
+            f"| {p} | S({z}) = {reads}, S({p - 1}) = {below} "
+            f"| {reads} − {below} = {reads - below} | {crossed_out[i + 1]} |"
+        )
         if p <= z < p * p:
             known = len(primes_to(z))
             texts.append(f"z = {z} < {p * p}")
@@ -151,19 +226,54 @@ def example_statements() -> list[Statement]:
     return [Statement(EXAMPLE, text) for text in texts]
 
 
+def worked_out_statements() -> list[Statement]:
+    """The other numbers of the prose and the tables that need no run of the program."""
+    counts = [f"{len(primes_to(10**k)):,}" for k in range(1, 6)]
+    rows = [
+        f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} |"
+        for k in (8, 9, 10, 11)
+    ]
+    updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 12, 13, 15)}
+    per_size = [
+        f"{updates[k] / (10 ** (k * 3 / 4) / math.log(10**k)):.1f} at N = {k}"
+        for k in (8, 10, 12)
+    ]
+    questions = different_questions(10**8, look_up=False)
+    return [
+        Statement(DEFINITIONS, f"φ(20, 2) = {survivors(20, [2, 3])}"),
+        Statement(TABLE, f"for x = 10^8 only {len(cells(10**8)):,}"),
+        Statement(WHY, f"only {questions:,} of them"),
+        Statement(
+            REPEATS,
+            f"of the {updates[8]:,} updates at 10^8, "
+            f"the count depends on only {needed_updates(10**8):,}",
+        ),
+        Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
+        Statement(STEPS, f"| {updates[13]:,} *"),
+        Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
+        Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
+        *[Statement(STEPS, row) for row in rows],
+    ]
+
+
 def measured_statements(program: ModuleType) -> list[Statement]:
-    """The steps and the repeats at 10^6, 10^7 and 10^8."""
+    """The steps up to 10^8 and the repeats from 10^6 on."""
     found = []
-    for k in (6, 7, 8):
+    steps_at = {
+        k: {name: program.METHODS[name](10**k)[1] for name in METHODS}
+        for k in range(1, 9)
+    }
+    for k, steps in steps_at.items():
         x = 10**k
-        steps = {name: program.METHODS[name](x)[1] for name in METHODS}
-        different = {
-            "legendre": different_questions(x, look_up=False),
-            "table": cells(x),
-            "meissel": different_questions(x, look_up=True),
-        }
         row = " | ".join(f"{steps[name]:,}" for name in METHODS)
         found.append(Statement(STEPS, f"| {k} | {row} |"))
+        if k < 6:
+            continue
+        different = {
+            "legendre": different_questions(x, look_up=False),
+            "table": len(cells(x)),
+            "meissel": different_questions(x, look_up=True),
+        }
         for name in METHODS:
             average = f"{steps[name] / different[name]:.1f}"
             row = (
@@ -173,9 +283,9 @@ def measured_statements(program: ModuleType) -> list[Statement]:
             if k == 8:
                 found.append(Statement(WHY, f"{average} times"))
     levels = (
-        ("at no level (`legendre`)", steps["legendre"]),
-        ("at the top only (the form with P2)", steps_with_lookup_at_the_top(x)),
-        ("at every level (`meissel`)", steps["meissel"]),
+        ("at no level (`legendre`)", steps_at[8]["legendre"]),
+        ("at the top only (the form with P2)", steps_with_lookup_at_the_top(10**8)),
+        ("at every level (`meissel`)", steps_at[8]["meissel"]),
     )
     return found + [Statement(MEISSEL, f"| {name} | {n:,} |") for name, n in levels]
 
@@ -187,9 +297,13 @@ class TestPrimepiReadme(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.readme = README.read_text(encoding="utf-8")
-        cls.statements = [*example_statements(), *measured_statements(load_program())]
+        cls.statements = [
+            *example_statements(),
+            *worked_out_statements(),
+            *measured_statements(load_program()),
+        ]
 
-    def test_every_number_is_stated(self) -> None:
+    def test_the_computed_numbers_are_stated(self) -> None:
         self.assertEqual(missing(self.readme, self.statements), [])
 
     def test_a_change_of_any_one_number_is_found(self) -> None:
@@ -216,7 +330,7 @@ class TestPrimepiReadme(unittest.TestCase):
             body,
             re.MULTILINE,
         )
-        self.assertGreaterEqual(len(blocks), 1)
+        self.assertEqual(len(blocks), 2)
         for arguments, expected in blocks:
             with (
                 self.subTest(arguments=arguments),
