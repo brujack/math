@@ -290,3 +290,7 @@ depends_on: [4]
 4. V6 for the reasons that the Python figures can carry. The rest is checked in the Rust PR.
 5. Phase 3, then ask the operator before the push. Registering a Python project edits the mutation gates, so the operator merges.
 6. After the merge, write the plan for the Rust program (R10, R17, R23, V4) and start LMO's spec when that has merged.
+
+## Non-goal check
+
+Fresh reviewer, 2026-12-29: N1 CLEAR, N2 CLEAR, N3 CLEAR, N4 CLEAR. No conflict and nothing unclear.
