@@ -141,22 +141,24 @@ def _line(cells: Mapping[str, str]) -> str:
     )
 
 
-def _file_lines(title: str, rows: list[dict[str, str]]) -> list[str]:
+def file_lines(title: str, rows: list[dict[str, str]]) -> list[str]:
     """The title, the column names and one line for each row."""
-    # Every row has the same columns, so this names each of them once.
-    header = {name: name for row in rows for name in row}
+    first, *_ = rows  # Every row has the same columns.
+    header = {name: name for name in first}
     return [title, *map(_line, [header, *rows])]
 
 
-def method_lines(
+def method_rows(
     n: int, method: str, on_row: Callable[[int, dict[str, float]], None]
-) -> list[str]:
-    """The file of one method: a row for each 10^k with k from 1 to n."""
+) -> list[dict[str, str]]:
+    """The rows of one method's file, one for each 10^k with k from 1 to n."""
     rows = []
     for k in range(1, n + 1):
         x = 10**k
         pi, steps, seconds = _timed(METHODS[method], x)
-        estimate = x / (k * 2.302585092994046)  # k * ln 10, that is ln x.
+        # ln x is k * ln 10. The constant, not a call to log, keeps the arithmetic
+        # the same in every language, and so the file as well.
+        estimate = x / (k * 2.302585092994046)
         rows.append(
             {
                 "x": f"10^{k}",
@@ -168,7 +170,7 @@ def method_lines(
             }
         )
         on_row(k, {method: seconds})
-    return _file_lines(f"method: {method}", rows)
+    return rows
 
 
 class Disagreement(Exception):
@@ -180,23 +182,22 @@ class Disagreement(Exception):
         self.counts = counts
 
 
-def compare_lines(
+def compare_rows(
     n: int,
     on_row: Callable[[int, dict[str, float]], None],
     methods: Mapping[str, Callable[[int], tuple[int, int]]] = METHODS,
-) -> list[str]:
-    """The comparison file: the count and the steps of each method, a row for each k."""
+) -> list[dict[str, str]]:
+    """The rows of the comparison file: the count and each method's steps."""
     rows = []
     for k in range(1, n + 1):
         x = 10**k
         results = {name: _timed(count, x) for name, count in methods.items()}
         counts = {name: pi for name, (pi, _, _) in results.items()}
-        match list(set(counts.values())):
-            case [pi]:
-                steps = {name: f"{done:,}" for name, (_, done, _) in results.items()}
-            case _:
-                raise Disagreement(k, counts)
+        pi, *others = counts.values()
+        if any(other != pi for other in others):
+            raise Disagreement(k, counts)
+        steps = {name: f"{steps:,}" for name, (_, steps, _) in results.items()}
         sieved = f"{sieved_to('meissel', x):,}"
         rows.append({"x": f"10^{k}", "pi(x)": f"{pi:,}", **steps, "sieved to": sieved})
         on_row(k, {name: seconds for name, (_, _, seconds) in results.items()})
-    return _file_lines("compare: steps", rows)
+    return rows

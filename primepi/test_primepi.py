@@ -172,39 +172,49 @@ def as_file(lines):
     return "".join(f"{line}\n" for line in lines)
 
 
+def method_file(n, method):
+    rows = primepi.method_rows(n, method, ignore)
+    return primepi.file_lines(f"method: {method}", rows)
+
+
+def compare_file(n, methods=primepi.METHODS):
+    rows = primepi.compare_rows(n, ignore, methods)
+    return primepi.file_lines("compare: steps", rows)
+
+
 class TestMethodFile(unittest.TestCase):
     def test_meissel_to_a_million(self):
-        lines = primepi.method_lines(6, "meissel", ignore)
+        lines = method_file(6, "meissel")
         self.assertEqual(as_file(lines), EXPECTED_MEISSEL)
 
     def test_table_to_a_million(self):
-        lines = primepi.method_lines(6, "table", ignore)
+        lines = method_file(6, "table")
         self.assertEqual(as_file(lines), EXPECTED_TABLE)
 
     def test_legendre_to_a_million(self):
-        lines = primepi.method_lines(6, "legendre", ignore)
+        lines = method_file(6, "legendre")
         self.assertEqual(as_file(lines), EXPECTED_LEGENDRE)
 
     def test_one_row_only(self):
-        lines = primepi.method_lines(1, "meissel", ignore)
+        lines = method_file(1, "meissel")
         self.assertEqual(lines, EXPECTED_MEISSEL.splitlines()[:3])
 
     def test_estimate_and_error_at_ten_to_the_twelve(self):
         # The published count stands in for a method that would take too long.
         fake = {"table": lambda x: (37_607_912_018, 1)}
         with mock.patch.dict(primepi.METHODS, fake):
-            row = primepi.method_lines(12, "table", ignore)[-1].split()
-        self.assertEqual(row[2:4], ["36,191,206,825", "-3.77%"])
+            row = primepi.method_rows(12, "table", ignore)[-1]
+        self.assertEqual((row["x/ln x"], row["error"]), ("36,191,206,825", "-3.77%"))
 
     def test_on_row_gets_each_k_in_order_with_the_seconds(self):
         calls = []
         with mock.patch("time.perf_counter", side_effect=[10.0, 12.5, 20.0, 27.0]):
-            primepi.method_lines(2, "table", lambda *call: calls.append(call))
+            primepi.method_rows(2, "table", lambda *call: calls.append(call))
         self.assertEqual(calls, [(1, {"table": 2.5}), (2, {"table": 7.0})])
 
     def test_an_unknown_method_is_an_error(self):
         with self.assertRaises(KeyError):
-            primepi.method_lines(1, "lmo", ignore)
+            primepi.method_rows(1, "lmo", ignore)
 
 
 EXPECTED_COMPARE = """\
@@ -234,11 +244,11 @@ def fake_methods(legendre=0, table=0, meissel=0):
 
 class TestCompareFile(unittest.TestCase):
     def test_the_three_methods_to_a_million(self):
-        lines = primepi.compare_lines(6, ignore)
+        lines = compare_file(6)
         self.assertEqual(as_file(lines), EXPECTED_COMPARE)
 
     def test_one_row_only(self):
-        lines = primepi.compare_lines(1, ignore)
+        lines = compare_file(1)
         self.assertEqual(lines, EXPECTED_COMPARE.splitlines()[:3])
 
     def test_the_methods_and_their_order(self):
@@ -252,7 +262,7 @@ class TestCompareFile(unittest.TestCase):
         )
 
     def test_columns_keep_their_widths_at_ten_to_the_twelve(self):
-        lines = primepi.compare_lines(12, ignore, fake_methods())
+        lines = compare_file(12, fake_methods())
         widths = (5, 19, 19, 19, 19, 15)
         length = sum(widths) + 2 * (len(widths) - 1)
         self.assertEqual({len(line) for line in lines[1:]}, {length})
@@ -267,7 +277,7 @@ class TestCompareFile(unittest.TestCase):
             with self.subTest(wrong=wrong):
                 on_row = mock.Mock()
                 with self.assertRaises(primepi.Disagreement) as raised:
-                    primepi.compare_lines(3, on_row, fake_methods(**{wrong: 1}))
+                    primepi.compare_rows(3, on_row, fake_methods(**{wrong: 1}))
                 counts = {"legendre": 3, "table": 3, "meissel": 3, wrong: 4}
                 self.assertEqual(raised.exception.k, 1)
                 self.assertEqual(raised.exception.counts, counts)
@@ -278,14 +288,14 @@ class TestCompareFile(unittest.TestCase):
         methods["meissel"] = lambda x: (x // 3 + (x == 1000), 0)
         calls = []
         with self.assertRaises(primepi.Disagreement) as raised:
-            primepi.compare_lines(4, lambda k, seconds: calls.append(k), methods)
+            primepi.compare_rows(4, lambda k, seconds: calls.append(k), methods)
         self.assertEqual((raised.exception.k, calls), (3, [1, 2]))
 
     def test_on_row_gets_each_k_in_order_with_the_seconds_of_each_method(self):
         calls = []
         times = [0.0, 1.0, 1.0, 3.0, 3.0, 6.0, 10.0, 14.0, 14.0, 19.0, 19.0, 25.0]
         with mock.patch("time.perf_counter", side_effect=times):
-            primepi.compare_lines(2, lambda *call: calls.append(call), fake_methods())
+            primepi.compare_rows(2, lambda *call: calls.append(call), fake_methods())
         self.assertEqual(
             calls,
             [
