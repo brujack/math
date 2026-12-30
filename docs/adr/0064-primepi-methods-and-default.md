@@ -1,7 +1,7 @@
 # ADR-0064: primepi counts by three methods, `table` is the default, and it does not check itself against published counts
 
 **Date:** 2026-12-30
-**Status:** Accepted
+**Status:** Accepted; its default (`table`) is superseded by ADR-0065
 
 ## Context
 
