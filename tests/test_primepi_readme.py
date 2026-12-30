@@ -3,8 +3,10 @@
 Each number is computed here and then looked for in the section of the README that
 states it. The questions of the recursions are counted by code of this file, because
 the program counts steps and not how often a question repeats. The steps of legendre
-and meissel for N = 9 to 13 and π(10^k) for k = 6 to 12 take too long to compute, so
-they are pinned here. The times and the memory are measurements, which no test checks.
+and meissel for N = 9 to 13 take too long to compute, so they are pinned here. π(10^k)
+for k = 6 to 12 is pinned too: those are the published values of OEIS A006880, so they do
+not depend on this program. No test checks the times, the memory, or the step counts that
+the prose rounds or repeats.
 """
 
 import importlib.util
