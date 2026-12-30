@@ -488,8 +488,8 @@ GRAM_CAVEAT = (
 )
 ENFORCED_NOTE = (
     "“equal (enforced)” marks a run by a version of zeta that refuses to finish with any "
-    "other count. For that run the match was guaranteed, so it is not evidence. A plain "
-    "“equal” is: that version printed whatever count it found."
+    "other count, so a finished run could not show anything else here. A plain “equal” "
+    "says more: that version printed whatever count it found."
 )
 _PAGE_STYLE = (
     "body{font-family:sans-serif;max-width:50rem;margin:1rem auto;padding:0 1rem;"
