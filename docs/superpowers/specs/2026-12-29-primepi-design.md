@@ -7,7 +7,7 @@
 
 π(x) is the number of primes up to x. `prime` finds it by listing them all, so its reach is set by how many there are. `zeta --primes` approximates it from the zeros of the zeta function. `primepi` counts exactly, without listing.
 
-It starts from Legendre's recursion and removes its two wastes in two different ways. `table` never computes a value twice. `meissel` looks up what a small sieve already knows. LMO, in stage 2, joins both. `--compare` puts the steps of the three side by side, so a reader sees what each idea saves. The derivation is the point; reach follows from it.
+It starts from Legendre's recursion and speeds it up in two different ways. `table` turns the recursion around: it fills in every value from the bottom, so nothing is asked twice. `meissel` keeps the recursion but looks answers up in a sieve as soon as they are settled. `--compare` puts the steps and the times of the three side by side. The derivation is the point; reach follows from it.
 
 Beside each count stands x/ln x, the prime number theorem's first estimate. It shows how thinly primes are spread, and how slowly that estimate improves.
 
@@ -27,67 +27,100 @@ Sort the crossed-out numbers by smallest prime factor. Those whose smallest fact
 
 When z = ⌊y/p_i⌋ < p_i, every number from 2 to z has a prime factor below p_i, so φ(z, i−1) = 1. The same holds for each later prime p_j ≤ y, so the sum ends there: subtract the number of j with i ≤ j ≤ b and p_j ≤ y.
 
-### table: never compute a value twice
+### table: fill in every value from the bottom
 
-The recursion meets the same value again and again, because ⌊⌊x/a⌋/b⌋ = ⌊x/(ab)⌋: only about 2√x different values v = ⌊x/k⌋ occur. Keep one cell for each. Let S(v) be how many of 2..v are not crossed out yet. Start with S(v) = v − 1. For each prime p ≤ √x in order, and each v ≥ p² from the largest down:
+The recursion asks for the same values again and again, because ⌊⌊x/a⌋/b⌋ = ⌊x/(ab)⌋: only about 2√x different values v = ⌊x/k⌋ occur. Keep one cell for each. Let S(v) be how many of 2..v are not crossed out yet. Start with S(v) = v − 1. For each prime p ≤ √x in order, and each v ≥ p² from the largest down:
 
     S(v) ← S(v) − (S(⌊v/p⌋) − S(p−1))
 
-S(p−1) is the number of primes below p, since everything else below p is already gone. So the bracket counts the m from p to v/p that have no prime factor below p. The products p·m are the numbers that p is the first to cross out, and p itself stays. The order matters: S(⌊v/p⌋) must still hold its value from before p, so the larger cells go first. After the last prime, S(x) = π(x). No list of primes is needed, because p is prime exactly when S(p) ≠ S(p−1) on its turn.
+S(p−1) is the number of primes below p, since everything else below p is already gone. So the bracket counts the m from p to v/p that have no prime factor below p. The products p·m are the numbers that p is the first to cross out, and p itself stays. The order matters: S(⌊v/p⌋) must still hold its value from before p, so the larger cells go first. After the last prime, S(x) = π(x).
 
-### meissel: look up what a sieve knows
+This is Legendre's φ in another form. After the first i primes, S(v) = φ(v, i) + i − 1 for v ≥ p_i: S leaves out the 1 and keeps the i primes themselves.
 
-Go back to Legendre's recursion and look at z = ⌊y/p_i⌋ again. When p_i ≤ z < p_i², a number up to z that survives the first i−1 primes has no factor below p_i, so two factors would already give at least p_i² > z. The survivors are 1 and the primes from p_i to z:
+Why only v ≥ p²? A composite number below p² has a prime factor below p, so it is already crossed out. The cell is settled: S(v) = π(v). For the same reason no list of primes is needed. When the turn of p comes, S(p) and S(p−1) are settled, and p is prime exactly when they differ.
+
+### meissel: look settled answers up
+
+Go back to Legendre's recursion and use the same fact there. Take z = ⌊y/p_i⌋ with p_i ≤ z < p_i². Every composite number up to z has a prime factor below p_i. So the survivors of the first i−1 primes are 1 and the primes from p_i to z:
 
     φ(z, i−1) = π(z) − (i − 1) + 1
 
 Read π(z) from a sieve and stop. How far must the sieve reach? z ≤ x/p_i and z < p_i² give z³ < (x/p_i)² · p_i² = x², so z < x^(2/3). A sieve up to ⌊x/⌊∛x⌋⌋ is enough.
 
-This one rule is Meissel's method. At the top of the recursion it applies to every prime from ∛x to √x. Collecting those terms gives the form found in books, with a = π(∛x):
+Meissel's own formula uses this at the top of the recursion only, where the rule applies to every prime above ∛x up to √x. With a = π(∛x), each of those terms is φ(⌊x/p_i⌋, i−1) = (π(⌊x/p_i⌋) − i + 1) + 1. The extra ones add up to π(√x) − a, which turns π(√x) − 1 into a − 1:
 
     π(x) = φ(x, a) + a − 1 − P2,   P2 = Σ_{a < i ≤ π(√x)} (π(⌊x/p_i⌋) − i + 1)
 
-P2 counts the numbers with exactly two prime factors, both above ∛x: term i pairs p_i with each prime from p_i to x/p_i. The program uses the rule, not the collected form, and the README shows that they are the same.
+P2 counts the numbers with exactly two prime factors, both above ∛x: term i pairs p_i with each prime from p_i to x/p_i. The program applies the rule at every level, which covers the top and saves much more below it. At x = 10^8:
+
+| Recursion                                 | Steps     |
+| ----------------------------------------- | --------- |
+| legendre                                  | 2,194,699 |
+| the rule at the top only (P2, book form)  | 598,435   |
+| the rule at every level (`meissel`)       | 108,184   |
 
 ## What was measured
 
-The formulas were checked against a sieve for every x from 0 to 10,000 (legendre and table from 2) and, for legendre, table and the collected form of meissel, at p² and p³ ± 1 for primes p up to 97, with no mismatch. A review of the first draft repeated this with its own code.
+The formulas were checked against a sieve for every x from 0 to 10,000 and at p² and p³ ± 1 for primes p up to 97, with no mismatch. Two reviews repeated this with their own code, written from this text.
 
-Throwaway probes on `claude` (Threadripper 3960X), 2026-12-29, one thread each, load 2 to 3, several probes side by side. Every count equalled OEIS A006880. One size per run, not a table of sizes.
+Throwaway probes on `workstation` (Ryzen 9 7950X, 16 cores, 32 threads), 2026-12-29, one run at a time, load below 1.3 before the threaded runs. Unless a line says otherwise, a run uses one thread. Every count equalled OEIS A006880. One size per run, not a table of sizes. The figures for 10 to 13 were repeated three times and agree within 10%, except N = 10, where the runs take 18 to 28 ms.
 
 Steps, as defined under Design:
 
 | N  | legendre       | table          | meissel       |
 | -- | -------------- | -------------- | ------------- |
+| 3  | 75             | 192            | 23            |
+| 5  | 3,740          | 5,002          | 450           |
 | 6  | 29,913         | 24,652         | 2,362         |
 | 7  | 251,796        | 122,586        | 15,539        |
 | 8  | 2,194,699      | 614,552        | 108,184       |
 | 10 | 173,354,282    | 15,697,618     | 5,855,520     |
 | 11 | 1,569,273,320  | 80,289,776     | 45,379,151    |
 | 12 | 14,350,630,244 | 413,540,485    | 361,394,717   |
-| 13 | not run        | 2,141,276,698  | 2,945,045,498 |
+| 13 | 132,257,778,836 | 2,141,276,698  | 2,945,045,498 |
 | 14 | not run        | 11,144,564,830 | not run       |
 | 15 | not run        | 58,304,573,241 | not run       |
+| 16 | not run        | 306,402,798,264 | not run       |
 
-The probe for meissel used the collected form. The steps at N = 10 to 13 are its steps plus the number of P2 terms; at N = 4 and 6 to 9 the rule was run as well and gave exactly that sum.
+The probe for meissel used the rule at every level but summed the top as P2. Its steps at N = 10 to 13 are the recursion's plus the number of P2 terms; at N = 4 and 6 to 9 the plain rule was run as well and gave exactly that sum.
 
-Time and peak memory, Rust (`rustc -O`, native CPU) and Python 3.14:
+Time and peak memory in Rust (`rustc -O`, native CPU):
 
-| N  | legendre Rust / Python | table Rust / Python | meissel Rust / Python |
-| -- | ---------------------- | ------------------- | --------------------- |
-| 9  | 0.09 s / 4.7 s         | 0.02 s / 0.33 s     | 0.01 s / 0.31 s       |
-| 10 | 0.82 s / not run       | 0.07 s / 1.8 s      | 0.05 s / 2.0 s        |
-| 11 | 7.3 s / not run        | 0.38 s / 9.5 s      | 0.35 s / not run      |
-| 12 | 66 s / not run         | 2.0 s / not run     | 2.5 s / not run       |
-| 13 | not run                | 10.6 s / not run    | 17 s, 2.4 GiB         |
-| 14 | not run                | 57 s, 154 MiB       | not run               |
-| 15 | not run                | 302 s, 484 MiB | not run               |
+| N  | legendre        | table            | meissel (of which sieve)   |
+| -- | --------------- | ---------------- | -------------------------- |
+| 10 | 0.33 s, 3 MiB   | 0.02 s, 4 MiB    | 0.02 s (0.02 s), 27 MiB    |
+| 11 | 3.0 s, 4 MiB    | 0.09 s, 7 MiB    | 0.14 s (0.07 s), 116 MiB   |
+| 12 | 27 s, 8 MiB     | 0.47 s, 17 MiB   | 1.2 s (0.61 s), 523 MiB    |
+| 13 | 251 s, 20 MiB | 2.6 s, 50 MiB    | 8.1 s (3.5 s), 2.3 GiB     |
+| 14 | not run         | 14 s, 155 MiB    | not run                    |
+| 15 | not run         | 76 s, 485 MiB    | not run                    |
+| 16 | not run         | 403 s, 1.5 GiB | not run                    |
 
-- Per extra digit the steps grow about 9 times (legendre), 5.2 (table) and 8.1 (meissel). The table overtakes meissel in time at N = 12 and in steps at N = 13.
+In Python 3.14: legendre 2.0 s at N = 9 and 16 s at 10; table 0.72 s at 10, 3.9 s at 11 and 22 s at 12; meissel 0.84 s at 10 and 5.5 s at 11.
+
+What the figures say:
+
+- **Fewer steps is not less time.** Up to N = 12 meissel takes the fewest steps, yet the table is faster at every size from 10 up, in both languages. At N = 12 the recursion of meissel alone takes 0.56 s for 361 million steps, and the whole table run 0.47 s for 414 million. A cell update walks through memory in order; a step of the recursion is a call, a loop and a lookup somewhere in a large array. The sieve then doubles meissel's time.
+- **The table loses in steps when N is small.** Up to N = 5 even legendre takes fewer, because the table updates every unsettled cell, whether the answer needs it or not.
+- **Growth decides in the end.** Per extra digit the steps grow about 9 times (legendre), 5.2 (table) and, from N = 9 on, 7.7 to 8.1 (meissel). From N = 13 the table takes the fewest steps as well.
+- **Memory.** meissel's sieve reaches x^(2/3), so its memory grows about 4.6 times per digit, against about 3.2 for the others.
 - Python and Rust gave the same steps for every method and size that both ran.
 - The bare recursion without the "sum ends there" rule took 16,132,837 steps at N = 8. That is why the rule is part of `legendre`.
-- Counted as steps, the P2 terms make the collected form cost exactly what the rule costs. The first draft did not count them and credited the saving to P2; the saving comes from the lookup.
-- From N = 14 to 15 the table's time grew 5.3 times. At that rate N = 16 takes about 27 minutes and 1.5 GiB. That is an estimate.
+- **Threads do not change the order, and they help unevenly.** See the next table.
+- An earlier set of runs on `claude`, beside other work, showed meissel ahead at N = 11. It was noise from the busy machine.
+
+Threads, in Rust with rayon (total seconds; meissel's sieve stays on one thread):
+
+| Run              | 1 thread | 4    | 8    | 16   | 32   |
+| ---------------- | -------- | ---- | ---- | ---- | ---- |
+| table, N = 12    | 0.48     | 0.17 | 0.14 | 0.15 | 0.16 |
+| table, N = 13    | 2.7      | 0.87 | 0.60 | 0.62 | 0.66 |
+| table, N = 14    | 14.6     | 4.7  | 4.1  | 3.9  | 4.1  |
+| table, N = 15    | 76       | not run | 24 | 24  | 24   |
+| meissel, N = 12  | 1.2      | not run | 0.66 | 0.63 | 0.63 |
+| meissel, N = 13  | 8.4      | not run | 4.0 | 3.7 | 3.7  |
+
+The table gains 3 to 4.5 times and nothing after 8 threads. Its cells no longer fit in the cache, so the likely limit is the speed of memory. Meissel's recursion alone goes from 5.0 s to 0.4 s at N = 13, 12 times faster, but its sieve needs 3.3 s of the 3.7 s.
 
 ## Design
 
@@ -97,7 +130,7 @@ Time and peak memory, Rust (`rustc -O`, native CPU) and Python 3.14:
     primepi N --compare [--show] [--yes]
     primepi --smoke
 
-The shared CLI contract applies (ADR-0030, ADR-0058). `table` is the default: it is the fastest at large N and needs far less memory than meissel. `--compare` runs all three.
+The shared CLI contract applies (ADR-0030, ADR-0058). `table` is the default: it is the fastest from N = 10 up and needs far less memory than meissel. `--compare` runs all three, each on one thread, so that the times compare the ideas and not how well each one splits. A run of a single method in Rust uses all cores (`RAYON_NUM_THREADS` sets another number). Python uses one thread. `--smoke` runs `table` at 6; N, `--method` or `--compare` beside it is a usage error, and `--show` beside it is ignored. Without N the program asks once at a terminal, as the contract says, with `Enter SIZE (N, counts the primes up to 10^N, 1-<max>): `, where `<max>` belongs to the method or `--compare` given.
 
 |             | N in Rust | N in Python |
 | ----------- | --------- | ----------- |
@@ -106,7 +139,7 @@ The shared CLI contract applies (ADR-0030, ADR-0058). `table` is the default: it
 | meissel     | 1 to 13   | 1 to 11     |
 | `--compare` | 1 to 13   | 1 to 10     |
 
-Meissel stops at 13 in Rust because its sieve needs 2.4 GiB there and about 11 GiB at 14. Each method and `--compare` has its own `--yes` limit, as `--refine` has in zeta. `LARGE_RUN_THRESHOLD` is the limit of the default method.
+Meissel stops at 13 in Rust because it needs 2.3 GiB there and about 11 GiB at 14. Each method and `--compare` has its own `--yes` limit, as `--refine` has in zeta. `LARGE_RUN_THRESHOLD` is the limit of the default method.
 
 ### The file
 
@@ -156,7 +189,7 @@ or, with `--compare`:
     Saved primepi_1e6_compare.txt
     pi(10^6) = 78,498 (steps: legendre 29,913, table 24,652, meissel 2,362)
 
-On stderr, a line before each row says what is being counted and how long the row before took, for example `Counting to 10^15 (10^14 took 56.7 s)`, and the last line is `Elapsed: 71.3 s`. The README gives the growth per digit, so that line tells the reader how long to wait.
+On stderr, each finished row gives its time, for example `10^14: 14.3 s`, and with `--compare` the time of each method, because the steps alone do not say which is faster: `10^12: legendre 27.2 s, table 0.5 s, meissel 1.2 s`. The last line is `Elapsed: 17.5 s`. The README gives the growth in time per digit, so the last finished row tells the reader how long the next one takes.
 
 ### Steps
 
@@ -171,42 +204,48 @@ Each language has the counting separate from the command line. The library funct
 
 ### The README explains why there are three methods
 
-The operator called this documentation critical: a reader must understand why there are different methods and what each one trades. The README is therefore a main result of this project, and not a description added at the end. Its mathematics section goes in this order.
+The operator called this documentation critical: a reader must understand why there are different methods and what each one trades. The README is therefore a main result of this project. It follows the README standard (`2026-12-02-project-readme-standard-design.md`): the first five parts are `###` sections of `## The mathematics`, the last is in `## Performance`.
 
-**1. Why three methods.** One paragraph for each, always in the same three parts:
+**1. Definitions.** π(x), ⌊ ⌋, p_i and φ(y, b), each with a small example.
 
-- **legendre.** *What it does:* it counts by crossing out, without listing. *What is wasted:* it computes φ for the same value many times, and it recurses into questions whose answer a small sieve already holds. *When to use it:* to understand the other two.
-- **table.** *Waste removed:* the repeated values. *Price:* it must keep about 2√x cells, and it visits every one of them for the small primes, needed or not. *When it wins:* at large N, because its steps grow slowest and its memory stays small.
-- **meissel.** *Waste removed:* the recursion below p². *Price:* a sieve up to about x^(2/3), which costs time that the steps do not show and memory that grows fastest. It still computes repeated values. *When it wins:* at small N, where the sieve is cheap. *When it fails:* it runs out of memory first.
+**2. Why three methods.** In words, before any formula:
 
-**2. The trade in one picture.** The table below, then steps and times side by side. It points at the crossing: at N = 11 meissel is a little faster, at N = 12 the table is, although meissel still takes fewer steps there. The README explains why: the sieve is not in the steps.
+- **legendre** crosses out multiples and counts what is left, without listing it. It is the idea the other two build on. *What is wasted:* it asks for the same values many times, and it keeps recursing into values that are already settled. *When to use it:* to understand the other two. For N up to 5 it even takes fewer steps than the table.
+- **table** turns the recursion around and fills in every value from the bottom. *What it gains:* nothing is asked twice, settled values are left alone, and each step is cheap, because it walks through memory in order. *What it pays:* it updates every unsettled value, needed or not. That costs more steps than legendre up to N = 5 and more than meissel up to N = 12. *When to use it:* always, when the count is what you want. It is the default.
+- **meissel** keeps the recursion and looks settled values up in a sieve. *What it gains:* the fewest steps of the three up to N = 12. *What it pays:* a sieve up to about x^(2/3), in time and above all in memory; each step costs more than a cell update; and it still asks for the same values many times, so its steps grow faster than the table's. *When to use it:* to see how much one lookup rule saves.
 
-**3. One example by hand.** π(100) = 25 worked out in full by each method, with the numbers written down. √100 = 10, so the primes are 2, 3, 5 and 7. legendre crosses out and is left with φ(100, 4) = 22, and 22 + 4 − 1 = 25. table shows its cells after each of the four primes. meissel shows the two places where it looks up instead of recursing at the top: 5, where z = 20 < 25, and 7, where z = 14 < 49.
+Then the lesson in one sentence: fewer steps is not less time, and what grows slowest wins in the end. Then a second lesson from the threads: the table gains only 3 to 4.5 times from 32 threads, because it waits for memory, and meissel's recursion gains 12 times but its sieve does not.
 
-**4. The derivations,** legendre first, then table and meissel as two separate improvements of it, and the collected form with P2.
+**3. The derivations:** legendre, table, meissel, as above, with the fact both faster methods share (a composite number below p² has a prime factor below p) stated once and used twice. It ends with the steps at 10^8 for the rule at no level, at the top only, and at every level.
 
-**5. What comes next:** LMO joins both improvements, and why that needs both.
+**4. One example by hand.** π(100) = 25 worked out in full by each method, with the numbers written down. √100 = 10, so the primes are 2, 3, 5 and 7. legendre: 100 − 50 − 17 − 7 − 4 = 22, and 22 + 4 − 1 = 25. table: S(100) goes 99, 50, 34, 28, 25. meissel: at the top it recurses for 2 and 3 and looks up 5 (z = 20 < 25) and 7 (z = 14 < 49).
 
-### The README's table of methods
+**5. Precision.** The counts are whole-number arithmetic and exact. Only `x/ln x` and `error` are floating point, and they are estimates by nature.
 
-The operator also asked that the README say clearly what each method uses:
+**6. In `## Performance`: what each method uses, and which one to choose.** The table below, then steps, `sieved to`, time and peak memory side by side for each method, with the sieve and the recursion of meissel timed separately. Every reason given in part 2 points at the figures that show it.
 
-|                      | legendre                            | table                                          | meissel                                             |
-| -------------------- | ----------------------------------- | ---------------------------------------------- | --------------------------------------------------- |
-| Idea                 | count what survives crossing out    | the same recursion, each value computed once   | the same recursion, stopped early by a lookup       |
-| Works by             | recursion on φ(y, b)                | updating cells from the largest down           | recursion on φ(y, b)                                |
-| Finds primes with    | a sieve up to √x                    | its own cells, no sieve                        | a sieve up to about x^(2/3)                         |
-| Keeps in memory      | the primes up to √x                 | about 2√x counts, S(v) for each v = ⌊x/k⌋      | the primes up to √x and π(n) for every n in the sieve |
-| Memory grows by      | about 3 times per extra digit       | about 3 times per extra digit                  | about 4.6 times per extra digit                     |
-| Steps grow by        | about 9 times per extra digit       | about 5.2 times per extra digit                | about 8.1 times per extra digit                     |
-| One step is          | one evaluation of φ                 | one cell update                                | one evaluation of φ, a lookup included              |
-| Arithmetic           | whole numbers only                  | whole numbers only                             | whole numbers only                                  |
-| Good for             | understanding the other two         | large N: the default                           | seeing what a lookup saves; fastest up to N = 11    |
+|                       | legendre                          | table                                       | meissel                                               |
+| --------------------- | --------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
+| Idea                  | count what survives crossing out  | fill in every value from the bottom         | recurse, and look settled values up                   |
+| Works by              | recursion on φ(y, b)              | updating cells from the largest down        | recursion on φ(y, b)                                  |
+| Finds primes with     | a sieve up to √x                  | its own cells, no sieve                     | a sieve up to about x^(2/3)                           |
+| Keeps in memory       | the primes up to √x               | about 2√x counts, S(v) for each v = ⌊x/k⌋   | the primes up to √x and π(n) for every n in the sieve |
+| Memory per extra digit | about 3.2 times                  | about 3.2 times                             | about 4.6 times                                       |
+| One step is           | one evaluation of φ               | one cell update                             | one evaluation of φ, a lookup included                |
+| Steps per extra digit | about 9 times                     | about 5.2 times                             | about 8 times                                         |
+| Good for              | understanding the other two       | getting the count: the default              | seeing what one lookup rule saves                     |
 
-Each derivation then names the function in the Python and the Rust source that carries it out, as the README standard's "From math to code" table does.
+LMO is named as planned, without a claim about how it works. Its own spec adds it to every part of this README.
+
+### Threads (Rust)
+
+- **table.** In the pass for p, cell k reads cell k·p, or a cell of the group for small v, whose turn comes after. So the cells from a to a·p − 1 read only cells from a·p on, which are still old, and can be updated at the same time. The pass goes through such blocks, a = 1, p, p², …. The cells for small v go from the top in the same way: cell v reads ⌊v/p⌋, so a block ends where its lowest cell is above every cell it reads. Each block is split from the rest with `split_at_mut`, so the compiler proves that no thread reads what another writes, and `unsafe_code = "forbid"` stays. Short blocks stay on one thread.
+- **legendre and meissel.** The terms at the top of the recursion do not depend on each other. Each is a task, and counts and steps are added up.
+- The count, the steps and the file are the same for every number of threads.
 
 ### Errors
 
+- N that is not a whole number: exit 2, from the argument parser, in both languages. A negative N is out of range.
 - N outside the range: exit 1, `Error: N must be between 1 and <max> with --method <method>.`, or `… with --compare.`
 - An unknown method, or `--compare` together with `--method`: exit 2, from the argument parser.
 - `--compare` finds two methods that disagree: exit 3, `internal error: the methods disagree at 10^<k>: legendre <a>, table <b>, meissel <c>`, and no file.
@@ -220,19 +259,21 @@ The program does not compare its counts with the published ones. A published cou
 - **Against each other:** the three methods agree on random x up to 10^6 (Hypothesis, proptest).
 - **Against published values:** OEIS A006880, in the tests only, for table and meissel up to 10^10. There p² no longer fits in 32 bits.
 - **Steps:** pinned at N = 6, 7 and 8. Only 7 is not a square.
-- **Refusals:** each method and `--compare` is refused without `--yes` at its own limit, and runs one size below. The contract harness checks only the default method.
+- **Refusals:** each method and `--compare` is refused without `--yes` at its own limit. The contract harness checks only the default method. That the size below needs no `--yes` is tested on the function that decides, without counting.
 - **The disagreement check** is tested with a method that returns a wrong count.
-- **Across languages:** the four files for N = 6 are committed as fixtures, and the tests of both languages compare their own output with them byte for byte. They are in `primepi/primepi-rs/tests/fixtures/`, because cargo-mutants copies only the crate's own folder. Their names (`table_n6.txt` and so on) do not match the ignored pattern of output files.
+- **Across languages:** the expected files for N = 6 are held twice, as pfactor's corpus is: as text in `primepi/test_primepi.py`, and as `primepi/primepi-rs/tests/fixtures/<table|legendre|meissel|compare>.txt`. Each language compares its own output with its own copy byte for byte, and a root test fails when the copies differ. One shared copy would not work: `make mutants` in Python runs in a folder that holds only the module and its test. A test that needs another file fails there on the unchanged program, so every mutant counts as killed and the run proves nothing.
 
 ## Rejected alternatives
 
-- **Meissel as the fastest method, without the table.** This was the first plan. The table is shorter, faster from N = 12, and needs less memory at N = 14 (154 MiB) than meissel at N = 13 (2.4 GiB). LMO needs its idea as well as Meissel's.
-- **Meissel in the collected form with P2.** It is longer, and by its own steps it saves nothing over the lookup rule.
-- **Leave meissel out.** The lookup would then first appear inside LMO, where it is hardest to follow.
+- **Meissel as the fastest method, without the table.** This was the first plan. The table is shorter, faster from N = 10, and needs 50 MiB at N = 13 where meissel needs 2.3 GiB.
+- **Meissel in the collected form with P2.** With the rule at the top only it takes 5.5 times the steps at N = 8. With the rule at every level the separate sum changes nothing.
+- **Leave meissel out.** It is never the fastest at sizes that take noticeable time. But it shows that fewer steps is not less time, it is the method the books describe, and it is one rule on top of legendre.
 - **Any x on the command line.** The operator chose the table of powers. The library takes any x, so an `--at X` option can be added.
-- **Threads in stage 1.** They would hide the comparison between methods. They belong with LMO.
+- **One thread only.** This was the first plan. The operator pointed out that big runs need threads, and the runs above show what they gain.
+- **Threads in `--compare`.** The methods do not split equally well, so the times would show that and not the ideas.
+- **Threads for meissel's sieve.** That needs a sieve in segments. LMO needs one too, and meissel is not the method for big runs.
 - **A better estimate, li(x).** It needs its own derivation. zeta already shows where the error of such an estimate comes from.
-- **Progress inside a row.** It needs a callback in the counting code. The time of the row before, and the growth per digit, tell the reader enough.
+- **Progress inside a row.** It needs a callback in the counting code. The time of the finished rows, and the growth per digit, tell the reader enough.
 
 ## Requirements
 
@@ -240,29 +281,32 @@ The program does not compare its counts with the published ones. A published cou
 - **R2.** `[PR1, PR2]` A method's file is the line `method: <method>`, a header, and one row for each k from 1 to N, with the columns `x`, `pi(x)`, `x/ln x`, `error`, `sieved to`, `steps`. The comparison file is the line `compare: steps`, a header, and the rows, with the columns `x`, `pi(x)`, `legendre`, `table`, `meissel`, `sieved to`. Columns are separated by two spaces; `x` is left-aligned in 5 characters; the others are right-aligned, `error` in 9, `sieved to` in 15, the rest in 19; whole numbers have commas between thousands. The file holds no time, date or machine.
 - **R3.** `[PR1, PR2]` `x/ln x` is 10^k / (k · 2.302585092994046) in binary64, shown without decimals. `error` is 100 · (estimate − π) / π from the unrounded estimate, with a sign, two decimals and `%`. `sieved to` is ⌊√x⌋ for legendre, 0 for table and ⌊x/⌊∛x⌋⌋ for meissel and in the comparison.
 - **R4.** `[PR1, PR2]` The library functions `legendre`, `table` and `meissel` each return the exact π(x) and the steps for any x ≥ 0 in their range, and 0 with 0 steps for x < 2.
-- **R5.** `[PR1, PR2]` `meissel` is the recursion of `legendre` with one more rule: when p_i ≤ z < p_i², φ(z, i−1) = π(z) − (i − 1) + 1 is read from the sieve. It has no separate P2 sum.
+- **R5.** `[PR1, PR2]` `meissel` is the recursion of `legendre` with one more rule: when p_i ≤ z < p_i², φ(z, i−1) = π(z) − (i − 1) + 1 is read from the sieve, at every level. It has no separate P2 sum.
 - **R6.** `[PR1, PR2]` In legendre and meissel each evaluation of φ(y, b) is one step, a φ read from the sieve included. Terms known to be 1 and the sieve are not steps. In table each prime p ≤ r = ⌊√x⌋ adds min(r, ⌊x/p²⌋) + max(0, r − p² + 1) steps.
 - **R7.** `[PR1, PR2]` Tests pin the steps of legendre, table and meissel at 10^6 as 29,913, 24,652 and 2,362, at 10^7 as 251,796, 122,586 and 15,539, and at 10^8 as 2,194,699, 614,552 and 108,184.
 - **R8.** `[PR1, PR2]` Tests compare each method with a sieve written in the test for every x from 0 to 10,000 and for p² − 1, p², p² + 1, p³ − 1, p³, p³ + 1 with p prime up to 97. A property test compares the three methods with each other on random x up to 10^6. A test pins table and meissel at 10^10 to 455,052,511.
 - **R9.** `[PR1]` In Python the largest N is 12 (table), 10 (legendre), 11 (meissel) and 10 (`--compare`).
 - **R10.** `[PR2]` In Rust the largest N is 16 (table), 13 (legendre), 13 (meissel) and 13 (`--compare`).
-- **R11.** `[PR1, PR2]` N outside the range exits 1 with `Error: N must be between 1 and <max> with --method <method>.` or `Error: N must be between 1 and <max> with --compare.` and writes no file. An unknown method, and `--compare` with `--method`, exit 2.
+- **R11.** `[PR1, PR2]` N outside the range exits 1 with `Error: N must be between 1 and <max> with --method <method>.` or `Error: N must be between 1 and <max> with --compare.` and writes no file. An N that is not a whole number, an unknown method, `--compare` with `--method`, and `--smoke` with N, `--method` or `--compare` exit 2. A negative N gets the range message.
 - **R12.** `[PR1, PR2]` When the methods disagree, `--compare` exits 3 with `internal error: the methods disagree at 10^<k>: legendre <a>, table <b>, meissel <c>` on stderr and writes no file. A test shows it with a method that returns a wrong count.
-- **R13.** `[PR1, PR2]` After the save, stdout gets the file's lines if `--show` is given, then `Saved <file>`, then `pi(10^N) = <count> (<steps> steps)`, or with `--compare` `pi(10^N) = <count> (steps: legendre <a>, table <b>, meissel <c>)`. Stderr gets `Counting to 10^<k>` before each row, from the second row on followed by ` (10^<k−1> took <seconds> s)`, and `Elapsed: <seconds> s` at the end, seconds with one decimal.
-- **R14.** `[PR1, PR2]` The program follows the shared CLI contract, and `scripts/cli_contract.py` passes on it. `LARGE_RUN_THRESHOLD` is the `--yes` limit of `table`, and `SMOKE_SIZE` is 6 in both languages. Each method and `--compare` has its own limit, and each limit that exists has a test that the run is refused at it without `--yes`.
+- **R13.** `[PR1, PR2]` After the save, stdout gets the file's lines if `--show` is given, then `Saved <file>`, then `pi(10^N) = <count> (<steps> steps)`, or with `--compare` `pi(10^N) = <count> (steps: legendre <a>, table <b>, meissel <c>)`. Stderr gets `10^<k>: <seconds> s` after each row, or with `--compare` `10^<k>: legendre <s> s, table <s> s, meissel <s> s`, and `Elapsed: <seconds> s` at the end, seconds with one decimal.
+- **R14.** `[PR1, PR2]` The program follows the shared CLI contract, and `scripts/cli_contract.py` passes on it. `LARGE_RUN_THRESHOLD` is the `--yes` limit of `table`, and `SMOKE_SIZE` is 6 in both languages. `--smoke` runs `table` and ignores `--show`. The prompt is `Enter SIZE (N, counts the primes up to 10^N, 1-<max>): ` with the largest N of the method or `--compare` given. Each method and `--compare` has its own limit, and each limit that exists has a test that the run is refused at it without `--yes`.
 - **R15.** `[PR1, PR2]` The published counts appear in tests and documentation only, not in the program.
-- **R16.** `[PR1, PR2]` Four fixtures in `primepi/primepi-rs/tests/fixtures/`, one for each method and one for `--compare`, hold the files for N = 6. The tests of both languages compare their own output files with them byte for byte.
-- **R17.** `[PR1, PR2]` The README derives legendre, then table and meissel as two separate improvements of it, and shows that the collected form with P2 is the same as the lookup rule. It shows steps, `sieved to` and times side by side, and the growth per digit of each method.
-- **R18.** `[PR1, PR2]` Before the derivations the README has one table with a column for each method and rows for: the idea, how it works, how it finds primes and how far it sieves, what it keeps in memory, how memory grows per extra digit, how steps grow per extra digit, what one step is, the arithmetic it uses, and what it is good for. The "From math to code" table names, for each method, the function that carries it out in each language.
-- **R19.** `[PR1, PR2]` The README's mathematics section starts with why there are three methods. For table and meissel it names the waste of legendre that the method removes, the price it pays, and the sizes where it wins and where it loses. For legendre it names both wastes. It explains why the table is faster than meissel at N = 12 although it takes more steps there.
-- **R20.** `[PR1, PR2]` The README works out π(100) = 25 by hand with each of the three methods, with the intermediate numbers. A test computes the same intermediate numbers with the program's functions or a sieve, so the example cannot become wrong.
-- **R21.** `[PR1, PR2]` The project is registered wherever the repository lists its projects, and the root test suites pass. `CLAUDE.md` stays within 30,000 bytes without losing a rule: detail that is moved out goes to `ai-config/docs/knowledge/math-*.md`.
-- **V1.** Time each method, `--compare` and language as the contract prescribes, and set each `--yes` limit to the smallest N that takes more than 60 s or 8 GiB, or none. Expected: Rust 14 (table), 12 (legendre), none (meissel), 12 (`--compare`); Python 12 (table), none or 10 (legendre and `--compare`), none (meissel).
+- **R16.** `[PR1]` `primepi/test_primepi.py` holds the expected files for N = 6, one for each method and one for `--compare`, as text, and compares the program's files with them byte for byte. The Python tests read no other file of the repository.
+- **R17.** `[PR2]` `primepi/primepi-rs/tests/fixtures/` holds the same four files, and the Rust tests compare the program's files with them byte for byte. A root test fails when a Rust fixture and the Python text differ, and `scripts.yml` runs on a change of the fixtures.
+- **R18.** `[PR1, PR2]` The README has, under `## The mathematics` and in this order: the definitions; why there are three methods; the derivations of legendre, table and meissel; the example; and `### Precision`. The second part says for each method in words what it gains, what it pays, and when to use it, and names the sizes: the table takes more steps than legendre up to N = 5, and more than meissel up to N = 12. It states the lesson that fewer steps is not less time, and says what threads gain for each method and what limits the gain.
+- **R19.** `[PR1, PR2]` The derivations state once that a composite number below p² has a prime factor below p, and use it for both table and meissel. They show S(v) = φ(v, i) + i − 1, derive the form with P2 from the rule, and give the steps at 10^8 for the rule at no level, at the top only, and at every level: 2,194,699, 598,435 and 108,184.
+- **R20.** `[PR1, PR2]` The README works out π(100) = 25 by hand with each of the three methods, with the intermediate numbers: 100 − 50 − 17 − 7 − 4 = 22 for legendre, S(100) = 99, 50, 34, 28, 25 for table, and the two lookups at z = 20 and z = 14 for meissel. A test computes these numbers, so the example cannot become wrong.
+- **R21.** `[PR1, PR2]` `## Performance` has one table with a column for each method and rows for: the idea, how it works, how it finds primes, what it keeps in memory, memory per extra digit, what one step is, steps per extra digit, and what it is good for. Beside it stand steps, `sieved to`, time and peak memory for each method, with the machine named, and for meissel the time of the sieve and of the recursion separately.
+- **R22.** `[PR1, PR2]` The project is registered wherever the repository lists its projects, and the root test suites pass. `CLAUDE.md` stays within 30,000 bytes without losing a rule: detail that is moved out goes to `ai-config/docs/knowledge/math-*.md`.
+- **R23.** `[PR2]` In Rust a run of a single method uses the rayon pool, for the cells of table and for the top terms of legendre and meissel. `--compare` runs every method on one thread. A test runs each method with a pool of 1 and of 4 threads, at a size where the table's blocks are long enough to be split, and requires the same count and steps. No unsafe code.
+- **V1.** Time each method, `--compare` and language as the contract prescribes, on `workstation` (the operator's choice, 2026-12-29), one run at a time, and set each `--yes` limit to the smallest N that takes more than 60 s or 8 GiB, or none. Rust is timed as users run it, with all cores, and `--compare` on one. Expected: Rust 16 (table), none (legendre and meissel), 13 (`--compare`); Python none for all.
 - **V2.** Run each method once at its largest N in each language and compare every row with OEIS A006880.
 - **V3.** Coverage is at least 90% in both languages, and no mutant is missed.
 - **V4.** Compare the Python and Rust files byte for byte for every N that both languages allow without `--yes`.
 - **V5.** Give the README alone to a reader who has not seen the spec or the code, and ask: why are there three methods, what does each one cost, which one would you use for 10^6 and for 10^15 and why, and what do the steps leave out? Any wrong or missing answer is a fault in the README and is fixed there.
-- **N1.** No LMO, and no threads.
+- **V6.** A reader can repeat a false README correctly. So check every reason the README gives ("faster because", "takes more because", "grows by") against a measurement of the finished Rust program, with the sieve and the recursion of meissel timed separately. A reason without a figure is removed.
+- **N1.** No LMO, no threads in Python or in `--compare`, and no threads for a sieve.
 - **N2.** No option for a single x.
 - **N3.** The program does not compare its results with published counts.
 - **N4.** No new dependency.
@@ -275,23 +319,48 @@ All three lenses implemented formulas from the text. They found no wrong count, 
 
 #### Goal-Fit
 
-Finding: The steps misled on meissel. Counted as steps, the P2 terms cost exactly what the lookup rule costs, so the correction with P2 saves nothing and the lookup does everything. Meissel follows from legendre and not from table. The file showed meissel's steps without its sieve. `x/ln x` and `error` had no stated purpose. The derivations of P2 and of the update order had gaps, and the doubled cell was described only for squares.
-Assumption: LMO will be built. If not, is meissel still wanted? To settle: ask the operator.
-Changed: meissel is now the lookup rule without P2; the text says that both improvements start from legendre; the file has the column `sieved to`; Purpose says what x/ln x shows; the gaps are filled.
+Finding: The steps misled on meissel: with the lookup rule in place, the separate correction P2 saves nothing. Meissel follows from legendre and not from table. The file showed meissel's steps without its sieve. `x/ln x` and `error` had no stated purpose. The derivations had gaps.
+Assumption: LMO will be built. To settle: ask the operator.
+Changed: meissel became legendre with the lookup rule; the file got the column `sieved to`; Purpose says what x/ln x shows. The operator said on 2026-12-29 that LMO follows in its own spec, straight after stage 1.
 Disposition:
 
 #### Ergonomics
 
 Finding: The file layout, the lines on the screen and the progress of a long run were not defined. Comparing the methods took three runs.
 Assumption: A user wants one method per run. To settle: ask the operator.
-Changed: the layout and every line are written out; a line before each row gives the time of the row before; `--compare` was added after the operator said yes on 2026-12-29.
+Changed: the layout and every line are written out; `--compare` was added after the operator said yes on 2026-12-29.
 Disposition:
 
 #### Risk
 
-Finding: A fixture outside the crate's folder breaks the mutation run. `CLAUDE.md` has 4 bytes left. No test went above 10^8, where p² still fits in 32 bits. The limits of the methods other than the default had no test. The doubled cell was described only for squares.
-Assumption: The table at N = 16 takes about 26 minutes. To settle: one timed run at N = 15.
-Changed: the fixtures are in the crate's folder; R21 says what happens with `CLAUDE.md`; tests at 10^10 and at 10^7, and refusal tests, were added. The run at N = 15 took 302 s, as the growth predicted.
+Finding: A fixture outside the crate's folder breaks the mutation run. `CLAUDE.md` has 4 bytes left. No test went above 10^8. The limits of the methods other than the default had no test. The doubled cell was described only for squares.
+Assumption: The table at N = 16 takes about 26 minutes on `claude`. To settle: one timed run at N = 15.
+Changed: tests at 10^7 and 10^10 and refusal tests were added; R22 covers `CLAUDE.md`. The run at N = 15 on `claude` took 302 s, as the growth predicted.
+Disposition:
+
+### Round 2 (reviewed at `fcad8be`, all three lenses again, because the design changed)
+
+All three implemented the methods again from the new text, with no wrong count and the pinned steps. Both example files were reproduced byte for byte.
+
+#### Goal-Fit
+
+Finding: Several reasons the README was to give were false. The table uses the settled values below p² as well, so the two methods do not remove one waste each. The claim about how LMO joins them had no basis. The form with P2 has the same value as the lookup rule but not the same cost. Meissel does not win at small N because its sieve is cheap. Peak memory was not required in the README. A reader test passes when the reader repeats a false README.
+Assumption: The sieve makes meissel lose at N = 12. To settle: time the sieve and the recursion separately.
+Changed: it was timed and is false: at N = 12 the recursion alone takes longer than the whole table run. The README plan was rewritten around that, the claim about LMO was removed, V6 asks for a figure behind every reason, and R21 asks for peak memory.
+Disposition:
+
+#### Ergonomics
+
+Finding: The crossing between table and meissel was stated for Rust and is different in Python. The table takes more steps than legendre up to N = 5, and nothing said so. The README order used symbols before defining them. `--compare` hid the times. `--smoke`, the prompt and an N that is not a number were not defined.
+Assumption: Meissel is faster than the table at N = 11 in Rust. To settle: three runs each on an idle machine.
+Changed: it was run three times on `workstation` and is false: the table is faster at every size from 10 to 13, and in Python at 10. The other points are written out.
+Disposition:
+
+#### Risk
+
+Finding: Python's mutation run copies only the module and its test, so a fixture read from elsewhere would make every mutant count as killed. A change of the fixtures would not run the Python tests. The crossing was stated for Rust only. Testing and R14 disagreed.
+Assumption: As Goal-Fit.
+Changed: the expected files are held once for each language with a root test that compares them, as pfactor's corpus is.
 Disposition:
 
 ### Adversarial Spec Review (comparison/judge designs only)
