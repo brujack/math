@@ -164,3 +164,28 @@ Report: [round1.md](2026-12-30-primepi-lmo-design.external-review/round1.md)
 | F1.4 | Fixed | R6: `table` keeps 16 as its own value, with a test. | unjudged | Addressed ("yes") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-12-30)
+
+- spec: docs/superpowers/specs/2026-12-30-primepi-lmo-design.md
+- anchor: c6a939124e998c6c028b9bc54891d62e6fd53fa5
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17
+- out of scope: none
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: workstation, one run at a time: Rust whole runs 0.89 s (N = 16), 3.8 s (17), 17.2 s (18), 95 s and 596 MiB (19); Python 7.45 s and 466 MiB (13). So only N = 19 is above 60 s, and the --yes limit of R6 stands. Timed first on a clean draft and on the real program before the README was written. Raw output in docs/superpowers/evidence/readme-performance/primepi.txt.
+- V2: All 19 rows of the largest Rust run and all 13 of the largest Python run equal OEIS A006880.
+- V3: 56 pairs of files, 56 identical.
+- V4: Python coverage 99%, all 567 Rust mutants run with 0 missed and 525 caught, Python mutation run with no survivors. Rust coverage is measured in CI.
+- V5: Three fresh readers with the README only: each explained the four methods and LMO, worked out pi(50) = 15 in 6 steps and answered three leaves that are not in the text. What made two of them stop was rewritten before the third read it.
+- V6: Two rounds of a claim check against derivations, computations and the raw file; every finding was corrected.
