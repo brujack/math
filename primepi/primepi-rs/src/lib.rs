@@ -4,8 +4,9 @@
 use rayon::prelude::*;
 use std::ops::Range;
 
-/// Cells that one thread updates at a time.
-const PIECE: usize = 4096;
+/// Cells that one thread updates at a time. Chosen by measurement: at large x
+/// it was never slower than a larger piece.
+const PIECE: usize = 1024;
 
 /// The way to count the primes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +63,15 @@ struct Recursion {
     look_up: bool,
 }
 
+/// The sums of the counts and of the steps of term(i, p), for each prime p at
+/// index i. The terms are independent, so each is a task of its own: without
+/// with_max_len, rayon hands out long runs of neighbouring terms, and the
+/// expensive terms are neighbours, so one thread would get most of the work.
+fn sum_terms(primes: &[u64], term: impl Fn(usize, u64) -> (u64, u64) + Sync) -> (u64, u64) {
+    let terms = primes.par_iter().enumerate().with_max_len(1).map(|(i, &p)| term(i, p));
+    terms.reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+}
+
 impl Recursion {
     /// Sieves as far as method does, which is at least isqrt(x), for x >= 2.
     fn new(x: u64, method: Method) -> Self {
@@ -110,39 +120,31 @@ impl Recursion {
 
     /// pi(x) and the steps, for the x of new. The terms at the top are
     /// independent, so each is a task of its own.
-    fn count(&self, x: u64, seen: &(impl Fn(usize) + Sync)) -> (u64, u64) {
+    fn count(&self, x: u64) -> (u64, u64) {
         // phi(x, b) as in phi. No term ends the sum early here: x / p >= p.
-        let (removed, steps) = self
-            .primes
-            .par_iter()
-            .enumerate()
-            .map(|(i, &p)| {
-                seen(self.primes.len());
-                self.term(x / p, i, p)
-            })
-            .reduce(|| (0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        let (removed, steps) = sum_terms(&self.primes, |i, p| self.term(x / p, i, p));
         // The survivors x - removed are 1 and the primes above sqrt(x).
         (x - removed + self.primes.len() as u64 - 1, steps + 1)
     }
 }
 
-/// pi(x) and the steps of legendre or meissel. seen is called in each task, with
-/// the number of tasks handed out together.
-fn by_recursion(x: u64, method: Method, seen: &(impl Fn(usize) + Sync)) -> (u64, u64) {
+/// pi(x) and the steps of legendre or meissel: both run the same recursion, and
+/// method says how far to sieve and whether to look values up.
+fn by_recursion(x: u64, method: Method) -> (u64, u64) {
     if x < 2 {
         return (0, 0);
     }
-    Recursion::new(x, method).count(x, seen)
+    Recursion::new(x, method).count(x)
 }
 
 /// pi(x) and the steps, one for each evaluation of phi(y, b).
 pub fn legendre(x: u64) -> (u64, u64) {
-    by_recursion(x, Method::Legendre, &|_| ())
+    by_recursion(x, Method::Legendre)
 }
 
 /// pi(x) and the steps: legendre, with settled values read from a sieve.
 pub fn meissel(x: u64) -> (u64, u64) {
-    by_recursion(x, Method::Meissel, &|_| ())
+    by_recursion(x, Method::Meissel)
 }
 
 /// The blocks of large[1..end], in order: from a up to a * p. A cell k reads
@@ -164,7 +166,7 @@ fn small_blocks(p: usize, start: usize, end: usize) -> Vec<Range<usize>> {
     let mut blocks = Vec::new();
     let mut hi = end;
     while hi > start {
-        let lo = start.max((hi - 1) / p + 1);
+        let lo = start.max(hi.div_ceil(p));
         blocks.push(lo..hi);
         hi = lo;
     }
@@ -191,67 +193,54 @@ impl Cells {
     }
 
     /// Crosses out the multiples of the prime p and returns how many cells it updated.
-    fn cross_out(&mut self, p: usize, seen: &(impl Fn(usize) + Sync)) -> u64 {
+    fn cross_out(&mut self, p: usize) -> u64 {
         // The large cells go first: they read small cells that must still be old.
-        let large = cross_out_large(self.x, &self.small, &mut self.large, p, seen);
-        large + cross_out_small(&mut self.small, p, seen)
+        let large = cross_out_large(self.x, &self.small, &mut self.large, p);
+        large + cross_out_small(&mut self.small, p)
     }
 }
 
+/// Lowers each cell by drop(its index), in pieces that run at the same time.
+/// The index of the first cell is start.
+fn lower(cells: &mut [u64], start: usize, drop: impl Fn(usize) -> u64 + Sync) {
+    cells.par_chunks_mut(PIECE).enumerate().for_each(|(i, piece)| {
+        for (k, cell) in (start + i * PIECE..).zip(piece) {
+            *cell -= drop(k);
+        }
+    });
+}
+
 /// The pass for p over the cells for large v. Returns how many it updated.
-fn cross_out_large(
-    x: usize,
-    small: &[u64],
-    large: &mut [u64],
-    p: usize,
-    seen: &(impl Fn(usize) + Sync),
-) -> u64 {
+fn cross_out_large(x: usize, small: &[u64], large: &mut [u64], p: usize) -> u64 {
     let r = small.len() - 1;
     let below = small[p - 1];
     let end = r.min(x / (p * p)) + 1;
     for block in large_blocks(p, end) {
-        let pieces = block.len().div_ceil(PIECE);
         // Cell k reads cell k * p, which is at block.end or above.
         let (head, later) = large.split_at_mut(block.end);
-        head[block.start..].par_chunks_mut(PIECE).enumerate().for_each(|(i, piece)| {
-            seen(pieces);
-            for (k, cell) in (block.start + i * PIECE..).zip(piece) {
-                let quotient =
-                    if k * p <= r { later[k * p - block.end] } else { small[x / (k * p)] };
-                *cell -= quotient - below;
-            }
+        lower(&mut head[block.start..], block.start, |k| {
+            let quotient = if k * p <= r { later[k * p - block.end] } else { small[x / (k * p)] };
+            quotient - below
         });
     }
     end as u64 - 1
 }
 
 /// The pass for p over the cells for small v. Returns how many it updated.
-fn cross_out_small(small: &mut [u64], p: usize, seen: &(impl Fn(usize) + Sync)) -> u64 {
+fn cross_out_small(small: &mut [u64], p: usize) -> u64 {
     let below = small[p - 1];
-    let blocks = small_blocks(p, p * p, small.len());
     let mut updated = 0;
-    for block in blocks {
-        let pieces = block.len().div_ceil(PIECE);
+    for block in small_blocks(p, p * p, small.len()) {
         updated += block.len() as u64;
         // Cell v reads cell v / p, which is below block.start.
         let (front, rest) = small.split_at_mut(block.start);
-        rest[..block.len()].par_chunks_mut(PIECE).enumerate().for_each(|(i, piece)| {
-            seen(pieces);
-            for (v, cell) in (block.start + i * PIECE..).zip(piece) {
-                *cell -= front[v / p] - below;
-            }
-        });
+        lower(&mut rest[..block.len()], block.start, |v| front[v / p] - below);
     }
     updated
 }
 
 /// pi(x) and the steps, one for each update of a cell.
 pub fn table(x: u64) -> (u64, u64) {
-    table_seen(x, &|_| ())
-}
-
-/// table. seen is called for each piece, with the number of pieces of its block.
-fn table_seen(x: u64, seen: &(impl Fn(usize) + Sync)) -> (u64, u64) {
     if x < 2 {
         return (0, 0);
     }
@@ -260,7 +249,7 @@ fn table_seen(x: u64, seen: &(impl Fn(usize) + Sync)) -> (u64, u64) {
     for p in 2..cells.small.len() {
         // p is prime when crossing out the smaller primes left it in.
         if cells.small[p] != cells.small[p - 1] {
-            steps += cells.cross_out(p, seen);
+            steps += cells.cross_out(p);
         }
     }
     (cells.large[1], steps)
@@ -285,23 +274,21 @@ mod tests {
         pool.install(count)
     }
 
-    /// How many threads of a pool of 4 call seen in count. A thread with other
-    /// tasks beside its own waits for a second one, so chance plays no part.
+    /// How many threads of a pool of 4 call seen in run, which must hand out two
+    /// tasks or more. Each thread waits for a second one, so chance plays no part.
     /// There is one time limit for all waits: without threads the test ends.
-    fn threads_used(count: impl FnOnce(&(dyn Fn(usize) + Sync)) + Send) -> usize {
+    fn threads_used(run: impl FnOnce(&(dyn Fn() + Sync)) + Send) -> usize {
         let threads = Mutex::new(HashSet::<ThreadId>::new());
         let more = Condvar::new();
         let deadline = Instant::now() + Duration::from_secs(20);
-        let seen = |tasks: usize| {
+        let seen = || {
             let mut threads = threads.lock().unwrap();
             threads.insert(thread::current().id());
             more.notify_all();
-            if tasks > 1 {
-                let left = deadline.saturating_duration_since(Instant::now());
-                drop(more.wait_timeout_while(threads, left, |t| t.len() < 2).unwrap());
-            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            drop(more.wait_timeout_while(threads, left, |t| t.len() < 2).unwrap());
         };
-        in_pool(4, || count(&seen));
+        in_pool(4, || run(&seen));
         threads.into_inner().unwrap().len()
     }
 
@@ -437,6 +424,7 @@ mod tests {
     #[test]
     fn small_blocks_go_from_the_top_down() {
         assert_eq!(small_blocks(2, 4, 11), [6..11, 4..6]);
+        assert_eq!(small_blocks(2, 4, 12), [6..12, 4..6]);
         assert_eq!(small_blocks(2, 4, 5), [Range { start: 4, end: 5 }]);
         assert!(small_blocks(3, 9, 9).is_empty());
         assert!(small_blocks(3, 9, 5).is_empty());
@@ -461,7 +449,8 @@ mod tests {
 
     #[test]
     fn one_and_four_threads_give_the_same_count_and_steps() {
-        // The longest block of the table at 10^10 is the first of the small ones.
+        // The first small block of the table at 10^10, for p = 2, has 50,000
+        // cells, so the longest block has at least as many.
         assert!(small_blocks(2, 4, 100_001)[0].len().div_ceil(PIECE) >= 4);
         let cases: [(Count, u64); 3] =
             [(legendre, 100_000_000), (table, 10_000_000_000), (meissel, 10_000_000_000)];
@@ -471,25 +460,44 @@ mod tests {
     }
 
     #[test]
-    fn legendre_uses_more_than_one_thread() {
+    fn the_terms_use_more_than_one_thread() {
         let used = threads_used(|seen| {
-            by_recursion(1_000_000, Method::Legendre, &seen);
+            sum_terms(&[2, 3], |_, _| {
+                seen();
+                (0, 0)
+            });
         });
         assert!(used >= 2, "{used}");
     }
 
     #[test]
-    fn meissel_uses_more_than_one_thread() {
-        let used = threads_used(|seen| {
-            by_recursion(1_000_000, Method::Meissel, &seen);
-        });
-        assert!(used >= 2, "{used}");
+    fn each_term_is_a_task_of_its_own() {
+        // Terms 0 and 1 are neighbours. Each waits until the other has started,
+        // which only happens when two threads can have one of them each.
+        let started = Mutex::new([false; 2]);
+        let more = Condvar::new();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let term = |i: usize, _| {
+            if i >= 2 {
+                return (0, 0);
+            }
+            let mut both = started.lock().unwrap();
+            both[i] = true;
+            more.notify_all();
+            let left = deadline.saturating_duration_since(Instant::now());
+            let (_both, wait) = more.wait_timeout_while(both, left, |s| !s[1 - i]).unwrap();
+            (u64::from(wait.timed_out()), 0)
+        };
+        assert_eq!(in_pool(4, || sum_terms(&[2; 64], term)), (0, 0));
     }
 
     #[test]
-    fn table_uses_more_than_one_thread() {
+    fn the_cells_use_more_than_one_thread() {
         let used = threads_used(|seen| {
-            table_seen(10_000_000_000, &seen);
+            lower(&mut [0; 2 * PIECE], 0, |_| {
+                seen();
+                0
+            });
         });
         assert!(used >= 2, "{used}");
     }
