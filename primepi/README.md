@@ -11,7 +11,7 @@ A prime is a whole number above 1 that only 1 and itself divide: 2, 3, 5, 7, 11,
 
 The plain way to find π(x) is to list the primes and count them. Up to 10^12 there are 37,607,912,018, so the list is long. The three methods here find the same number without the list. They are `legendre`, `table` and `meissel`. `table` is the default. If you only want the count, use it and read no further. If you want to know why there are three, read [The mathematics](#the-mathematics).
 
-Beside each count stands x/ln x, where ln is the natural logarithm. The prime number theorem [2] says that π(x) divided by x/ln x comes as close to 1 as you like when x is large enough. The column `error` shows how slowly that happens: at 10^6 the estimate is still 7.79% too low.
+Beside each count stands x/ln x, where ln is the natural logarithm. The prime number theorem [2] says that π(x) divided by x/ln x comes as close to 1 as you like when x is large enough. The column `error` shows how slowly that happens: at 10^6 the estimate is still 7.79% too low. A minus sign means too low and a plus sign too high. The error belongs to the estimate before it is rounded: at 10 the estimate is 4.34, shown as 4.
 
 ## Quick start
 
@@ -310,7 +310,7 @@ Memory is given in MiB (2^20 bytes, about a million) and GiB (1024 MiB).
 
 ### Steps
 
-A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and one update of a cell in `table`. The first question, φ(x, π(√x)), counts too. [The example](#one-example-by-hand) lists the steps at x = 100. Counting steps does not depend on the machine.
+A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and one update of a cell in `table`. The first question, φ(x, π(√x)), counts too. [The example](#one-example-by-hand) lists the 12 steps of `legendre` and the 6 of `meissel` at x = 100, and shows every update of `table`. Counting steps does not depend on the machine.
 
 | N   | `legendre`       | `table`       | `meissel`      |
 | --- | ---------------- | ------------- | -------------- |
@@ -330,9 +330,9 @@ A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and 
 
 The figures with a star are above the largest N of this program. They come from a separate program that was written to check the design and counts by the same rules.
 
-At N = 13 `table` has the fewest steps, and not before. Its steps can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the one list, and r − p² + 1 cells of the other if that is above 0.
+At N = 13 `table` has the fewest steps, and not before. Its steps can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the list with v = ⌊x/k⌋, and r − p² + 1 cells of the list with v = 1, 2, …, r, if that is above 0.
 
-This also shows why they grow about 5 times with each digit. There are about n/ln n primes up to n. So there are about 4 · x^(1/4)/ln x primes up to x^(1/4), and each updates half or more of the about 2√x cells. A larger prime p updates only x/p² cells, and all the larger primes together add an amount of the same kind. The total is some number times x^(3/4)/ln x. The counted steps agree: divided by x^(3/4)/ln x they give 11.3 at N = 8, 11.4 at N = 10 and 11.4 at N = 12. One digit more makes x^(3/4) 5.6 times as large, and ln x grows a little too, for example by 11/10 from N = 10 to 11. That leaves 5.6 · 10/11 = 5.1 times.
+This also shows why they grow about 5 times with each digit. There are about n/ln n primes up to n. So there are about 4 · x^(1/4)/ln x primes up to x^(1/4), and each updates half or more of the about 2√x cells. A larger prime p updates only x/p² cells, and x/p² falls so fast that all the larger primes together add less than 4 · x^(3/4)/ln x. The total is some number times x^(3/4)/ln x. The counted steps agree: divided by x^(3/4)/ln x they give 11.3 at N = 8, 11.4 at N = 10 and 11.4 at N = 12. One digit more makes x^(3/4) 5.6 times as large, and ln x grows a little too, for example by 11/10 from N = 10 to 11. That leaves 5.6 · 10/11 = 5.1 times.
 
 **What the steps leave out:**
 
@@ -353,7 +353,7 @@ This also shows why they grow about 5 times with each digit. There are about n/l
 
 Measured on `workstation` (AMD Ryzen 9 7950X, Python 3.14.4), 2026-12-30, on one thread, one run at a time, with the machine otherwise almost idle (load below 1.3: on average, fewer than 1.3 programs were running or waiting to run). Most other READMEs of this repository were measured on another machine, `claude`, so do not compare their times with these. Each figure is the middle one of three runs and is for one count, π(10^N). The memory is the peak of the whole process, of which Python itself takes about 10 MiB.
 
-| N   | `legendre`      | `table`        | `meissel`       | of which sieve | of which recursion |
+| N   | `legendre`      | `table`        | `meissel`       | its sieve      | its recursion      |
 | --- | --------------- | -------------- | --------------- | -------------- | ------------------ |
 | 8   | 0.22 s, 11 MiB  | 0.03 s, 11 MiB | 0.02 s, 12 MiB  | —              | —                  |
 | 9   | 1.8 s, 11 MiB   | 0.16 s, 13 MiB | 0.10 s, 16 MiB  | 0.03 s         | 0.06 s             |
@@ -388,7 +388,7 @@ For the methods `legendre` and `meissel` the figures below count the different q
 | 8   | table      | 614,552   | 19,999                        | 30.7           |
 | 8   | meissel    | 108,184   | 26,110                        | 4.1            |
 
-Two things stand out. The repeats of both recursions grow with every digit, those of `meissel` from a much lower start. And the 30.7 updates of `table` are not repeats: each update is for another prime. But they are many, and most are not needed: of the 614,552 updates at 10^8, the count depends on only 122,813, one in five. That is the price of updating every cell that is not settled.
+Two things stand out. The repeats of both recursions grow with every digit, those of `meissel` from a much lower start. And the 30.7 updates of `table` are not repeats: each update is for another prime. But they are many, and most are not needed: of the 614,552 updates at 10^8, the count depends on only 122,813, one in five. (Start from the last update of the cell x. It needs the two values it reads, those need the updates that made them, and so on. The others are never used.) That is the price of updating every cell that is not settled.
 
 ### Which method to choose
 
