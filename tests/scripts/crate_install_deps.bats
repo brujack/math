@@ -116,7 +116,7 @@ _unmock() {
     source "${SCRIPT}"
     run install_cargo_tools
     [ "${status}" -eq 0 ]
-    grep -qx 'cargo install cargo-nextest --locked --version 0.9.148' "${LOG}"
+    grep -qx 'cargo install cargo-nextest --locked --version 0.9.154' "${LOG}"
     grep -qx 'cargo install cargo-machete --locked --version 0.9.2' "${LOG}"
     grep -qx 'cargo install cargo-tarpaulin --locked --version 0.37.5' "${LOG}"
 }
