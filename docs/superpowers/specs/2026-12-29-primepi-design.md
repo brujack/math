@@ -463,3 +463,36 @@ Stopped: reviewer recommended stopping in round 1
 - V4: Not run: it needs the Rust program.
 - V5: Two fresh readers of the README alone answered every question correctly and worked out pi(50) and pi(60) by hand.
 - V6: Python part: the reasons in the README were checked against runs of the finished program, with sieve and recursion of meissel timed apart. The Rust part comes with the Rust program.
+
+## Spec alignment (2026-12-30, PR2)
+
+- spec: docs/superpowers/specs/2026-12-29-primepi-design.md
+- anchor: e5aeca1c1572de82f3a86e09d37b5625a66b02c1
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R10, R11, R12, R13, R14, R15, R17, R18, R19, R20, R21, R22, R23
+- out of scope: R9, R16
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R11 | both | DIFFERS | The messages, exit codes, negative N and argument conflicts match, but N is parsed as i64 (main.rs:26), so a whole number outside the range that does not fit in i64, such as 99999999999999999999, is a clap parse error with exit 2 instead of exit 1 with the range message. | - R11 -> N outside the range exits 1 with `Error: N must be between 1 and <max> with --method <method>.` or `Error: N must be between 1 and <max> with --compare.` and writes no file. An N that is not a whole number, an unknown method, `--compare` with `--method`, and `--smoke` with N, `--method` or `--compare` exit 2. A negative N gets the range message. In Rust a whole number that does not fit in 64 bits is an argument error and exits 2. — every Rust crate of the repository that takes a size reads it as a signed 64-bit number, and all crates are treated alike |
+| R18 | both | DIFFERS | The requirement wants the reason why the recursion does not remember its answers in one sentence; the diff replaces the former single sentence with several (primepi/README.md:116: 'It could: ... of them. But then it must search for each remembered answer. `table` is the same idea without the search.'). The other visible parts (gains, costs, sizes 5 and 12, 36.2, 4.1 and 30.7, the lesson) match. | - R18 -> The README has, under `## The mathematics` and in this order: the definitions; why there are three methods; the derivations of legendre, table and meissel; the example; and `### Precision`. The second part says for each method in words what it gains, what it pays, and when to use it, and names the sizes: the table takes more steps than legendre up to N = 5, and more than meissel up to N = 12. It states the lesson that fewer steps is not less time, gives the average repeats of legendre and meissel and the updates of each cell at 10^8 (36.2, 4.1 and 30.7), and says briefly why the recursion does not remember its answers. — a reader had to read the one long sentence twice, so it became a few short ones |
+| R19 | both | NOT-BUILT | I looked for the identity S(v) = φ(v, i) + i − 1 and for the steps 2,194,699, 598,435 and 108,184 of the three uses of the rule; the README hunks stop just before both (598,435 is nowhere in the diff), so unchanged lines may hold them but this diff does not show them. | - R19 reviewed: all of it came with math#395 and stands unchanged in primepi/README.md, so this diff does not show it. Checked in the file on this branch: the identity, and the steps 2,194,699, 598,435 and 108,184. |
+| R20 | both | NOT-BUILT | I looked for the hand-worked π(100) numbers (100 − 50 − 17 − 7 − 4 = 22, S(100) = 99, 50, 34, 28, 25, lookups at z = 20 and 14) and for the root test's code that computes them; neither is in the diff, so unchanged lines may hold them but this diff does not show them. | - R20 reviewed: the example came with math#395 and stands unchanged in primepi/README.md (100 − 50 − 17 − 7 − 4, then 99, 50, 34, 28, 25, and the lookups at 20 and 14). tests/test_primepi_readme.py computes these numbers and passes. |
+| R21 | both | NOT-BUILT | The times on 1 thread and on all cores, the memory, the sieve and recursion times, the growth and the machine are there, but the method table's rows for the idea, how it works, how it finds primes, what it keeps in memory and memory per extra digit, and the repeats for N = 6 and 7, are not in the diff's hunks; unchanged lines may hold them. | - R21 reviewed: the rows not in this diff came with math#395. Checked in the file on this branch: all eight rows of the method table, and the repeats for N = 6, 7 and 8 for each method. |
+
+### Reviewed
+
+- R22 reviewed: the sentence stands under "Rust CLI contract" in the root README and lists Rust programs. primepi has no Rust program yet, so its name there would be wrong. The Python section says that the programs it does not name accept and ignore `--yes`, which covers primepi. The sentence is changed with the Rust program.
+- R19 reviewed: all of it came with math#395 and stands unchanged in primepi/README.md, so this diff does not show it. Checked in the file on this branch: the identity, and the steps 2,194,699, 598,435 and 108,184.
+- R20 reviewed: the example came with math#395 and stands unchanged in primepi/README.md (100 − 50 − 17 − 7 − 4, then 99, 50, 34, 28, 25, and the lookups at 20 and 14). tests/test_primepi_readme.py computes these numbers and passes.
+- R21 reviewed: the rows not in this diff came with math#395. Checked in the file on this branch: all eight rows of the method table, and the repeats for N = 6, 7 and 8 for each method.
+
+### Verifications
+
+- V1: 2026-12-30 on workstation, one run at a time: table 16 took 2 min 38 s and --compare 13 took 5 min 15 s, so both need --yes; legendre 13 took 20.6 s, meissel 13 4.7 s and 2.2 GiB, table 15 27.7 s. Each method at its largest N on 1, 4, 8, 16 and 32 threads. Raw output: docs/superpowers/evidence/readme-performance/primepi.txt.
+- V2: 142 rows of the program's files at the largest N of every mode, and 175 timed counts, equal OEIS A006880, up to 279,238,341,033,925 at 10^16.
+- V3: Rust: coverage 99.01%; make mutants at 9d8765f: 268 mutants, 0 missed, 4 timeouts, no exclusion.
+- V4: Every size of every mode that both languages allow: 43 files of each program, equal byte for byte.
+- V5: Two fresh readers of the README alone answered all eight questions and worked out pi(50) by hand with each method. Their lists of unclear places were worked into the text.
+- V6: A reviewer checked each number and reason against the raw output. One reason was wrong (the cost of a step in Rust) and was replaced by the measured one (the share of the sieve).
