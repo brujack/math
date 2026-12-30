@@ -122,8 +122,8 @@ class SetupJobTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         lines = dict(line.split("=", 1) for line in out.splitlines())
         units = lines["units"].split()
-        self.assertEqual(len(units), 110)
-        self.assertEqual(len(set(units)), 110)
+        self.assertEqual(len(units), 120)
+        self.assertEqual(len(set(units)), 120)
         import json
 
         matrix = json.loads(lines["matrix"])

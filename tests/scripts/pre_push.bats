@@ -658,13 +658,13 @@ STUB
     [ "${count}" -eq 12 ]
 }
 
-@test "harness-only push runs the harness over all 11 CLIs and no project suite" {
+@test "harness-only push runs the harness over all 12 CLIs and no project suite" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
-    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 11 ]
+    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 12 ]
     grep -qxF "python3 cwd=amicable args=../scripts/cli_contract.py amicable.py" "${MOCK_CALLS_FILE}"
     grep -qxF "python3 cwd=perfect-numbers args=../scripts/cli_contract.py perfect_numbers.py" "${MOCK_CALLS_FILE}"
     grep -qxF "python3 cwd=pi args=../scripts/cli_contract.py pi.py" "${MOCK_CALLS_FILE}"
@@ -694,7 +694,7 @@ STUB
     [ "$status" -eq 0 ]
     [[ "${output}" != *"skipping local tests"* ]]
     # The module changes also run the equivalents check, exactly once.
-    [ "$(grep -c '^python3 .*cli_contract' "${MOCK_CALLS_FILE}")" -eq 11 ]
+    [ "$(grep -c '^python3 .*cli_contract' "${MOCK_CALLS_FILE}")" -eq 12 ]
     [ "$(grep -c 'tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
     # 14 sub-project suites (7 Python + 7 crates) plus the root target that scripts/cli_contract.py triggers.
     [ "$(grep -c '^make' "${MOCK_CALLS_FILE}")" -eq 15 ]
@@ -741,7 +741,7 @@ STUB
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
-    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 11 ]
+    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 12 ]
 }
 
 @test "paths merely resembling the harness do not trigger it" {
@@ -1162,7 +1162,7 @@ assert_readme_check_runs() { # <changed path>
         expected+="${dir}/${module}"$'\n'
     done < <(PATH="${clean_path}" git -C "${REPO_ROOT}" ls-files '*/cosmic-ray.toml' | command grep -E '^[^/]+/cosmic-ray\.toml$' | command grep -vE '^(scripts|tests)/')
     [ "$(printf '%s' "${alternation}" | tr '|' '\n' | sort)" = "$(printf '%s' "${expected}" | sort)" ]
-    [ "$(printf '%s' "${expected}" | grep -c .)" -eq 11 ]
+    [ "$(printf '%s' "${expected}" | grep -c .)" -eq 12 ]
 }
 
 # --- Push-time gates stub (ADR-0099 2A, spec R7/R8/R16) ----------------------

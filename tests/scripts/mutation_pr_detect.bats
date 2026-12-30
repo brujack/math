@@ -470,7 +470,7 @@ _detect_readonly() {
     local want got d
     want="$(git -C "${REPO_ROOT}" ls-files '*/cosmic-ray.toml' | grep -v '.*/.*/' | sed 's|/cosmic-ray.toml$||' | sort | paste -sd' ' -)"
     got="$(_detect_readonly PYTHON_DIRS)"
-    [ "$(printf '%s\n' ${got} | wc -l)" -eq 11 ]
+    [ "$(printf '%s\n' ${got} | wc -l)" -eq 12 ]
     [ -n "${want}" ]
     [ "${got}" = "${want}" ]
     for d in ${got}; do

@@ -16,7 +16,7 @@ _tracked_projects() {
     run _tracked_projects
     [ "${status}" -eq 0 ]
     [ "$(grep -c -- '-rs$' <<< "${output}")" -eq 15 ]
-    [ "$(grep -vc -- '-rs$' <<< "${output}")" -eq 11 ]
+    [ "$(grep -vc -- '-rs$' <<< "${output}")" -eq 12 ]
 }
 
 @test "pre-commit lists every sub-project once" {
