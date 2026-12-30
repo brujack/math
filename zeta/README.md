@@ -414,7 +414,7 @@ python3 scripts/zeta_results.py --runs-toml zeta/results/runs.toml \
     --out zeta/results/site --runs-out zeta/results/runs
 ```
 
-The counts table compares each run with the published count. The eleven runs on the page, made on 2026-11-24, predate `zeta`'s check of its count, so their `equal` is evidence. Since [#357](https://github.com/brujack/math/pull/357) `zeta` refuses any other count, so the generator marks a run by any commit not in its `UNENFORCED_BINARIES` list as `equal (enforced)` and adds a note under the table.
+The counts table compares each run with the published count. The eleven runs on the page, made on 2026-11-24, predate `zeta`'s check of its count, so their `equal` is evidence. Since [#357](https://github.com/brujack/math/pull/357) `zeta` refuses any other count, so the generator marks a matching run by any commit not in its `UNENFORCED_BINARIES` list as `equal (enforced)` and adds a note under the table.
 
 The generator fails closed on any check (provenance from `/usr/bin/time -v`, an exact-midpoint cross-check against the CLI's printed values), so a refusal means the input needs fixing, not the generator.
 
@@ -445,7 +445,7 @@ Practical limits: elapsed time grows 20 to 26 times per decade of T (N = 5 to 6 
 
 ## Correctness
 
-- **Known values.** The first zero in `zeta_1e2.txt` is the interval (9.6669…, 17.8456…), and the refined first zero is the interval [14.13472514173469285, 14.13472514173469463], which contains γ₁ = 14.134725141734693790… (OEIS A058303). `tests/fixtures/odlyzko_1e3.txt` holds the first 649 zeros (Odlyzko's tables), and the end-to-end tests compare every certified interval against it. The counts 29 (N = 2) and 649 (N = 3) agree with it. A run's count matching the published one is enforced, not separate evidence (step 7 of [Algorithm](#algorithm)).
+- **Known values.** The first zero in `zeta_1e2.txt` is the interval (9.6669…, 17.8456…), and the refined first zero is the interval [14.13472514173469285, 14.13472514173469463], which contains γ₁ = 14.134725141734693790… (OEIS A058303). `tests/fixtures/odlyzko_1e3.txt` holds the first 649 zeros (Odlyzko's tables), and the end-to-end tests compare every certified interval against it. The counts 29 (N = 2) and 649 (N = 3) agree with it. For a run made since #357, a count matching the published one is enforced, not separate evidence (step 7 of [Algorithm](#algorithm)).
 - **Prime counts.** These are tested, not certified. Unit tests in `zeta-rs/src/primes.rs` compare the sums with values computed independently with mpmath, using zeros from Odlyzko's table, and check the sieve against the known counts 4, 25, 168 and 1229. A test of the command line compares the whole `--primes` output at N = 2 with a stored copy.
 - **Self-check.** Every run compares the Riemann–Siegel and Euler–Maclaurin evaluators at 8 points in [200, 300] before it starts, and exits 5 on any disagreement. Step 1 of [Algorithm](#algorithm) says which θ errors it sees.
 - **Tests.** Unit tests in each module (interval enclosure properties against 2000-bit references, directed rounding, Gram brackets, Turing block counts, the precision ladder, fault versus refusal), integration tests in `zeta-rs/tests/`, and BATS tests of the real binary in `tests/scripts/zeta.bats` (exit codes, the progress rule on `zeta 2`).
