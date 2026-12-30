@@ -5666,3 +5666,2707 @@ N=12: 1024: 0.13 0.13 0.13 | 4096: 0.14 0.13 0.13 | 16384: 0.15 0.15 0.15 | 6553
 N=13: 1024: 0.54 0.54 0.55 | 4096: 0.57 0.57 0.57 | 16384: 0.62 0.63 0.62 | 65536: 0.71 0.71 0.71
 N=14: 1024: 3.62 3.67 3.69 | 4096: 3.96 3.83 3.72 | 16384: 3.90 | 65536: 4.24
 N=15: 1024: 22.39 | 4096: 22.90
+# lmo, added with the program that has it as its default. Same machine and procedure as above.
+# measurement header: primepi
+host: workstation
+cpu: AMD Ryzen 9 7950X 16-Core Processor
+nproc: 32
+git_sha: 1222f19c6606471fb5eadd24e627600708c1fc9e (branch feat/primepi-lmo)
+rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
+python: Python 3.14.4
+=== rust one-count lmo N=8 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 8 1
+seconds=0.000 count=5761455 steps=18918
+	Command being timed: "./probe lmo 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 113
+	Voluntary context switches: 3
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=8 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 8 1
+seconds=0.000 count=5761455 steps=18918
+	Command being timed: "./probe lmo 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2304
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 113
+	Voluntary context switches: 5
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=8 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 8 1
+seconds=0.000 count=5761455 steps=18918
+	Command being timed: "./probe lmo 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 114
+	Voluntary context switches: 4
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=8 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 8 32
+seconds=0.000 count=5761455 steps=18918
+	Command being timed: "./probe lmo 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2512
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 319
+	Voluntary context switches: 148
+	Involuntary context switches: 47
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=8 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 8 32
+seconds=0.000 count=5761455 steps=18918
+	Command being timed: "./probe lmo 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 800%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2704
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 309
+	Voluntary context switches: 132
+	Involuntary context switches: 152
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=8 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 8 32
+seconds=0.000 count=5761455 steps=18918
+	Command being timed: "./probe lmo 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 900%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2576
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 316
+	Voluntary context switches: 149
+	Involuntary context switches: 92
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=9 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 9 1
+seconds=0.001 count=50847534 steps=79044
+	Command being timed: "./probe lmo 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2256
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 135
+	Voluntary context switches: 5
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=9 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 9 1
+seconds=0.001 count=50847534 steps=79044
+	Command being timed: "./probe lmo 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2192
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 134
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=9 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 9 1
+seconds=0.001 count=50847534 steps=79044
+	Command being timed: "./probe lmo 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2192
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 134
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=9 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 9 32
+seconds=0.001 count=50847534 steps=79044
+	Command being timed: "./probe lmo 9 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 450%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2704
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 351
+	Voluntary context switches: 136
+	Involuntary context switches: 204
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=9 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 9 32
+seconds=0.001 count=50847534 steps=79044
+	Command being timed: "./probe lmo 9 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2512
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 350
+	Voluntary context switches: 143
+	Involuntary context switches: 163
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=9 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 9 32
+seconds=0.001 count=50847534 steps=79044
+	Command being timed: "./probe lmo 9 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2704
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 353
+	Voluntary context switches: 136
+	Involuntary context switches: 289
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=10 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 10 1
+seconds=0.003 count=455052511 steps=287820
+	Command being timed: "./probe lmo 10 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 183
+	Voluntary context switches: 5
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=10 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 10 1
+seconds=0.003 count=455052511 steps=287820
+	Command being timed: "./probe lmo 10 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 66%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 182
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=10 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 10 1
+seconds=0.003 count=455052511 steps=287820
+	Command being timed: "./probe lmo 10 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 183
+	Voluntary context switches: 5
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=10 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 10 32
+seconds=0.002 count=455052511 steps=287820
+	Command being timed: "./probe lmo 10 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 466%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2704
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 438
+	Voluntary context switches: 203
+	Involuntary context switches: 210
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=10 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 10 32
+seconds=0.002 count=455052511 steps=287820
+	Command being timed: "./probe lmo 10 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2752
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 420
+	Voluntary context switches: 133
+	Involuntary context switches: 400
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=10 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 10 32
+seconds=0.002 count=455052511 steps=287820
+	Command being timed: "./probe lmo 10 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2540
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 424
+	Voluntary context switches: 131
+	Involuntary context switches: 131
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=11 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 11 1
+seconds=0.011 count=4118054813 steps=1216870
+	Command being timed: "./probe lmo 11 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 90%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2828
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 275
+	Voluntary context switches: 5
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=11 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 11 1
+seconds=0.011 count=4118054813 steps=1216870
+	Command being timed: "./probe lmo 11 1"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2768
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 277
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=11 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 11 1
+seconds=0.010 count=4118054813 steps=1216870
+	Command being timed: "./probe lmo 11 1"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2720
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 279
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=11 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 11 32
+seconds=0.006 count=4118054813 steps=1216870
+	Command being timed: "./probe lmo 11 32"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 342%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 667
+	Voluntary context switches: 176
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=11 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 11 32
+seconds=0.005 count=4118054813 steps=1216870
+	Command being timed: "./probe lmo 11 32"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 350%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3008
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 667
+	Voluntary context switches: 145
+	Involuntary context switches: 274
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=11 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 11 32
+seconds=0.006 count=4118054813 steps=1216870
+	Command being timed: "./probe lmo 11 32"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 333%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3024
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 661
+	Voluntary context switches: 157
+	Involuntary context switches: 146
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=12 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 12 1
+seconds=0.039 count=37607912018 steps=4641171
+	Command being timed: "./probe lmo 12 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3280
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 540
+	Voluntary context switches: 5
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=12 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 12 1
+seconds=0.039 count=37607912018 steps=4641171
+	Command being timed: "./probe lmo 12 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3444
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 540
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=12 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 12 1
+seconds=0.039 count=37607912018 steps=4641171
+	Command being timed: "./probe lmo 12 1"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 539
+	Voluntary context switches: 5
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=12 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 12 32
+seconds=0.011 count=37607912018 steps=4641171
+	Command being timed: "./probe lmo 12 32"
+	User time (seconds): 0.06
+	System time (seconds): 0.00
+	Percent of CPU this job got: 515%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4496
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1533
+	Voluntary context switches: 298
+	Involuntary context switches: 395
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=12 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 12 32
+seconds=0.012 count=37607912018 steps=4641171
+	Command being timed: "./probe lmo 12 32"
+	User time (seconds): 0.03
+	System time (seconds): 0.02
+	Percent of CPU this job got: 492%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4048
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1560
+	Voluntary context switches: 234
+	Involuntary context switches: 8
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=12 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 12 32
+seconds=0.011 count=37607912018 steps=4641171
+	Command being timed: "./probe lmo 12 32"
+	User time (seconds): 0.05
+	System time (seconds): 0.00
+	Percent of CPU this job got: 475%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4496
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1453
+	Voluntary context switches: 177
+	Involuntary context switches: 342
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=13 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 13 1
+seconds=0.147 count=346065536839 steps=19969802
+	Command being timed: "./probe lmo 13 1"
+	User time (seconds): 0.14
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4496
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 979
+	Voluntary context switches: 5
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=13 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 13 1
+seconds=0.147 count=346065536839 steps=19969802
+	Command being timed: "./probe lmo 13 1"
+	User time (seconds): 0.14
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4624
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 977
+	Voluntary context switches: 5
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=13 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:17Z
+load_at_start: 2.20
+command: ./probe lmo 13 1
+seconds=0.147 count=346065536839 steps=19969802
+	Command being timed: "./probe lmo 13 1"
+	User time (seconds): 0.14
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4752
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 978
+	Voluntary context switches: 5
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=13 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:18Z
+load_at_start: 2.20
+command: ./probe lmo 13 32
+seconds=0.021 count=346065536839 steps=19969802
+	Command being timed: "./probe lmo 13 32"
+	User time (seconds): 0.22
+	System time (seconds): 0.00
+	Percent of CPU this job got: 1040%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7008
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2538
+	Voluntary context switches: 249
+	Involuntary context switches: 96
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=13 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:18Z
+load_at_start: 2.20
+command: ./probe lmo 13 32
+seconds=0.021 count=346065536839 steps=19969802
+	Command being timed: "./probe lmo 13 32"
+	User time (seconds): 0.21
+	System time (seconds): 0.00
+	Percent of CPU this job got: 1004%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7476
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2588
+	Voluntary context switches: 219
+	Involuntary context switches: 93
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=13 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:18Z
+load_at_start: 2.20
+command: ./probe lmo 13 32
+seconds=0.022 count=346065536839 steps=19969802
+	Command being timed: "./probe lmo 13 32"
+	User time (seconds): 0.21
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1054%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7012
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2589
+	Voluntary context switches: 247
+	Involuntary context switches: 169
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=14 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:18Z
+load_at_start: 2.20
+command: ./probe lmo 14 1
+seconds=0.589 count=3204941750802 steps=78701472
+	Command being timed: "./probe lmo 14 1"
+	User time (seconds): 0.58
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.58
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10176
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2682
+	Voluntary context switches: 5
+	Involuntary context switches: 16
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=14 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:18Z
+load_at_start: 2.20
+command: ./probe lmo 14 1
+seconds=0.588 count=3204941750802 steps=78701472
+	Command being timed: "./probe lmo 14 1"
+	User time (seconds): 0.58
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.58
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 9724
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2678
+	Voluntary context switches: 5
+	Involuntary context switches: 11
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=14 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:19Z
+load_at_start: 2.20
+command: ./probe lmo 14 1
+seconds=0.590 count=3204941750802 steps=78701472
+	Command being timed: "./probe lmo 14 1"
+	User time (seconds): 0.58
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10176
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2679
+	Voluntary context switches: 5
+	Involuntary context switches: 13
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=14 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:19Z
+load_at_start: 2.20
+command: ./probe lmo 14 32
+seconds=0.059 count=3204941750802 steps=78701472
+	Command being timed: "./probe lmo 14 32"
+	User time (seconds): 0.83
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1420%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15136
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4698
+	Voluntary context switches: 355
+	Involuntary context switches: 47
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=14 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:20Z
+load_at_start: 4.59
+command: ./probe lmo 14 32
+seconds=0.057 count=3204941750802 steps=78701472
+	Command being timed: "./probe lmo 14 32"
+	User time (seconds): 0.82
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1428%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15080
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4693
+	Voluntary context switches: 321
+	Involuntary context switches: 222
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=14 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:20Z
+load_at_start: 4.59
+command: ./probe lmo 14 32
+seconds=0.052 count=3204941750802 steps=78701472
+	Command being timed: "./probe lmo 14 32"
+	User time (seconds): 0.89
+	System time (seconds): 0.02
+	Percent of CPU this job got: 1696%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 16836
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5334
+	Voluntary context switches: 276
+	Involuntary context switches: 105
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=15 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:20Z
+load_at_start: 4.59
+command: ./probe lmo 15 1
+seconds=2.348 count=29844570422669 steps=343365193
+	Command being timed: "./probe lmo 15 1"
+	User time (seconds): 2.33
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39744
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10466
+	Voluntary context switches: 5
+	Involuntary context switches: 35
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=15 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:22Z
+load_at_start: 4.59
+command: ./probe lmo 15 1
+seconds=2.365 count=29844570422669 steps=343365193
+	Command being timed: "./probe lmo 15 1"
+	User time (seconds): 2.34
+	System time (seconds): 0.02
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39528
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10466
+	Voluntary context switches: 5
+	Involuntary context switches: 27
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=15 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:24Z
+load_at_start: 4.59
+command: ./probe lmo 15 1
+seconds=2.371 count=29844570422669 steps=343365193
+	Command being timed: "./probe lmo 15 1"
+	User time (seconds): 2.35
+	System time (seconds): 0.02
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.37
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39868
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10467
+	Voluntary context switches: 5
+	Involuntary context switches: 44
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=15 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:27Z
+load_at_start: 4.38
+command: ./probe lmo 15 32
+seconds=0.150 count=29844570422669 steps=343365193
+	Command being timed: "./probe lmo 15 32"
+	User time (seconds): 3.64
+	System time (seconds): 0.03
+	Percent of CPU this job got: 2371%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 43420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12174
+	Voluntary context switches: 343
+	Involuntary context switches: 384
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=15 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:27Z
+load_at_start: 4.38
+command: ./probe lmo 15 32
+seconds=0.151 count=29844570422669 steps=343365193
+	Command being timed: "./probe lmo 15 32"
+	User time (seconds): 3.59
+	System time (seconds): 0.03
+	Percent of CPU this job got: 2359%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 46240
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 13061
+	Voluntary context switches: 343
+	Involuntary context switches: 386
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=15 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:27Z
+load_at_start: 4.38
+command: ./probe lmo 15 32
+seconds=0.147 count=29844570422669 steps=343365193
+	Command being timed: "./probe lmo 15 32"
+	User time (seconds): 3.62
+	System time (seconds): 0.04
+	Percent of CPU this job got: 2432%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 45452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12733
+	Voluntary context switches: 321
+	Involuntary context switches: 662
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=1 run=1 ===
+date_utc: 2026-12-30T20:44:27Z
+load_at_start: 4.38
+command: ./probe lmo 16 1
+seconds=9.900 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 1"
+	User time (seconds): 9.86
+	System time (seconds): 0.04
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.90
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 95284
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 25436
+	Voluntary context switches: 5
+	Involuntary context switches: 136
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=1 run=2 ===
+date_utc: 2026-12-30T20:44:37Z
+load_at_start: 3.86
+command: ./probe lmo 16 1
+seconds=9.874 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 1"
+	User time (seconds): 9.84
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.87
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 95472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 25436
+	Voluntary context switches: 5
+	Involuntary context switches: 139
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=1 run=3 ===
+date_utc: 2026-12-30T20:44:47Z
+load_at_start: 3.42
+command: ./probe lmo 16 1
+seconds=9.874 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 1"
+	User time (seconds): 9.83
+	System time (seconds): 0.04
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.88
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 94724
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 25448
+	Voluntary context switches: 17
+	Involuntary context switches: 130
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:57Z
+load_at_start: 3.05
+command: ./probe lmo 16 32
+seconds=0.535 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 32"
+	User time (seconds): 15.85
+	System time (seconds): 0.09
+	Percent of CPU this job got: 2936%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.54
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 96932
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26868
+	Voluntary context switches: 298
+	Involuntary context switches: 3193
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=32 run=2 ===
+date_utc: 2026-12-30T20:44:57Z
+load_at_start: 3.05
+command: ./probe lmo 16 32
+seconds=0.606 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 32"
+	User time (seconds): 15.97
+	System time (seconds): 0.10
+	Percent of CPU this job got: 2622%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.61
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 96988
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26762
+	Voluntary context switches: 296
+	Involuntary context switches: 3090
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=32 run=3 ===
+date_utc: 2026-12-30T20:44:58Z
+load_at_start: 3.05
+command: ./probe lmo 16 32
+seconds=0.589 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 32"
+	User time (seconds): 15.85
+	System time (seconds): 0.07
+	Percent of CPU this job got: 2669%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 95772
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26623
+	Voluntary context switches: 370
+	Involuntary context switches: 1508
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=32 run=1 ===
+date_utc: 2026-12-30T20:44:59Z
+load_at_start: 3.05
+command: ./probe lmo 17 32
+seconds=2.491 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 32"
+	User time (seconds): 68.64
+	System time (seconds): 0.20
+	Percent of CPU this job got: 2750%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.50
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 171272
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 48315
+	Voluntary context switches: 346
+	Involuntary context switches: 9145
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=32 run=2 ===
+date_utc: 2026-12-30T20:45:01Z
+load_at_start: 5.45
+command: ./probe lmo 17 32
+seconds=2.560 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 32"
+	User time (seconds): 69.22
+	System time (seconds): 0.20
+	Percent of CPU this job got: 2699%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 171396
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 48456
+	Voluntary context switches: 268
+	Involuntary context switches: 6918
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=32 run=3 ===
+date_utc: 2026-12-30T20:45:04Z
+load_at_start: 5.45
+command: ./probe lmo 17 32
+seconds=2.645 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 32"
+	User time (seconds): 67.07
+	System time (seconds): 0.11
+	Percent of CPU this job got: 2528%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 176772
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 49806
+	Voluntary context switches: 336
+	Involuntary context switches: 2015
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=32 run=1 ===
+date_utc: 2026-12-30T20:45:06Z
+load_at_start: 7.57
+command: ./probe lmo 18 32
+seconds=12.527 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 32"
+	User time (seconds): 323.81
+	System time (seconds): 0.31
+	Percent of CPU this job got: 2583%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:12.54
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 317792
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 91134
+	Voluntary context switches: 300
+	Involuntary context switches: 11853
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=32 run=2 ===
+date_utc: 2026-12-30T20:45:19Z
+load_at_start: 11.33
+command: ./probe lmo 18 32
+seconds=12.694 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 32"
+	User time (seconds): 317.59
+	System time (seconds): 0.30
+	Percent of CPU this job got: 2500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:12.71
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 317200
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 91431
+	Voluntary context switches: 472
+	Involuntary context switches: 12707
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=32 run=3 ===
+date_utc: 2026-12-30T20:45:32Z
+load_at_start: 13.91
+command: ./probe lmo 18 32
+seconds=12.214 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 32"
+	User time (seconds): 329.85
+	System time (seconds): 0.28
+	Percent of CPU this job got: 2698%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:12.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 318296
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 91309
+	Voluntary context switches: 376
+	Involuntary context switches: 9622
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=1 run=1 ===
+date_utc: 2026-12-30T20:45:44Z
+load_at_start: 16.69
+command: ./probe lmo 17 1
+seconds=41.465 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 1"
+	User time (seconds): 41.37
+	System time (seconds): 0.08
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:41.47
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 170140
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 47328
+	Voluntary context switches: 6
+	Involuntary context switches: 529
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=19 threads=32 run=1 ===
+date_utc: 2026-12-30T20:46:25Z
+load_at_start: 8.68
+command: ./probe lmo 19 32
+seconds=84.148 count=234057667276344607 steps=111344698652
+	Command being timed: "./probe lmo 19 32"
+	User time (seconds): 1656.01
+	System time (seconds): 1.48
+	Percent of CPU this job got: 1969%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:24.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 584312
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 178889
+	Voluntary context switches: 522
+	Involuntary context switches: 159696
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=4 run=1 ===
+date_utc: 2026-12-30T20:47:50Z
+load_at_start: 18.56
+command: ./probe lmo 16 4
+seconds=2.596 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 4"
+	User time (seconds): 10.26
+	System time (seconds): 0.04
+	Percent of CPU this job got: 396%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.59
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 93808
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 25289
+	Voluntary context switches: 26
+	Involuntary context switches: 65
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=4 run=1 ===
+date_utc: 2026-12-30T20:47:52Z
+load_at_start: 18.56
+command: ./probe lmo 17 4
+seconds=10.804 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 4"
+	User time (seconds): 42.96
+	System time (seconds): 0.08
+	Percent of CPU this job got: 398%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:10.81
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 169132
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 47188
+	Voluntary context switches: 27
+	Involuntary context switches: 199
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=4 run=1 ===
+date_utc: 2026-12-30T20:48:03Z
+load_at_start: 16.62
+command: ./probe lmo 18 4
+seconds=51.732 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 4"
+	User time (seconds): 206.22
+	System time (seconds): 0.17
+	Percent of CPU this job got: 398%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:51.74
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 312072
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 89183
+	Voluntary context switches: 121
+	Involuntary context switches: 1030
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=8 run=1 ===
+date_utc: 2026-12-30T20:48:55Z
+load_at_start: 9.85
+command: ./probe lmo 16 8
+seconds=1.338 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 8"
+	User time (seconds): 10.36
+	System time (seconds): 0.04
+	Percent of CPU this job got: 774%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 94552
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 25756
+	Voluntary context switches: 48
+	Involuntary context switches: 75
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=8 run=1 ===
+date_utc: 2026-12-30T20:48:56Z
+load_at_start: 9.85
+command: ./probe lmo 17 8
+seconds=6.066 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 8"
+	User time (seconds): 43.58
+	System time (seconds): 0.10
+	Percent of CPU this job got: 719%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.07
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 170972
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 48035
+	Voluntary context switches: 55
+	Involuntary context switches: 191
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=8 run=1 ===
+date_utc: 2026-12-30T20:49:02Z
+load_at_start: 9.70
+command: ./probe lmo 18 8
+seconds=34.634 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 8"
+	User time (seconds): 208.40
+	System time (seconds): 0.18
+	Percent of CPU this job got: 601%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:34.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 311276
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 89213
+	Voluntary context switches: 73
+	Involuntary context switches: 688
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=16 threads=16 run=1 ===
+date_utc: 2026-12-30T20:49:37Z
+load_at_start: 8.42
+command: ./probe lmo 16 16
+seconds=0.759 count=279238341033925 steps=1386728988
+	Command being timed: "./probe lmo 16 16"
+	User time (seconds): 10.70
+	System time (seconds): 0.05
+	Percent of CPU this job got: 1407%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.76
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 94612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 25894
+	Voluntary context switches: 167
+	Involuntary context switches: 30
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=17 threads=16 run=1 ===
+date_utc: 2026-12-30T20:49:38Z
+load_at_start: 8.42
+command: ./probe lmo 17 16
+seconds=3.142 count=2623557157654233 steps=6106493545
+	Command being timed: "./probe lmo 17 16"
+	User time (seconds): 47.62
+	System time (seconds): 0.10
+	Percent of CPU this job got: 1515%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 170256
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 47889
+	Voluntary context switches: 109
+	Involuntary context switches: 167
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=16 run=1 ===
+date_utc: 2026-12-30T20:49:41Z
+load_at_start: 9.10
+command: ./probe lmo 18 16
+seconds=18.386 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 16"
+	User time (seconds): 220.52
+	System time (seconds): 0.19
+	Percent of CPU this job got: 1199%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:18.40
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 311996
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 89517
+	Voluntary context switches: 141
+	Involuntary context switches: 565
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 8 threads=1 run=1 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 8
+seconds=0.005 count=5761455 steps=18918
+	Command being timed: "python3 probe.py lmo 8"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14340
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1965
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 88
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 8 threads=1 run=2 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 8
+seconds=0.005 count=5761455 steps=18918
+	Command being timed: "python3 probe.py lmo 8"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13780
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1874
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 8 threads=1 run=3 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 8
+seconds=0.005 count=5761455 steps=18918
+	Command being timed: "python3 probe.py lmo 8"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 95%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14204
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1877
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 9 threads=1 run=1 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 9
+seconds=0.018 count=50847534 steps=79044
+	Command being timed: "python3 probe.py lmo 9"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15072
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2173
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 9 threads=1 run=2 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 9
+seconds=0.018 count=50847534 steps=79044
+	Command being timed: "python3 probe.py lmo 9"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15388
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2173
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 9 threads=1 run=3 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 9
+seconds=0.018 count=50847534 steps=79044
+	Command being timed: "python3 probe.py lmo 9"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 96%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14800
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2173
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 10 threads=1 run=1 ===
+date_utc: 2026-12-30T20:49:59Z
+load_at_start: 10.34
+command: python3 probe.py lmo 10
+seconds=0.072 count=455052511 steps=287820
+	Command being timed: "python3 probe.py lmo 10"
+	User time (seconds): 0.08
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19920
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3933
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 10 threads=1 run=2 ===
+date_utc: 2026-12-30T20:50:00Z
+load_at_start: 10.34
+command: python3 probe.py lmo 10
+seconds=0.073 count=455052511 steps=287820
+	Command being timed: "python3 probe.py lmo 10"
+	User time (seconds): 0.08
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20056
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3931
+	Voluntary context switches: 1
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 10 threads=1 run=3 ===
+date_utc: 2026-12-30T20:50:00Z
+load_at_start: 9.75
+command: python3 probe.py lmo 10
+seconds=0.073 count=455052511 steps=287820
+	Command being timed: "python3 probe.py lmo 10"
+	User time (seconds): 0.07
+	System time (seconds): 0.01
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20100
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3933
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 11 threads=1 run=1 ===
+date_utc: 2026-12-30T20:50:00Z
+load_at_start: 9.75
+command: python3 probe.py lmo 11
+seconds=0.298 count=4118054813 steps=1216870
+	Command being timed: "python3 probe.py lmo 11"
+	User time (seconds): 0.30
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.31
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39844
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10221
+	Voluntary context switches: 1
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 11 threads=1 run=2 ===
+date_utc: 2026-12-30T20:50:00Z
+load_at_start: 9.75
+command: python3 probe.py lmo 11
+seconds=0.300 count=4118054813 steps=1216870
+	Command being timed: "python3 probe.py lmo 11"
+	User time (seconds): 0.30
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.31
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39312
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10218
+	Voluntary context switches: 1
+	Involuntary context switches: 9
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 11 threads=1 run=3 ===
+date_utc: 2026-12-30T20:50:00Z
+load_at_start: 9.75
+command: python3 probe.py lmo 11
+seconds=0.368 count=4118054813 steps=1216870
+	Command being timed: "python3 probe.py lmo 11"
+	User time (seconds): 0.36
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 10217
+	Voluntary context switches: 1
+	Involuntary context switches: 7
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 12 threads=1 run=1 ===
+date_utc: 2026-12-30T20:50:01Z
+load_at_start: 9.75
+command: python3 probe.py lmo 12
+seconds=1.278 count=37607912018 steps=4641171
+	Command being timed: "python3 probe.py lmo 12"
+	User time (seconds): 1.23
+	System time (seconds): 0.05
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.29
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 129936
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 40426
+	Voluntary context switches: 1
+	Involuntary context switches: 30
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 12 threads=1 run=2 ===
+date_utc: 2026-12-30T20:50:02Z
+load_at_start: 9.75
+command: python3 probe.py lmo 12
+seconds=1.294 count=37607912018 steps=4641171
+	Command being timed: "python3 probe.py lmo 12"
+	User time (seconds): 1.25
+	System time (seconds): 0.05
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.31
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 130700
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 40428
+	Voluntary context switches: 1
+	Involuntary context switches: 18
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 12 threads=1 run=3 ===
+date_utc: 2026-12-30T20:50:03Z
+load_at_start: 9.75
+command: python3 probe.py lmo 12
+seconds=1.300 count=37607912018 steps=4641171
+	Command being timed: "python3 probe.py lmo 12"
+	User time (seconds): 1.26
+	System time (seconds): 0.05
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.31
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 130848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 40427
+	Voluntary context switches: 1
+	Involuntary context switches: 7
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 13 threads=1 run=1 ===
+date_utc: 2026-12-30T20:50:05Z
+load_at_start: 9.21
+command: python3 probe.py lmo 13
+seconds=7.263 count=346065536839 steps=19969802
+	Command being timed: "python3 probe.py lmo 13"
+	User time (seconds): 7.03
+	System time (seconds): 0.24
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.28
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 470924
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 154687
+	Voluntary context switches: 1
+	Involuntary context switches: 53
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 13 threads=1 run=2 ===
+date_utc: 2026-12-30T20:50:12Z
+load_at_start: 9.99
+command: python3 probe.py lmo 13
+seconds=6.050 count=346065536839 steps=19969802
+	Command being timed: "python3 probe.py lmo 13"
+	User time (seconds): 5.88
+	System time (seconds): 0.18
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.07
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 470500
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 154688
+	Voluntary context switches: 1
+	Involuntary context switches: 59
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count lmo 13 threads=1 run=3 ===
+date_utc: 2026-12-30T20:50:18Z
+load_at_start: 9.35
+command: python3 probe.py lmo 13
+seconds=6.512 count=346065536839 steps=19969802
+	Command being timed: "python3 probe.py lmo 13"
+	User time (seconds): 6.30
+	System time (seconds): 0.23
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:06.54
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 470708
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 154688
+	Voluntary context switches: 1
+	Involuntary context switches: 62
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count lmo N=18 threads=1 run=1 ===
+date_utc: 2026-12-30T20:50:25Z
+load_at_start: 11.10
+command: ./probe lmo 18 1
+seconds=209.086 count=24739954287740860 steps=25122989130
+	Command being timed: "./probe lmo 18 1"
+	User time (seconds): 208.86
+	System time (seconds): 0.19
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:29.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 312428
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 88872
+	Voluntary context switches: 102
+	Involuntary context switches: 1485
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== whole runs of lmo and of --compare, one after another ===
+ 15:40:13 up 7 days,  3:30, 18 users,  load average: 6.21, 1.83, 0.92
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.0 s
+10^13: 0.0 s
+10^14: 0.1 s
+10^15: 0.2 s
+10^16: 0.6 s
+10^17: 2.7 s
+10^18: 13.3 s
+10^19: 78.2 s
+pi(10^19) = 234,057,667,276,344,607 (111,344,698,652 steps)
+rust 19 all cores: 95.14 s wall, 2035.49 s user, 610148 KB
+== one thread
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.0 s
+10^13: 0.1 s
+10^14: 0.6 s
+10^15: 2.4 s
+10^16: 9.9 s
+10^17: 41.5 s
+pi(10^17) = 2,623,557,157,654,233 (6,106,493,545 steps)
+rust 17 one thread: 54.61 s wall, 54.52 s user, 172724 KB
+== python
+10^9: 0.0 s
+pi(10^9) = 50,847,534 (79,044 steps)
+python lmo 9: 0.05 s wall, 0.04 s user, 19672 KB
+10^10: 0.1 s
+pi(10^10) = 455,052,511 (287,820 steps)
+python lmo 10: 0.12 s wall, 0.11 s user, 24756 KB
+10^11: 0.3 s
+pi(10^11) = 4,118,054,813 (1,216,870 steps)
+python lmo 11: 0.42 s wall, 0.40 s user, 43284 KB
+10^12: 1.3 s
+pi(10^12) = 37,607,912,018 (4,641,171 steps)
+python lmo 12: 1.69 s wall, 1.63 s user, 135008 KB
+10^13: 5.8 s
+pi(10^13) = 346,065,536,839 (19,969,802 steps)
+python lmo 13: 7.45 s wall, 7.22 s user, 476796 KB
+== compare
+10^1: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^2: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^3: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^4: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^5: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^6: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^7: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^8: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^9: legendre 0.0 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^10: legendre 0.4 s, table 0.0 s, meissel 0.0 s, lmo 0.0 s
+10^11: legendre 3.7 s, table 0.1 s, meissel 0.2 s, lmo 0.0 s
+10^12: legendre 32.4 s, table 0.5 s, meissel 1.4 s, lmo 0.0 s
+pi(10^12) = 37,607,912,018 (steps: legendre 14,350,630,244, table 413,540,485, meissel 361,394,717, lmo 4,641,171)
+rust compare 12: 38.84 s wall, 38.66 s user, 512504 KB
+10^9: legendre 1.6 s, table 0.2 s, meissel 0.1 s, lmo 0.0 s
+10^10: legendre 14.4 s, table 0.9 s, meissel 0.6 s, lmo 0.1 s
+pi(10^10) = 455,052,511 (steps: legendre 173,354,282, table 15,697,618, meissel 5,855,520, lmo 287,820)
+python compare 10: 18.23 s wall, 18.21 s user, 50172 KB
+ 15:43:49 up 7 days,  3:33, 18 users,  load average: 3.14, 5.30, 2.81
+=== python lmo at N=12 with other factors f ===
+N=12 f=1 y=10000 sieved_to=100000000 steps=844681 pi=37607912018 seconds=4.51
+N=12 f=2 y=20000 sieved_to=50000000 steps=1936011 pi=37607912018 seconds=2.39
+N=12 f=3 y=30000 sieved_to=33333333 steps=2766633 pi=37607912018 seconds=1.78
+N=12 f=6 y=60000 sieved_to=16666666 steps=4641171 pi=37607912018 seconds=1.29
+N=12 f=12 y=120000 sieved_to=8333333 steps=7293513 pi=37607912018 seconds=1.31
+N=12 f=24 y=240000 sieved_to=4166666 steps=11165802 pi=37607912018 seconds=1.79
