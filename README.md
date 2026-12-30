@@ -48,7 +48,7 @@ High-performance mathematical computation tools: seventeen command-line programs
 | [`pfactor/`](pfactor/README.md)         | Factor positive integers into primes (trial division, BPSW, rho, ECM)| Python + Rust  | [![pfactor-py](https://github.com/brujack/math/actions/workflows/pfactor-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-py.yml) [![pfactor-rs](https://github.com/brujack/math/actions/workflows/pfactor-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-rs.yml) |
 | [`pi/`](pi/README.md)                           | Calculate π to N decimal places                                        | Python + Rust  | [![pi.py](https://github.com/brujack/math/actions/workflows/pi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-py.yml) [![pi-rs](https://github.com/brujack/math/actions/workflows/pi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-rs.yml)                                                                               |
 | [`prime/`](prime/README.md)                     | Find all primes up to 10^N                                             | Rust           | [![prime-rs](https://github.com/brujack/math/actions/workflows/prime-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/prime-rs.yml)                                                                                                                                                                                                                                        |
-| [`primepi/`](primepi/README.md)                 | Count the primes up to 10^N by three methods                           | Python + Rust  | [![primepi.py](https://github.com/brujack/math/actions/workflows/primepi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-py.yml) [![primepi-rs](https://github.com/brujack/math/actions/workflows/primepi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-rs.yml) |
+| [`primepi/`](primepi/README.md)                 | Count the primes up to 10^N by four methods                            | Python + Rust  | [![primepi.py](https://github.com/brujack/math/actions/workflows/primepi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-py.yml) [![primepi-rs](https://github.com/brujack/math/actions/workflows/primepi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-rs.yml) |
 | [`sq/`](sq/README.md)                           | Generate all perfect squares with up to 10^N digits (N=1 max)          | Python + Rust  | [![sq.py](https://github.com/brujack/math/actions/workflows/sq-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/sq-py.yml) [![sq-rs](https://github.com/brujack/math/actions/workflows/sq-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/sq-rs.yml)                                                                               |
 | [`triangle/`](triangle/README.md)               | Solve a triangle from any three sides/angles; area, perimeter, braille drawing, `--svg` output | Python         | [![triangle.py](https://github.com/brujack/math/actions/workflows/triangle-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/triangle-py.yml)                                                                                                                                                                                                                               |
 | [`twin-primes/`](twin-primes/README.md)         | Find all twin prime pairs up to 10^N                                   | Rust           | [![twin-primes-rs](https://github.com/brujack/math/actions/workflows/twin-primes-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/twin-primes-rs.yml)                                                                                                                                                                                                                      |
@@ -172,10 +172,10 @@ See [`prime/README.md`](prime/README.md) for full details.
 
 ### primepi
 
-Counts the primes up to 10^N by three methods (`table`, `legendre` and `meissel`) and shows what each one costs.
+Counts the primes up to 10^N by four methods (`lmo`, the default, `table`, `legendre` and `meissel`) and shows what each one costs.
 
-- Python implementation (`primepi/primepi.py`) — stdlib only; no Python size needs `--yes`
-- Rust implementation (`primepi/primepi-rs/`) — the same counts, steps and output files; reaches 10^16 and runs one method on all cores; run as `primepi N [--method M] [--compare] [--show] [--yes]` or `primepi --smoke`
+- Python implementation (`primepi/primepi.py`) — stdlib only; reaches 10^13 with `lmo`; no Python size needs `--yes`
+- Rust implementation (`primepi/primepi-rs/`) — the same counts, steps and output files; reaches 10^19 with `lmo` and runs one method on all cores; run as `primepi N [--method M] [--compare] [--show] [--yes]` or `primepi --smoke`
 
 See [`primepi/README.md`](primepi/README.md) for full details.
 
@@ -331,9 +331,11 @@ From these sizes on, a run takes about a minute or more on the development machi
 | goldbach    | N = 6                               |
 | pi          | 120,000,000 digits                  |
 | prime       | N = 11                              |
-| primepi     | N = 16, or N = 13 with `--compare`  |
+| primepi     | N = 19; see below for other methods |
 | twin-primes | N = 11                              |
 | zeta        | N = 6, or N = 5 with `--refine`     |
+
+primepi needs `--yes` from N = 16 with `--method table` and from N = 13 with `--compare`.
 
 amicable, descartes, perfect-numbers and sq have no limit and ignore `--yes`. clique and pfactor take no size: `--smoke` runs a fixed example.
 

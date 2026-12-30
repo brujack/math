@@ -1,13 +1,14 @@
-"""The numbers that primepi/README.md explains the three methods with must be true.
+"""The numbers that primepi/README.md explains the four methods with must be true.
 
 Each number is computed here and then looked for in the section of the README that
 states it. The questions of the recursions are counted by code of this file, because
-the program counts steps and not how often a question repeats. The steps of legendre
-and meissel for N = 9 to 13 take too long to compute, so they are pinned here, as are
-the steps of table at N = 16. π(10^k) for k = 6 to 16 is pinned too: those are the
-published values of OEIS A006880, so they do not depend on this program. The limits of
-the Rust program are read as text from its source, so no test here builds it. No test
-checks the times, the memory, or the other step counts.
+the program counts steps and not how often a question repeats. The leaves of lmo are
+also found by code of this file, from their definition. The steps of legendre, meissel
+and lmo from N = 9 on take too long to compute, so they are pinned here, as are the
+steps of table at N = 16 and those of lmo with other factors. π(10^k) for k = 6 to 19
+is pinned too: those are the published values of OEIS A006880, so they do not depend
+on this program. The limits of the Rust program are read as text from its source, so
+no test here builds it. No test checks the times, the memory, or the other step counts.
 """
 
 import importlib.util
@@ -28,8 +29,9 @@ README = REPO_ROOT / "primepi" / "README.md"
 PROGRAM = REPO_ROOT / "primepi" / "primepi.py"
 RUST_LIBRARY = REPO_ROOT / "primepi" / "primepi-rs" / "src" / "lib.rs"
 
-WHY = "### Why there are three methods"
+WHY = "### Why there are four methods"
 MEISSEL = "### meissel: look settled answers up"
+LMO = "### lmo: stop the recursion early and answer the rest in one pass"
 EXAMPLE = "### One example by hand"
 DEFINITIONS = "### Definitions"
 TABLE = "### table: fill in every value from the bottom"
@@ -38,27 +40,50 @@ TIMES = "### Time and memory"
 CHOICE = "### Which method to choose"
 REPEATS = "### Repeated questions"
 FASTEST = "### Which is fastest in each language"
+SIDE_BY_SIDE = "### The four methods side by side"
 USAGE = "## Usage"
 MATHEMATICS = [
     DEFINITIONS,
     WHY,
     "### legendre: count what survives crossing out",
-    "### The fact that both faster methods use",
+    "### The fact that the three faster methods use",
     TABLE,
     MEISSEL,
+    LMO,
     EXAMPLE,
     "### Precision",
 ]
-METHODS = ("legendre", "table", "meissel")
-# The steps of legendre and meissel for N = 9 to 13. Runs of primepi.py on 2026-12-30
-# gave legendre for N = 9 and 10 and meissel for N = 9 to 11. The others are above the
-# Python program's largest N and come from runs of the Rust program on the same day.
+METHODS = ("legendre", "table", "meissel", "lmo")
+# The methods whose repeated questions the README counts.
+REPEATING = ("legendre", "table", "meissel")
+# The steps of legendre, meissel and lmo for N = 9 to 13. Runs of primepi.py on
+# 2026-12-30 gave legendre for N = 9 and 10, meissel for N = 9 to 11 and lmo for all
+# five. The others are above the Python program's largest N and come from runs of the
+# Rust program on the same day.
 PINNED_STEPS = {
-    9: (19_347_499, 763_463),
-    10: (173_354_282, 5_855_520),
-    11: (1_569_273_320, 45_379_151),
-    12: (14_350_630_244, 361_394_717),
-    13: (132_257_778_836, 2_945_045_498),
+    9: (19_347_499, 763_463, 79_044),
+    10: (173_354_282, 5_855_520, 287_820),
+    11: (1_569_273_320, 45_379_151, 1_216_870),
+    12: (14_350_630_244, 361_394_717, 4_641_171),
+    13: (132_257_778_836, 2_945_045_498, 19_969_802),
+}
+# The steps of lmo above the Python program's largest N, from the Rust program.
+PINNED_LMO_STEPS = {
+    14: 78_701_472,
+    15: 343_365_193,
+    16: 1_386_728_988,
+    17: 6_106_493_545,
+    18: 25_122_989_130,
+    19: 111_344_698_652,
+}
+# The steps of the Python lmo at N = 12 with each factor, from runs on 2026-12-30.
+PINNED_FACTOR_STEPS = {
+    1: 844_681,
+    2: 1_936_011,
+    3: 2_766_633,
+    6: 4_641_171,
+    12: 7_293_513,
+    24: 11_165_802,
 }
 # π(10^k) for k = 6 to 12, from OEIS A006880.
 PUBLISHED_COUNTS = (
@@ -76,6 +101,12 @@ LARGER_PUBLISHED_COUNTS = (
     3_204_941_750_802,
     29_844_570_422_669,
     279_238_341_033_925,
+)
+# π(10^k) for k = 17 to 19, from OEIS A006880.
+LARGEST_PUBLISHED_COUNTS = (
+    2_623_557_157_654_233,
+    24_739_954_287_740_860,
+    234_057_667_276_344_607,
 )
 # The steps of table at N = 16, from a run of the Rust program on 2026-12-30.
 PINNED_TABLE_STEPS_16 = 306_402_798_264
@@ -225,6 +256,165 @@ def list_of_steps(y: int, b: int, primes: list[int], look_up: bool) -> list[str]
     return found
 
 
+def cut(x: int) -> int:
+    """y of lmo: half the number of digits of x, at least 1, times the cube root."""
+    return max(1, len(str(x)) // 2) * cube_root(x)
+
+
+def moebius(y: int) -> tuple[list[int], list[int]]:
+    """mu(n) and the smallest prime factor of n, for n up to y."""
+    mu, least = [0, 1] + [0] * (y - 1), [0] * (y + 1)
+    for n in range(2, y + 1):
+        p = next((d for d in range(2, math.isqrt(n) + 1) if n % d == 0), n)
+        least[n] = p
+        mu[n] = 0 if (n // p) % p == 0 else -mu[n // p]
+    return mu, least
+
+
+def special_leaves(x: int, y: int) -> list[tuple[int, int]]:
+    """(p, m) of each special leaf: m <= y < m * p, every prime of m above p."""
+    mu, least = moebius(y)
+    primes = primes_to(y)
+    return [
+        (p, m)
+        for p in primes
+        for m in range(y // p + 1, y + 1)
+        if mu[m] and (m == 1 or least[m] > p)
+    ]
+
+
+class Kinds(NamedTuple):
+    """How many questions of each kind lmo has."""
+
+    ordinary: int
+    one: int  # Special leaves with u < p.
+    looked_up: int  # p <= u < p * p.
+    counted: int  # u >= p * p.
+    pairs: int  # Terms of P2.
+
+
+def lmo_kinds(x: int) -> Kinds:
+    y = cut(x)
+    mu, _ = moebius(y)
+    one = looked_up = counted = 0
+    for p, m in special_leaves(x, y):
+        u = x // (m * p)
+        if u < p:
+            one += 1
+        elif u < p * p:
+            looked_up += 1
+        else:
+            counted += 1
+    pairs = len(primes_to(math.isqrt(x))) - len(primes_to(y))
+    return Kinds(sum(map(bool, mu)), one, looked_up, counted, pairs)
+
+
+def in_words(numbers: list[int]) -> str:
+    """The numbers as in a sentence: 1, 2 and 3."""
+    return ", ".join(map(str, numbers[:-1])) + f" and {numbers[-1]}"
+
+
+def split_question(z: int, b: int, n: int, y: int, primes: list[int]) -> list[str]:
+    """The ends of the tree of phi(z, b), as the README draws them, from the top."""
+    sign = "−" if moebius(n)[0][n] < 0 else ""
+    if n > y or b == 0:
+        value = survivors(z, primes[:b])
+        return [f"{sign}φ({z}, {b}) = {sign}{value} n = {n}"]
+    p = primes[b - 1]
+    return [
+        *split_question(z, b - 1, n, y, primes),
+        *split_question(z // p, b - 1, n * p, y, primes),
+    ]
+
+
+def lmo_example_statements() -> list[Statement]:
+    """What the README says when lmo works out pi(100), and three leaves of 1000."""
+    x = 100
+    y = cut(x)
+    primes, (mu, _) = primes_to(y), moebius(y)
+    a = len(primes)
+    ordinary = sum(mu[n] * (x // n) for n in range(1, y + 1))
+    terms = " − ".join(str(x // n) for n in range(1, y + 1) if mu[n])
+    [(p, m)] = special_leaves(x, y)
+    u = x // (m * p)
+    special = -mu[m] * survivors(u, primes_to(p - 1))
+    phi = ordinary + special
+    pairs = {
+        q: len(primes_to(x // q)) - len(primes_to(q)) + 1
+        for q in primes_to(math.isqrt(x))
+        if q > y
+    }
+    steps = sum(map(bool, mu)) + 1 + len(pairs)
+    count = phi + a - 1 - sum(pairs.values())
+    texts = [
+        f"y = ⌊∛{x}⌋ = {y}",
+        f"so a = {a}.",
+        f"{terms} = {ordinary}.",
+        f"only p = {p} with m = {m}, because {m} ≤ {y} < {m} · {p}",
+        f"u = ⌊{x}/{m * p}⌋ = {u}",
+        f"φ({u}, 0) = {special}.",
+        f"{ordinary} + {special} = {phi}",
+        f"Together {sum(pairs.values())}.",
+        f"π({x}) = {phi} + {a} − 1 − {sum(pairs.values())} = {count}.",
+        f"That is {steps} steps",
+        f"Ordinary leaves: n = {in_words([n for n in range(1, y + 1) if mu[n]])}.",
+        f"the {len(primes_to(x)) - a} primes from {y + 1} to {primes_to(x)[-1]}",
+        f"and {sum(pairs.values())} products",
+    ]
+    for q in pairs:
+        texts.append(f"({in_words([q * r for r in primes_to(x // q) if r >= q])})")
+    for q, term in pairs.items():
+        above, below = len(primes_to(x // q)), len(primes_to(q))
+        texts.append(f"π({x // q}) − π({q}) + 1 = {above} − {below} + 1 = {term}")
+
+    x = 1000
+    y = cut(x)
+    leaves = special_leaves(x, y)
+    texts.append(f"y = 2 · 10 = {y}, and there are {len(leaves)} special leaves")
+    for p, m in ((11, 13), (5, 11), (5, 7)):
+        assert (p, m) in leaves
+        u = x // (m * p)
+        below = primes_to(p - 1)
+        if u < p:
+            texts.append(f"| {p} | {m} | {u} | u < p | {survivors(u, below)} |")
+        elif u < p * p:
+            known, b = len(primes_to(u)), len(below)
+            texts.append(
+                f"| {p} | {m} | {u} | {p} ≤ u < {p * p} | looked up: "
+                f"π({u}) − {b} + 1 = {known} − {b} + 1 = {survivors(u, below)} |"
+            )
+        else:
+            left = [n for n in range(1, u + 1) if all(n % q for q in below)]
+            listed = ", ".join(map(str, left))
+            texts.append(
+                f"| {p} | {m} | {u} | u ≥ {p * p} | counted: {listed}, so {len(left)} |"
+            )
+    return [Statement(EXAMPLE, text) for text in texts]
+
+
+def lmo_statements() -> list[Statement]:
+    """The leaves of each kind at 10^8, and y and the sieve for each factor at 10^12."""
+    kinds = lmo_kinds(10**8)
+    steps = kinds.ordinary + kinds.looked_up + kinds.counted + kinds.pairs
+    rows = [
+        f"| ordinary leaves | {kinds.ordinary:,} | {kinds.ordinary:,} |",
+        f"| special leaves, 1. known to be 1 | {kinds.one:,} | 0 |",
+        f"| special leaves, 2. looked up | {kinds.looked_up:,} | {kinds.looked_up:,} |",
+        f"| special leaves, 3. counted | {kinds.counted:,} | {kinds.counted:,} |",
+        f"| terms of P2 | {kinds.pairs:,} | {kinds.pairs:,} |",
+        f"| together | | {steps:,} |",
+        f"At x = 10^8, y is {cut(10**8):,}",
+        f"At x = 10^12 the rule gives f = {cut(10**12) // cube_root(10**12)}.",
+        *split_question(100, 2, 1, cut(100), primes_to(cut(100))),
+    ]
+    x = 10**12
+    for f, pinned in PINNED_FACTOR_STEPS.items():
+        y = f * cube_root(x)
+        label = f"{f} (used)" if y == cut(x) else str(f)
+        rows.append(f"| {label} | {y:,} | {x // y:,} | {pinned:,} |")
+    return [Statement(LMO, row) for row in rows]
+
+
 def example_statements() -> list[Statement]:
     """What the README says when it works out pi(100) by hand."""
     x, primes = 100, primes_to(10)
@@ -268,9 +458,11 @@ def worked_out_statements() -> list[Statement]:
     computed = [len(primes_to(10**k)) for k in range(1, 6)]
     counts = [f"{count:,}" for count in (*computed, *PUBLISHED_COUNTS)]
     rows = [
-        f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} |"
-        for k in (8, 9, 10, 11, 12, 13)
+        f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} "
+        f"| {10**k // cut(10**k):,} |"
+        for k in range(8, 14)
     ]
+    rows += [f"| {k} | — | — | — | {10**k // cut(10**k):,} |" for k in range(14, 20)]
     updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 11, 12, 15)}
     per_size = [
         f"{updates[k] / (10 ** (k * 3 / 4) / math.log(10**k)):.1f} at N = {k}"
@@ -301,8 +493,8 @@ def worked_out_statements() -> list[Statement]:
 def large_step_statements(program: ModuleType) -> list[Statement]:
     """The rows of the step table for N = 9 to 13. A star marks what is above a limit."""
     found = []
-    for k, (legendre, meissel) in PINNED_STEPS.items():
-        steps = (legendre, updates_by_the_rule(10**k), meissel)
+    for k, (legendre, meissel, lmo) in PINNED_STEPS.items():
+        steps = (legendre, updates_by_the_rule(10**k), meissel, lmo)
         row = " | ".join(
             f"{n:,}" + (" *" if k > program.LIMITS[name][0] else "")
             for name, n in zip(METHODS, steps, strict=True)
@@ -315,8 +507,10 @@ class RustLimits(NamedTuple):
     """The largest N of the Rust program, and the N from which it needs --yes."""
 
     table_largest: int
+    lmo_largest: int
     other_largest: int
     table_yes: int
+    lmo_yes: int
     compare_yes: int
 
 
@@ -324,7 +518,9 @@ def rust_limits(source: str) -> RustLimits:
     """The limits that lib.rs states. A constant that is not found is an error."""
     patterns = (
         r"Mode::One\(Method::Table\) => (\d+),",
+        r"Mode::One\(Method::Lmo\) => (\d+),",
         r"_ => (\d+),\n",
+        r"Mode::One\(Method::Table\) => Some\((\d+)\),",
         r"const LARGE_RUN_THRESHOLD: Option<u64> = Some\((\d+)\);",
         r"Mode::Compare => Some\((\d+)\),",
     )
@@ -342,6 +538,7 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
     rust = rust_limits(RUST_LIBRARY.read_text(encoding="utf-8"))
     python = {name: largest for name, (largest, _) in program.LIMITS.items()}
     rows = (
+        ("lmo", rust.lmo_largest, rust.lmo_yes),
         ("table", rust.table_largest, rust.table_yes),
         ("legendre", rust.other_largest, "never"),
         ("meissel", rust.other_largest, "never"),
@@ -352,16 +549,35 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
         f"| {largest} | {yes} |"
         for name, largest, yes in rows
     ]
+    order = ("legendre", "table", "meissel", "lmo")
+    in_rust = {name: largest for name, largest, _ in rows}
     # One byte of sieve and four of pi(n) for each number.
     sieve_gib = {k: 5 * (10**k // cube_root(10**k)) / 2**30 for k in (14, 15)}
     table = {k: updates_by_the_rule(10**k) for k in (11, 14, 15)}
     table[16] = PINNED_TABLE_STEPS_16
     larger = " | ".join(f"{count:,}" for count in LARGER_PUBLISHED_COUNTS)
+    largest = " | ".join(f"{count:,}" for count in LARGEST_PUBLISHED_COUNTS)
+    lmo = PINNED_LMO_STEPS
     return [
         *[Statement(USAGE, row) for row in limits],
+        *[
+            Statement(
+                SIDE_BY_SIDE,
+                f"| Largest N, {language} | "
+                + " | ".join(str(numbers[name]) for name in order)
+                + " |",
+            )
+            for language, numbers in (("Python", python), ("Rust", in_rust))
+        ],
         Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB"),
         Statement(CHOICE, f"about {sieve_gib[15]:.0f} GiB"),
-        *[Statement(STEPS, f"| {k} | {table[k]:,} |") for k in (14, 15, 16)],
+        *[
+            Statement(STEPS, f"| {k} | {table[k]:,} | {lmo[k]:,} |")
+            for k in table
+            if k > 13
+        ],
+        *[Statement(STEPS, f"| {k} | — | {lmo[k]:,} |") for k in (17, 18, 19)],
+        Statement("## Correctness", f"| π(10^k) | {largest} |"),
         Statement(FASTEST, f"{table[11] / 1e6:.1f} million"),
         Statement(FASTEST, f"{PINNED_STEPS[11][1] / 1e6:.1f} million"),
         Statement("## Correctness", f"| π(10^k) | {larger} |"),
@@ -386,7 +602,7 @@ def measured_statements(program: ModuleType) -> list[Statement]:
             "table": len(cells(x)),
             "meissel": different_questions(x, look_up=True),
         }
-        for name in METHODS:
+        for name in REPEATING:
             average = f"{steps[name] / different[name]:.1f}"
             row = (
                 f"| {k} | {name} | {steps[name]:,} | {different[name]:,} | {average} |"
@@ -412,6 +628,8 @@ class TestPrimepiReadme(unittest.TestCase):
         program = load_program()
         cls.statements = [
             *example_statements(),
+            *lmo_example_statements(),
+            *lmo_statements(),
             *worked_out_statements(),
             *measured_statements(program),
             *large_step_statements(program),
@@ -433,6 +651,18 @@ class TestPrimepiReadme(unittest.TestCase):
                 with self.subTest(statement=statement.text, changed=changed):
                     self.assertNotEqual(copy, text)
                     self.assertIn(statement, missing(copy, self.statements))
+
+    def test_each_row_of_a_table_has_as_many_cells_as_the_first(self) -> None:
+        # A | inside a cell cuts it in two. If another cell is missing, the number
+        # is right again, but a cut formula has only one of its brackets.
+        rows = re.findall(r"(?:^\|.*\n)+", self.readme, re.MULTILINE)
+        self.assertGreater(len(rows), 10)
+        for table in rows:
+            cells = [line.count("|") for line in table.splitlines()]
+            with self.subTest(table=table.splitlines()[0]):
+                self.assertEqual(set(cells), {cells[0]})
+                for cell in table.split("|"):
+                    self.assertEqual(cell.count("("), cell.count(")"), cell)
 
     def test_the_mathematics_comes_in_order(self) -> None:
         body = section(self.readme, "## The mathematics")
@@ -478,13 +708,15 @@ class TestPrimepiReadme(unittest.TestCase):
 
 class TestRustLimits(unittest.TestCase):
     SOURCE = (
-        "Mode::One(Method::Table) => 16,\n            _ => 13,\n"
+        "Mode::One(Method::Table) => 16,\n            Mode::One(Method::Lmo) => 18,\n"
+        "            _ => 13,\n"
+        "Mode::One(Method::Table) => Some(14),\n"
         "Mode::Compare => Some(12),\n"
         "pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(15);\n"
     )
 
     def test_each_limit_is_read_from_its_own_line(self) -> None:
-        self.assertEqual(rust_limits(self.SOURCE), RustLimits(16, 13, 15, 12))
+        self.assertEqual(rust_limits(self.SOURCE), RustLimits(16, 18, 13, 14, 15, 12))
 
     def test_a_constant_that_is_missing_or_twice_is_an_error(self) -> None:
         for source in ("", self.SOURCE + self.SOURCE):

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Count the primes up to x without listing them: legendre, table and meissel.
+"""Count the primes up to x without listing them: legendre, table, meissel and lmo.
 
 Writes one row for each power of ten up to 10^N to a file in the current folder.
 
 Run with no arguments at a terminal for a prompt, or give SIZE (N):
-    python3 primepi.py SIZE [--method {legendre,table,meissel}] [--show] [--yes]
+    python3 primepi.py SIZE [--method {legendre,table,meissel,lmo}] [--show] [--yes]
     python3 primepi.py SIZE --compare [--show] [--yes]
     python3 primepi.py --smoke
 """
@@ -19,21 +19,27 @@ import sys
 import time
 from array import array
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from typing import TextIO, cast
+from typing import NamedTuple, TextIO, cast
 
 SMOKE_SIZE = 6
-LARGE_RUN_THRESHOLD: int | None = None  # The --yes limit of table, the default.
+LARGE_RUN_THRESHOLD: int | None = None  # The --yes limit of lmo, the default.
 
 # The largest N of each mode and the N from which it needs --yes. No Python run
 # inside these ranges is long enough to need one.
 LIMITS: dict[str, tuple[int, int | None]] = {
-    "table": (12, LARGE_RUN_THRESHOLD),
+    "table": (12, None),
     "legendre": (10, None),
     "meissel": (11, None),
+    "lmo": (13, LARGE_RUN_THRESHOLD),
     "compare": (10, None),
 }
 
-# The columns that are not right-aligned in 19 characters.
+# ln 10 to 19 digits, as a whole number of 10 ** -18.
+_LN_10 = 2_302_585_092_994_045_684
+
+# The columns with a width of their own. The others are 19 wide in the comparison
+# file and 23 wide in the file of a method. This program stops at 10 ** 13, but
+# the Rust one writes the same layout up to 10 ** 19, and its count there needs 23.
 _FORMATS = {"x": "<5", "error": ">9", "sieved to": ">15"}
 
 
@@ -47,6 +53,14 @@ def icbrt(x: int) -> int:
     return root
 
 
+def cut(x: int) -> int:
+    """The largest divisor lmo opens the recursion for, for x >= 0."""
+    # The factor grows with the digits of x: a larger one means more leaves and
+    # a shorter sieve. The min never changes the value. It states that y is at
+    # most sqrt(x), which the method needs.
+    return min(max(1, len(str(x)) // 2) * icbrt(x), math.isqrt(x))
+
+
 def sieved_to(method: str, x: int) -> int:
     """The largest number that method sieves when it counts up to x."""
     match method:
@@ -57,6 +71,9 @@ def sieved_to(method: str, x: int) -> int:
         case "meissel":
             # A looked-up z has z <= x // p and z < p * p, so z**3 < x**2.
             return x // icbrt(x) if x else 0
+        case "lmo":
+            # Every value lmo asks about is at most x // y.
+            return x // cut(x) if x else 0
     raise ValueError(f"unknown method: {method}")
 
 
@@ -146,10 +163,157 @@ def table(x: int) -> tuple[int, int]:
     return large[1], steps
 
 
+def _mobius(y: int, primes: list[int]) -> list[int]:
+    """mu(n) for each n from 0 to y >= 1, with mu(0) = 0. primes are those up to y."""
+    mu = [1] * (y + 1)
+    mu[0] = 0
+    for p in primes:
+        for n in range(p, y + 1, p):
+            mu[n] = -mu[n]
+        square = p * p
+        mu[square::square] = [0] * len(range(square, y + 1, square))
+    return mu
+
+
+def _least_factors(y: int, primes: list[int]) -> list[int]:
+    """The smallest prime factor of each n from 2 to y. primes are those up to y."""
+    least = list(range(y + 1))
+    # Largest first, so that the smallest is written last.
+    for p in reversed(primes):
+        least[p::p] = [p] * len(range(p, y + 1, p))
+    return least
+
+
+class _Tables(NamedTuple):
+    """What the leaves of lmo are read from."""
+
+    y: int  # The recursion is opened for divisors up to y.
+    prime: bytearray  # 1 at each prime up to x // y.
+    primes: list[int]  # The primes up to y.
+    pi: Sequence[int]  # pi(n) for n up to x // y.
+    mu: list[int]  # mu(n) for n up to y.
+    least: list[int]  # The smallest prime factor of n for n from 2 to y.
+
+
+def _ordinary_leaves(x: int, mu: list[int]) -> tuple[int, int]:
+    """The sum of mu(n) * (x // n) over n <= y, and how many terms are not 0."""
+    total = sum(mu[n] * (x // n) for n in range(1, len(mu)))
+    return total, len(mu) - mu.count(0)
+
+
+def _leaves_of(x: int, b: int, tables: _Tables) -> Iterator[tuple[int, int]]:
+    """u and mu(m) of the special leaves of primes[b], with u rising.
+
+    A leaf is -mu(m) * phi(u, b) with u = x // (m * p), for m <= y < m * p with
+    every prime factor of m above p. b counts from 0: it is how many primes are
+    below p. The leaves with u < p are left out: they are counted together.
+    """
+    y, _, primes, pi, mu, least = tables
+    p = primes[b]
+    quotient = x // p
+    # The first primes are those with p * p <= y. A range, not a comparison: at
+    # the border both loops give the same leaves, so no test could tell < from <=.
+    small = range(pi[math.isqrt(y)])
+    if b in small:
+        # y * y <= x, so u = x // (m * p) >= x // (y * p) >= y // p >= p.
+        for m in range(y, y // p, -1):
+            if mu[m] and least[m] > p:
+                yield quotient // m, mu[m]
+    else:
+        # Every factor of m is above p > sqrt(y), so m is a prime. m * p > y needs
+        # no check, as m > p and p * p > y. u >= p needs m <= x // (p * p).
+        for m in reversed(primes[b + 1 : pi[min(y, x // (p * p))]]):
+            yield quotient // m, -1
+
+
+def _special_leaves_of(
+    x: int, b: int, tables: _Tables, standing: bytearray
+) -> tuple[int, int]:
+    """The sum of the special leaves of primes[b], and the steps.
+
+    standing has a 1 at each number that none of the primes below p divides. It
+    is read only for u >= p * p, which happens only for p below x ** (1 / 4),
+    because m > p.
+    """
+    p = tables.primes[b]
+    total = steps = seen = 0
+    start = 1  # The numbers begin at 1. The entry for 0 is never counted.
+    for u, mu_m in _leaves_of(x, b, tables):
+        if u < p * p:  # Only 1 and the primes from p to u are left.
+            total -= mu_m * (tables.pi[u] - b + 1)
+        else:
+            # u rises, so the count goes through the sieve once for each p.
+            seen += standing.count(1, start, u + 1)
+            start = u + 1
+            total -= mu_m * seen
+        steps += 1
+    # u < p happens only when p * p > y, so m is a prime: the primes above p and
+    # above x // (p * p). mu(m) = -1, and each such leaf adds 1.
+    ones = len(tables.primes) - max(b + 1, tables.pi[min(tables.y, x // (p * p))])
+    return total + ones, steps
+
+
+def _special_leaves(x: int, tables: _Tables) -> tuple[int, int]:
+    """The sum of all special leaves, and the steps."""
+    standing = bytearray([1]) * len(tables.pi)
+    # A leaf is counted in the sieve only if u >= p * p, and then p ** 4 < x,
+    # because m > p. So the primes with p ** 4 <= x are all that need crossing
+    # out. A range, not a comparison: one prime more or less at the border changes
+    # no count, so no test could tell < from <=.
+    crossed_out = range(tables.pi[math.isqrt(math.isqrt(x))])
+    total = steps = 0
+    for b, p in enumerate(tables.primes):
+        leaves, more = _special_leaves_of(x, b, tables, standing)
+        total += leaves
+        steps += more
+        if b in crossed_out:
+            standing[p::p] = bytes(len(range(p, len(standing), p)))
+    return total, steps
+
+
+def _two_large_primes(x: int, tables: _Tables) -> tuple[int, int]:
+    """P2, the numbers up to x that are products of two primes above y, and its terms.
+
+    The term of a prime q counts the primes r with q <= r <= x // q: the products
+    q * r in which q is the smaller prime.
+    """
+    y, prime, _, pi, _, _ = tables
+    total = steps = 0
+    for q in range(y + 1, math.isqrt(x) + 1):
+        if prime[q]:
+            total += pi[x // q] - pi[q] + 1
+            steps += 1
+    return total, steps
+
+
+def lmo(x: int) -> tuple[int, int]:
+    """pi(x) and the steps: legendre's recursion, opened only for divisors up to y.
+
+    pi(x) = phi(x, a) + a - 1 - P2 with a = pi(y). phi(x, a) is the sum of the
+    ordinary and the special leaves: a leaf is a term where the recursion stops.
+    A step is a leaf or a term of P2 that is worked out on its own.
+    """
+    if not x:
+        return 0, 0
+    y = cut(x)
+    prime = _sieve(x // y)
+    # An array, not a list: there is one count for every number sieved.
+    pi = array("i", itertools.accumulate(prime))
+    primes = list(itertools.compress(range(y + 1), prime))
+    mu = _mobius(y, primes)
+    tables = _Tables(y, prime, primes, pi, mu, _least_factors(y, primes))
+    ordinary, ordinary_steps = _ordinary_leaves(x, mu)
+    special, special_steps = _special_leaves(x, tables)
+    pairs, pair_steps = _two_large_primes(x, tables)
+    count = ordinary + special + len(primes) - 1 - pairs
+    return count, ordinary_steps + special_steps + pair_steps
+
+
 METHODS: dict[str, Callable[[int], tuple[int, int]]] = {
     "legendre": legendre,
     "table": table,
     "meissel": meissel,
+    "lmo": lmo,
 }
 
 
@@ -160,10 +324,10 @@ def _timed(count: Callable[[int], tuple[int, int]], x: int) -> tuple[int, int, f
     return pi, steps, time.perf_counter() - start
 
 
-def _line(cells: Mapping[str, str]) -> str:
+def _line(cells: Mapping[str, str], width: str) -> str:
     """One line of a file, from the text of each column by name."""
     return "  ".join(
-        f"{text:{_FORMATS.get(name, '>19')}}" for name, text in cells.items()
+        f"{text:{_FORMATS.get(name, width)}}" for name, text in cells.items()
     )
 
 
@@ -171,7 +335,15 @@ def file_lines(title: str, rows: list[dict[str, str]]) -> list[str]:
     """The title, the column names and one line for each row."""
     first, *_ = rows  # Every row has the same columns.
     header = {name: name for name in first}
-    return [title, *map(_line, [header, *rows])]
+    width = ">23" if "steps" in first else ">19"  # Only a method file has steps.
+    return [title, *(_line(cells, width) for cells in [header, *rows])]
+
+
+def x_over_ln(k: int) -> int:
+    """x / ln x for x = 10 ** k >= 10, rounded to a whole number."""
+    # In binary64 the last digits are wrong from k = 18 on.
+    divisor = k * _LN_10
+    return (10 ** (k + 18) + divisor // 2) // divisor
 
 
 def method_rows(
@@ -182,14 +354,14 @@ def method_rows(
     for k in range(1, n + 1):
         x = 10**k
         pi, steps, seconds = _timed(METHODS[method], x)
-        # ln x is k * ln 10. The constant, not a call to log, keeps the arithmetic
-        # the same in every language, and so the file as well.
+        # For the error only. ln x is k * ln 10. The constant, not a call to log,
+        # keeps the arithmetic the same in every language, and so the file as well.
         estimate = x / (k * 2.302585092994046)
         rows.append(
             {
                 "x": f"10^{k}",
                 "pi(x)": f"{pi:,}",
-                "x/ln x": f"{estimate:,.0f}",
+                "x/ln x": f"{x_over_ln(k):,}",
                 "error": f"{100 * (estimate - pi) / pi:+.2f}%",
                 "sieved to": f"{sieved_to(method, x):,}",
                 "steps": f"{steps:,}",
@@ -243,10 +415,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     which = parser.add_mutually_exclusive_group()
     which.add_argument(
-        "--method", choices=list(METHODS), help="how to count (default: table)"
+        "--method", choices=list(METHODS), help="how to count (default: lmo)"
     )
     which.add_argument(
-        "--compare", action="store_true", help="count with all three and compare"
+        "--compare", action="store_true", help="count with all four and compare"
     )
     parser.add_argument(
         "--show", action="store_true", help="also print each result line to stdout"
@@ -259,7 +431,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--smoke",
         action="store_true",
-        help=f"quick check: table at SMOKE_SIZE ({SMOKE_SIZE})",
+        help=f"quick check: lmo at SMOKE_SIZE ({SMOKE_SIZE})",
     )
     args = parser.parse_args(argv)
     if args.smoke:
@@ -434,7 +606,7 @@ def main(argv: list[str] | None = None) -> None:
 
 def _run(args: argparse.Namespace) -> None:
     """Count, save and show what the arguments ask for."""
-    mode = "compare" if args.compare else args.method or "table"
+    mode = "compare" if args.compare else args.method or "lmo"
     n = args.size if args.size is not None else ask_size(mode)
     check_range(mode, n)
     refuse_large_run(mode, n, args.yes)

@@ -1,5 +1,9 @@
-//! Count the primes up to x without listing them: legendre, table and meissel.
+//! Count the primes up to x without listing them: legendre, table, meissel and lmo.
 //! The same counts and steps as `primepi.py`.
+
+mod lmo;
+
+pub use lmo::{cut, lmo};
 
 use clap::ValueEnum;
 use rayon::prelude::*;
@@ -15,6 +19,7 @@ pub enum Method {
     Legendre,
     Table,
     Meissel,
+    Lmo,
 }
 
 impl Method {
@@ -24,11 +29,12 @@ impl Method {
             Method::Legendre => "legendre",
             Method::Table => "table",
             Method::Meissel => "meissel",
+            Method::Lmo => "lmo",
         }
     }
 }
 
-/// What one run does: one method, or all three compared.
+/// What one run does: one method, or all four compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     One(Method),
@@ -43,10 +49,12 @@ impl Mode {
         }
     }
 
-    /// The largest N. Above 13 meissel's sieve needs too much memory.
+    /// The largest N. Above 13 meissel's sieve needs too much memory, and 10^19 is
+    /// the last power of ten in a u64.
     pub fn largest(self) -> u64 {
         match self {
             Mode::One(Method::Table) => 16,
+            Mode::One(Method::Lmo) => 19,
             _ => 13,
         }
     }
@@ -54,7 +62,8 @@ impl Mode {
     /// The N from which a run needs --yes, if any N does.
     pub fn yes_from(self) -> Option<u64> {
         match self {
-            Mode::One(Method::Table) => LARGE_RUN_THRESHOLD,
+            Mode::One(Method::Table) => Some(16),
+            Mode::One(Method::Lmo) => LARGE_RUN_THRESHOLD,
             Mode::One(_) => None,
             Mode::Compare => Some(13),
         }
@@ -84,6 +93,8 @@ pub fn sieved_to(method: Method, x: u64) -> u64 {
         Method::Table => 0,
         // A looked-up z has z <= x // p and z < p * p, so z^3 < x^2.
         Method::Meissel => x.checked_div(icbrt(x)).unwrap_or(0),
+        // Every u and every x / q is at most x / y.
+        Method::Lmo => x.checked_div(cut(x)).unwrap_or(0),
     }
 }
 
@@ -307,11 +318,11 @@ pub fn table(x: u64) -> (u64, u64) {
 }
 
 pub const SMOKE_SIZE: u64 = 6;
-/// The N from which table needs --yes.
-pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(16);
+/// The N from which lmo, the default, needs --yes.
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(19);
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
     use std::collections::HashSet;
@@ -320,7 +331,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     /// What count returns in a pool of that many threads.
-    fn in_pool<T: Send>(threads: usize, count: impl FnOnce() -> T + Send) -> T {
+    pub(crate) fn in_pool<T: Send>(threads: usize, count: impl FnOnce() -> T + Send) -> T {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
         pool.install(count)
     }
@@ -328,7 +339,7 @@ mod tests {
     /// How many threads of a pool of 4 call seen in run, which must hand out two
     /// tasks or more. Each thread waits for a second one, so chance plays no part.
     /// There is one time limit for all waits: without threads the test ends.
-    fn threads_used(run: impl FnOnce(&(dyn Fn() + Sync)) + Send) -> usize {
+    pub(crate) fn threads_used(run: impl FnOnce(&(dyn Fn() + Sync)) + Send) -> usize {
         let threads = Mutex::new(HashSet::<ThreadId>::new());
         let more = Condvar::new();
         let deadline = Instant::now() + Duration::from_secs(20);
@@ -343,11 +354,40 @@ mod tests {
         threads.into_inner().unwrap().len()
     }
 
+    /// Whether tasks 0 and 1 of run overlap in a pool of 4. Each calls started with
+    /// its number and waits until the other has started, which only happens when
+    /// two threads can have one of these neighbours each.
+    pub(crate) fn neighbours_run_together(
+        run: impl FnOnce(&(dyn Fn(usize) + Sync)) + Send,
+    ) -> bool {
+        let running = Mutex::new([false; 2]);
+        let more = Condvar::new();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let late = Mutex::new(false);
+        let started = |i: usize| {
+            if i >= 2 {
+                return;
+            }
+            let mut both = running.lock().unwrap();
+            both[i] = true;
+            more.notify_all();
+            let left = deadline.saturating_duration_since(Instant::now());
+            let (_both, wait) = more.wait_timeout_while(both, left, |r| !r[1 - i]).unwrap();
+            if wait.timed_out() {
+                *late.lock().unwrap() = true;
+            }
+        };
+        in_pool(4, || run(&started));
+        let all_ran = *running.lock().unwrap() == [true; 2];
+        all_ran && !late.into_inner().unwrap()
+    }
+
     type Count = fn(u64) -> (u64, u64);
+    // lmo is not listed: its own tests, with the same checks, are in lmo.rs.
     const METHODS: [Count; 3] = [legendre, table, meissel];
 
     /// counts[x] is pi(x), by a sieve of its own.
-    fn sieve_counts(limit: usize) -> Vec<u64> {
+    pub(crate) fn sieve_counts(limit: usize) -> Vec<u64> {
         let mut composite = vec![false; limit + 1];
         let (mut counts, mut count) = (vec![0; limit + 1], 0);
         for n in 2..=limit {
@@ -406,7 +446,7 @@ mod tests {
     #[test]
     fn the_constants() {
         assert_eq!(SMOKE_SIZE, 6);
-        assert_eq!(LARGE_RUN_THRESHOLD, Some(16));
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(19));
     }
 
     proptest! {
@@ -523,23 +563,12 @@ mod tests {
 
     #[test]
     fn each_term_is_a_task_of_its_own() {
-        // Terms 0 and 1 are neighbours. Each waits until the other has started,
-        // which only happens when two threads can have one of them each.
-        let started = Mutex::new([false; 2]);
-        let more = Condvar::new();
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let term = |i: usize, _| {
-            if i >= 2 {
-                return (0, 0);
-            }
-            let mut both = started.lock().unwrap();
-            both[i] = true;
-            more.notify_all();
-            let left = deadline.saturating_duration_since(Instant::now());
-            let (_both, wait) = more.wait_timeout_while(both, left, |s| !s[1 - i]).unwrap();
-            (u64::from(wait.timed_out()), 0)
-        };
-        assert_eq!(in_pool(4, || sum_terms(&[2; 64], term)), (0, 0));
+        assert!(neighbours_run_together(|started| {
+            sum_terms(&[2; 64], |i, _| {
+                started(i);
+                (0, 0)
+            });
+        }));
     }
 
     #[test]
@@ -555,36 +584,39 @@ mod tests {
 
     #[test]
     fn each_method_sieves_as_far_as_it_reads() {
-        use Method::{Legendre, Meissel, Table};
+        use Method::{Legendre, Lmo, Meissel, Table};
         for (x, limits) in [
-            (0, [0, 0, 0]),
-            (1, [1, 0, 1]),
-            (8, [2, 0, 4]),
-            (100, [10, 0, 25]),
-            (1_000_000, [1_000, 0, 10_000]),
+            (0, [0, 0, 0, 0]),
+            (1, [1, 0, 1, 1]),
+            (8, [2, 0, 4, 4]),
+            (100, [10, 0, 25, 25]),
+            (1_000_000, [1_000, 0, 10_000, 3_333]),
         ] {
-            let got = [Legendre, Table, Meissel].map(|method| sieved_to(method, x));
+            let got = [Legendre, Table, Meissel, Lmo].map(|method| sieved_to(method, x));
             assert_eq!(got, limits, "x = {x}");
         }
     }
 
-    const ONE_EACH: [Mode; 4] = [
+    const ONE_EACH: [Mode; 5] = [
         Mode::One(Method::Table),
         Mode::One(Method::Legendre),
         Mode::One(Method::Meissel),
+        Mode::One(Method::Lmo),
         Mode::Compare,
     ];
 
     #[test]
     fn each_mode_has_its_name_largest_n_and_yes_limit() {
-        assert_eq!(ONE_EACH.map(Mode::name), ["table", "legendre", "meissel", "compare"]);
-        assert_eq!(ONE_EACH.map(Mode::largest), [16, 13, 13, 13]);
-        assert_eq!(ONE_EACH.map(Mode::yes_from), [Some(16), None, None, Some(13)]);
+        assert_eq!(ONE_EACH.map(Mode::name), ["table", "legendre", "meissel", "lmo", "compare"]);
+        assert_eq!(ONE_EACH.map(Mode::largest), [16, 13, 13, 19, 13]);
+        assert_eq!(ONE_EACH.map(Mode::yes_from), [Some(16), None, None, Some(19), Some(13)]);
     }
 
     #[test]
     fn yes_is_needed_from_the_limit_of_the_mode_up() {
-        for (mode, limit) in [(Mode::One(Method::Table), 16), (Mode::Compare, 13)] {
+        for (mode, limit) in
+            [(Mode::One(Method::Table), 16), (Mode::One(Method::Lmo), 19), (Mode::Compare, 13)]
+        {
             assert!(!needs_yes(mode, limit - 1), "{mode:?}");
             assert!(needs_yes(mode, limit), "{mode:?}");
             assert!(needs_yes(mode, limit + 1), "{mode:?}");

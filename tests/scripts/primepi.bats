@@ -32,9 +32,18 @@ setup() {
     [[ "${stderr}" == *"invalid int value: 'ten'"* ]]
 }
 
-# 0, not 13: if the range check broke, 13 would count for minutes instead of failing.
+# 0, not a size above the range: if the range check broke, that size would count for minutes
+# instead of failing.
 @test "0 exits 1 with the range and writes no file" {
     run --separate-stderr python3 "${PRIMEPI}" 0 </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [ "${stderr}" = "Error: N must be between 1 and 13 with --method lmo." ]
+    [ -z "$(ls -A "${WORK_DIR}")" ]
+}
+
+@test "0 with --method table exits 1 with the range of the table" {
+    run --separate-stderr python3 "${PRIMEPI}" 0 --method table </dev/null
     [ "${status}" -eq 1 ]
     [ -z "${output}" ]
     [ "${stderr}" = "Error: N must be between 1 and 12 with --method table." ]
@@ -42,10 +51,10 @@ setup() {
 }
 
 @test "an unknown method exits 2" {
-    run --separate-stderr python3 "${PRIMEPI}" 2 --method lmo </dev/null
+    run --separate-stderr python3 "${PRIMEPI}" 2 --method nope </dev/null
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"invalid choice: 'lmo'"* ]]
+    [[ "${stderr}" == *"invalid choice: 'nope'"* ]]
 }
 
 @test "--compare with --method exits 2" {
@@ -86,6 +95,15 @@ need_rust() {
     run --separate-stderr "${RUST_BIN}" 0 </dev/null
     [ "${status}" -eq 1 ]
     [ -z "${output}" ]
+    [ "${stderr}" = "Error: N must be between 1 and 19 with --method lmo." ]
+    [ -z "$(ls -A "${WORK_DIR}")" ]
+}
+
+@test "Rust: 0 with --method table exits 1 with the range of the table" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" 0 --method table </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
     [ "${stderr}" = "Error: N must be between 1 and 16 with --method table." ]
     [ -z "$(ls -A "${WORK_DIR}")" ]
 }
@@ -101,10 +119,10 @@ need_rust() {
 
 @test "Rust: an unknown method exits 2" {
     need_rust
-    run --separate-stderr "${RUST_BIN}" 2 --method lmo </dev/null
+    run --separate-stderr "${RUST_BIN}" 2 --method nope </dev/null
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"invalid value 'lmo'"* ]]
+    [[ "${stderr}" == *"invalid value 'nope'"* ]]
 }
 
 @test "Rust: --compare with --method exits 2" {

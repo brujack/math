@@ -1,14 +1,14 @@
 use clap::{CommandFactory, Parser};
-use primepi::{Method, Mode, SMOKE_SIZE, legendre, meissel, needs_yes, sieved_to, table};
+use primepi::{Method, Mode, SMOKE_SIZE, legendre, lmo, meissel, needs_yes, sieved_to, table};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 type Count = fn(u64) -> (u64, u64);
 /// The counting functions, in the order of `Method`.
-type Methods = [Count; 3];
-const METHODS: Methods = [legendre, table, meissel];
-const ORDER: [Method; 3] = [Method::Legendre, Method::Table, Method::Meissel];
+type Methods = [Count; 4];
+const METHODS: Methods = [legendre, table, meissel, lmo];
+const ORDER: [Method; 4] = [Method::Legendre, Method::Table, Method::Meissel, Method::Lmo];
 
 /// One line of a file: the text of each column under its name.
 type Row = Vec<(&'static str, String)>;
@@ -24,19 +24,19 @@ struct Cli {
     // Signed, so that a negative N gets the range error and is not read as an option.
     #[arg(value_name = "N", allow_negative_numbers = true)]
     size: Option<i64>,
-    /// How to count (default: table)
+    /// How to count (default: lmo)
     #[arg(long, value_enum)]
     method: Option<Method>,
-    /// Count with all three methods, each on one thread, and compare
+    /// Count with all four methods, each on one thread, and compare
     #[arg(long, conflicts_with = "method")]
     compare: bool,
     /// Also print the lines of the file to stdout
     #[arg(long)]
     show: bool,
-    /// Confirm a large run (needed for N = 16, and for N = 13 with --compare)
+    /// Confirm a large run: N = 19, N = 16 with --method table, N = 13 with --compare
     #[arg(long)]
     yes: bool,
-    /// Quick check: table at N = 6
+    /// Quick check: lmo at N = 6
     #[arg(long, conflicts_with_all = ["size", "method", "compare"])]
     smoke: bool,
 }
@@ -53,17 +53,27 @@ fn fmt_int(n: u64) -> String {
     result
 }
 
+/// ln 10 to 19 digits, in units of 10^-18.
+const LN_10_E18: u128 = 2_302_585_092_994_045_684;
+
+/// x / ln x for x = 10^k >= 10, rounded to a whole number.
+fn x_over_ln(k: u32) -> u64 {
+    // In binary64 the last digits are wrong from k = 18 on.
+    let divisor = u128::from(k) * LN_10_E18;
+    ((10u128.pow(k + 18) + divisor / 2) / divisor) as u64
+}
+
 /// The row of one method's file for x = 10^k.
 fn method_row(method: Method, k: u32, pi: u64, steps: u64) -> Row {
     let x = 10u64.pow(k);
-    // ln x is k * ln 10. The constant, not a call to ln, keeps the arithmetic the
-    // same in every language, and so the file as well. LN_10 is that constant.
+    // For the error only. ln x is k * ln 10. The constant, not a call to ln, keeps
+    // the arithmetic the same in every language, and so the file as well.
     let estimate = x as f64 / (f64::from(k) * std::f64::consts::LN_10);
     let error = 100.0 * (estimate - pi as f64) / pi as f64;
     vec![
         ("x", format!("10^{k}")),
         ("pi(x)", fmt_int(pi)),
-        ("x/ln x", fmt_int(estimate.round_ties_even() as u64)),
+        ("x/ln x", fmt_int(x_over_ln(k))),
         ("error", format!("{error:+.2}%")),
         ("sieved to", fmt_int(sieved_to(method, x))),
         ("steps", fmt_int(steps)),
@@ -76,11 +86,14 @@ fn value<'a>(row: &'a Row, name: &str) -> &'a str {
 }
 
 fn line_of(row: &Row) -> String {
+    // Only a method file has steps. Its numbers go up to 10^19; those of the
+    // comparison stop at 10^13.
+    let width = if row.iter().any(|(name, _)| *name == "steps") { 23 } else { 19 };
     let cells = row.iter().map(|(name, text)| match *name {
         "x" => format!("{text:<5}"),
         "error" => format!("{text:>9}"),
         "sieved to" => format!("{text:>15}"),
-        _ => format!("{text:>19}"),
+        _ => format!("{text:>width$}"),
     });
     cells.collect::<Vec<_>>().join("  ")
 }
@@ -270,7 +283,7 @@ fn try_run(
     err: &mut impl Write,
     dir: &Path,
 ) -> io::Result<i32> {
-    let method = cli.method.unwrap_or(Method::Table);
+    let method = cli.method.unwrap_or(Method::Lmo);
     let mode = if cli.compare { Mode::Compare } else { Mode::One(method) };
     let (size, show) = if cli.smoke {
         (SMOKE_SIZE as i64, false)
@@ -381,7 +394,7 @@ mod tests {
     #[test]
     fn a_row_has_the_columns_of_the_method_file() {
         let row = method_row(Method::Meissel, 6, 78_498, 2_362);
-        let line = "10^6                78,498               72,382     -7.79%           10,000                2,362";
+        let line = "10^6                    78,498                   72,382     -7.79%           10,000                    2,362";
         assert_eq!(line_of(&row), line);
     }
 
@@ -396,6 +409,34 @@ mod tests {
         assert_eq!(value(&last, "sieved to"), "0");
     }
 
+    /// The counts are given, so that no count runs at these sizes.
+    #[test]
+    fn the_rows_at_18_and_19_have_every_digit() {
+        for (k, pi, texts) in [
+            (
+                18,
+                24_739_954_287_740_860,
+                ["24,739,954,287,740,860", "24,127,471,216,847,324", "-2.48%", "111,111,111,111"],
+            ),
+            (
+                19,
+                234_057_667_276_344_607,
+                ["234,057,667,276,344,607", "228,576,043,106,974,646", "-2.34%", "464,159,032,024"],
+            ),
+        ] {
+            let row = method_row(Method::Lmo, k, pi, 1);
+            let got = ["pi(x)", "x/ln x", "error", "sieved to"].map(|name| value(&row, name));
+            assert_eq!(got, texts, "k = {k}");
+        }
+    }
+
+    #[test]
+    fn a_method_file_has_wider_columns_than_the_comparison() {
+        let row = |name| vec![("x", "10^1".to_string()), (name, "1".to_string())];
+        assert_eq!(line_of(&row("steps")).len(), 5 + 2 + 23);
+        assert_eq!(line_of(&row("lmo")).len(), 5 + 2 + 19);
+    }
+
     #[test]
     fn a_file_is_the_title_the_column_names_and_a_line_for_each_row() {
         let lines = file_lines("method: table", &[method_row(Method::Table, 1, 4, 3)]);
@@ -403,57 +444,21 @@ mod tests {
         assert_eq!(lines[0], "method: table");
         assert_eq!(
             lines[1],
-            "x                    pi(x)               x/ln x      error        sieved to                steps"
+            "x                        pi(x)                   x/ln x      error        sieved to                    steps"
         );
         assert_eq!(
             lines[2],
-            "10^1                     4                    4     +8.57%                0                    3"
+            "10^1                         4                        4     +8.57%                0                        3"
         );
     }
 
-    const EXPECTED_MEISSEL: &str = "\
-method: meissel
-x                    pi(x)               x/ln x      error        sieved to                steps
-10^1                     4                    4     +8.57%                5                    3
-10^2                    25                   22    -13.14%               25                    6
-10^3                   168                  145    -13.83%              100                   23
-10^4                 1,229                1,086    -11.66%              476                   93
-10^5                 9,592                8,686     -9.45%            2,173                  450
-10^6                78,498               72,382     -7.79%           10,000                2,362
-";
-
-    const EXPECTED_TABLE: &str = "\
-method: table
-x                    pi(x)               x/ln x      error        sieved to                steps
-10^1                     4                    4     +8.57%                0                    3
-10^2                    25                   22    -13.14%                0                   35
-10^3                   168                  145    -13.83%                0                  192
-10^4                 1,229                1,086    -11.66%                0                  994
-10^5                 9,592                8,686     -9.45%                0                5,002
-10^6                78,498               72,382     -7.79%                0               24,652
-";
-
-    const EXPECTED_LEGENDRE: &str = "\
-method: legendre
-x                    pi(x)               x/ln x      error        sieved to                steps
-10^1                     4                    4     +8.57%                3                    3
-10^2                    25                   22    -13.14%               10                   12
-10^3                   168                  145    -13.83%               31                   75
-10^4                 1,229                1,086    -11.66%              100                  469
-10^5                 9,592                8,686     -9.45%              316                3,740
-10^6                78,498               72,382     -7.79%            1,000               29,913
-";
-
-    const EXPECTED_COMPARE: &str = "\
-compare: steps
-x                    pi(x)             legendre                table              meissel        sieved to
-10^1                     4                    3                    3                    3                5
-10^2                    25                   12                   35                    6               25
-10^3                   168                   75                  192                   23              100
-10^4                 1,229                  469                  994                   93              476
-10^5                 9,592                3,740                5,002                  450            2,173
-10^6                78,498               29,913               24,652                2,362           10,000
-";
+    // The independent copy of these texts is in primepi/test_primepi.py;
+    // tests/test_primepi_fixtures_sync.py compares the two.
+    const EXPECTED_LEGENDRE: &str = include_str!("../tests/fixtures/legendre.txt");
+    const EXPECTED_TABLE: &str = include_str!("../tests/fixtures/table.txt");
+    const EXPECTED_MEISSEL: &str = include_str!("../tests/fixtures/meissel.txt");
+    const EXPECTED_LMO: &str = include_str!("../tests/fixtures/lmo.txt");
+    const EXPECTED_COMPARE: &str = include_str!("../tests/fixtures/compare.txt");
 
     /// The table's counts, except that 10^2 is one too high.
     fn wrong_at_100(x: u64) -> (u64, u64) {
@@ -482,6 +487,7 @@ x                    pi(x)             legendre                table            
             (Mode::One(Method::Meissel), EXPECTED_MEISSEL),
             (Mode::One(Method::Table), EXPECTED_TABLE),
             (Mode::One(Method::Legendre), EXPECTED_LEGENDRE),
+            (Mode::One(Method::Lmo), EXPECTED_LMO),
             (Mode::Compare, EXPECTED_COMPARE),
         ] {
             let report = report(mode, 6, &METHODS, &mut Vec::new()).unwrap();
@@ -496,7 +502,7 @@ x                    pi(x)             legendre                table            
         assert_eq!(without_seconds(&err), "10^1: S s\n10^2: S s\n");
         err.clear();
         report(Mode::Compare, 1, &METHODS, &mut err).unwrap();
-        assert_eq!(without_seconds(&err), "10^1: legendre S s, table S s, meissel S s\n");
+        assert_eq!(without_seconds(&err), "10^1: legendre S s, table S s, meissel S s, lmo S s\n");
     }
 
     #[test]
@@ -505,7 +511,7 @@ x                    pi(x)             legendre                table            
             (Mode::One(Method::Meissel), "pi(10^6) = 78,498 (2,362 steps)"),
             (
                 Mode::Compare,
-                "pi(10^6) = 78,498 (steps: legendre 29,913, table 24,652, meissel 2,362)",
+                "pi(10^6) = 78,498 (steps: legendre 29,913, table 24,652, meissel 2,362, lmo 1,331)",
             ),
         ] {
             assert_eq!(report(mode, 6, &METHODS, &mut Vec::new()).unwrap().summary, text);
@@ -514,16 +520,17 @@ x                    pi(x)             legendre                table            
 
     #[test]
     fn methods_that_disagree_stop_the_comparison_at_that_row() {
-        for position in 0..3 {
+        for position in 0..4 {
             let mut methods = METHODS;
             methods[position] = wrong_at_100;
             let mut err = Vec::new();
             let message = report(Mode::Compare, 3, &methods, &mut err).err().unwrap();
-            let mut counts = ["25"; 3];
+            let mut counts = ["25"; 4];
             counts[position] = "26";
-            let [a, b, c] = counts;
-            let expected =
-                format!("the methods disagree at 10^2: legendre {a}, table {b}, meissel {c}");
+            let [a, b, c, d] = counts;
+            let expected = format!(
+                "the methods disagree at 10^2: legendre {a}, table {b}, meissel {c}, lmo {d}"
+            );
             assert_eq!(message, expected);
             assert!(!String::from_utf8(err).unwrap().contains("10^2"));
         }
@@ -621,13 +628,14 @@ x                    pi(x)             legendre                table            
     #[test]
     fn each_mode_saves_its_file_and_says_so() {
         for (args, name, expected, last) in [
-            (&["6"][..], "primepi_1e6_table.txt", EXPECTED_TABLE, "(24,652 steps)"),
+            (&["6"][..], "primepi_1e6_lmo.txt", EXPECTED_LMO, "(1,331 steps)"),
             (
                 &["6", "--method", "table"],
                 "primepi_1e6_table.txt",
                 EXPECTED_TABLE,
                 "(24,652 steps)",
             ),
+            (&["6", "--method", "lmo"], "primepi_1e6_lmo.txt", EXPECTED_LMO, "(1,331 steps)"),
             (
                 &["6", "--method", "legendre"],
                 "primepi_1e6_legendre.txt",
@@ -644,7 +652,7 @@ x                    pi(x)             legendre                table            
                 &["6", "--compare"],
                 "primepi_1e6_compare.txt",
                 EXPECTED_COMPARE,
-                "(steps: legendre 29,913, table 24,652, meissel 2,362)",
+                "(steps: legendre 29,913, table 24,652, meissel 2,362, lmo 1,331)",
             ),
         ] {
             let dir = tempfile::tempdir().unwrap();
@@ -672,14 +680,14 @@ x                    pi(x)             legendre                table            
     }
 
     #[test]
-    fn smoke_counts_with_the_table_at_six_and_does_not_show() {
+    fn smoke_counts_with_lmo_at_six_and_does_not_show() {
         for args in [&["--smoke"][..], &["--smoke", "--show", "--yes"]] {
             let dir = tempfile::tempdir().unwrap();
             let got = call(args, false, "", dir.path());
             assert_eq!(got.code, 0);
-            let end = "Saved primepi_1e6_table.txt\npi(10^6) = 78,498 (24,652 steps)\n";
+            let end = "Saved primepi_1e6_lmo.txt\npi(10^6) = 78,498 (1,331 steps)\n";
             assert_eq!(got.out, end);
-            assert_eq!(saved(dir.path(), "primepi_1e6_table.txt"), EXPECTED_TABLE);
+            assert_eq!(saved(dir.path(), "primepi_1e6_lmo.txt"), EXPECTED_LMO);
         }
     }
 
@@ -687,10 +695,23 @@ x                    pi(x)             legendre                table            
     fn a_second_run_writes_the_same_file() {
         let dir = tempfile::tempdir().unwrap();
         call(&["1"], false, "", dir.path());
-        let first = saved(dir.path(), "primepi_1e1_table.txt");
+        let first = saved(dir.path(), "primepi_1e1_lmo.txt");
         call(&["1"], false, "", dir.path());
-        assert_eq!(saved(dir.path(), "primepi_1e1_table.txt"), first);
+        assert_eq!(saved(dir.path(), "primepi_1e1_lmo.txt"), first);
         assert_eq!(first.lines().count(), 3);
+    }
+
+    #[test]
+    fn the_help_names_the_default_the_four_methods_and_the_yes_limits() {
+        let help = Cli::command().render_help().to_string();
+        for text in [
+            "How to count (default: lmo)",
+            "Count with all four methods, each on one thread, and compare",
+            "Confirm a large run: N = 19, N = 16 with --method table, N = 13 with --compare",
+            "Quick check: lmo at N = 6",
+        ] {
+            assert!(help.contains(text), "{text}: {help}");
+        }
     }
 
     #[test]
@@ -703,7 +724,7 @@ x                    pi(x)             legendre                table            
         ] {
             assert_eq!(parse(args).unwrap_err().kind(), ErrorKind::ArgumentConflict, "{args:?}");
         }
-        for args in [&["six"][..], &["1.5"], &["6", "--method", "lmo"]] {
+        for args in [&["six"][..], &["1.5"], &["6", "--method", "lmz"]] {
             assert_eq!(parse(args).unwrap_err().exit_code(), 2, "{args:?}");
         }
     }
@@ -714,6 +735,7 @@ x                    pi(x)             legendre                table            
             (Mode::One(Method::Table), 16),
             (Mode::One(Method::Legendre), 13),
             (Mode::One(Method::Meissel), 13),
+            (Mode::One(Method::Lmo), 19),
             (Mode::Compare, 13),
         ] {
             assert_eq!(in_range(mode, -1), None);
@@ -727,27 +749,36 @@ x                    pi(x)             legendre                table            
     #[test]
     fn n_out_of_range_names_the_mode_and_writes_no_file() {
         for (args, end) in [
-            (&["0"][..], "16 with --method table."),
-            (&["-1"], "16 with --method table."),
-            (&["17", "--yes"], "16 with --method table."),
+            (&["0"][..], "19 with --method lmo."),
+            (&["-1"], "19 with --method lmo."),
+            (&["20", "--yes"], "19 with --method lmo."),
+            (&["17", "--method", "table", "--yes"], "16 with --method table."),
             (&["14", "--method", "legendre"], "13 with --method legendre."),
             (&["14", "--method", "meissel"], "13 with --method meissel."),
             (&["14", "--compare", "--yes"], "13 with --compare."),
         ] {
             let dir = tempfile::tempdir().unwrap();
-            let got = call(args, false, "", dir.path());
-            assert_eq!(got.code, 1, "{args:?}");
-            assert_eq!(got.err, format!("Error: N must be between 1 and {end}\n"));
-            assert_eq!(got.out, "");
+            // A range check that broke would start a huge count here. AcceptOnly
+            // ends it at its first progress line.
+            let message = format!("Error: N must be between 1 and {end}\n");
+            let mut out = Vec::new();
+            let mut err = AcceptOnly { expected: message.clone(), seen: Vec::new() };
+            let cli = parse(args).unwrap();
+            let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(String::from_utf8(err.seen).unwrap(), message);
+            assert!(out.is_empty());
             assert_eq!(file_count(dir.path()), 0);
         }
     }
 
     #[test]
     fn a_large_run_is_refused_without_yes() {
-        assert_refused(&["16"], "", 16, "");
+        assert_refused(&["19"], "", 19, "");
+        assert_refused(&["16", "--method", "table"], "", 16, "");
         assert_refused(&["13", "--compare"], "", 13, "");
-        assert_refused(&[], "16\n", 16, &prompt_text(16));
+        assert_refused(&[], "19\n", 19, &prompt_text(19));
+        assert_refused(&["--method", "table"], "16\n", 16, &prompt_text(16));
         assert_refused(&["--compare"], "13\n", 13, &prompt_text(13));
     }
 
@@ -758,7 +789,7 @@ x                    pi(x)             legendre                table            
     fn a_large_run_starts_with_yes() {
         let dir = tempfile::tempdir().unwrap();
         let mut err = AcceptOnly { expected: String::new(), seen: Vec::new() };
-        let cli = parse(&["16", "--yes"]).unwrap();
+        let cli = parse(&["19", "--yes"]).unwrap();
         run(cli, false, Cursor::new(""), Vec::new(), &mut err, dir.path());
     }
 
@@ -775,7 +806,8 @@ x                    pi(x)             legendre                table            
     #[test]
     fn the_prompt_names_the_largest_n_of_the_mode() {
         for (args, largest) in [
-            (&[][..], 16),
+            (&[][..], 19),
+            (&["--method", "table"], 16),
             (&["--method", "legendre"], 13),
             (&["--method", "meissel"], 13),
             (&["--compare"], 13),
@@ -793,12 +825,12 @@ x                    pi(x)             legendre                table            
         for (input, out_end, err) in [
             ("", "\n", "Error: no input; pass SIZE as an argument (e.g. primepi 6).\n"),
             ("six\n", "", "error: invalid value 'six' for '[N]': invalid digit found in string\n"),
-            ("0\n", "", "Error: N must be between 1 and 16 with --method table.\n"),
+            ("0\n", "", "Error: N must be between 1 and 19 with --method lmo.\n"),
         ] {
             let dir = tempfile::tempdir().unwrap();
             let got = call(&[], true, input, dir.path());
             assert_eq!(got.code, 1, "{input:?}");
-            assert_eq!(got.out, format!("{}{out_end}", prompt_text(16)));
+            assert_eq!(got.out, format!("{}{out_end}", prompt_text(19)));
             assert_eq!(got.err, err);
             assert_eq!(file_count(dir.path()), 0);
         }
@@ -823,7 +855,7 @@ x                    pi(x)             legendre                table            
             assert_eq!(code, 1);
             let err = String::from_utf8(err).unwrap();
             assert!(err.ends_with(&format!("Error: {reason}\n")), "{err}");
-            assert_eq!(saved(dir.path(), "primepi_1e6_table.txt"), EXPECTED_TABLE);
+            assert_eq!(saved(dir.path(), "primepi_1e6_lmo.txt"), EXPECTED_LMO);
         }
         check(BrokenPipe, "pipe gone");
         check(FailFlush, "flush failed");
@@ -832,10 +864,10 @@ x                    pi(x)             legendre                table            
     #[test]
     fn a_file_that_cannot_be_written_is_named() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir(dir.path().join("primepi_1e2_table.txt")).unwrap();
+        std::fs::create_dir(dir.path().join("primepi_1e2_lmo.txt")).unwrap();
         let got = call(&["2"], false, "", dir.path());
         assert_eq!(got.code, 1);
-        assert!(got.err.contains("Error: cannot write primepi_1e2_table.txt: "), "{}", got.err);
+        assert!(got.err.contains("Error: cannot write primepi_1e2_lmo.txt: "), "{}", got.err);
         assert_eq!(got.out, "");
     }
 
@@ -843,12 +875,12 @@ x                    pi(x)             legendre                table            
     fn a_comparison_that_disagrees_exits_three_and_writes_no_file() {
         let dir = tempfile::tempdir().unwrap();
         let job = Job { mode: Mode::Compare, n: 3, show: true };
-        let methods = [legendre, wrong_at_100, meissel];
+        let methods = [legendre, wrong_at_100, meissel, lmo];
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = count_and_save(&job, &methods, &mut out, &mut err, dir.path()).unwrap();
         assert_eq!(code, 3);
         let message = "internal error: the methods disagree at 10^2: \
-                       legendre 25, table 26, meissel 25\n";
+                       legendre 25, table 26, meissel 25, lmo 25\n";
         let err = String::from_utf8(err).unwrap();
         assert!(err.ends_with(message), "{err}");
         assert!(out.is_empty());
@@ -872,10 +904,10 @@ x                    pi(x)             legendre                table            
         let pool = pool_for(true, &mut err);
         assert_eq!(pool.current_num_threads(), 1);
         assert_eq!(err, b"");
-        let methods = [record_threads as Count; 3];
+        let methods = [record_threads as Count; 4];
         pool.install(|| report(Mode::Compare, 2, &methods, &mut Vec::new()).unwrap());
         let threads = THREADS.lock().unwrap();
-        assert_eq!(threads.len(), 2 * 3 * 64);
+        assert_eq!(threads.len(), 2 * 4 * 64);
         let used: HashSet<ThreadId> = threads.iter().copied().collect();
         assert_eq!(used, HashSet::from([thread::current().id()]));
     }
