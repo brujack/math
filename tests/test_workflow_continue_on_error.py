@@ -51,6 +51,7 @@ for _project in (
     "perfect-numbers",
     "pfactor",
     "pi",
+    "primepi",
     "sq",
     "triangle",
 ):

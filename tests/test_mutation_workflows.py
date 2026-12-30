@@ -35,6 +35,7 @@ DIRS = [
     "perfect-numbers",
     "pfactor",
     "pi",
+    "primepi",
     "sq",
     "triangle",
 ]

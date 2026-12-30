@@ -21,6 +21,7 @@
 [![pi.py](https://github.com/brujack/math/actions/workflows/pi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-py.yml)
 [![pi-rs](https://github.com/brujack/math/actions/workflows/pi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-rs.yml)
 [![prime-rs](https://github.com/brujack/math/actions/workflows/prime-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/prime-rs.yml)
+[![primepi.py](https://github.com/brujack/math/actions/workflows/primepi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-py.yml)
 [![sq.py](https://github.com/brujack/math/actions/workflows/sq-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/sq-py.yml)
 [![sq-rs](https://github.com/brujack/math/actions/workflows/sq-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/sq-rs.yml)
 [![triangle.py](https://github.com/brujack/math/actions/workflows/triangle-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/triangle-py.yml)
@@ -28,7 +29,7 @@
 [![zeta-rs](https://github.com/brujack/math/actions/workflows/zeta-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/zeta-rs.yml)
 [![scripts](https://github.com/brujack/math/actions/workflows/scripts.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/scripts.yml)
 
-High-performance mathematical computation tools: sixteen command-line programs, each in Python, Rust or both. Every project has its own README with usage, algorithm notes and benchmarks; this page is the index.
+High-performance mathematical computation tools: seventeen command-line programs, each in Python, Rust or both. Every project has its own README with usage, algorithm notes and benchmarks; this page is the index.
 
 [Projects](#projects) · [Coverage](#coverage) · [Mutation](#mutation) · [Quick Reference](#quick-reference) · [Development Setup](#development-setup) · [Verifying releases](#verifying-releases)
 
@@ -46,6 +47,7 @@ High-performance mathematical computation tools: sixteen command-line programs, 
 | [`pfactor/`](pfactor/README.md)         | Factor positive integers into primes (trial division, BPSW, rho, ECM)| Python + Rust  | [![pfactor-py](https://github.com/brujack/math/actions/workflows/pfactor-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-py.yml) [![pfactor-rs](https://github.com/brujack/math/actions/workflows/pfactor-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-rs.yml) |
 | [`pi/`](pi/README.md)                           | Calculate π to N decimal places                                        | Python + Rust  | [![pi.py](https://github.com/brujack/math/actions/workflows/pi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-py.yml) [![pi-rs](https://github.com/brujack/math/actions/workflows/pi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-rs.yml)                                                                               |
 | [`prime/`](prime/README.md)                     | Find all primes up to 10^N                                             | Rust           | [![prime-rs](https://github.com/brujack/math/actions/workflows/prime-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/prime-rs.yml)                                                                                                                                                                                                                                        |
+| [`primepi/`](primepi/README.md)                 | Count the primes up to 10^N by three methods                           | Python         | [![primepi.py](https://github.com/brujack/math/actions/workflows/primepi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-py.yml)                                                                                                                                                                                                                                  |
 | [`sq/`](sq/README.md)                           | Generate all perfect squares with up to 10^N digits (N=1 max)          | Python + Rust  | [![sq.py](https://github.com/brujack/math/actions/workflows/sq-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/sq-py.yml) [![sq-rs](https://github.com/brujack/math/actions/workflows/sq-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/sq-rs.yml)                                                                               |
 | [`triangle/`](triangle/README.md)               | Solve a triangle from any three sides/angles; area, perimeter, braille drawing, `--svg` output | Python         | [![triangle.py](https://github.com/brujack/math/actions/workflows/triangle-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/triangle-py.yml)                                                                                                                                                                                                                               |
 | [`twin-primes/`](twin-primes/README.md)         | Find all twin prime pairs up to 10^N                                   | Rust           | [![twin-primes-rs](https://github.com/brujack/math/actions/workflows/twin-primes-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/twin-primes-rs.yml)                                                                                                                                                                                                                      |
@@ -167,6 +169,14 @@ Finds every prime number up to 10^N using a **parallel segmented Sieve of Eratos
 
 See [`prime/README.md`](prime/README.md) for full details.
 
+### primepi
+
+Counts the primes up to 10^N by three methods (`table`, `legendre` and `meissel`) and shows what each one costs.
+
+- Python implementation (`primepi/primepi.py`) — stdlib only; no Python size needs `--yes`; a Rust program follows
+
+See [`primepi/README.md`](primepi/README.md) for full details.
+
 ### sq
 
 Generates every perfect square with at most 10^N decimal digits. N=1 is the only valid value (produces 99,999 squares up to 10 digits).
@@ -224,6 +234,7 @@ See [`zeta/README.md`](zeta/README.md) for full details.
 | pfactor | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/python.json) | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/rust.json) |
 | pi              | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/python.json)              | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/rust.json)              |
 | prime           | —                                                                                                                                       | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/prime/rust.json)           |
+| primepi         | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/python.json)        | —                                                                                                                                   |
 | sq              | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/python.json)              | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/rust.json)              |
 | triangle        | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/triangle/python.json)        | —                                                                                                                                   |
 | twin-primes     | —                                                                                                                                       | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/twin-primes/rust.json)     |
@@ -248,6 +259,7 @@ See [`zeta/README.md`](zeta/README.md) for full details.
 | perfect-numbers | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/mutation-python.json) | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python) | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/timeouts-python.json) | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/equivalents-python.json)](perfect-numbers/mutants-equivalent.toml) |
 | pfactor | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/mutation-python.json) | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python) | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/timeouts-python.json) | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/equivalents-python.json)](pfactor/mutants-equivalent.toml) |
 | pi              | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/mutation-python.json)              | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)              | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/timeouts-python.json)              | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/equivalents-python.json)](pi/mutants-equivalent.toml)                           |
+| primepi         | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/mutation-python.json)        | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)        | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/timeouts-python.json)        | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/equivalents-python.json)](primepi/mutants-equivalent.toml)               |
 | sq              | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/mutation-python.json)              | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)              | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/timeouts-python.json)              | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/equivalents-python.json)](sq/mutants-equivalent.toml)                           |
 | triangle        | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/triangle/mutation-python.json)        | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/triangle/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)        | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/triangle/timeouts-python.json)        | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/triangle/equivalents-python.json)](triangle/mutants-equivalent.toml)               |
 
@@ -285,7 +297,7 @@ One exclusion pattern can exclude several mutants, and timeouts count as caught 
 
 The Python programs need Python 3.10.7 or later: they use `int | None` annotations (3.10), and `fib` and `factorial` call `sys.set_int_max_str_digits` (3.10.7). CI tests 3.14 only.
 
-The size-N Python programs share one command line (`<module>` is pi, fib, sq, e, factorial, perfect_numbers, collatz or amicable); triangle and descartes have their own flags (see their sections):
+The size-N Python programs share one command line (`<module>` is pi, fib, sq, e, factorial, perfect_numbers, collatz, amicable or primepi); triangle and descartes have their own flags (see their sections):
 
 ```bash
 python3 <module>.py SIZE [--show] [--yes]   # never reads stdin; always writes the output file, --show also prints
@@ -323,7 +335,7 @@ amicable, descartes, perfect-numbers and sq have no limit and ignore `--yes`. cl
 
 ### Python sub-projects (`<project>/`)
 
-`<module>` is the project name with `-` as `_` (`perfect-numbers/perfect_numbers.py`); the eleven are amicable, collatz, descartes, e, factorial, fib, perfect-numbers, pfactor, pi, sq and triangle.
+`<module>` is the project name with `-` as `_` (`perfect-numbers/perfect_numbers.py`); the twelve are amicable, collatz, descartes, e, factorial, fib, perfect-numbers, pfactor, pi, primepi, sq and triangle.
 
 ```bash
 cd <project>

@@ -2608,9 +2608,9 @@ _pd_order() {
     done
 }
 
-@test "python mutants-equivalent.toml is an empty file in all eleven projects except where filled" {
+@test "python mutants-equivalent.toml is an empty file in all twelve projects except where filled" {
     local d
-    for d in amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle; do
+    for d in amicable collatz descartes e factorial fib perfect-numbers pfactor pi primepi sq triangle; do
         [ -f "${REPO_ROOT}/${d}/mutants-equivalent.toml" ]
     done
     for d in amicable collatz factorial fib perfect-numbers sq; do

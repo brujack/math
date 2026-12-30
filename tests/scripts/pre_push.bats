@@ -613,7 +613,7 @@ teardown() {
 # on PATH; MOCK_PYTHON_EXIT makes one invocation fail. The stub is created in
 # the per-test tmpdir, so nothing real is executed and nothing outside it is
 # touched.
-HARNESS_PROJECTS="amicable collatz descartes e factorial fib perfect-numbers pfactor pi sq triangle"
+HARNESS_PROJECTS="amicable collatz descartes e factorial fib perfect-numbers pfactor pi primepi sq triangle"
 
 setup_harness_stub() {
     local d
@@ -655,7 +655,7 @@ STUB
         PATH="${clean_path}" git -C "${REPO_ROOT}" ls-files --error-unmatch -- "${dir}/${module}.py" >/dev/null
         count=$((count + 1))
     done
-    [ "${count}" -eq 11 ]
+    [ "${count}" -eq 12 ]
 }
 
 @test "harness-only push runs the harness over all 11 CLIs and no project suite" {
@@ -1077,10 +1077,10 @@ assert_readme_check_runs() { # <changed path>
     assert_readme_check_runs "pi/pi.py"
 }
 
-@test "each of the 11 module paths alone runs the project README check once" {
+@test "each of the 12 module paths alone runs the project README check once" {
     setup_harness_stub
     local entry dir module count=0
-    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pfactor:pfactor pi:pi sq:sq triangle:triangle; do
+    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pfactor:pfactor pi:pi primepi:primepi sq:sq triangle:triangle; do
         dir="${entry%%:*}"
         module="${entry##*:}"
         : > "${MOCK_CALLS_FILE}"
@@ -1091,7 +1091,7 @@ assert_readme_check_runs() { # <changed path>
         [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
         count=$((count + 1))
     done
-    [ "${count}" -eq 11 ]
+    [ "${count}" -eq 12 ]
 }
 
 @test "crate src push runs the project README check" {
@@ -1126,13 +1126,13 @@ assert_readme_check_runs() { # <changed path>
     [[ "${output}" == *"project README check failed"* ]]
 }
 
-# Each of the 11 Python module paths must trigger the equivalents check on its
+# Each of the 12 Python module paths must trigger the equivalents check on its
 # own: a typo or a dropped alternative in the trigger regex survives any single
 # example.
-@test "each of the 11 module paths alone runs the equivalents check once" {
+@test "each of the 12 module paths alone runs the equivalents check once" {
     setup_harness_stub
     local entry dir module count=0
-    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pfactor:pfactor pi:pi sq:sq triangle:triangle; do
+    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pfactor:pfactor pi:pi primepi:primepi sq:sq triangle:triangle; do
         dir="${entry%%:*}"
         module="${entry##*:}"
         : > "${MOCK_CALLS_FILE}"
@@ -1143,7 +1143,7 @@ assert_readme_check_runs() { # <changed path>
         [ "$(grep -c 'args=-m unittest tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
         count=$((count + 1))
     done
-    [ "${count}" -eq 11 ]
+    [ "${count}" -eq 12 ]
 }
 
 # The trigger regex's module list must equal the projects that carry a
