@@ -1,5 +1,7 @@
 # primepi LMO Implementation Plan
 
+> **Status: DONE** (math#398, merged 2026-12-30)
+
 spec: docs/superpowers/specs/2026-12-30-primepi-lmo-design.md
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development to implement this plan task-by-task.
