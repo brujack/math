@@ -89,7 +89,8 @@ pub fn sieved_to(method: Method, x: u64) -> u64 {
 
 /// true at each prime and false elsewhere, from 0 to limit >= 1.
 fn sieve(limit: usize) -> Vec<bool> {
-    let mut prime = vec![true; limit + 1];
+    let size = limit + 1; // 0 is a number too.
+    let mut prime = vec![true; size];
     prime[0] = false;
     prime[1] = false;
     for p in 2..=limit.isqrt() {
@@ -124,7 +125,7 @@ fn sum_terms(primes: &[u64], term: impl Fn(usize, u64) -> (u64, u64) + Sync) -> 
 
 impl Recursion {
     /// Sieves as far as method does, which is at least isqrt(x), for x >= 2.
-    fn new(x: u64, method: Method) -> Self {
+    fn sieved(x: u64, method: Method) -> Self {
         let prime = sieve(sieved_to(method, x) as usize);
         let pi = prime
             .iter()
@@ -168,7 +169,7 @@ impl Recursion {
         (rest, steps)
     }
 
-    /// pi(x) and the steps, for the x of new. The terms at the top are
+    /// pi(x) and the steps, for the x of sieved. The terms at the top are
     /// independent, so each is a task of its own.
     fn count(&self, x: u64) -> (u64, u64) {
         // phi(x, b) as in phi. No term ends the sum early here: x / p >= p.
@@ -184,7 +185,7 @@ fn by_recursion(x: u64, method: Method) -> (u64, u64) {
     if x < 2 {
         return (0, 0);
     }
-    Recursion::new(x, method).count(x)
+    Recursion::sieved(x, method).count(x)
 }
 
 /// pi(x) and the steps, one for each evaluation of phi(y, b).
@@ -234,7 +235,7 @@ struct Cells {
 
 impl Cells {
     /// Nothing crossed out yet, for x >= 2.
-    fn new(x: usize) -> Self {
+    fn uncrossed(x: usize) -> Self {
         let r = x.isqrt();
         // small[v] starts at v - 1.
         let small = (0..=r).map(|v| v.saturating_sub(1) as u64).collect();
@@ -294,7 +295,7 @@ pub fn table(x: u64) -> (u64, u64) {
     if x < 2 {
         return (0, 0);
     }
-    let mut cells = Cells::new(x as usize);
+    let mut cells = Cells::uncrossed(x as usize);
     let mut steps = 0;
     for p in 2..cells.small.len() {
         // p is prime when crossing out the smaller primes left it in.

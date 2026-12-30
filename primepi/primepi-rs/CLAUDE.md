@@ -48,8 +48,8 @@ make mutants   # cargo-mutants
 
 - `Method`, `Mode` (one method, or compare): names, `largest`, `yes_from`; `needs_yes`
 - `icbrt`, `sieved_to`, `sieve`: how far a method sieves, and the sieve
-- `Recursion` (`new`, `term`, `phi`, `count`), `sum_terms`, `by_recursion`: `legendre` and `meissel`, which differ in `look_up` and in how far the sieve reaches
-- `Cells` (`new`, `cross_out`), `lower`, `cross_out_large`, `cross_out_small`, `large_blocks`, `small_blocks`, `table`: the table method
+- `Recursion` (`sieved`, `term`, `phi`, `count`), `sum_terms`, `by_recursion`: `legendre` and `meissel`, which differ in `look_up` and in how far the sieve reaches
+- `Cells` (`uncrossed`, `cross_out`), `lower`, `cross_out_large`, `cross_out_small`, `large_blocks`, `small_blocks`, `table`: the table method
 - `legendre`, `meissel`, `table`: each returns π(x) and its steps
 
 `src/main.rs`:

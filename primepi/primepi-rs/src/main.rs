@@ -346,7 +346,6 @@ fn pool_or_serial<E: Write + ?Sized>(
 /// the methods and not how well each one splits.
 fn pool_for<E: Write + ?Sized>(compare: bool, err: &mut E) -> rayon::ThreadPool {
     let builder = rayon::ThreadPoolBuilder::new();
-    // One thread for --compare, so that the times compare the ideas.
     let builder = if compare { builder.num_threads(1).use_current_thread() } else { builder };
     pool_or_serial(builder.build(), err)
 }
