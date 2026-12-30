@@ -1,11 +1,36 @@
 #!/usr/bin/env python3
-"""Count the primes up to x without listing them: legendre, table and meissel."""
+"""Count the primes up to x without listing them: legendre, table and meissel.
 
+Writes one row for each power of ten up to 10^N to a file in the current folder.
+
+Run with no arguments at a terminal for a prompt, or give SIZE (N):
+    python3 primepi.py SIZE [--method {legendre,table,meissel}] [--show] [--yes]
+    python3 primepi.py SIZE --compare [--show] [--yes]
+    python3 primepi.py --smoke
+"""
+
+import argparse
+import contextlib
 import itertools
 import math
+import os
+import sys
 import time
 from array import array
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import TextIO, cast
+
+SMOKE_SIZE = 6
+LARGE_RUN_THRESHOLD: int | None = None  # The --yes limit of table, the default.
+
+# The largest N of each mode and the N from which it needs --yes. No Python run
+# inside these ranges is long enough to need one.
+LIMITS: dict[str, tuple[int, int | None]] = {
+    "table": (12, LARGE_RUN_THRESHOLD),
+    "legendre": (10, None),
+    "meissel": (11, None),
+    "compare": (10, None),
+}
 
 # The columns that are not right-aligned in 19 characters.
 _FORMATS = {"x": "<5", "error": ">9", "sieved to": ">15"}
@@ -201,3 +226,209 @@ def compare_rows(
         rows.append({"x": f"10^{k}", "pi(x)": f"{pi:,}", **steps, "sieved to": sieved})
         on_row(k, {name: seconds for name, (_, _, seconds) in results.items()})
     return rows
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Count the primes up to each power of ten, up to 10^N",
+        epilog="Run with no arguments at a terminal for a prompt.",
+    )
+    parser.add_argument(
+        "size", nargs="?", type=int, metavar="N", help="exponent (limit = 10^N)"
+    )
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument(
+        "--method", choices=list(METHODS), help="how to count (default: table)"
+    )
+    which.add_argument(
+        "--compare", action="store_true", help="count with all three and compare"
+    )
+    parser.add_argument(
+        "--show", action="store_true", help="also print each result line to stdout"
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="confirm a large run (ignored when this program has none)",
+    )
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help=f"quick check: table at SMOKE_SIZE ({SMOKE_SIZE})",
+    )
+    args = parser.parse_args(argv)
+    if args.smoke:
+        if args.size is not None or args.method is not None or args.compare:
+            parser.error("--smoke takes no SIZE, --method or --compare")
+        args.size, args.show = SMOKE_SIZE, False
+    elif args.size is None and not sys.stdin.isatty():
+        parser.error("SIZE is required when stdin is not a terminal")
+    return args
+
+
+def ask_size(mode: str) -> int:
+    """N as typed at the prompt. It is asked once."""
+    largest, _ = LIMITS[mode]
+    try:
+        text = input(f"Enter SIZE (N, counts the primes up to 10^N, 1-{largest}): ")
+    except EOFError:
+        print()
+        _say(
+            "Error: no input; pass SIZE as an argument "
+            f"(e.g. python3 primepi.py {SMOKE_SIZE})."
+        )
+        sys.exit(1)
+    try:
+        return int(text)
+    except ValueError:
+        shown = text.rstrip("\r")  # as descartes-rs: a CRLF terminal leaves "\r"
+        _say(f"Invalid input: '{shown}' is not an integer N.")
+        sys.exit(1)
+
+
+def check_range(mode: str, n: int) -> None:
+    """Exit 1 when the mode does not count up to 10^n."""
+    largest, _ = LIMITS[mode]
+    if not 1 <= n <= largest:
+        flag = f"--method {mode}" if mode in METHODS else "--compare"
+        _say(f"Error: N must be between 1 and {largest} with {flag}.")
+        sys.exit(1)
+
+
+def needs_yes(mode: str, n: int) -> bool:
+    """Whether the mode refuses to count up to 10^n without --yes."""
+    _, limit = LIMITS[mode]
+    return limit is not None and n >= limit
+
+
+def refuse_large_run(mode: str, n: int, yes: bool) -> None:
+    """Exit 1 naming --yes when n needs confirmation and --yes is absent."""
+    if needs_yes(mode, n) and not yes:
+        _say(f"Error: {n} is a large run; pass --yes to proceed.")
+        sys.exit(1)
+
+
+def _say(text: str) -> None:
+    """A line for stderr. One that cannot be written is dropped and the run goes on."""
+    if sys.stderr is None:  # Started with `2>&-`: print would write to stdout.
+        return
+    try:
+        print(text, file=sys.stderr)
+    except OSError:
+        # What is still buffered would fail again at exit and change the exit code.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
+
+
+def _method_row(k: int, seconds: dict[str, float]) -> None:
+    _say(f"10^{k}: " + ", ".join(f"{s:.1f} s" for s in seconds.values()))
+
+
+def _compare_row(k: int, seconds: dict[str, float]) -> None:
+    times = ", ".join(f"{name} {s:.1f} s" for name, s in seconds.items())
+    _say(f"10^{k}: {times}")
+
+
+def _count(mode: str, n: int) -> tuple[str, list[dict[str, str]]]:
+    """The title and the rows of the file for a method or for compare."""
+    if mode in METHODS:
+        return f"method: {mode}", method_rows(n, mode, _method_row)
+    return "compare: steps", compare_rows(n, _compare_row)
+
+
+def _summary(mode: str, n: int, last: dict[str, str]) -> str:
+    """The count at 10^N and the steps, from the last row."""
+    if mode in METHODS:
+        steps = f"{last['steps']} steps"
+    else:
+        steps = "steps: " + ", ".join(f"{name} {last[name]}" for name in METHODS)
+    return f"pi(10^{n}) = {last['pi(x)']} ({steps})"
+
+
+def _save(filename: str, lines: list[str]) -> None:
+    """Write the lines, or exit 1 saying why not."""
+    try:
+        with open(filename, "w") as f:
+            f.write("".join(f"{line}\n" for line in lines))
+    except OSError as err:
+        _say(f"Error: {err}")
+        sys.exit(1)
+
+
+def _disagreement(err: Disagreement) -> str:
+    """The message of --compare when the counts differ."""
+    counts = ", ".join(f"{name} {count:,}" for name, count in err.counts.items())
+    return f"internal error: the methods disagree at 10^{err.k}: {counts}"
+
+
+class _KeepFirstError:
+    """Passes text on until a write fails, then drops the rest and keeps that first error."""
+
+    def __init__(self, inner: TextIO) -> None:
+        self.inner = inner
+        self.error: OSError | None = None
+
+    def write(self, text: str) -> int:
+        if self.error is None:
+            try:
+                self.inner.write(text)
+            except OSError as err:
+                self.error = err
+        return len(text)
+
+    def flush(self) -> None:
+        if self.error is None:
+            try:
+                self.inner.flush()
+            except OSError as err:
+                self.error = err
+
+
+@contextlib.contextmanager
+def save_despite_stdout() -> Iterator[None]:
+    """Keep a stdout that goes away, as with `| head`, from costing the saved file.
+
+    The block runs to its end. The first stdout error is then reported, with exit code 1.
+    """
+    if sys.stdout is None:  # Started without a stdout (`>&-`): print() is silent.
+        yield
+        return
+    out = _KeepFirstError(sys.stdout)
+    with contextlib.redirect_stdout(cast(TextIO, out)):
+        yield
+    out.flush()
+    if out.error is not None:
+        # What is still buffered would fail again at exit, with a second message.
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        print(f"Error: {out.error}", file=sys.stderr)
+        sys.exit(1)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Main entry point."""
+    args = parse_args(argv)
+    mode = "compare" if args.compare else args.method or "table"
+    n = args.size if args.size is not None else ask_size(mode)
+    check_range(mode, n)
+    refuse_large_run(mode, n, args.yes)
+    start = time.perf_counter()
+    try:
+        title, rows = _count(mode, n)
+    except Disagreement as err:
+        _say(_disagreement(err))
+        sys.exit(3)
+    lines = file_lines(title, rows)
+    filename = f"primepi_1e{n}_{mode}.txt"
+    # Saved before anything is shown, so a stdout that fails costs no result.
+    _save(filename, lines)
+    with save_despite_stdout():
+        if args.show:
+            print(*lines, sep="\n")
+        print(f"Saved {filename}")
+        print(_summary(mode, n, rows[-1]))
+        _say(f"Elapsed: {time.perf_counter() - start:.1f} s")
+
+
+if __name__ == "__main__":
+    main()

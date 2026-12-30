@@ -1,7 +1,19 @@
+import argparse
+import contextlib
+import inspect
+import io
 import itertools
+import os
+import pathlib
+import runpy
+import subprocess
+import sys
+import tempfile
+import typing
 import unittest
 from unittest import mock
 
+import annotationlib
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -303,3 +315,379 @@ class TestCompareFile(unittest.TestCase):
                 (2, {"legendre": 4.0, "table": 5.0, "meissel": 6.0}),
             ],
         )
+
+
+class CommandLine(unittest.TestCase):
+    """Runs main in an empty folder."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+        self.enterContext(contextlib.chdir(self.folder))
+
+    def run_main(self, *argv):
+        """The exit code, stdout and stderr of main."""
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                primepi.main(list(argv))
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def files(self):
+        return {path.name: path.read_bytes() for path in self.folder.iterdir()}
+
+
+class TestSaveAndShow(CommandLine):
+    def test_each_method_saves_its_own_file(self):
+        for method, expected in (
+            ("legendre", EXPECTED_LEGENDRE),
+            ("table", EXPECTED_TABLE),
+            ("meissel", EXPECTED_MEISSEL),
+        ):
+            with self.subTest(method=method):
+                self.assertEqual(self.run_main("6", "--method", method)[0], 0)
+                name = f"primepi_1e6_{method}.txt"
+                self.assertEqual(self.files()[name], expected.encode())
+
+    def test_compare_saves_its_file(self):
+        self.assertEqual(self.run_main("6", "--compare")[0], 0)
+        expected = {"primepi_1e6_compare.txt": EXPECTED_COMPARE.encode()}
+        self.assertEqual(self.files(), expected)
+
+    def test_the_default_method_is_table(self):
+        _, out, _ = self.run_main("6")
+        self.assertEqual(list(self.files()), ["primepi_1e6_table.txt"])
+        self.assertEqual(
+            out, "Saved primepi_1e6_table.txt\npi(10^6) = 78,498 (24,652 steps)\n"
+        )
+
+    def test_show_prints_the_file_before_the_two_lines(self):
+        _, out, _ = self.run_main("6", "--method", "meissel", "--show")
+        self.assertEqual(
+            out,
+            EXPECTED_MEISSEL
+            + "Saved primepi_1e6_meissel.txt\npi(10^6) = 78,498 (2,362 steps)\n",
+        )
+
+    def test_the_last_line_of_compare_names_each_method(self):
+        _, out, _ = self.run_main("6", "--compare")
+        self.assertEqual(
+            out,
+            "Saved primepi_1e6_compare.txt\n"
+            "pi(10^6) = 78,498 (steps: legendre 29,913, table 24,652, meissel 2,362)\n",
+        )
+
+    def test_a_second_run_writes_the_same_file(self):
+        self.run_main("2")
+        first = self.files()
+        self.run_main("2")
+        self.assertEqual(self.files(), first)
+
+    def test_stderr_has_a_time_for_each_row_and_one_for_the_run(self):
+        times = [10.0, 10.0, 12.5, 20.0, 27.0, 111.25]
+        with mock.patch("time.perf_counter", side_effect=times):
+            _, _, err = self.run_main("2")
+        self.assertEqual(err, "10^1: 2.5 s\n10^2: 7.0 s\nElapsed: 101.2 s\n")
+
+    def test_compare_gives_the_time_of_each_method(self):
+        times = [100.0, 0.0, 1.0, 1.0, 3.0, 3.0, 6.0, 108.0]
+        with mock.patch("time.perf_counter", side_effect=times):
+            _, _, err = self.run_main("1", "--compare")
+        self.assertEqual(
+            err, "10^1: legendre 1.0 s, table 2.0 s, meissel 3.0 s\nElapsed: 8.0 s\n"
+        )
+
+
+class FakeCounts(CommandLine):
+    """Methods that answer at once: a refusal that is broken fails fast."""
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.dict(primepi.METHODS, fake_methods()))
+
+
+# The mode's arguments, its largest N and how the range message names it.
+MODES = (
+    (("--method", "table"), 12, "--method table"),
+    (("--method", "legendre"), 10, "--method legendre"),
+    (("--method", "meissel"), 11, "--method meissel"),
+    (("--compare",), 10, "--compare"),
+)
+
+
+class TestRange(FakeCounts):
+    def test_the_largest_n_of_each_mode_runs(self):
+        for argv, largest, _ in MODES:
+            for n in (1, largest):
+                with self.subTest(argv=argv, n=n):
+                    self.assertEqual(self.run_main(str(n), *argv)[0], 0)
+
+    def test_outside_the_range_exits_1_and_writes_nothing(self):
+        for argv, largest, flag in MODES:
+            for n in (-1, 0, largest + 1):
+                with self.subTest(argv=argv, n=n):
+                    message = f"Error: N must be between 1 and {largest} with {flag}.\n"
+                    self.assertEqual(self.run_main(str(n), *argv), (1, "", message))
+                    self.assertEqual(self.files(), {})
+
+
+class TestUsage(FakeCounts):
+    def test_usage_errors_exit_2_and_write_nothing(self):
+        for argv in (
+            ("ten",),
+            ("2.5",),
+            ("2", "--method", "lmo"),
+            ("2", "--compare", "--method", "table"),
+            ("--smoke", "6"),
+            ("--smoke", "--method", "table"),
+            ("--smoke", "--compare"),
+        ):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_main(*argv)
+                self.assertEqual((code, out, self.files()), (2, "", {}))
+                self.assertIn("usage: ", err)
+
+    def test_no_size_without_a_terminal_exits_2(self):
+        with mock.patch("sys.stdin", io.StringIO("3\n")):
+            code, _, err = self.run_main()
+        self.assertEqual((code, self.files()), (2, {}))
+        self.assertIn("SIZE is required when stdin is not a terminal", err)
+
+    def test_smoke_runs_table_at_six_and_ignores_show(self):
+        for argv in (("--smoke",), ("--smoke", "--show", "--yes")):
+            with self.subTest(argv=argv):
+                code, out, _ = self.run_main(*argv)
+                self.assertEqual(code, 0)
+                self.assertEqual(
+                    out,
+                    "Saved primepi_1e6_table.txt\npi(10^6) = 333,333 (142,857 steps)\n",
+                )
+
+
+class TestPrompt(FakeCounts):
+    def setUp(self):
+        super().setUp()
+        stdin = self.enterContext(mock.patch("sys.stdin"))
+        stdin.isatty.return_value = True
+
+    def answer(self, answer, *argv):
+        with mock.patch("builtins.input", side_effect=[answer]) as asked:
+            result = self.run_main(*argv)
+        return result, asked.call_args_list
+
+    def test_the_prompt_names_the_largest_n_of_the_mode(self):
+        for argv, largest, _ in MODES:
+            with self.subTest(argv=argv):
+                (code, _, _), calls = self.answer("2", *argv)
+                prompt = f"Enter SIZE (N, counts the primes up to 10^N, 1-{largest}): "
+                self.assertEqual((code, calls), (0, [mock.call(prompt)]))
+
+    def test_the_answer_is_the_size(self):
+        self.answer("3")
+        self.assertEqual(list(self.files()), ["primepi_1e3_table.txt"])
+
+    def test_a_bad_answer_exits_1_without_asking_again(self):
+        for answer, shown in (("abc", "abc"), ("2.5\r", "2.5"), ("", "")):
+            with self.subTest(answer=answer):
+                (code, _, err), _ = self.answer(answer)
+                message = f"Invalid input: '{shown}' is not an integer N.\n"
+                self.assertEqual((code, err, self.files()), (1, message, {}))
+
+    def test_an_answer_out_of_range_exits_1(self):
+        (code, _, err), _ = self.answer("13")
+        message = "Error: N must be between 1 and 12 with --method table.\n"
+        self.assertEqual((code, err, self.files()), (1, message, {}))
+
+    def test_end_of_input_exits_1(self):
+        (code, out, err), _ = self.answer(EOFError)
+        self.assertEqual((code, out, self.files()), (1, "\n", {}))
+        self.assertEqual(
+            err,
+            "Error: no input; pass SIZE as an argument (e.g. python3 primepi.py 6).\n",
+        )
+
+
+class TestLargeRun(FakeCounts):
+    def test_the_python_limits(self):
+        self.assertEqual(
+            primepi.LIMITS,
+            {
+                "table": (12, None),
+                "legendre": (10, None),
+                "meissel": (11, None),
+                "compare": (10, None),
+            },
+        )
+        self.assertEqual((primepi.SMOKE_SIZE, primepi.LARGE_RUN_THRESHOLD), (6, None))
+
+    def test_without_a_limit_no_size_needs_yes(self):
+        for mode, (largest, _) in primepi.LIMITS.items():
+            with self.subTest(mode=mode):
+                self.assertFalse(primepi.needs_yes(mode, largest))
+
+    def test_below_at_and_above_a_limit(self):
+        with mock.patch.dict(primepi.LIMITS, {"meissel": (11, 5)}):
+            got = [primepi.needs_yes("meissel", n) for n in (4, 5, 6)]
+        self.assertEqual(got, [False, True, True])
+
+    def test_a_limit_refuses_the_run_until_yes(self):
+        for argv, mode in ((("3", "--compare"), "compare"), (("3",), "table")):
+            with (
+                self.subTest(mode=mode),
+                mock.patch.dict(primepi.LIMITS, {mode: (10, 3)}),
+            ):
+                message = "Error: 3 is a large run; pass --yes to proceed.\n"
+                self.assertEqual(self.run_main(*argv), (1, "", message))
+                self.assertEqual(self.files(), {})
+                self.assertEqual(self.run_main(*argv, "--yes")[0], 0)
+                self.assertIn(f"primepi_1e3_{mode}.txt", self.files())
+                for path in self.folder.iterdir():
+                    path.unlink()
+
+
+class Unwritable(io.TextIOBase):
+    """A stream on a full disk. It has no descriptor to redirect."""
+
+    def write(self, text):
+        raise OSError("no space left")
+
+
+class TestDisagreement(CommandLine):
+    def test_exits_3_names_each_count_and_writes_nothing(self):
+        methods = {
+            name: lambda x, wrong=wrong: (1000 * x + wrong, 0)
+            for name, wrong in (("legendre", 0), ("table", 0), ("meissel", 1))
+        }
+        with mock.patch.dict(primepi.METHODS, methods):
+            code, out, err = self.run_main("2", "--compare")
+        self.assertEqual((code, out, self.files()), (3, "", {}))
+        self.assertEqual(
+            err,
+            "internal error: the methods disagree at 10^1: "
+            "legendre 10,000, table 10,000, meissel 10,001\n",
+        )
+
+
+class TestFailedWrites(FakeCounts):
+    def test_a_file_that_cannot_be_written_exits_1_and_shows_nothing(self):
+        (self.folder / "primepi_1e2_table.txt").mkdir()
+        code, out, err = self.run_main("2", "--show")
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("Error: ", err)
+        self.assertIn("primepi_1e2_table.txt", err)
+
+    def test_a_failed_stdout_exits_1_after_the_whole_file(self):
+        err = io.StringIO()
+        with (
+            contextlib.redirect_stdout(Unwritable()),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as stop,
+        ):
+            primepi.main(["2", "--show"])
+        self.assertEqual(stop.exception.code, 1)
+        self.assertIn("Error: no space left\n", err.getvalue())
+        self.assertEqual(self.files()["primepi_1e2_table.txt"].count(b"\n"), 4)
+
+    def test_a_lost_progress_line_does_not_stop_the_run(self):
+        for stderr in (Unwritable(), None):
+            with self.subTest(stderr=type(stderr).__name__):
+                out = io.StringIO()
+                with (
+                    contextlib.redirect_stdout(out),
+                    mock.patch("sys.stderr", stderr),
+                ):
+                    primepi.main(["2"])
+                self.assertEqual(
+                    out.getvalue(),
+                    "Saved primepi_1e2_table.txt\npi(10^2) = 33 (14 steps)\n",
+                )
+
+
+class TestClosedPipes(CommandLine):
+    """A real process: what is still buffered at exit must not fail a second time."""
+
+    def run_with_closed(self, stream):
+        read, write = os.pipe()
+        os.close(read)
+        ends = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, stream: write}
+        try:
+            return subprocess.run(
+                [sys.executable, primepi.__file__, "2"],
+                stdout=ends["stdout"],
+                stderr=ends["stderr"],
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        finally:
+            os.close(write)
+
+    def test_a_closed_stdout_exits_1_with_one_message(self):
+        done = self.run_with_closed("stdout")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stderr.count("Error: "), 1)
+        self.assertNotIn("Exception", done.stderr)
+        self.assertEqual(list(self.files()), ["primepi_1e2_table.txt"])
+
+    def test_a_closed_stderr_exits_0(self):
+        done = self.run_with_closed("stderr")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("pi(10^2) = 25", done.stdout)
+
+
+class TestAnnotations(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            primepi.parse_args: {"argv": argv, "return": argparse.Namespace},
+            primepi.main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        hints = typing.get_type_hints(primepi)
+        self.assertEqual(hints["LARGE_RUN_THRESHOLD"], int | None)
+        self.assertEqual(hints["LIMITS"], dict[str, tuple[int, int | None]])
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(primepi, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
+
+
+class TestEntryPointGuard(CommandLine):
+    def run_as(self, name):
+        """Run primepi.py as module `name` with a size that main refuses."""
+        # 0, not a large N: run_path loads a fresh module that no fake method
+        # reaches, so a broken range check must have nothing to count.
+        with (
+            mock.patch.object(sys, "argv", ["primepi.py", "0"]),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(primepi.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_the_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as stop:
+            self.run_as(str(b"__main__", "ascii"))
+        self.assertEqual(stop.exception.code, 1)
+
+    def test_another_name_does_not_run_the_command_line(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("primepi", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self.run_as(name), "")
