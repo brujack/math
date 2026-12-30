@@ -44,7 +44,12 @@ class TestIcbrt(unittest.TestCase):
                 self.assertEqual(primepi.icbrt(x), root)
 
     def test_a_large_cube_where_the_floating_point_guess_is_not_enough(self):
-        cases = ((10**15 - 1, 99_999), (10**15, 100_000), (10**15 + 1, 100_000))
+        cases = (
+            (10**15 - 1, 99_999),
+            (10**15, 100_000),
+            (10**15 + 1, 100_000),
+            (10**24, 10**8),
+        )
         for x, root in cases:
             with self.subTest(x=x):
                 self.assertEqual(primepi.icbrt(x), root)
