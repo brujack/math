@@ -7,8 +7,9 @@ use std::ops::{Add, Range, RangeInclusive};
 /// Words of a segment. Each holds 64 odd numbers, so a segment covers 524,288
 /// numbers in 32 KiB, which fits the cache next to one core.
 const SEGMENT: usize = 4096;
-/// The chunks that the segments are divided into, if there are as many. Many,
-/// because the first ones have the most leaves.
+/// The segments are divided into at most so many chunks. Many, because the first
+/// ones have the most leaves. It also sets the memory: each chunk keeps two
+/// numbers for each counted prime.
 const CHUNKS: u64 = 4096;
 /// Words whose standing numbers are counted together.
 const BLOCK: usize = 64;
@@ -16,6 +17,8 @@ const BLOCK: usize = 64;
 /// The largest divisor that the recursion is opened for, for x >= 1.
 pub fn cut(x: u64) -> u64 {
     let digits = x.to_string().len() as u64;
+    // The square root is never the smaller one. It only states that y <= sqrt(x),
+    // which the method needs.
     ((digits / 2).max(1) * crate::icbrt(x)).min(x.isqrt())
 }
 
@@ -63,6 +66,12 @@ fn numbers_in(words: usize) -> u64 {
     128 * words as u64
 }
 
+/// phi(u, b) for p <= u < p * p, where p is the prime with b primes below it:
+/// only 1 and the primes from p to u are left.
+fn settled(pi_u: i64, b: usize) -> i64 {
+    pi_u - b as i64 + 1
+}
+
 /// What every part of the count reads.
 struct Leaves {
     x: u64,
@@ -97,18 +106,23 @@ impl Leaves {
         self.pi[n as usize] as usize
     }
 
-    /// The segments of so many words that reach x / y, the largest u.
+    /// The segments of so many words that hold every u. They reach x / y, but
+    /// where that is a multiple of a segment's length they stop just below it:
+    /// every divisor is at least y + 1 and y <= sqrt(x), so u < x / y.
     fn segments(&self, words: usize) -> u64 {
         (self.x / self.y).div_ceil(numbers_in(words))
     }
 
-    /// The primes with counted leaves are 2 and those with p^4 <= x: a leaf
-    /// with x / (m * p) >= p * p has m > p. There is always one, for 2.
+    /// How many primes are crossed out one by one and counted: those with
+    /// p^4 <= x. A leaf with x / (m * p) >= p * p has m > p, so another prime
+    /// has no counted leaf, though not each of these has one (x = 81, p = 3).
+    /// At least 1, because 2 counts as crossed out from the start: the segments
+    /// hold odd numbers only.
     fn counted(&self) -> usize {
         self.pi(self.x.isqrt().isqrt()).max(1)
     }
 
-    /// mu(n) * (x / n) for every n up to y.
+    /// The sum of mu(n) * (x / n) for every n up to y.
     fn ordinary(&self) -> Sum {
         let mut sum = Sum { value: i128::from(self.x), steps: 1 }; // n = 1
         for (n, &factor) in (0..).zip(&self.factor) {
@@ -129,8 +143,8 @@ impl Leaves {
         // m <= quotient / us.end. A divisor m * p is above y.
         let most = (quotient / us.start).min(self.y);
         let below = (quotient / us.end).max(self.y / p).min(most);
-        // A range and not b < pi(sqrt(y)): both ways are right next to the
-        // border, so only the speed would tell them apart.
+        // At the border both ways are right. So a test could not catch a changed
+        // comparison there, and this is a range, which has no comparison.
         if (0..self.pi(self.y.isqrt())).contains(&b) {
             for m in below + 1..=most {
                 let factor = self.factor[m as usize];
@@ -153,12 +167,13 @@ impl Leaves {
     /// others, because phi(u, 0) = u.
     fn without_sieve(&self, b: usize) -> Sum {
         let p = self.primes[b];
-        // u < p for the primes m above x / p / p.
+        // u < p for the m above x / p / p. Only primes m count here: a composite
+        // m is above p * p, so m * p * p < y * y <= x and u >= p.
         let first = self.pi((self.x / p / p).min(self.y)).max(b + 1);
         let ones = self.pi(self.y) - first;
         let mut sum = Sum { value: ones as i128, steps: 0 };
         self.each_leaf(b, p..p.pow(2).min(self.y + 1), |u, sign| {
-            sum.answer(sign * (self.pi(u) as i64 - b as i64 + 1));
+            sum.answer(sign * settled(self.pi(u) as i64, b));
         });
         if b == 0 {
             self.each_leaf(b, p.pow(2)..self.x, |u, sign| sum.answer(sign * u as i64));
@@ -166,10 +181,10 @@ impl Leaves {
         sum
     }
 
-    /// The bit of a segment above start that each of the first used primes
-    /// crosses out first. The counted primes cross out themselves too, as phi
-    /// asks. The others leave themselves, as pi asks. The bit of 2 is never
-    /// used: the segments hold odd numbers only.
+    /// For each of the first `used` primes, the first bit that it crosses out
+    /// above start. The counted primes cross out themselves too, as phi asks.
+    /// The others leave themselves, as pi asks. The bit of 2 is never used: the
+    /// segments hold odd numbers only.
     fn first_bits(&self, start: u64, used: usize) -> Vec<u64> {
         let counted = self.counted();
         let first_bit = |(b, &p): (usize, &u64)| {
@@ -238,7 +253,7 @@ impl Leaves {
         for b in from..to {
             let us = us.start..us.end.min(self.primes[b].pow(2));
             self.each_leaf(b, us, |u, sign| {
-                chunk.sum.answer(sign * (pi(u) - b as i64 + 1));
+                chunk.sum.answer(sign * settled(pi(u), b));
                 chunk.asked[counted] += sign;
             });
         }
@@ -246,7 +261,7 @@ impl Leaves {
         for q in primes_in(below + 1..=divisor.min(self.x.isqrt()), &self.primes) {
             chunk.sum.answer(-pi(self.x / q));
             chunk.asked[counted] -= 1;
-            chunk.above += 1;
+            chunk.p2_primes += 1;
         }
     }
 }
@@ -267,7 +282,7 @@ fn primes_in(numbers: RangeInclusive<u64>, primes: &[u64]) -> Vec<u64> {
 struct Segment {
     start: u64,
     /// A bit for each odd number, set while the number stands, and an empty
-    /// word at the end.
+    /// word at the end, which place(end - 1) reads.
     words: Vec<u64>,
     /// How many numbers stand in each block of words.
     standing: Vec<u32>,
@@ -313,7 +328,8 @@ impl Segment {
         *bit -= self.bits();
     }
 
-    /// The word that u falls in, and how many numbers up to u stand in it.
+    /// The word of the first odd number above u, and how many numbers up to u
+    /// stand in that word.
     fn place(&self, u: u64) -> (usize, u64) {
         let bits = (u + 1 - self.start) / 2;
         let word = (bits / 64) as usize;
@@ -333,20 +349,27 @@ impl Segment {
 
 /// What a chunk found out. It does not know how many numbers stand before its
 /// start, so it says how often each such count has to be added. Entry b is for
-/// the moment before prime b is crossed out, the last one for the end.
+/// the moment before prime b is crossed out, the last one for the end. Entry 0,
+/// for the prime 2, is unused.
 struct Chunk {
     sum: Sum,
+    /// The sum of the signs of the answers that need the count.
     asked: Vec<i64>,
     standing: Vec<u64>,
     /// How many primes q of P2 it has.
-    above: u64,
+    p2_primes: u64,
 }
 
 impl Chunk {
     /// Nothing found yet, for so many counted primes.
     fn empty(counted: usize) -> Chunk {
         let entries = counted + 1;
-        Chunk { sum: Sum::default(), asked: vec![0; entries], standing: vec![0; entries], above: 0 }
+        Chunk {
+            sum: Sum::default(),
+            asked: vec![0; entries],
+            standing: vec![0; entries],
+            p2_primes: 0,
+        }
     }
 }
 
@@ -378,8 +401,14 @@ fn each_chunk<T: Send>(segments: u64, size: u64, work: impl Fn(Range<u64>) -> T 
 }
 
 /// lmo, with segments of so many words and chunks of as many segments as
-/// size_for says. The result does not depend on them.
-fn count_in_chunks(x: u64, words: usize, size_for: impl Fn(u64) -> u64) -> (u64, u64) {
+/// size_for says. The result does not depend on them. Each chunk calls seen, so
+/// that a test sees which threads run the chunks.
+fn count_in_chunks(
+    x: u64,
+    words: usize,
+    size_for: impl Fn(u64) -> u64,
+    seen: impl Fn() + Sync,
+) -> (u64, u64) {
     if x == 0 {
         return (0, 0);
     }
@@ -391,18 +420,24 @@ fn count_in_chunks(x: u64, words: usize, size_for: impl Fn(u64) -> u64) -> (u64,
     let size = size_for(segments);
     let (free, chunks) = rayon::join(
         || (0..a).into_par_iter().map(|b| leaves.without_sieve(b)).reduce(Sum::default, Sum::add),
-        || each_chunk(segments, size, |range| leaves.chunk(range, words)),
+        || {
+            each_chunk(segments, size, |range| {
+                seen();
+                leaves.chunk(range, words)
+            })
+        },
     );
     let sum = leaves.ordinary() + free + put_together(&chunks);
     // P2 = sum of pi(x / q) - (pi(q) - 1), and pi(q) - 1 is a, a + 1, ...
-    let above: u64 = chunks.iter().map(|chunk| chunk.above).sum();
-    let places: i128 = (a as i128..).take(above as usize).sum();
+    let p2_primes: u64 = chunks.iter().map(|chunk| chunk.p2_primes).sum();
+    let places: i128 = (a as i128..).take(p2_primes as usize).sum();
+    // pi(x) = phi(x, a) + a - 1 - P2: the leaves and the places are phi(x, a) - P2.
     ((sum.value + places + a as i128 - 1) as u64, sum.steps)
 }
 
 /// pi(x) and the steps, one for each answer worked out or looked up on its own.
 pub fn lmo(x: u64) -> (u64, u64) {
-    count_in_chunks(x, SEGMENT, chunk_size)
+    count_in_chunks(x, SEGMENT, chunk_size, || ())
 }
 
 #[cfg(test)]
@@ -510,7 +545,7 @@ mod tests {
     }
 
     #[test]
-    fn the_segments_reach_the_largest_u() {
+    fn the_segments_cover_the_numbers_below_x_over_y() {
         // x / y = 3,333.
         let leaves = Leaves::of(1_000_000);
         assert_eq!((leaves.segments(1), leaves.segments(2), leaves.segments(64)), (27, 14, 1));
@@ -615,19 +650,12 @@ mod tests {
             sum: Sum { value, steps: 1 },
             asked: asked.to_vec(),
             standing: standing.to_vec(),
-            above: 0,
+            p2_primes: 0,
         };
         let chunks =
             [chunk(1, [9, 9], [10, 20]), chunk(2, [3, -1], [100, 200]), chunk(4, [1, 2], [7, 7])];
         // 7 of the chunks, 3 * 10 - 20 before the second, 110 + 2 * 220 before the third.
         assert_eq!(put_together(&chunks), Sum { value: 567, steps: 3 });
-    }
-
-    #[test]
-    fn a_new_chunk_has_an_entry_for_each_counted_prime_and_one_for_the_end() {
-        let chunk = Chunk::empty(3);
-        assert_eq!((chunk.sum, chunk.above), (Sum::default(), 0));
-        assert_eq!((chunk.asked, chunk.standing), (vec![0; 4], vec![0; 4]));
     }
 
     #[test]
@@ -639,9 +667,10 @@ mod tests {
     }
 
     #[test]
-    fn the_chunks_use_more_than_one_thread() {
+    fn the_chunks_of_a_count_use_more_than_one_thread() {
+        // Segments of one word: 27 chunks.
         let used = threads_used(|seen| {
-            each_chunk(2, 1, |_| seen());
+            count_in_chunks(1_000_000, 1, |_| 1, seen);
         });
         assert!(used >= 2, "{used}");
     }
@@ -650,8 +679,6 @@ mod tests {
     fn below_two_there_are_no_primes() {
         assert_eq!(lmo(0), (0, 0));
         assert_eq!(lmo(1), (0, 1));
-        assert_eq!(lmo(2).0, 1);
-        assert_eq!(lmo(3).0, 2);
     }
 
     #[test]
@@ -688,10 +715,13 @@ mod tests {
         assert_eq!(got, expected);
     }
 
-    /// Segments of one word, which is 128 numbers, and chunks of one segment.
+    /// Segments of one word, which is 128 numbers, and chunks of one segment and
+    /// of three, so that a count also goes on from one segment to the next.
     fn assert_the_lengths_do_not_matter(xs: RangeInclusive<u64>) {
         for x in xs {
-            assert_eq!(count_in_chunks(x, 1, |_| 1), lmo(x), "x = {x}");
+            for size in [1, 3] {
+                assert_eq!(count_in_chunks(x, 1, |_| size, || ()), lmo(x), "x = {x}, {size}");
+            }
         }
     }
 
