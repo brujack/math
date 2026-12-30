@@ -28,8 +28,9 @@ setup() {
     [[ "${stderr}" == *"invalid int value: 'ten'"* ]]
 }
 
-@test "13 exits 1 with the range and writes no file" {
-    run --separate-stderr python3 "${PRIMEPI}" 13 </dev/null
+# 0, not 13: if the range check broke, 13 would count for minutes instead of failing.
+@test "0 exits 1 with the range and writes no file" {
+    run --separate-stderr python3 "${PRIMEPI}" 0 </dev/null
     [ "${status}" -eq 1 ]
     [ -z "${output}" ]
     [ "${stderr}" = "Error: N must be between 1 and 12 with --method table." ]

@@ -592,6 +592,14 @@ class TestFailedWrites(FakeCounts):
         self.assertIn("Error: no space left\n", err.getvalue())
         self.assertEqual(self.files()["primepi_1e2_table.txt"].count(b"\n"), 4)
 
+    def test_no_stdout_at_all_runs_as_if_it_were_silent(self):
+        # Python sets sys.stdout to None when the program starts without one (`>&-`).
+        err = io.StringIO()
+        with mock.patch("sys.stdout", None), contextlib.redirect_stderr(err):
+            primepi.main(["2", "--show"])
+        self.assertNotIn("Error", err.getvalue())
+        self.assertEqual(self.files()["primepi_1e2_table.txt"].count(b"\n"), 4)
+
     def test_a_lost_progress_line_does_not_stop_the_run(self):
         for stderr in (Unwritable(), None):
             with self.subTest(stderr=type(stderr).__name__):

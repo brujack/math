@@ -206,6 +206,10 @@ class Disagreement(Exception):
         self.k = k
         self.counts = counts
 
+    def __str__(self) -> str:
+        counts = ", ".join(f"{name} {pi:,}" for name, pi in self.counts.items())
+        return f"the methods disagree at 10^{self.k}: {counts}"
+
 
 def compare_rows(
     n: int,
@@ -320,20 +324,23 @@ def _say(text: str) -> None:
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
 
 
-def _method_row(k: int, seconds: dict[str, float]) -> None:
-    _say(f"10^{k}: " + ", ".join(f"{s:.1f} s" for s in seconds.values()))
+def _say_time(k: int, seconds: dict[str, float]) -> None:
+    """The progress line of a single method, which needs no name."""
+    (only,) = seconds.values()
+    _say(f"10^{k}: {only:.1f} s")
 
 
-def _compare_row(k: int, seconds: dict[str, float]) -> None:
+def _say_times(k: int, seconds: dict[str, float]) -> None:
+    """The progress line of --compare."""
     times = ", ".join(f"{name} {s:.1f} s" for name, s in seconds.items())
     _say(f"10^{k}: {times}")
 
 
-def _count(mode: str, n: int) -> tuple[str, list[dict[str, str]]]:
+def _title_and_rows(mode: str, n: int) -> tuple[str, list[dict[str, str]]]:
     """The title and the rows of the file for a method or for compare."""
     if mode in METHODS:
-        return f"method: {mode}", method_rows(n, mode, _method_row)
-    return "compare: steps", compare_rows(n, _compare_row)
+        return f"method: {mode}", method_rows(n, mode, _say_time)
+    return "compare: steps", compare_rows(n, _say_times)
 
 
 def _summary(mode: str, n: int, last: dict[str, str]) -> str:
@@ -353,12 +360,6 @@ def _save(filename: str, lines: list[str]) -> None:
     except OSError as err:
         _say(f"Error: {err}")
         sys.exit(1)
-
-
-def _disagreement(err: Disagreement) -> str:
-    """The message of --compare when the counts differ."""
-    counts = ", ".join(f"{name} {count:,}" for name, count in err.counts.items())
-    return f"internal error: the methods disagree at 10^{err.k}: {counts}"
 
 
 class _KeepFirstError:
@@ -414,9 +415,9 @@ def main(argv: list[str] | None = None) -> None:
     refuse_large_run(mode, n, args.yes)
     start = time.perf_counter()
     try:
-        title, rows = _count(mode, n)
+        title, rows = _title_and_rows(mode, n)
     except Disagreement as err:
-        _say(_disagreement(err))
+        _say(f"internal error: {err}")
         sys.exit(3)
     lines = file_lines(title, rows)
     filename = f"primepi_1e{n}_{mode}.txt"
