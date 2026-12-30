@@ -216,6 +216,7 @@ acceptance:
     exit_code: 0
 max_retries: 3
 files_touched:
+  - primepi/primepi-rs/src/main.rs
   - primepi/primepi-rs/tests/cli.rs
   - primepi/primepi-rs/tests/fixtures/table.txt
   - primepi/primepi-rs/tests/fixtures/legendre.txt
