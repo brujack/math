@@ -24,7 +24,7 @@ Measured in Python on `workstation` (Ryzen 9 7950X), one thread:
 
 ## Consequences
 
-- The README must explain the methods and state their figures. `tests/test_primepi_readme.py` computes its counts, except the steps of `legendre` and `meissel` for N = 9 to 13, which take too long and are pinned in that test. The times and the memory are measurements that no test checks.
+- The README must explain the methods and state their figures. `tests/test_primepi_readme.py` computes its steps and π(10^k), except the steps of `legendre` and `meissel` for N = 9 to 13 and π(10^k) for k = 6 to 12, which take too long and are pinned in that test. The times and the memory are measurements that no test checks.
 - `--compare` stops at N = 10 in Python, the limit of `legendre`.
 - A user who runs `meissel` up to N = 10 is a little faster than the default. The README says so.
 - A wrong count that all three methods share would not be noticed at run time. The tests compare each method with a sieve and with published values.

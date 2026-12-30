@@ -3,8 +3,8 @@
 Each number is computed here and then looked for in the section of the README that
 states it. The questions of the recursions are counted by code of this file, because
 the program counts steps and not how often a question repeats. The steps of legendre
-and meissel for N = 9 to 13 take too long to compute, so they are pinned here. The
-times and the memory are measurements, which no test checks.
+and meissel for N = 9 to 13 and π(10^k) for k = 6 to 12 take too long to compute, so
+they are pinned here. The times and the memory are measurements, which no test checks.
 """
 
 import importlib.util
@@ -30,6 +30,7 @@ EXAMPLE = "### One example by hand"
 DEFINITIONS = "### Definitions"
 TABLE = "### table: fill in every value from the bottom"
 STEPS = "### Steps"
+TIMES = "### Time and memory"
 CHOICE = "### Which method to choose"
 REPEATS = "### Repeated questions"
 MATHEMATICS = [
@@ -53,6 +54,16 @@ PINNED_STEPS = {
     12: (14_350_630_244, 361_394_717),
     13: (132_257_778_836, 2_945_045_498),
 }
+# π(10^k) for k = 6 to 12, from OEIS A006880.
+PUBLISHED_COUNTS = (
+    78_498,
+    664_579,
+    5_761_455,
+    50_847_534,
+    455_052_511,
+    4_118_054_813,
+    37_607_912_018,
+)
 
 
 class Statement(NamedTuple):
@@ -239,17 +250,20 @@ def example_statements() -> list[Statement]:
 
 def worked_out_statements() -> list[Statement]:
     """The other numbers of the prose and the tables that need no run of the program."""
-    counts = [f"{len(primes_to(10**k)):,}" for k in range(1, 6)]
+    computed = [len(primes_to(10**k)) for k in range(1, 6)]
+    counts = [f"{count:,}" for count in (*computed, *PUBLISHED_COUNTS)]
     rows = [
         f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} |"
         for k in (8, 9, 10, 11)
     ]
-    updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 12, 15)}
+    updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 11, 12, 15)}
     per_size = [
         f"{updates[k] / (10 ** (k * 3 / 4) / math.log(10**k)):.1f} at N = {k}"
         for k in (8, 10, 12)
     ]
     questions = different_questions(10**8, look_up=False)
+    share = PINNED_STEPS[11][1] / updates[11]
+    factor = PINNED_STEPS[10][0] / updates[10]
     return [
         Statement(DEFINITIONS, f"φ(20, 2) = {survivors(20, [2, 3])}"),
         Statement(TABLE, f"for x = 10^8 only {len(cells(10**8)):,}"),
@@ -262,6 +276,8 @@ def worked_out_statements() -> list[Statement]:
         Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
         Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
         Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
+        Statement(TIMES, f"takes {share:.0%} of the steps of `table`"),
+        Statement(TIMES, f"it takes {factor:.0f} times the steps of `table`"),
         *[Statement(STEPS, row) for row in rows],
     ]
 
