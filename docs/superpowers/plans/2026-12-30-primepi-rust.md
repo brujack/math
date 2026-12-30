@@ -1,5 +1,7 @@
 # primepi, Rust program (PR2) Implementation Plan
 
+> **Status: DONE** (math#397, merged 2026-12-30)
+
 spec: docs/superpowers/specs/2026-12-29-primepi-design.md
 scope: PR2
 

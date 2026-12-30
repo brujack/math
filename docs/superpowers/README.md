@@ -91,7 +91,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-26 | [zeta-primes](plans/2026-12-26-zeta-primes.md) | [spec](specs/2026-12-26-zeta-primes-design.md) | Done (#369) |
 | 2026-12-28 | none yet                                                                                                     | [kani-trial](specs/2026-12-28-kani-trial-design.md)                                                                               | Retired 2026-12-28, replaced by a test (ADR-0063)                         |
 | 2026-12-29 | [primepi, Python](plans/2026-12-29-primepi-python.md) | [primepi](specs/2026-12-29-primepi-design.md) | Done |
-| 2026-12-30 | [primepi, Rust](plans/2026-12-30-primepi-rust.md) | [primepi](specs/2026-12-29-primepi-design.md) | Pending |
+| 2026-12-30 | [primepi, Rust](plans/2026-12-30-primepi-rust.md) | [primepi](specs/2026-12-29-primepi-design.md) | Done (math#397) |
 
 ---
 
