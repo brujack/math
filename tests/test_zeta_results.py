@@ -1256,9 +1256,15 @@ class TestRendering(_FixtureCopy):
             zr.published_err(without, rep, sha, "tr3")
 
     def test_count_verdict(self) -> None:
-        self.assertEqual(zr.count_verdict(3, 649), "equal")
-        self.assertEqual(zr.count_verdict(3, 648), "differs")
-        self.assertEqual(zr.count_verdict(3, 650), "differs")
+        for count, enforced, verdict in (
+            (649, False, "equal"),
+            (648, False, "differs"),
+            (650, False, "differs"),
+            (649, True, "equal (enforced)"),
+            (648, True, "differs"),
+        ):
+            with self.subTest(count=count, enforced=enforced):
+                self.assertEqual(zr.count_verdict(3, count, enforced=enforced), verdict)
 
     def test_format_elapsed(self) -> None:
         self.assertEqual(zr.format_elapsed(2.45), "2.45 s")
@@ -1798,6 +1804,23 @@ class TestCommittedSiteConsistency(unittest.TestCase):
 
     def test_run_table_covers_all_eleven_runs(self) -> None:
         self.assertEqual(len(_committed_runs(_COMMITTED)), 11)
+
+    def test_no_committed_run_is_marked_enforced(self) -> None:
+        # All eleven were made before the count check, so "equal" is evidence for them.
+        table = zr._counts_html(_committed_runs(_COMMITTED))
+        self.assertEqual(table.count("<td>equal</td>"), 11)
+        self.assertNotIn("enforced", table)
+
+    def test_a_run_by_a_later_binary_is_marked_and_explained(self) -> None:
+        runs = _committed_runs(_COMMITTED)
+        later = dataclasses.replace(runs[3].meta, binary_sha="e50d931" + "0" * 33)
+        runs[3] = dataclasses.replace(runs[3], meta=later)
+        table = zr._counts_html(runs)
+        verdicts = re.findall(r"<td>([^<]*)</td></tr>", table)
+        expected = ["equal"] * 11
+        expected[3] = "equal (enforced)"
+        self.assertEqual(verdicts, expected)
+        self.assertEqual(table.count(html.escape(zr.ENFORCED_NOTE, quote=False)), 1)
 
     def test_changed_histogram_count_in_a_copy_fails(self) -> None:
         out = self.copy / "runs" / "tr3" / "out.txt"

@@ -279,6 +279,10 @@ def read_refined(path: Path, run_id: str, count: int) -> RefinedTable:
 
 # N(10^N), the count of zeros with 0 < Im s <= 10^N: OEIS A072080.
 PUBLISHED_COUNTS = {2: 29, 3: 649, 4: 10142, 5: 138069, 6: 1747146, 7: 21136125}
+# Commits whose zeta printed any count it found. Since e50d931 (#357) it refuses to
+# finish unless the count is the published one, and its output does not show which kind
+# made it. An older commit missing here has its evidence understated, never overstated.
+UNENFORCED_BINARIES = frozenset({"f935b233046fa0905c3198efc93a15fb2412677a"})
 
 BIN_WIDTH = 0.15
 S_MAX = 3.0
@@ -482,6 +486,11 @@ GRAM_CAVEAT = (
     "inside, which bounds how much that matters. The zero above the last Gram point "
     "g_K ≤ 10^N falls in no interval."
 )
+ENFORCED_NOTE = (
+    "“equal (enforced)” marks a run by a version of zeta that refuses to finish with any "
+    "other count. For that run the match was guaranteed, so it is not evidence. A plain "
+    "“equal” is: that version printed whatever count it found."
+)
 _PAGE_STYLE = (
     "body{font-family:sans-serif;max-width:50rem;margin:1rem auto;padding:0 1rem;"
     "line-height:1.5}img{max-width:100%;height:auto}table{border-collapse:collapse}"
@@ -553,9 +562,11 @@ def published_err(err_text: str, rep: TimeReport, binary_sha: str, run_id: str) 
     return stripped
 
 
-def count_verdict(n: int, count: int) -> str:
-    """`equal` when `count` is the published N(10^n), else `differs`."""
-    return "equal" if PUBLISHED_COUNTS[n] == count else "differs"
+def count_verdict(n: int, count: int, *, enforced: bool) -> str:
+    """Whether `count` is the published N(10^n), and whether zeta could say otherwise."""
+    if PUBLISHED_COUNTS[n] != count:
+        return "differs"
+    return "equal (enforced)" if enforced else "equal"
 
 
 def format_elapsed(seconds: float) -> str:
@@ -715,6 +726,10 @@ def _figure_html(src: str, alt: str, provenance: str) -> str:
     )
 
 
+def _enforced(run: RunData) -> bool:
+    return run.meta.binary_sha not in UNENFORCED_BINARIES
+
+
 def _counts_html(runs: list[RunData]) -> str:
     rows = [
         [
@@ -722,14 +737,15 @@ def _counts_html(runs: list[RunData]) -> str:
             "refine" if r.report.refine else "plain",
             str(r.out.count),
             str(PUBLISHED_COUNTS[r.report.n]),
-            count_verdict(r.report.n, r.out.count),
+            count_verdict(r.report.n, r.out.count, enforced=_enforced(r)),
         ]
         for r in runs
     ]
     headers = ["N", "mode", "zeros found L", "published N(10^N)", "result"]
+    note = f"\n<p>{_text(ENFORCED_NOTE)}</p>" if any(map(_enforced, runs)) else ""
     return (
         "<h2>Verified counts</h2>\n"
-        "<p>Published counts: OEIS A072080.</p>\n" + _table_html(headers, rows)
+        "<p>Published counts: OEIS A072080.</p>\n" + _table_html(headers, rows) + note
     )
 
 
