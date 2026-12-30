@@ -1,5 +1,6 @@
 import argparse
 import contextlib
+import errno
 import inspect
 import io
 import itertools
@@ -577,8 +578,30 @@ class TestFailedWrites(FakeCounts):
         (self.folder / "primepi_1e2_table.txt").mkdir()
         code, out, err = self.run_main("2", "--show")
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("Error: ", err)
-        self.assertIn("primepi_1e2_table.txt", err)
+        self.assertEqual(
+            err.splitlines()[-1],
+            "Error: cannot write primepi_1e2_table.txt: Is a directory",
+        )
+
+    def test_a_write_that_fails_names_the_file_too(self):
+        opener = mock.mock_open()
+        full = OSError(errno.ENOSPC, "No space left on device")
+        opener.return_value.write.side_effect = full
+        with mock.patch("builtins.open", opener):
+            code, out, err = self.run_main("2")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err.splitlines()[-1],
+            "Error: cannot write primepi_1e2_table.txt: No space left on device",
+        )
+
+    def test_an_error_without_a_reason_text_is_shown_whole(self):
+        with mock.patch("builtins.open", side_effect=OSError("odd failure")):
+            _, _, err = self.run_main("2")
+        self.assertEqual(
+            err.splitlines()[-1],
+            "Error: cannot write primepi_1e2_table.txt: odd failure",
+        )
 
     def test_a_failed_stdout_exits_1_after_the_whole_file(self):
         err = io.StringIO()
@@ -613,6 +636,30 @@ class TestFailedWrites(FakeCounts):
                     out.getvalue(),
                     "Saved primepi_1e2_table.txt\npi(10^2) = 33 (14 steps)\n",
                 )
+
+
+def interrupt(*args):
+    raise KeyboardInterrupt
+
+
+class TestCtrlC(CommandLine):
+    def test_in_a_count_exits_1_and_writes_nothing(self):
+        for argv in (("2",), ("2", "--compare")):
+            with (
+                self.subTest(argv=argv),
+                mock.patch.dict(primepi.METHODS, {"table": interrupt}),
+            ):
+                self.assertEqual(self.run_main(*argv), (1, "", "\nInterrupted.\n"))
+                self.assertEqual(self.files(), {})
+
+    def test_at_the_prompt_exits_1(self):
+        with (
+            mock.patch("sys.stdin") as stdin,
+            mock.patch("builtins.input", interrupt),
+        ):
+            stdin.isatty.return_value = True
+            self.assertEqual(self.run_main(), (1, "", "\nInterrupted.\n"))
+        self.assertEqual(self.files(), {})
 
 
 class TestClosedPipes(CommandLine):

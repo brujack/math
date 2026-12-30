@@ -358,7 +358,8 @@ def _save(filename: str, lines: list[str]) -> None:
         with open(filename, "w") as f:
             f.write("".join(f"{line}\n" for line in lines))
     except OSError as err:
-        _say(f"Error: {err}")
+        # strerror, not the whole error: after an open it names the file again.
+        _say(f"Error: cannot write {filename}: {err.strerror or err}")
         sys.exit(1)
 
 
@@ -409,6 +410,15 @@ def save_despite_stdout() -> Iterator[None]:
 def main(argv: list[str] | None = None) -> None:
     """Main entry point."""
     args = parse_args(argv)
+    try:
+        _run(args)
+    except KeyboardInterrupt:
+        _say("\nInterrupted.")
+        sys.exit(1)
+
+
+def _run(args: argparse.Namespace) -> None:
+    """Count, save and show what the arguments ask for."""
     mode = "compare" if args.compare else args.method or "table"
     n = args.size if args.size is not None else ask_size(mode)
     check_range(mode, n)

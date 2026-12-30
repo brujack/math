@@ -287,7 +287,7 @@ The file is `primepi_1eN_<method>.txt` or `primepi_1eN_compare.txt`, in the curr
 
 Each finished row prints its time on standard error, for example `10^10: 0.9 s`, and the last line there is the time of the whole run. With `--compare` each method has its own time.
 
-Exit codes: 0 success; 1 N outside the range, an unusable answer at the prompt, or a file or output that cannot be written; 2 an error in the arguments; 3 `--compare` found two methods that disagree, which would be a fault in the program.
+Exit codes: 0 success; 1 N outside the range, an unusable answer at the prompt, a file or output that cannot be written, or Ctrl-C; 2 an error in the arguments; 3 `--compare` found two methods that disagree, which would be a fault in the program.
 
 ## Performance
 
