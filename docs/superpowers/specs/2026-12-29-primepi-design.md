@@ -427,3 +427,28 @@ Stopped: reviewer recommended stopping in round 1
 > 2026-12-30: "What was measured" describes probes. In the finished Python program meissel is faster than the table up to N = 10 (0.64 s against 0.93 s there), and the two are level at N = 11. The order in the text above holds for the Rust probes. The README gives the figures of the program it describes.
 >
 > The rejected alternative "Legendre with remembered answers" compares 60,672 questions with 614,552 updates. These are different units: working out those questions would subtract 395,138 terms. ADR-0064 has the corrected comparison, and the README says that the count depends on 122,813 of the updates.
+
+## Spec alignment (2026-12-30, PR1)
+
+- spec: docs/superpowers/specs/2026-12-29-primepi-design.md
+- anchor: e5aeca1c1572de82f3a86e09d37b5625a66b02c1
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R11, R12, R13, R14, R15, R16, R18, R19, R20, R21, R22
+- out of scope: R10, R17, R23
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- R22 reviewed: the sentence stands under "Rust CLI contract" in the root README and lists Rust programs. primepi has no Rust program yet, so its name there would be wrong. The Python section says that the programs it does not name accept and ignore `--yes`, which covers primepi. The sentence is changed with the Rust program.
+
+### Verifications
+
+- V1: Python part: each method and --compare timed on workstation, one run at a time, 2026-12-29: no size reaches 60 s or 8 GiB, so there is no --yes limit. The Rust part comes with the Rust program.
+- V2: Python part: every mode at its largest N on workstation, 2026-12-30: 43 of 43 rows equal OEIS A006880. table 12 took 29.5 s, legendre 10 16.3 s, meissel 11 5.2 s, --compare 10 18.3 s.
+- V3: Python: coverage 99%; whole-file mutation run at 4fc6fe2: 870 mutants, 0 survivors, 34 timeouts, 9 declared equivalents. The Rust part comes with the Rust program.
+- V4: Not run: it needs the Rust program.
+- V5: Two fresh readers of the README alone answered every question correctly and worked out pi(50) and pi(60) by hand.
+- V6: Python part: the reasons in the README were checked against runs of the finished program, with sieve and recursion of meissel timed apart. The Rust part comes with the Rust program.
