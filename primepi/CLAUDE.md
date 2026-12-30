@@ -4,7 +4,7 @@ This file provides guidance to Claude when working with code in this directory.
 
 ## Repository Overview
 
-Python CLI that counts the primes up to each power of ten, up to 10^N, by three methods: `table` (default), `legendre` and `meissel`. `README.md` derives them and says what each one costs; the choices are in `../docs/adr/0064-primepi-methods-and-default.md`. The Rust program is not here yet.
+Python CLI that counts the primes up to each power of ten, up to 10^N, by three methods: `table` (default), `legendre` and `meissel`. `README.md` derives them and says what each one costs; the choices are in `../docs/adr/0064-primepi-methods-and-default.md`. The Rust program is in `primepi-rs/`; it gives the same counts, steps and file bytes.
 
 ## Running the Script
 
@@ -44,7 +44,7 @@ python3 primepi.py --smoke             # table at N=6
 
 ## Testing
 
-- `test_primepi.py` reads no other file of the repository: `make mutants` runs it in a folder that holds only the module and its test.
+- `test_primepi.py` reads no other file of the repository: `make mutants` runs it in a folder that holds only the module, its test, `cosmic-ray.toml` and `mutants-equivalent.toml`.
 - `mutants-equivalent.toml` lists the mutants that change nothing, each with its reason.
-- `../tests/test_primepi_readme.py` computes the example, the steps up to N = 8, the steps of `table` up to N = 13, the repeats and some of the figures drawn from them (such as "57% of the steps" and "11 times the steps") in `README.md`, and runs its Quick start examples. The steps of `legendre` and `meissel` for N = 9 to 13 and π(10^k) for k = 6 to 12 are pinned constants in it. The test fails when one of these figures or a heading under `## The mathematics` changes. No test checks the times, the memory, or the other rounded and repeated step counts in the text (such as "45.4 million" and "about 190 billion"): compare those by hand when a step count changes. The pre-push hook runs the test when a push changes `README.md` or `primepi.py`. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
+- `../tests/test_primepi_readme.py` computes the example, the steps up to N = 8, the steps of `table` up to N = 15, the repeats, the limits of both programs (read as text from `primepi-rs/src/lib.rs`) and some of the figures drawn from them (such as "57% of the steps" and "11 times the steps") in `README.md`, runs its Python Quick start examples and compares the Rust one with the Python one. The steps of `legendre` and `meissel` for N = 9 to 13, those of `table` at N = 16 and π(10^k) for k = 6 to 16 are pinned constants in it. The test fails when one of these figures or a heading under `## The mathematics` changes. No test checks the times, the memory, or the other rounded and repeated step counts in the text (such as "about 6 hours" and "5.3 times"): compare those by hand when a step count changes. The pre-push hook runs the test when a push changes `README.md`, `primepi.py` or `primepi-rs/src/lib.rs`. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
 - The times in `README.md` are measurements and no test checks them. Measure again after a change of the counting code.

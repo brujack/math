@@ -33,6 +33,7 @@ CRATES = [
     "pfactor",
     "pi",
     "prime",
+    "primepi",
     "sq",
     "twin-primes",
     "zeta",

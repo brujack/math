@@ -50,8 +50,9 @@ RUN_EQUIVALENTS_CHECK=0
 # Set when a README, a sub-project module, a crate src/, docs/ or LICENSE changed:
 # each can break the project README contract that tests.test_project_readmes pins.
 RUN_README_CHECK=0
-# Set when primepi/README.md or primepi.py changed: tests.test_primepi_readme computes
-# the README's figures from the program.
+# Set when primepi/README.md, primepi.py or primepi-rs/src/lib.rs changed:
+# tests.test_primepi_readme computes the README's figures from the program and reads
+# the Rust limits from lib.rs.
 RUN_PRIMEPI_README_CHECK=0
 # SHAs refused by the CLAUDE.md byte-ceiling check; acted on after the ref loop
 # so every pushed ref is examined and the refusal precedes all early exits.
@@ -747,7 +748,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # Advisory listing of mutation-gate items (R29); never changes the outcome.
     advise_mutation_items "${local_sha}" || printf "pre-push: mutation gate items: advisory step failed; push continues\n"
 
-    for dir in pi pi/pi-rs prime/prime-rs fib fib/fib-rs sq sq/sq-rs twin-primes/twin-primes-rs e e/e-rs factorial factorial/factorial-rs perfect-numbers perfect-numbers/perfect-numbers-rs pfactor pfactor/pfactor-rs collatz collatz/collatz-rs goldbach/goldbach-rs amicable amicable/amicable-rs clique/clique-rs triangle primepi descartes descartes/descartes-rs zeta/zeta-rs; do
+    for dir in pi pi/pi-rs prime/prime-rs fib fib/fib-rs sq sq/sq-rs twin-primes/twin-primes-rs e e/e-rs factorial factorial/factorial-rs perfect-numbers perfect-numbers/perfect-numbers-rs pfactor pfactor/pfactor-rs collatz collatz/collatz-rs goldbach/goldbach-rs amicable amicable/amicable-rs clique/clique-rs triangle primepi primepi/primepi-rs descartes descartes/descartes-rs zeta/zeta-rs; do
         # Only trigger tests when Python or Rust source changed, not Makefiles
         # or workflow files. Makefile/CI changes don't affect test outcomes.
         #
@@ -768,7 +769,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         fi
     done
 
-    if git diff --name-only "${range}" | grep -qE '^scripts/|^tests/|^Makefile$|^\.github/workflows/mutation-testing.*\.yml$|^\.github/workflows/release-.*\.yml$|^\.github/actions/|^pyrightconfig\.json$|^requirements-dev\.txt$|^\.github/workflows/scripts\.yml$|^\.github/workflows/auto-merge\.yml$|^renovate\.json$|^typings/|^deny\.toml$|^pfactor/pfactor-rs/tests/corpus\.txt$|^pfactor/test_pfactor\.py$'; then
+    if git diff --name-only "${range}" | grep -qE '^scripts/|^tests/|^Makefile$|^\.github/workflows/mutation-testing.*\.yml$|^\.github/workflows/release-.*\.yml$|^\.github/actions/|^pyrightconfig\.json$|^requirements-dev\.txt$|^\.github/workflows/scripts\.yml$|^\.github/workflows/auto-merge\.yml$|^renovate\.json$|^typings/|^deny\.toml$|^pfactor/pfactor-rs/tests/corpus\.txt$|^pfactor/test_pfactor\.py$|^primepi/primepi-rs/tests/fixtures/|^primepi/test_primepi\.py$'; then
         RUN_HOOK_TESTS=1
     fi
 
@@ -798,7 +799,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         RUN_README_CHECK=1
     fi
 
-    if git diff --no-renames --name-only "${range}" | grep -qE '^primepi/(README\.md|primepi\.py)$'; then
+    if git diff --no-renames --name-only "${range}" | grep -qE '^primepi/(README\.md|primepi\.py|primepi-rs/src/lib\.rs)$'; then
         RUN_PRIMEPI_README_CHECK=1
     fi
 done <<< "${_pcg_refs}"

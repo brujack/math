@@ -3,10 +3,11 @@
 Each number is computed here and then looked for in the section of the README that
 states it. The questions of the recursions are counted by code of this file, because
 the program counts steps and not how often a question repeats. The steps of legendre
-and meissel for N = 9 to 13 take too long to compute, so they are pinned here. π(10^k)
-for k = 6 to 12 is pinned too: those are the published values of OEIS A006880, so they do
-not depend on this program. No test checks the times, the memory, or the step counts that
-the prose rounds or repeats.
+and meissel for N = 9 to 13 take too long to compute, so they are pinned here, as are
+the steps of table at N = 16. π(10^k) for k = 6 to 16 is pinned too: those are the
+published values of OEIS A006880, so they do not depend on this program. The limits of
+the Rust program are read as text from its source, so no test here builds it. No test
+checks the times, the memory, or the other step counts.
 """
 
 import importlib.util
@@ -25,6 +26,7 @@ from typing import NamedTuple
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 README = REPO_ROOT / "primepi" / "README.md"
 PROGRAM = REPO_ROOT / "primepi" / "primepi.py"
+RUST_LIBRARY = REPO_ROOT / "primepi" / "primepi-rs" / "src" / "lib.rs"
 
 WHY = "### Why there are three methods"
 MEISSEL = "### meissel: look settled answers up"
@@ -35,6 +37,8 @@ STEPS = "### Steps"
 TIMES = "### Time and memory"
 CHOICE = "### Which method to choose"
 REPEATS = "### Repeated questions"
+FASTEST = "### Which is fastest in each language"
+USAGE = "## Usage"
 MATHEMATICS = [
     DEFINITIONS,
     WHY,
@@ -48,7 +52,7 @@ MATHEMATICS = [
 METHODS = ("legendre", "table", "meissel")
 # The steps of legendre and meissel for N = 9 to 13. Runs of primepi.py on 2026-12-30
 # gave legendre for N = 9 and 10 and meissel for N = 9 to 11. The others are above the
-# program's largest N and come from the separate program that README.md names.
+# Python program's largest N and come from runs of the Rust program on the same day.
 PINNED_STEPS = {
     9: (19_347_499, 763_463),
     10: (173_354_282, 5_855_520),
@@ -66,6 +70,15 @@ PUBLISHED_COUNTS = (
     4_118_054_813,
     37_607_912_018,
 )
+# π(10^k) for k = 13 to 16, from OEIS A006880.
+LARGER_PUBLISHED_COUNTS = (
+    346_065_536_839,
+    3_204_941_750_802,
+    29_844_570_422_669,
+    279_238_341_033_925,
+)
+# The steps of table at N = 16, from a run of the Rust program on 2026-12-30.
+PINNED_TABLE_STEPS_16 = 306_402_798_264
 
 
 class Statement(NamedTuple):
@@ -256,7 +269,7 @@ def worked_out_statements() -> list[Statement]:
     counts = [f"{count:,}" for count in (*computed, *PUBLISHED_COUNTS)]
     rows = [
         f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} |"
-        for k in (8, 9, 10, 11)
+        for k in (8, 9, 10, 11, 12, 13)
     ]
     updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 11, 12, 15)}
     per_size = [
@@ -276,9 +289,10 @@ def worked_out_statements() -> list[Statement]:
             f"the count depends on only {needed_updates(10**8):,}",
         ),
         Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
+        Statement(STEPS, f"At x = 100 this gives {updates_by_the_rule(100)} steps"),
         Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
         Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
-        Statement(TIMES, f"takes {share:.0%} of the steps of `table`"),
+        Statement(FASTEST, f"takes {share:.0%} of the steps of `table`"),
         Statement(TIMES, f"it takes {factor:.0f} times the steps of `table`"),
         *[Statement(STEPS, row) for row in rows],
     ]
@@ -295,6 +309,63 @@ def large_step_statements(program: ModuleType) -> list[Statement]:
         )
         found.append(Statement(STEPS, f"| {k} | {row} |"))
     return found
+
+
+class RustLimits(NamedTuple):
+    """The largest N of the Rust program, and the N from which it needs --yes."""
+
+    table_largest: int
+    other_largest: int
+    table_yes: int
+    compare_yes: int
+
+
+def rust_limits(source: str) -> RustLimits:
+    """The limits that lib.rs states. A constant that is not found is an error."""
+    patterns = (
+        r"Mode::One\(Method::Table\) => (\d+),",
+        r"_ => (\d+),\n",
+        r"const LARGE_RUN_THRESHOLD: Option<u64> = Some\((\d+)\);",
+        r"Mode::Compare => Some\((\d+)\),",
+    )
+    found = []
+    for pattern in patterns:
+        values = re.findall(pattern, source)
+        if len(values) != 1:
+            raise ValueError(f"{len(values)} matches of {pattern}")
+        found.append(int(values[0]))
+    return RustLimits(*found)
+
+
+def both_language_statements(program: ModuleType) -> list[Statement]:
+    """The limits of both programs, and what follows from steps and sieve sizes."""
+    rust = rust_limits(RUST_LIBRARY.read_text(encoding="utf-8"))
+    python = {name: largest for name, (largest, _) in program.LIMITS.items()}
+    rows = (
+        ("table", rust.table_largest, rust.table_yes),
+        ("legendre", rust.other_largest, "never"),
+        ("meissel", rust.other_largest, "never"),
+        ("compare", rust.other_largest, rust.compare_yes),
+    )
+    limits = [
+        f"| `{'--compare' if name == 'compare' else name}` | {python[name]} "
+        f"| {largest} | {yes} |"
+        for name, largest, yes in rows
+    ]
+    # One byte of sieve and four of pi(n) for each number.
+    sieve_gib = {k: 5 * (10**k // cube_root(10**k)) / 2**30 for k in (14, 15)}
+    table = {k: updates_by_the_rule(10**k) for k in (11, 14, 15)}
+    table[16] = PINNED_TABLE_STEPS_16
+    larger = " | ".join(f"{count:,}" for count in LARGER_PUBLISHED_COUNTS)
+    return [
+        *[Statement(USAGE, row) for row in limits],
+        Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB"),
+        Statement(CHOICE, f"about {sieve_gib[15]:.0f} GiB"),
+        *[Statement(STEPS, f"| {k} | {table[k]:,} |") for k in (14, 15, 16)],
+        Statement(FASTEST, f"{table[11] / 1e6:.1f} million"),
+        Statement(FASTEST, f"{PINNED_STEPS[11][1] / 1e6:.1f} million"),
+        Statement("## Correctness", f"| π(10^k) | {larger} |"),
+    ]
 
 
 def measured_statements(program: ModuleType) -> list[Statement]:
@@ -344,6 +415,7 @@ class TestPrimepiReadme(unittest.TestCase):
             *worked_out_statements(),
             *measured_statements(program),
             *large_step_statements(program),
+            *both_language_statements(program),
         ]
 
     def test_the_computed_numbers_are_stated(self) -> None:
@@ -387,6 +459,37 @@ class TestPrimepiReadme(unittest.TestCase):
                     check=True,
                 )
                 self.assertEqual(run.stdout, expected)
+
+    def test_the_rust_example_prints_what_the_python_one_does(self) -> None:
+        body = section(self.readme, "## Quick start")
+        outputs = dict(
+            re.findall(
+                r"^\$ (python3 primepi\.py|\./target/release/primepi) 6 --show\n"
+                r"([^`]*)^```$",
+                body,
+                re.MULTILINE,
+            )
+        )
+        self.assertEqual(
+            outputs.get("./target/release/primepi"),
+            outputs["python3 primepi.py"],
+        )
+
+
+class TestRustLimits(unittest.TestCase):
+    SOURCE = (
+        "Mode::One(Method::Table) => 16,\n            _ => 13,\n"
+        "Mode::Compare => Some(12),\n"
+        "pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(15);\n"
+    )
+
+    def test_each_limit_is_read_from_its_own_line(self) -> None:
+        self.assertEqual(rust_limits(self.SOURCE), RustLimits(16, 13, 15, 12))
+
+    def test_a_constant_that_is_missing_or_twice_is_an_error(self) -> None:
+        for source in ("", self.SOURCE + self.SOURCE):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                rust_limits(source)
 
 
 class TestSection(unittest.TestCase):

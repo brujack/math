@@ -371,7 +371,7 @@ teardown() {
 @test "release workflow change reaches the root test target" {
     # Regression guard: a change to .github/workflows/release-*.yml matches
     # neither the sub-project loop nor the root-test pattern, so
-    # tests/test_release_workflows.py — the contract test pinning all fifteen
+    # tests/test_release_workflows.py — the contract test pinning all sixteen
     # release workflows — never runs on the change class it guards.
     export MOCK_GIT_DIFF_NAMES=".github/workflows/release-sq-rs.yml"
     run bash "${PG_HOOK}" \
@@ -429,6 +429,26 @@ teardown() {
     # The other copy of the corpus: editing CORPUS must run the sync test too.
     setup_harness_stub # a module change also triggers the (stubbed) equivalents check
     export MOCK_GIT_DIFF_NAMES="pfactor/test_pfactor.py"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
+}
+
+@test "primepi-rs fixture-only change reaches the root test target" {
+    # A root test and the crate's own tests read these files, which are neither .py
+    # nor .rs, so without a trigger no suite would run.
+    export MOCK_GIT_DIFF_NAMES="primepi/primepi-rs/tests/fixtures/table.txt"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
+}
+
+@test "primepi/test_primepi.py change reaches the root test target" {
+    # The other side of the fixtures: scripts.yml runs on this file too.
+    setup_harness_stub # a module change also triggers other (stubbed) checks
+    export MOCK_GIT_DIFF_NAMES="primepi/test_primepi.py"
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
@@ -1145,7 +1165,12 @@ assert_primepi_readme_check_runs() { # <changed path>
     assert_primepi_readme_check_runs "primepi/primepi.py"
 }
 
-@test "a push of neither file does not run the primepi README check" {
+@test "primepi-rs/src/lib.rs push runs the primepi README check" {
+    # The test reads the largest N and the --yes limits of the Rust program from lib.rs.
+    assert_primepi_readme_check_runs "primepi/primepi-rs/src/lib.rs"
+}
+
+@test "a push of none of its files does not run the primepi README check" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES=$'README.md\npi/README.md\nprimepi/test_primepi.py'
     run bash "${PG_HOOK}" \

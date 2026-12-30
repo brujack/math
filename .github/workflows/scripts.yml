@@ -45,6 +45,10 @@ on:
       # tests/test_pfactor_corpus_sync.py compares CORPUS in test_pfactor.py with corpus.txt.
       - "pfactor/pfactor-rs/tests/corpus.txt"
       - "pfactor/test_pfactor.py"
+      # tests/test_primepi_fixtures_sync.py compares the expected files in test_primepi.py with
+      # the fixtures of primepi-rs.
+      - "primepi/primepi-rs/tests/fixtures/**"
+      - "primepi/test_primepi.py"
       # tests/test_primepi_readme.py checks the numbers in primepi/README.md.
       - "primepi/README.md"
       # Subjects of root unittest suites: test_automerge_bot_hold.py runs the

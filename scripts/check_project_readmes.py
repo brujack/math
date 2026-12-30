@@ -3,7 +3,7 @@
 
 Usage: check_project_readmes.py [project ...]
 
-With no argument the root README and all fifteen projects are checked. Each
+With no argument the root README and every project is checked. Each
 failure prints on its own line.
 
 Exit codes: 0 no failure; 1 at least one failure; 2 unknown project name.
