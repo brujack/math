@@ -3,8 +3,12 @@
 
 import itertools
 import math
+import time
 from array import array
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
+
+# The columns that are not right-aligned in 19 characters.
+_FORMATS = {"x": "<5", "error": ">9", "sieved to": ">15"}
 
 
 def icbrt(x: int) -> int:
@@ -114,3 +118,85 @@ def table(x: int) -> tuple[int, int]:
             small[v] -= small[v // p] - below
         steps += len(ks) + len(vs)
     return large[1], steps
+
+
+METHODS: dict[str, Callable[[int], tuple[int, int]]] = {
+    "legendre": legendre,
+    "table": table,
+    "meissel": meissel,
+}
+
+
+def _timed(count: Callable[[int], tuple[int, int]], x: int) -> tuple[int, int, float]:
+    """pi(x), the steps and the seconds that count took."""
+    start = time.perf_counter()
+    pi, steps = count(x)
+    return pi, steps, time.perf_counter() - start
+
+
+def _line(cells: Mapping[str, str]) -> str:
+    """One line of a file, from the text of each column by name."""
+    return "  ".join(
+        f"{text:{_FORMATS.get(name, '>19')}}" for name, text in cells.items()
+    )
+
+
+def _file_lines(title: str, rows: list[dict[str, str]]) -> list[str]:
+    """The title, the column names and one line for each row."""
+    # Every row has the same columns, so this names each of them once.
+    header = {name: name for row in rows for name in row}
+    return [title, *map(_line, [header, *rows])]
+
+
+def method_lines(
+    n: int, method: str, on_row: Callable[[int, dict[str, float]], None]
+) -> list[str]:
+    """The file of one method: a row for each 10^k with k from 1 to n."""
+    rows = []
+    for k in range(1, n + 1):
+        x = 10**k
+        pi, steps, seconds = _timed(METHODS[method], x)
+        estimate = x / (k * 2.302585092994046)  # k * ln 10, that is ln x.
+        rows.append(
+            {
+                "x": f"10^{k}",
+                "pi(x)": f"{pi:,}",
+                "x/ln x": f"{estimate:,.0f}",
+                "error": f"{100 * (estimate - pi) / pi:+.2f}%",
+                "sieved to": f"{sieved_to(method, x):,}",
+                "steps": f"{steps:,}",
+            }
+        )
+        on_row(k, {method: seconds})
+    return _file_lines(f"method: {method}", rows)
+
+
+class Disagreement(Exception):
+    """The methods gave different counts for 10^k."""
+
+    def __init__(self, k: int, counts: dict[str, int]) -> None:
+        super().__init__(k, counts)
+        self.k = k
+        self.counts = counts
+
+
+def compare_lines(
+    n: int,
+    on_row: Callable[[int, dict[str, float]], None],
+    methods: Mapping[str, Callable[[int], tuple[int, int]]] = METHODS,
+) -> list[str]:
+    """The comparison file: the count and the steps of each method, a row for each k."""
+    rows = []
+    for k in range(1, n + 1):
+        x = 10**k
+        results = {name: _timed(count, x) for name, count in methods.items()}
+        counts = {name: pi for name, (pi, _, _) in results.items()}
+        match list(set(counts.values())):
+            case [pi]:
+                steps = {name: f"{done:,}" for name, (_, done, _) in results.items()}
+            case _:
+                raise Disagreement(k, counts)
+        sieved = f"{sieved_to('meissel', x):,}"
+        rows.append({"x": f"10^{k}", "pi(x)": f"{pi:,}", **steps, "sieved to": sieved})
+        on_row(k, {name: seconds for name, (_, _, seconds) in results.items()})
+    return _file_lines("compare: steps", rows)
