@@ -325,15 +325,6 @@ fn run(
     }
 }
 
-/// A pool of this thread alone, which starts no other.
-fn current_thread_pool() -> rayon::ThreadPool {
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(1)
-        .use_current_thread()
-        .build()
-        .expect("a pool of the current thread starts no thread")
-}
-
 /// The pool that does the parallel work: `built`, or this thread alone when the system refuses
 /// the threads. Rayon's own global pool panics then, and cannot be built a second time.
 fn pool_or_serial<E: Write + ?Sized>(
@@ -343,17 +334,21 @@ fn pool_or_serial<E: Write + ?Sized>(
     built.unwrap_or_else(|e| {
         // Best effort: a status line never decides a run.
         let _ = writeln!(err, "Parallel mode unavailable ({e}); falling back to serial.");
-        current_thread_pool()
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .use_current_thread()
+            .build()
+            .expect("a pool of the current thread starts no thread")
     })
 }
 
 /// All cores for one method. --compare gets one thread, so that its times compare
 /// the methods and not how well each one splits.
 fn pool_for<E: Write + ?Sized>(compare: bool, err: &mut E) -> rayon::ThreadPool {
-    if compare {
-        return current_thread_pool();
-    }
-    pool_or_serial(rayon::ThreadPoolBuilder::new().build(), err)
+    let builder = rayon::ThreadPoolBuilder::new();
+    // One thread for --compare, so that the times compare the ideas.
+    let builder = if compare { builder.num_threads(1).use_current_thread() } else { builder };
+    pool_or_serial(builder.build(), err)
 }
 
 #[cfg(not(tarpaulin_include))]
@@ -874,8 +869,10 @@ x                    pi(x)             legendre                table            
 
     #[test]
     fn a_comparison_in_its_pool_runs_on_one_thread() {
-        let pool = pool_for(true, &mut Vec::new());
+        let mut err = Vec::new();
+        let pool = pool_for(true, &mut err);
         assert_eq!(pool.current_num_threads(), 1);
+        assert_eq!(err, b"");
         let methods = [record_threads as Count; 3];
         pool.install(|| report(Mode::Compare, 2, &methods, &mut Vec::new()).unwrap());
         let threads = THREADS.lock().unwrap();
