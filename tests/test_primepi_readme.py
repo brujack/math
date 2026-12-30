@@ -653,13 +653,16 @@ class TestPrimepiReadme(unittest.TestCase):
                     self.assertIn(statement, missing(copy, self.statements))
 
     def test_each_row_of_a_table_has_as_many_cells_as_the_first(self) -> None:
-        # A | inside a cell cuts the row in the wrong place.
+        # A | inside a cell cuts it in two. If another cell is missing, the number
+        # is right again, but a cut formula has only one of its brackets.
         rows = re.findall(r"(?:^\|.*\n)+", self.readme, re.MULTILINE)
         self.assertGreater(len(rows), 10)
         for table in rows:
             cells = [line.count("|") for line in table.splitlines()]
             with self.subTest(table=table.splitlines()[0]):
                 self.assertEqual(set(cells), {cells[0]})
+                for cell in table.split("|"):
+                    self.assertEqual(cell.count("("), cell.count(")"), cell)
 
     def test_the_mathematics_comes_in_order(self) -> None:
         body = section(self.readme, "## The mathematics")

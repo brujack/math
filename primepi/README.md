@@ -112,7 +112,7 @@ The methods differ in how they answer the questions.
 
 **`lmo` cuts the recursion off early.** It opens a question only while the number that x has been divided by is small. It answers all the questions that are left while one sieve runs past.
 
-- _What it gains:_ the fewest steps of the four from N = 5 on, and they grow most slowly. In the Rust program it also needs very little memory, because it never holds the whole sieve, only small pieces of it.
+- _What it gains:_ the fewest steps of the four from N = 5 on, and they grow most slowly. In the Rust program it also needs very little memory, because for large x it never holds the whole sieve, only small pieces of it.
 - _What it pays:_ it is the longest of the four to explain and to program. It sieves up to x/y, where `table` needs no sieve. The Python program keeps that whole sieve, and its memory grows fast.
 - _When to use it:_ whenever the count is what you want. It is the default, also for very large x. [Which method to choose](#which-method-to-choose) goes from 10^6 to 10^19.
 
@@ -205,7 +205,7 @@ P2 has a meaning. It counts the numbers up to x that are the product of two prim
 
 ### lmo: stop the recursion early and answer the rest in one pass
 
-In words: open Legendre's recursion only a little. Many questions are then left. Answer them all with one sieve, most of them while it is still being crossed out or right after.
+In words: open Legendre's recursion only a little. Many questions are then left. Some need only a division, and some are known to be 1. One sieve answers all the others.
 
 LMO stands for Lagarias, Miller and Odlyzko, who described the method in 1985 [4].
 
@@ -215,7 +215,7 @@ LMO stands for Lagarias, Miller and Odlyzko, who described the method in 1985 [4
 
 So one question becomes two. One has the same number and one prime less. The other has the number divided by p, and its sign turns. Start with φ(x, a) and split again and again. The primes are used up from the largest to the smallest. After some splits a question looks like φ(⌊x/n⌋, b), where n is the product of the primes that x was divided by. These primes are all different. The sign is plus when their number is even and minus when it is odd.
 
-`legendre` splits until nothing is left to split. `lmo` picks a number y, about ∛x or a few times that, uses only the primes up to y, and splits a question no further when its n is above y. Let a = π(y). For x = 100, with y = 4 and the primes 2 and 3, the splitting looks like this. It is a tree, and the questions at its ends are called _leaves_:
+`legendre` splits until nothing is left to split. `lmo` picks a number y, about ∛x or a few times that, uses only the primes up to y, and splits a question no further when its n is above y. y is never above √x. Let a = π(y). For x = 100, with y = 4 and the primes 2 and 3, the splitting looks like this. It is a tree, and the questions at its ends are called _leaves_:
 
     φ(100, 2)
     ├─ φ(100, 1)
@@ -232,7 +232,7 @@ There are two kinds of leaves:
 
 φ(x, a) is exactly the sum of all leaves with their signs. The sign has a name, the Möbius function μ. μ(n) is 1 for a product of an even number of different primes, also for n = 1. It is −1 for an odd number of them, and 0 when the square of a prime divides n. An ordinary leaf adds μ(n) · ⌊x/n⌋. A special leaf adds −μ(m) · φ(⌊x/(m · p)⌋, b), because p is one prime more.
 
-**What the cut leaves standing.** φ(x, a) counts the numbers up to x with no prime factor up to y. `legendre` crosses out with every prime up to √x, so only 1 and primes are left. Here the primes stop at y, so some composite numbers are left too. y + 1 is above ∛x, so three primes above y multiply to more than x. What is left is therefore 1, the primes above y, and the products of two primes above y. Count the products as P2 and take them away:
+**What the cut leaves standing.** φ(x, a) counts the numbers up to x with no prime factor up to y. `legendre` crosses out with every prime up to √x, so only 1 and primes are left. Here the primes stop at y, so some composite numbers are left too. A prime above y is at least y + 1, and that is above ∛x. So three such primes multiply to more than x. What is left is therefore 1, the primes above y, and the products of two primes above y. Count the products as P2 and take them away:
 
     π(x) = φ(x, a) + a − 1 − P2
 
@@ -242,7 +242,7 @@ In a product the smaller prime q is at most √x. The term for q counts its part
 
 **Three ways to answer a special leaf.** Let u = ⌊x/(m · p)⌋. The question is how many of 1, …, u have no prime factor below p.
 
-1. **u < p: the answer is 1.** Only the 1 is left. (u is at least 1, because m · p ≤ y · y ≤ x.) The program adds up these leaves together, without looking at each one.
+1. **u < p: the answer is 1.** Only the 1 is left. (u is at least 1, because m · p ≤ y · y ≤ x.) The program does not look at each of these leaves. For each p their m are primes, so π tells how many there are.
 2. **p ≤ u < p²: look it up.** The question is settled, and this is the rule of `meissel`: the answer is π(u) − b + 1.
 3. **u ≥ p²: count it.** Some composite numbers are left, so a list of primes does not help. This happens only for small p: m is above p, so x ≥ u · m · p is above p · p · p · p, and p is below x^(1/4).
 
@@ -259,9 +259,9 @@ How many of each are there? At x = 10^8, y is 1,856 and these are the numbers:
 
 The third way is the heart of the method. `legendre` answers such a question by splitting it into smaller ones. `lmo` lets a sieve answer it. Write down the numbers from 1 on, and let the primes 2, 3, 5, … cross out their multiples and themselves, one prime after the other. Just before p crosses out, the numbers still there are exactly those with no prime factor below p; the 1 is one of them. At that moment take the leaves of p in order of rising u. Go through the sieve once, counting as you go, and read off the count at each u.
 
-**One sieve is enough.** Every m · p is above y, so every u is at most x/y. The same goes for x/q in P2, as q is above y. So a sieve up to x/y answers everything: the counted leaves while the primes cross out, and the looked-up leaves and P2 from its list of primes.
+**One sieve is enough.** Every m · p is above y, so every u is at most x/y. The same goes for x/q in P2, as q is above y. So a sieve up to x/y answers everything: the counted leaves while the primes cross out, and the looked-up leaves and P2 from the count of the primes up to x/y.
 
-It can even be sieved in pieces, one after the other, without keeping the earlier ones. To count the numbers up to u, a piece needs only one thing from the pieces before it: how many numbers stood there, for each p. That is how the Rust program gets by with little memory. The Python program keeps the whole sieve, because that is easier to read.
+It can even be sieved in pieces, one after the other, without keeping the earlier ones. Take a leaf of p with u in the third piece. The count up to u is what stands in this piece up to u, plus what stood in the first two pieces just before p crossed out there. So of a finished piece only one number for each p has to be kept. That is how the Rust program gets by with little memory. The Python program keeps the whole sieve, because that is easier to read.
 
 **Where to cut.** A larger y means more leaves and a shorter sieve. A smaller y means fewer leaves and a longer sieve. The program uses
 
@@ -361,14 +361,14 @@ The counts and the steps are exact. Both programs use only whole numbers for the
 Both programs count π(10^k) for each k from 1 to N, each one from the beginning.
 
 - **`legendre` and `meissel`** share one recursive function. A switch says whether it may look answers up. The sieve holds one byte for each number. Beside it stands a list with π(n) for each n, four bytes each, and a list of the primes up to √x.
-- **`lmo` in Python** sieves up to x/y in one piece and keeps π(n) for each n, four bytes each. It also lists μ(n) and the smallest prime factor of each n up to y. Then it takes the primes one after the other. The leaves of each prime come in order of rising u, so it goes through the sieve once for each of them.
-- **`lmo` in Rust** cuts the sieve into _segments_: pieces that are sieved one after the other. A segment has one bit for each odd number and covers 524,288 numbers in 32 KiB. Beside the sieve it keeps the primes, π and μ up to about y, not up to x/y. The leaves with u ≤ y that are known to be 1 or can be looked up need no sieve. They are added separately, from these lists.
+- **`lmo` in Python** sieves up to x/y in one piece and keeps π(n) for each n, four bytes each. It also lists μ(n) and the smallest prime factor of each n up to y. Then it takes the primes one after the other. The leaves of each prime come in order of rising u, so the program goes through the sieve once for each prime that has counted leaves.
+- **`lmo` in Rust** cuts the sieve into _segments_: pieces that are sieved one after the other. A segment has one bit for each odd number and covers 524,288 numbers in 32 KiB. Beside the sieve it keeps the primes, π and μ up to about y, not up to x/y. The leaves that are known to be 1, those with u ≤ y that can be looked up, and all leaves of the prime 2 need no sieve. They are added separately, from these lists.
 - **`table`** keeps two lists. One has the cells for v = 1, 2, …, ⌊√x⌋, the other the cells for v = ⌊x/k⌋ with k = 1, 2, …, ⌊√x⌋. So each cell is found directly by its number. When ⌊x/⌊√x⌋⌋ equals ⌊√x⌋, as at 10^8, that one value has a cell in both lists. Both are updated, and each update is a step. At x = 100 this makes 35 steps instead of 33.
 
 A _thread_ is one line of work that the processor runs; with several threads, several pieces of work run at the same time. The Python program uses one thread. When the Rust program counts by one method, it uses as many threads as the processor runs at once. The environment variable `RAYON_NUM_THREADS` sets another number, as in `RAYON_NUM_THREADS=16 primepi 14`.
 
 - **`legendre` and `meissel`** hand out the terms of the first question to the threads, one by one. The sieve stays on one thread.
-- **`lmo`** puts neighbouring segments together into _chunks_, at most 4,096 of them, and hands them to the threads. A chunk does not know how many numbers stand before its start. So for each prime p up to x^(1/4) it notes two numbers: how many numbers stood in the chunk before p crossed out, and how often the count from before the chunk is needed. At the end the chunks are taken in order, and what stood before each one is added. These notes are kept for all chunks. By their number they are most of the memory at the largest sizes: about 210 of the 305 MiB at N = 18.
+- **`lmo`** puts neighbouring segments together into _chunks_, at most 4,096 of them, and hands them to the threads. A chunk does not know how many numbers stand before its start. So for each prime p up to x^(1/4) it notes two numbers: how many numbers stood in the chunk before p crossed out, and how many of its leaves need the count from before the chunk, with the leaves that are taken away counted as −1. At the end the chunks are taken in order, and what stood before each one is added. These notes are kept for all chunks. By their number they are most of the memory at the largest sizes: about 210 of the 305 MiB at N = 18.
 - **`table`** takes the cells in blocks, one block after the other, and updates the cells of a block at the same time, in pieces of 1,024. No cell reads a cell of its own block, and the blocks come in such an order that each read still gets the value from before this prime.
 - **`--compare`** runs on one thread in both programs. Its times then compare the methods and not how well each one splits into threads.
 
@@ -576,7 +576,7 @@ What the figures show:
 - **Growth of the time per extra digit.** In Rust, from N = 12 on: about 5.3 times for `table`, 6.8 for `meissel` and 9.1 for `legendre`. In Python about 9 for `legendre`, 5.3 to 5.9 for `table` from N = 9 to 12, and about 7 for `meissel` from N = 9 to 11. For `lmo`, in Rust 4.0 to 4.2 times from N = 13 to 17 and 5.0 times from 17 to 18, and in Python 4.3 and 5.0 times from N = 11 to 13.
 - **`lmo` against `table`.** At N = 12 the Python `lmo` is 18 times as fast, with 128 MiB against 96. In Rust on one thread it is 14 times as fast at N = 12, 34 times at 15 and 43 times at 16. On 32 threads it is 160 times as fast at N = 15 and 230 times at 16, where it needs 95 MiB against 1,528.
 
-**A whole run** counts every smaller power of ten as well. The Rust times are of the program as a user runs it. Runs differ, by up to about 10% for `lmo`: the whole run of `table` at 16 took 158 s, less than its single counts add up to, and its count of 10^16 took 129 s there against 136 s alone.
+**A whole run** counts every smaller power of ten as well. The Rust times are of the program as a user runs it. Runs of the same size differ, those of `lmo` by up to about 20%. Another example: the whole run of `table` at 16 took 158 s, less than its single counts add up to, and its count of 10^16 took 129 s there against 136 s alone.
 
 - Rust, `lmo`, all 32 threads: 0.26 s at N = 15, 0.89 s at 16, 3.8 s at 17, 17.2 s at 18 and 95 s at 19. At 19 it needs 596 MiB, and the count of 10^19 alone took 78 s of the run. On one thread the whole run at N = 17 took 54.6 s.
 - Rust, `table`, all 32 threads: 0.19 s at N = 12, 0.75 s at 13, 4.6 s at 14, 27.7 s at 15 and 2 min 38 s at 16. At 16 it needs 1.5 GiB.
