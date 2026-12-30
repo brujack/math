@@ -68,7 +68,7 @@ depends_on: []
 
 **Steps:**
 
-- [ ] Add `"primepi"` to `PYTHON_PROJECTS` in `scripts/render_crate_files.py`, after `"pi"`, and run `python3 scripts/render_crate_files.py --write`. Copy `amicable/mutants-equivalent.toml` and leave it without entries.
+- [ ] Add `"primepi"` to `PYTHON_PROJECTS` in `scripts/render_crate_files.py`, after `"pi"`, and run `python3 scripts/render_crate_files.py --write`. Copy `amicable/mutants-equivalent.toml` and leave it without entries until a mutant is shown to be equivalent.
 - [ ] One test at a time, each seen failing first:
   - `x` = 0 and 1 give `(0, 0)`; 2, 3, 4 give counts 1, 2, 2, for each method.
   - `icbrt` at 0, 1, 7, 8, 9, 26, 27 and at `10**15 - 1`, `10**15`, `10**15 + 1`.
@@ -86,8 +86,8 @@ def _phi(y: int, b: int, primes: list[int], pi: Sequence[int], look_up: bool) ->
     for i in range(b):
         p = primes[i]
         z = y // p
-        if z < p:  # This term and every later one with a prime <= y is 1.
-            rest -= max(0, min(b, pi[y] if y < len(pi) else b) - i)
+        if z < p:  # This term and every later one is 1: y is at least each of the b primes.
+            rest -= b - i
             break
         if look_up and z < p * p:  # Survivors of the first i primes: 1 and primes.
             rest -= pi[z] - i + 1
