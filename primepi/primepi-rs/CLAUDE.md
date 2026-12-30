@@ -4,7 +4,7 @@ This file provides guidance to Claude when working with code in the `primepi-rs`
 
 ## Repository Overview
 
-Rust CLI that counts the primes up to each power of ten, up to 10^N, by three methods: `table` (default), `legendre` and `meissel`. It gives the same counts, steps and file bytes as `../primepi.py`. `../README.md` derives the methods; the choices are in `../../docs/adr/0064-primepi-methods-and-default.md`. All counts, steps and roots are `u64`.
+Rust CLI that counts the primes up to each power of ten, up to 10^N, by three methods: `table` (default), `legendre` and `meissel`. It gives the same counts, steps and file bytes as `../primepi.py`. `../README.md` derives the methods; the choices are in `../../docs/adr/0064-primepi-methods-and-default.md`. The counts and steps that the functions return are `u64`; `Recursion.pi` is `u32` to save memory.
 
 ## Running
 
@@ -33,7 +33,7 @@ make mutants   # cargo-mutants
 | `meissel`   | 13        | never              |
 | `--compare` | 13        | 13                 |
 
-`LARGE_RUN_THRESHOLD` is the `--yes` limit of `table`. `../../tests/test_primepi_readme.py` reads these limits from the lines of `src/lib.rs` as text and compares them with `../README.md`, so run it after a change of them. **Never run or test at a limit with `--yes`.** Above 13 the sieve of `meissel` needs too much memory.
+`LARGE_RUN_THRESHOLD` is the `--yes` limit of `table`. `../../tests/test_primepi_readme.py` reads these limits from the lines of `src/lib.rs` as text and compares them with `../README.md`, so run it after a change of them. **Never run or test at a limit with `--yes`.** The one exception is the unit test `a_large_run_starts_with_yes`, which stops the run at its first progress line. Above 13 the sieve of `meissel` needs too much memory.
 
 ## Exit codes
 
@@ -59,7 +59,7 @@ make mutants   # cargo-mutants
 - `status`, `timed`, `method_rows`, `compare_row`, `report`, `summary`: count and build the rows
 - `cannot_write`, `count_and_save`: write the file, then show it
 - `in_range`, `prompt_size`, `try_run`, `run`: arguments, prompt, range and errors
-- `pool_or_serial`, `pool_for`, `main`: the thread pool. `pool_or_serial` is the same in every crate that uses rayon (ADR-0060, `tests/test_crate_uniformity.py`).
+- `pool_or_serial`, `pool_for`, `main`: the thread pool. `pool_or_serial` is the same in every crate that has it (ADR-0060, `tests/test_crate_uniformity.py`).
 
 ## Threads
 

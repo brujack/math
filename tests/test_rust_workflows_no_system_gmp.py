@@ -20,7 +20,7 @@ def rust_only_workflows() -> list[pathlib.Path]:
 
 
 class TestNoSystemGmp(unittest.TestCase):
-    def test_file_set_is_32(self):
+    def test_file_set_is_34(self):
         self.assertEqual(len(rust_only_workflows()), 34)
 
     def test_no_system_gmp_packages(self):
