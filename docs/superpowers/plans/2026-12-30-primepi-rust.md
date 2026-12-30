@@ -67,7 +67,7 @@ depends_on: []
 
 **Interfaces, produced for later tasks:** `pub fn legendre(x: u64) -> (u64, u64)`, `pub fn table(x: u64) -> (u64, u64)`, `pub fn meissel(x: u64) -> (u64, u64)` (count, steps); `pub fn sieved_to(method: Method, x: u64) -> u64`; `pub enum Method { Legendre, Table, Meissel }`; `pub const SMOKE_SIZE: u64 = 6;` and `pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(16);`, one line each, before the test module.
 
-- [ ] Add `primepi` to `CRATES` and render. Copy `factorial-rs/Cargo.toml`, version `0.1.0`, without `rug`. `src/main.rs` holds an empty `fn main() {}` for now. `benches/primepi.rs` measures each method at 10^8.
+- [ ] Add `primepi` to `CRATES` and render. Copy `factorial-rs/Cargo.toml`, version `0.2.0`, without `rug`. `src/main.rs` holds an empty `fn main() {}` for now. `benches/primepi.rs` measures each method at 10^8.
 - [ ] One behaviour at a time, a failing test first. x = 0, 1, 2, 3 and 4, then the example of 100, then the sieve comparison.
 - [ ] `legendre` and `meissel` share the recursion and differ in the lookup rule. `primes`, `pi` and `look_up` are the fields of a struct `Recursion`, so that no function has more than four arguments. `i` counts from 0, so it is also the number of primes before `p`:
 
@@ -312,6 +312,10 @@ files_touched:
   - tests/test_release_workflows.py
   - tests/test_rust_ci_jobs.py
   - tests/test_rust_smoke_sizes.py
+  - primepi/primepi-rs/CLAUDE.md
+  - primepi/primepi-rs/Cargo.toml
+  - primepi/primepi-rs/Cargo.lock
+  - primepi/primepi-rs/src/main.rs
   - primepi/README.md
   - README.md
   - CLAUDE.md
