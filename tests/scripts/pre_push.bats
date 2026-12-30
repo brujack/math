@@ -436,8 +436,8 @@ teardown() {
 }
 
 @test "primepi-rs fixture-only change reaches the root test target" {
-    # primepi/test_primepi.py and the crate compare their output with these files,
-    # which are neither .py nor .rs, so without a trigger no suite would run.
+    # A root test and the crate's own tests read these files, which are neither .py
+    # nor .rs, so without a trigger no suite would run.
     export MOCK_GIT_DIFF_NAMES="primepi/primepi-rs/tests/fixtures/table.txt"
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"

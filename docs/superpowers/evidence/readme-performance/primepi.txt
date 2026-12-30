@@ -5661,3 +5661,8 @@ meissel 11 threads=1 run=1: sieve_and_counts=0.645 whole=4.562
 meissel 11 threads=1 run=2: sieve_and_counts=0.650 whole=4.495
 meissel 11 threads=1 run=3: sieve_and_counts=0.648 whole=4.458
 === V4 === every shared size of every mode, 43 files of each program, compared with diff -r: equal
+=== PIECE === seconds of one count of table on 32 threads, for four numbers of cells in a piece (PIECE in src/lib.rs); commit 29bc064, same machine and day, typed from the output of the runs
+N=12: 1024: 0.13 0.13 0.13 | 4096: 0.14 0.13 0.13 | 16384: 0.15 0.15 0.15 | 65536: 0.19 0.18 0.19
+N=13: 1024: 0.54 0.54 0.55 | 4096: 0.57 0.57 0.57 | 16384: 0.62 0.63 0.62 | 65536: 0.71 0.71 0.71
+N=14: 1024: 3.62 3.67 3.69 | 4096: 3.96 3.83 3.72 | 16384: 3.90 | 65536: 4.24
+N=15: 1024: 22.39 | 4096: 22.90

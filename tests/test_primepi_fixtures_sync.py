@@ -1,6 +1,6 @@
 """The expected files for N = 6 are held twice: as text in primepi/test_primepi.py and as the
 fixtures of primepi-rs. One shared copy would not work, because `make mutants` in Python runs in
-a folder that holds only the module and its test. This fails when the two copies differ."""
+a folder without the crate. This fails when the two copies differ."""
 
 import ast
 import unittest
