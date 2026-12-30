@@ -40,6 +40,7 @@ TIMES = "### Time and memory"
 CHOICE = "### Which method to choose"
 REPEATS = "### Repeated questions"
 FASTEST = "### Which is fastest in each language"
+SIDE_BY_SIDE = "### The four methods side by side"
 USAGE = "## Usage"
 MATHEMATICS = [
     DEFINITIONS,
@@ -308,6 +309,24 @@ def lmo_kinds(x: int) -> Kinds:
     return Kinds(sum(map(bool, mu)), one, looked_up, counted, pairs)
 
 
+def in_words(numbers: list[int]) -> str:
+    """The numbers as in a sentence: 1, 2 and 3."""
+    return ", ".join(map(str, numbers[:-1])) + f" and {numbers[-1]}"
+
+
+def split_question(z: int, b: int, n: int, y: int, primes: list[int]) -> list[str]:
+    """The ends of the tree of phi(z, b), as the README draws them, from the top."""
+    sign = "−" if moebius(n)[0][n] < 0 else ""
+    if n > y or b == 0:
+        value = survivors(z, primes[:b])
+        return [f"{sign}φ({z}, {b}) = {sign}{value} n = {n}"]
+    p = primes[b - 1]
+    return [
+        *split_question(z, b - 1, n, y, primes),
+        *split_question(z // p, b - 1, n * p, y, primes),
+    ]
+
+
 def lmo_example_statements() -> list[Statement]:
     """What the README says when lmo works out pi(100), and three leaves of 1000."""
     x = 100
@@ -338,7 +357,12 @@ def lmo_example_statements() -> list[Statement]:
         f"Together {sum(pairs.values())}.",
         f"π({x}) = {phi} + {a} − 1 − {sum(pairs.values())} = {count}.",
         f"That is {steps} steps",
+        f"Ordinary leaves: n = {in_words([n for n in range(1, y + 1) if mu[n]])}.",
+        f"the {len(primes_to(x)) - a} primes from {y + 1} to {primes_to(x)[-1]}",
+        f"and {sum(pairs.values())} products",
     ]
+    for q in pairs:
+        texts.append(f"({in_words([q * r for r in primes_to(x // q) if r >= q])})")
     for q, term in pairs.items():
         above, below = len(primes_to(x // q)), len(primes_to(q))
         texts.append(f"π({x // q}) − π({q}) + 1 = {above} − {below} + 1 = {term}")
@@ -380,6 +404,8 @@ def lmo_statements() -> list[Statement]:
         f"| terms of P2 | {kinds.pairs:,} | {kinds.pairs:,} |",
         f"| together | | {steps:,} |",
         f"At x = 10^8, y is {cut(10**8):,}",
+        f"At x = 10^12 the rule gives f = {cut(10**12) // cube_root(10**12)}.",
+        *split_question(100, 2, 1, cut(100), primes_to(cut(100))),
     ]
     x = 10**12
     for f, pinned in PINNED_FACTOR_STEPS.items():
@@ -523,6 +549,8 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
         f"| {largest} | {yes} |"
         for name, largest, yes in rows
     ]
+    order = ("legendre", "table", "meissel", "lmo")
+    in_rust = {name: largest for name, largest, _ in rows}
     # One byte of sieve and four of pi(n) for each number.
     sieve_gib = {k: 5 * (10**k // cube_root(10**k)) / 2**30 for k in (14, 15)}
     table = {k: updates_by_the_rule(10**k) for k in (11, 14, 15)}
@@ -532,6 +560,15 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
     lmo = PINNED_LMO_STEPS
     return [
         *[Statement(USAGE, row) for row in limits],
+        *[
+            Statement(
+                SIDE_BY_SIDE,
+                f"| Largest N, {language} | "
+                + " | ".join(str(numbers[name]) for name in order)
+                + " |",
+            )
+            for language, numbers in (("Python", python), ("Rust", in_rust))
+        ],
         Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB"),
         Statement(CHOICE, f"about {sieve_gib[15]:.0f} GiB"),
         *[
@@ -614,6 +651,15 @@ class TestPrimepiReadme(unittest.TestCase):
                 with self.subTest(statement=statement.text, changed=changed):
                     self.assertNotEqual(copy, text)
                     self.assertIn(statement, missing(copy, self.statements))
+
+    def test_each_row_of_a_table_has_as_many_cells_as_the_first(self) -> None:
+        # A | inside a cell cuts the row in the wrong place.
+        rows = re.findall(r"(?:^\|.*\n)+", self.readme, re.MULTILINE)
+        self.assertGreater(len(rows), 10)
+        for table in rows:
+            cells = [line.count("|") for line in table.splitlines()]
+            with self.subTest(table=table.splitlines()[0]):
+                self.assertEqual(set(cells), {cells[0]})
 
     def test_the_mathematics_comes_in_order(self) -> None:
         body = section(self.readme, "## The mathematics")

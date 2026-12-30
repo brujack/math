@@ -12,7 +12,7 @@
 - **`lmo` is a method of both programs and the default of both** (operator, 2026-12-30).
 - **One rule for the cut y in both programs:** y = min(f · ⌊∛x⌋, ⌊√x⌋), with f = max(1, ⌊d/2⌋) and d the number of decimal digits of x. So the steps, the counts and the file bytes are equal.
 - **Python sieves in one piece, Rust in segments and chunks.** Python keeps the whole sieve up to x/y so that the code stays readable. Rust sieves segments that fit the processor's cache and groups them into chunks that run at the same time. The result does not depend on the lengths or on the number of threads.
-- **A step is defined by the leaves:** each ordinary leaf, each special leaf with u ≥ p_b, and each prime q of P2. The leaves known to be 1 are no steps. So steps depend on x only.
+- **A step is defined by the leaves:** each ordinary leaf, each special leaf whose answer is not known to be 1, and each prime q of P2. The leaves known to be 1 are no steps. So steps depend on x only.
 - **The columns of a method file that were 19 wide are 23 wide,** because π(10^19) with commas has 23 characters. The comparison file stops at N = 13, stays 19 wide and gets an `lmo` column.
 - **`x/ln x` is worked out in whole numbers,** with ln 10 to 19 digits. In binary64 its last digits are wrong from N = 18 on. No value up to N = 17 changes.
 
