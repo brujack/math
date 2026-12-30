@@ -1,5 +1,7 @@
 # primepi, Python program (PR1) Implementation Plan
 
+> **Status: DONE** (math#395, merged 2026-12-30)
+
 spec: docs/superpowers/specs/2026-12-29-primepi-design.md
 scope: PR1
 
