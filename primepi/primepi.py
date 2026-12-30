@@ -188,6 +188,7 @@ class _Tables(NamedTuple):
     """What the leaves of lmo are read from."""
 
     y: int  # The recursion is opened for divisors up to y.
+    prime: bytearray  # 1 at each prime up to x // y.
     primes: list[int]  # The primes up to y.
     pi: Sequence[int]  # pi(n) for n up to x // y.
     mu: list[int]  # mu(n) for n up to y.
@@ -207,7 +208,7 @@ def _leaves_of(x: int, b: int, tables: _Tables) -> Iterator[tuple[int, int]]:
     every prime factor of m above p. b counts from 0: it is how many primes are
     below p. The leaves with u < p are left out: they are counted together.
     """
-    y, primes, pi, mu, least = tables
+    y, _, primes, pi, mu, least = tables
     p = primes[b]
     quotient = x // p
     # The first primes are those with p * p <= y. A range, not a comparison: at
@@ -235,7 +236,8 @@ def _special_leaves_of(
     because m > p.
     """
     p = tables.primes[b]
-    total = steps = seen = start = 0
+    total = steps = seen = 0
+    start = 1  # The numbers begin at 1. The entry for 0 is never counted.
     for u, mu_m in _leaves_of(x, b, tables):
         if u < p * p:  # Only 1 and the primes from p to u are left.
             total -= mu_m * (tables.pi[u] - b + 1)
@@ -254,7 +256,6 @@ def _special_leaves_of(
 def _special_leaves(x: int, tables: _Tables) -> tuple[int, int]:
     """The sum of all special leaves, and the steps."""
     standing = bytearray([1]) * len(tables.pi)
-    standing[0] = 0
     # A leaf is counted in the sieve only if u >= p * p, and then p ** 4 < x,
     # because m > p. So the primes with p ** 4 <= x are all that need crossing
     # out. A range, not a comparison: one prime more or less at the border changes
@@ -276,10 +277,10 @@ def _two_large_primes(x: int, tables: _Tables) -> tuple[int, int]:
     The term of a prime q counts the primes r with q <= r <= x // q: the products
     q * r in which q is the smaller prime.
     """
-    y, _, pi, _, _ = tables
+    y, prime, _, pi, _, _ = tables
     total = steps = 0
     for q in range(y + 1, math.isqrt(x) + 1):
-        if pi[q] - pi[q - 1]:  # q is a prime.
+        if prime[q]:
             total += pi[x // q] - pi[q] + 1
             steps += 1
     return total, steps
@@ -300,7 +301,7 @@ def lmo(x: int) -> tuple[int, int]:
     pi = array("i", itertools.accumulate(prime))
     primes = list(itertools.compress(range(y + 1), prime))
     mu = _mobius(y, primes)
-    tables = _Tables(y, primes, pi, mu, _least_factors(y, primes))
+    tables = _Tables(y, prime, primes, pi, mu, _least_factors(y, primes))
     ordinary, ordinary_steps = _ordinary_leaves(x, mu)
     special, special_steps = _special_leaves(x, tables)
     pairs, pair_steps = _two_large_primes(x, tables)
