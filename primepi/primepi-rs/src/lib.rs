@@ -19,6 +19,7 @@ pub enum Method {
     Legendre,
     Table,
     Meissel,
+    Lmo,
 }
 
 impl Method {
@@ -28,11 +29,12 @@ impl Method {
             Method::Legendre => "legendre",
             Method::Table => "table",
             Method::Meissel => "meissel",
+            Method::Lmo => "lmo",
         }
     }
 }
 
-/// What one run does: one method, or all three compared.
+/// What one run does: one method, or all four compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     One(Method),
@@ -47,10 +49,12 @@ impl Mode {
         }
     }
 
-    /// The largest N. Above 13 meissel's sieve needs too much memory.
+    /// The largest N. Above 13 meissel's sieve needs too much memory, and 10^19 is
+    /// the last power of ten in a u64.
     pub fn largest(self) -> u64 {
         match self {
             Mode::One(Method::Table) => 16,
+            Mode::One(Method::Lmo) => 19,
             _ => 13,
         }
     }
@@ -58,7 +62,8 @@ impl Mode {
     /// The N from which a run needs --yes, if any N does.
     pub fn yes_from(self) -> Option<u64> {
         match self {
-            Mode::One(Method::Table) => LARGE_RUN_THRESHOLD,
+            Mode::One(Method::Table) => Some(16),
+            Mode::One(Method::Lmo) => LARGE_RUN_THRESHOLD,
             Mode::One(_) => None,
             Mode::Compare => Some(13),
         }
@@ -88,6 +93,8 @@ pub fn sieved_to(method: Method, x: u64) -> u64 {
         Method::Table => 0,
         // A looked-up z has z <= x // p and z < p * p, so z^3 < x^2.
         Method::Meissel => x.checked_div(icbrt(x)).unwrap_or(0),
+        // Every u and every x / q is at most x / y.
+        Method::Lmo => x.checked_div(cut(x)).unwrap_or(0),
     }
 }
 
@@ -312,7 +319,7 @@ pub fn table(x: u64) -> (u64, u64) {
 
 pub const SMOKE_SIZE: u64 = 6;
 /// The N from which table needs --yes.
-pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(16);
+pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(19);
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -410,7 +417,7 @@ pub(crate) mod tests {
     #[test]
     fn the_constants() {
         assert_eq!(SMOKE_SIZE, 6);
-        assert_eq!(LARGE_RUN_THRESHOLD, Some(16));
+        assert_eq!(LARGE_RUN_THRESHOLD, Some(19));
     }
 
     proptest! {
@@ -559,36 +566,39 @@ pub(crate) mod tests {
 
     #[test]
     fn each_method_sieves_as_far_as_it_reads() {
-        use Method::{Legendre, Meissel, Table};
+        use Method::{Legendre, Lmo, Meissel, Table};
         for (x, limits) in [
-            (0, [0, 0, 0]),
-            (1, [1, 0, 1]),
-            (8, [2, 0, 4]),
-            (100, [10, 0, 25]),
-            (1_000_000, [1_000, 0, 10_000]),
+            (0, [0, 0, 0, 0]),
+            (1, [1, 0, 1, 1]),
+            (8, [2, 0, 4, 4]),
+            (100, [10, 0, 25, 25]),
+            (1_000_000, [1_000, 0, 10_000, 3_333]),
         ] {
-            let got = [Legendre, Table, Meissel].map(|method| sieved_to(method, x));
+            let got = [Legendre, Table, Meissel, Lmo].map(|method| sieved_to(method, x));
             assert_eq!(got, limits, "x = {x}");
         }
     }
 
-    const ONE_EACH: [Mode; 4] = [
+    const ONE_EACH: [Mode; 5] = [
         Mode::One(Method::Table),
         Mode::One(Method::Legendre),
         Mode::One(Method::Meissel),
+        Mode::One(Method::Lmo),
         Mode::Compare,
     ];
 
     #[test]
     fn each_mode_has_its_name_largest_n_and_yes_limit() {
-        assert_eq!(ONE_EACH.map(Mode::name), ["table", "legendre", "meissel", "compare"]);
-        assert_eq!(ONE_EACH.map(Mode::largest), [16, 13, 13, 13]);
-        assert_eq!(ONE_EACH.map(Mode::yes_from), [Some(16), None, None, Some(13)]);
+        assert_eq!(ONE_EACH.map(Mode::name), ["table", "legendre", "meissel", "lmo", "compare"]);
+        assert_eq!(ONE_EACH.map(Mode::largest), [16, 13, 13, 19, 13]);
+        assert_eq!(ONE_EACH.map(Mode::yes_from), [Some(16), None, None, Some(19), Some(13)]);
     }
 
     #[test]
     fn yes_is_needed_from_the_limit_of_the_mode_up() {
-        for (mode, limit) in [(Mode::One(Method::Table), 16), (Mode::Compare, 13)] {
+        for (mode, limit) in
+            [(Mode::One(Method::Table), 16), (Mode::One(Method::Lmo), 19), (Mode::Compare, 13)]
+        {
             assert!(!needs_yes(mode, limit - 1), "{mode:?}");
             assert!(needs_yes(mode, limit), "{mode:?}");
             assert!(needs_yes(mode, limit + 1), "{mode:?}");

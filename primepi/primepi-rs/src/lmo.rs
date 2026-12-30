@@ -727,6 +727,7 @@ mod tests {
 
     #[test]
     fn short_segments_and_chunks_give_the_same_up_to_three_thousand() {
+        // One segment each: this only shows that short lengths are allowed.
         assert_the_lengths_do_not_matter(0..=3_000);
     }
 

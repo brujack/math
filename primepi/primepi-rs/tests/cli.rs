@@ -7,18 +7,21 @@ use std::process::{Command, Output, Stdio};
 const TABLE: &str = include_str!("fixtures/table.txt");
 const LEGENDRE: &str = include_str!("fixtures/legendre.txt");
 const MEISSEL: &str = include_str!("fixtures/meissel.txt");
+const LMO: &str = include_str!("fixtures/lmo.txt");
 const COMPARE: &str = include_str!("fixtures/compare.txt");
 
 /// Arguments, the file they write at N = 6, its text and the end of the last line.
-const RUNS: [(&[&str], &str, &str, &str); 4] = [
-    (&["6"], "primepi_1e6_table.txt", TABLE, "(24,652 steps)"),
+const RUNS: [(&[&str], &str, &str, &str); 6] = [
+    (&["6"], "primepi_1e6_lmo.txt", LMO, "(1,331 steps)"),
+    (&["6", "--method", "lmo"], "primepi_1e6_lmo.txt", LMO, "(1,331 steps)"),
+    (&["6", "--method", "table"], "primepi_1e6_table.txt", TABLE, "(24,652 steps)"),
     (&["6", "--method", "legendre"], "primepi_1e6_legendre.txt", LEGENDRE, "(29,913 steps)"),
     (&["6", "--method", "meissel"], "primepi_1e6_meissel.txt", MEISSEL, "(2,362 steps)"),
     (
         &["6", "--compare"],
         "primepi_1e6_compare.txt",
         COMPARE,
-        "(steps: legendre 29,913, table 24,652, meissel 2,362)",
+        "(steps: legendre 29,913, table 24,652, meissel 2,362, lmo 1,331)",
     ),
 ];
 
@@ -75,8 +78,8 @@ fn cli_show_prints_the_file_before_the_summary() {
     let dir = tempfile::tempdir().unwrap();
     let out = run_in(dir.path(), &["6", "--show"]);
     assert_eq!(out.status.code(), Some(0));
-    let end = summary("primepi_1e6_table.txt", "(24,652 steps)");
-    assert_eq!(text(&out.stdout), format!("{TABLE}{end}"));
+    let end = summary("primepi_1e6_lmo.txt", "(1,331 steps)");
+    assert_eq!(text(&out.stdout), format!("{LMO}{end}"));
 }
 
 #[test]
@@ -85,18 +88,18 @@ fn cli_a_second_run_leaves_the_same_single_file() {
     for _ in 0..2 {
         assert_eq!(run_in(dir.path(), &["6"]).status.code(), Some(0));
     }
-    assert_eq!(saved(dir.path(), "primepi_1e6_table.txt"), TABLE);
+    assert_eq!(saved(dir.path(), "primepi_1e6_lmo.txt"), LMO);
     assert_eq!(file_count(dir.path()), 1);
 }
 
 #[test]
-fn cli_smoke_runs_table_at_six_and_ignores_show() {
+fn cli_smoke_runs_lmo_at_six_and_ignores_show() {
     for args in [&["--smoke"][..], &["--smoke", "--show"]] {
         let dir = tempfile::tempdir().unwrap();
         let out = run_in(dir.path(), args);
         assert_eq!(out.status.code(), Some(0), "{args:?}");
-        assert_eq!(saved(dir.path(), "primepi_1e6_table.txt"), TABLE);
-        assert_eq!(text(&out.stdout), summary("primepi_1e6_table.txt", "(24,652 steps)"));
+        assert_eq!(saved(dir.path(), "primepi_1e6_lmo.txt"), LMO);
+        assert_eq!(text(&out.stdout), summary("primepi_1e6_lmo.txt", "(1,331 steps)"));
         assert_eq!(file_count(dir.path()), 1);
     }
 }
@@ -104,7 +107,7 @@ fn cli_smoke_runs_table_at_six_and_ignores_show() {
 #[test]
 fn cli_a_usage_error_exits_2_and_writes_no_file() {
     for args in [
-        &["6", "--method", "lmo"][..],
+        &["6", "--method", "lmz"][..],
         &["6", "--method", "table", "--compare"],
         &["--smoke", "6"],
         &["--smoke", "--method", "table"],
@@ -126,7 +129,7 @@ fn cli_n_out_of_range_exits_1_and_names_the_range() {
     let dir = tempfile::tempdir().unwrap();
     let out = run_in(dir.path(), &["0"]);
     assert_eq!(out.status.code(), Some(1));
-    assert_eq!(text(&out.stderr), "Error: N must be between 1 and 16 with --method table.\n");
+    assert_eq!(text(&out.stderr), "Error: N must be between 1 and 19 with --method lmo.\n");
     assert!(out.stdout.is_empty());
     assert_eq!(file_count(dir.path()), 0);
 }
@@ -134,7 +137,9 @@ fn cli_n_out_of_range_exits_1_and_names_the_range() {
 // Never add --yes here: these runs take minutes.
 #[test]
 fn cli_large_run_without_yes_is_refused() {
-    for (args, n) in [(&["16"][..], 16), (&["13", "--compare"], 13)] {
+    let large: [(&[&str], u32); 3] =
+        [(&["19"], 19), (&["16", "--method", "table"], 16), (&["13", "--compare"], 13)];
+    for (args, n) in large {
         let dir = tempfile::tempdir().unwrap();
         let mut child =
             command(dir.path(), args).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
@@ -172,7 +177,7 @@ fn cli_a_full_stdout_exits_1_and_keeps_the_file() {
     let err = text(&out.stderr);
     assert!(err.contains("\nError: "), "{err}");
     assert!(!err.contains("panicked"), "{err}");
-    assert_eq!(saved(dir.path(), "primepi_1e6_table.txt"), TABLE);
+    assert_eq!(saved(dir.path(), "primepi_1e6_lmo.txt"), LMO);
 }
 
 /// A run of N = 6 writes a progress line for each row. A log on a full disk must not
@@ -183,6 +188,6 @@ fn cli_a_full_stderr_loses_only_the_progress_lines() {
     let dir = tempfile::tempdir().unwrap();
     let out = command(dir.path(), &["6"]).stderr(full()).output().unwrap();
     assert_eq!(out.status.code(), Some(0));
-    assert_eq!(text(&out.stdout), summary("primepi_1e6_table.txt", "(24,652 steps)"));
-    assert_eq!(saved(dir.path(), "primepi_1e6_table.txt"), TABLE);
+    assert_eq!(text(&out.stdout), summary("primepi_1e6_lmo.txt", "(1,331 steps)"));
+    assert_eq!(saved(dir.path(), "primepi_1e6_lmo.txt"), LMO);
 }

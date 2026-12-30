@@ -9,7 +9,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PYTHON_TESTS = REPO_ROOT / "primepi" / "test_primepi.py"
 FIXTURES = REPO_ROOT / "primepi" / "primepi-rs" / "tests" / "fixtures"
-MODES = ("table", "legendre", "meissel", "compare")
+MODES = ("table", "legendre", "meissel", "lmo", "compare")
 
 
 def expected_of(source: str, mode: str) -> str:
