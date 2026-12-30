@@ -269,7 +269,7 @@ def worked_out_statements() -> list[Statement]:
     counts = [f"{count:,}" for count in (*computed, *PUBLISHED_COUNTS)]
     rows = [
         f"| {k} | {math.isqrt(10**k):,} | 0 | {10**k // cube_root(10**k):,} |"
-        for k in (8, 9, 10, 11)
+        for k in (8, 9, 10, 11, 12, 13)
     ]
     updates = {k: updates_by_the_rule(10**k) for k in (8, 10, 11, 12, 15)}
     per_size = [
@@ -289,6 +289,7 @@ def worked_out_statements() -> list[Statement]:
             f"the count depends on only {needed_updates(10**8):,}",
         ),
         Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
+        Statement(STEPS, f"At x = 100 this gives {updates_by_the_rule(100)} steps"),
         Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
         Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
         Statement(FASTEST, f"takes {share:.0%} of the steps of `table`"),

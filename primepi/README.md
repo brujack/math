@@ -11,13 +11,13 @@ Counts the primes up to 10^N exactly, without listing them. It can do so by thre
 
 A prime is a whole number above 1 that only 1 and itself divide: 2, 3, 5, 7, 11, … The number of primes up to x is written π(x). There are 4 primes up to 10, so π(10) = 4. (This π is only a name for the count. It has nothing to do with circles.)
 
-The plain way to find π(x) is to list the primes and count them. Up to 10^12 there are 37,607,912,018, so the list is long. The three methods here find the same number without the list. They are `legendre`, `table` and `meissel`. `table` is the default. If you only want the count, use it, in the Rust program if you can, and read no further. If you want to know why there are three, read [The mathematics](#the-mathematics).
+The plain way to find π(x) is to list the primes and count them. Up to 10^12 there are 37,607,912,018, so the list is long. The three methods here find the same number without the list. They are `legendre`, `table` and `meissel`. `table` is the default. If you only want the count, use it, in the Rust program if you can; [Usage](#usage) has the limits. To know why there are three, read [The mathematics](#the-mathematics).
 
 Beside each count stands x/ln x, where ln is the natural logarithm. The prime number theorem [2] says that π(x) divided by x/ln x comes as close to 1 as you like when x is large enough. The column `error` shows how slowly that happens: at 10^6 the estimate is still 7.79% too low. A minus sign means too low and a plus sign too high. The error belongs to the estimate before it is rounded: at 10 the estimate is 4.34, shown as 4.
 
 ## Quick start
 
-Python (standard library only; CI tests 3.14). The program writes a file in the current folder.
+Python (standard library only; CI tests 3.14). Run it in `primepi/`. The program writes a file in the current folder.
 
 ```console
 $ python3 primepi.py 6 --show
@@ -85,7 +85,7 @@ A step is one small piece of a method's work, and `sieved to` is work that the s
 All three rest on one idea: _cross out the multiples of the small primes, and count what is left_. The count of what is left can be worked out without writing the numbers down, by asking the same kind of question about smaller numbers. Three words are needed:
 
 - **A question** is: "how many numbers up to y are left when the first b primes have crossed out their multiples?" The answer is φ(y, b). Another y or another b makes another question.
-- **A question is settled** when no composite number up to y is left. Then the answer is just a count of primes, and no more crossing out is needed to find it. Suppose the multiples of 2, 3 and 5 are crossed out. The next prime is 7, and the first composite number still there is 7 · 7 = 49. So below 49 only the 1 and the primes from 7 on are left. Up to there a count of primes gives the answer.
+- **A question is settled** when no composite number up to y is left. Then the answer is just a count of primes, and no more crossing out is needed to find it. Suppose the multiples of 2, 3 and 5 are crossed out. The next prime is 7, and the first composite number still there is 7 · 7 = 49. So below 49 only the 1 and the primes from 7 on are left. Up to there a count of primes gives the answer. `meissel` uses this for the smaller questions only, not the first one: when z is below p_i², where p_i is the prime that leads to z. Its sieve reaches far enough for all of these.
 - **A cell** is a place in memory for one number y. It holds the count for y as it stands after the primes used so far.
 
 The methods differ in how they answer the questions.
@@ -94,26 +94,26 @@ The methods differ in how they answer the questions.
 
 - _What it gains:_ it is short, and it needs little memory: a sieve up to √x.
 - _What it pays:_ it forgets its answers and asks the same questions again. At 10^8 it asks each different question 36.2 times on average. It also goes on asking when a question is settled.
-- _When to use it:_ to understand the other two. For small x it even takes fewer steps than `table`, from N = 2 to N = 5.
+- _When to use it:_ to understand the other two. From N = 2 to N = 5 it even takes fewer steps than `table`.
 
 **`table` turns the recursion around.** It keeps one cell for each y that can turn up. It takes one prime after the other, and for each prime it updates every cell that is not settled yet. So each answer is there when it is needed.
 
 - _What it gains:_ no question is asked twice, and a settled cell is never touched again. Of the three methods its steps grow most slowly from N = 5 on.
 - _What it pays:_ it updates a cell that is not settled even when the final count does not depend on it. At 10^8 each cell is updated 30.7 times on average, and the count depends on only one in five of these updates. So `table` takes more steps than `legendre` from N = 2 to N = 5, and more steps than `meissel` from N = 2 to N = 12.
-- _When to use it:_ whenever the count is what you want. It is the default, and because its steps grow most slowly it is also the method for very large x. [Which method to choose](#which-method-to-choose) goes through 10^6, 10^12, 10^13 and 10^15.
+- _When to use it:_ whenever the count is what you want. It is the default, also for very large x. [Which method to choose](#which-method-to-choose) goes through 10^6, 10^12, 10^13 and 10^15.
 
 **`meissel` keeps the recursion and adds one rule.** When a question is settled, it reads the answer from a sieve and does not ask further.
 
 - _What it gains:_ the fewest steps of the three from N = 2 to N = 12.
 - _What it pays:_ a larger sieve, up to about x^(2/3) where `legendre` needs √x. The sieve takes time and, above all, memory. And `meissel` still forgets its answers. At 10^8 it asks each different question 4.1 times on average, and this number goes up with N.
-- _When to use it:_ to see how much one rule saves. In the Python program, on one thread, it is also a little faster than `table` at N = 8 to 10, by 0.2 seconds at N = 10. In the Rust program it is not: there `table` is ahead from N = 9 on.
+- _When to use it:_ to see how much one rule saves. In the Python program, on one thread, it is also a little faster than `table` at N = 8 to 10, by 0.2 seconds at N = 10. In the Rust program `table` is ahead from N = 9 on.
 
 Two lessons come out of the comparison. The figures are under [Performance](#performance).
 
-1. **Fewer steps is not less time.** At N = 11 `meissel` takes 45 million steps and `table` 80 million. In Python both need about the same time on one thread: 4.6 and 4.5 seconds. In Rust `meissel` is the slower one, with 0.17 seconds against 0.10. A sieve is work too, and a step does not cost the same in every method.
-2. **What grows most slowly wins in the end.** `meissel` starts far ahead in steps. From N = 9 on its steps grow about 8 times with each digit and those of `table` about 5 times. At N = 13 `table` takes the fewest.
+1. **Fewer steps is not less time.** At N = 11 `meissel` takes 45 million steps and `table` 80 million, yet in Python both need about the same time, and in Rust `meissel` is slower. A sieve is work too, and a step does not cost the same in every method.
+2. **In steps, what grows most slowly wins in the end.** `meissel` starts far ahead. From N = 9 on its steps grow about 8 times with each digit and those of `table` about 5 times. At N = 13 `table` takes the fewest.
 
-Why does the recursion not simply remember its answers? It could, and at 10^8 it would need to remember only 60,672 of them, but `table` is that idea in a form that never has to search for a remembered answer.
+Why does the recursion not simply remember its answers? It could: at 10^8 it would need to remember only 60,672 of them. But then it must search for each remembered answer. `table` is the same idea without the search.
 
 ### legendre: count what survives crossing out
 
@@ -129,7 +129,7 @@ Now φ. Sort the numbers that are crossed out by their smallest prime factor. Th
 
 This is the recursion: each φ on the right is worked out in the same way.
 
-One rule makes it stop early. Write z = ⌊y/p_i⌋. If z < p_i, then every number from 2 to z has a prime factor below p_i and is crossed out. Only the 1 is left, so the term is 1. The later terms divide y by larger primes that are still at most y, so they are 1 as well. (All b primes are at most y: at the start they are at most √x, and further down φ(z, i − 1) is only worked out when z ≥ p_i.) The program takes them all away at once.
+One rule makes it stop early. Write z = ⌊y/p_i⌋. Suppose z < p_i. Then every number from 2 to z has a prime factor below p_i, so it is crossed out. Only the 1 is left, and the term is 1. The later terms divide y by larger primes, so their z is no larger and they are 1 as well. The program takes all of them away at once. (Those primes are at most y: at the start all b primes are at most √x, and further down φ(z, i − 1) is only worked out when z ≥ p_i.)
 
 ### The fact that both faster methods use
 
@@ -145,7 +145,7 @@ In words: the recursion divides x by a prime, rounds down, divides by another pr
 
     ⌊⌊x/a⌋/b⌋ = ⌊x/(a · b)⌋
 
-For example ⌊⌊100/3⌋/2⌋ = ⌊33/2⌋ = 16 and ⌊100/6⌋ = 16. The reason: a whole number q is at most ⌊x/a⌋/b exactly when q · b is at most ⌊x/a⌋. Since q · b is whole, that is the same as q · b ≤ x/a, or q ≤ x/(a · b). Both sides are the largest such q. So every number that turns up is ⌊x/k⌋ for some whole number k.
+For example ⌊⌊100/3⌋/2⌋ = ⌊33/2⌋ = 16 and ⌊100/6⌋ = 16. The reason: take a whole number q. It is at most ⌊⌊x/a⌋/b⌋ exactly when q · b ≤ ⌊x/a⌋. As q · b is whole, that means q · b ≤ x/a, so q ≤ x/(a · b). Both sides therefore have the same largest q. So every number that turns up is ⌊x/k⌋ for some whole number k.
 
 There are few of these. For k up to √x there are at most √x of them. For larger k the value ⌊x/k⌋ is itself at most √x. Together there are about 2√x: for x = 10^8 only 19,999. So keep one cell for each. (The program keeps one value twice for some x, see [Algorithm](#algorithm).)
 
@@ -161,7 +161,7 @@ Three details:
 
 - **Only the cells with v ≥ p² change.** Below p² no composite number is left, by the fact above. Such a cell is settled: S(v) = π(v). Every other cell is updated.
 - **The largest v goes first.** The update of v reads the smaller cell ⌊v/p⌋, which must still hold its value from before p.
-- **No sieve is needed.** The program goes through every number n from 2 to ⌊√x⌋. When the turn of n comes, the cells n and n − 1 are settled. So n is prime exactly when S(n) and S(n − 1) differ, and only then is there anything to cross out.
+- **No sieve is needed.** The program goes through every number n from 2 to ⌊√x⌋. When the turn of n comes, all primes below n have been used, so no composite number below n² is left. Both n − 1 and n are below n², so their cells are settled. So n is prime exactly when S(n) and S(n − 1) differ, and only then is there anything to cross out.
 
 This is Legendre's φ in another form. After the first i primes, for every v ≥ p_i,
 
@@ -179,7 +179,7 @@ Take a term φ(z, i − 1) of the recursion, with z = ⌊y/p_i⌋ and p_i ≤ z 
 
 How far must the sieve reach? z is at most x/p_i, and z is below p_i². So z · z · z is below (x/p_i) · (x/p_i) · p_i² = x², which means z < x^(2/3). The program sieves up to ⌊x/⌊∛x⌋⌋, which is about x^(2/3). It is never too small, because ⌊∛x⌋ is at most ∛x, and dividing by less gives more.
 
-Books often give Meissel's formula [3] in another form. It uses the rule only at the top of the recursion, where the terms divide x itself. There z = ⌊x/p_i⌋ is below p_i² exactly when p_i is above ∛x. Let a = π(∛x) now. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
+Books often give Meissel's formula [3] in another form. It uses the rule only at the top of the recursion, where the terms divide x itself. Such a term has z = ⌊x/p_i⌋, and z is below p_i² exactly when p_i is above ∛x. So let a now be π(∛x): the terms after the first a are looked up. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
 
     π(x) = φ(x, a) + a − 1 − P2
 
@@ -187,7 +187,7 @@ Books often give Meissel's formula [3] in another form. It uses the rule only at
 
 P2 has a meaning. It counts the numbers up to x that are the product of two primes, both above ∛x: the term for i pairs p_i with each prime from p_i to x/p_i.
 
-This program has no separate P2. It applies the rule at every level of the recursion. That covers the top and saves more below it. The steps at 10^8 show how much:
+This program has no separate P2. It applies the rule at every level of the recursion. That covers the top and saves more below it. The steps at 10^8 show how much; a term that is looked up is one step:
 
 | The rule is used                   | Steps     |
 | ---------------------------------- | --------- |
@@ -255,10 +255,10 @@ Both programs count π(10^k) for each k from 1 to N, each one from the beginning
 - **`legendre` and `meissel`** share one recursive function. A switch says whether it may look answers up. The sieve holds one byte for each number. Beside it stands a list with π(n) for each n, four bytes each, and a list of the primes up to √x.
 - **`table`** keeps two lists. One has the cells for v = 1, 2, …, ⌊√x⌋, the other the cells for v = ⌊x/k⌋ with k = 1, 2, …, ⌊√x⌋. So each cell is found directly by its number. When ⌊x/⌊√x⌋⌋ equals ⌊√x⌋, as at 10^8, that one value has a cell in both lists. Both are updated, and each update is a step. At x = 100 this makes 35 steps instead of 33.
 
-A _thread_ is one line of work that the processor runs; with several threads, several pieces of work run at the same time. The Python program uses one thread. The Rust program uses all of them for one method:
+A _thread_ is one line of work that the processor runs; with several threads, several pieces of work run at the same time. The Python program uses one thread. When the Rust program counts by one method, it uses as many threads as the processor runs at once. The environment variable `RAYON_NUM_THREADS` sets another number, as in `RAYON_NUM_THREADS=16 primepi 14`.
 
 - **`legendre` and `meissel`** hand out the terms of the first question to the threads, one by one. The sieve stays on one thread.
-- **`table`** updates a block of cells in pieces of 1,024 cells that run at the same time. A block never reads a cell of its own, so every thread reads the value from before this prime.
+- **`table`** takes the cells in blocks, one block after the other, and updates the cells of a block at the same time, in pieces of 1,024. No cell reads a cell of its own block, and the blocks come in such an order that each read still gets the value from before this prime.
 - **`--compare`** runs on one thread in both programs. Its times then compare the methods and not how well each one splits into threads.
 
 The counts and the steps do not depend on the number of threads.
@@ -287,7 +287,7 @@ python3 primepi.py [-h] [--method {legendre,table,meissel} | --compare] [--show]
 primepi [-h] [-V] [--method {legendre,table,meissel} | --compare] [--show] [--yes] [--smoke] [N]
 ```
 
-The first line is the Python program, the second the Rust program. `make install` in `primepi-rs/` puts `primepi` into `~/.local/bin`, or into `$XDG_BIN_HOME`.
+The first line is Python, the second Rust. `make install` in `primepi-rs/` puts `primepi` into `~/.local/bin`, or into `$XDG_BIN_HOME`. `python3 primepi.py 6 --method meissel` writes `primepi_1e6_meissel.txt` and ends with `pi(10^6) = 78,498 (2,362 steps)`. Without N at a terminal the program asks once: `Enter SIZE (N, counts the primes up to 10^N, 1-12):` (the number is the largest N of the mode). `RAYON_NUM_THREADS` sets how many [threads](#algorithm) the Rust program uses.
 
 | Argument          | Meaning                                                                                          |
 | ----------------- | ------------------------------------------------------------------------------------------------ |
@@ -296,7 +296,7 @@ The first line is the Python program, the second the Rust program. `make install
 | `--compare`       | Count with all three methods and put their steps side by side. Not together with `--method`.     |
 | `--show`          | Also print the lines of the file.                                                                |
 | `--yes`           | Confirms a long run in the Rust program. The Python program accepts it and ignores it.           |
-| `--smoke`         | A quick check: `table` at N = 6. Takes no `N`, `--method` or `--compare`, and ignores `--show`.  |
+| `--smoke`         | A quick check: `table` at N = 6, which writes its file too. Takes no `N`, `--method` or `--compare`, and ignores `--show`.  |
 | `-h`, `--help`    | Print the usage and exit 0.                                                                      |
 | `-V`, `--version` | Rust only: print the version and exit 0.                                                         |
 
@@ -309,11 +309,13 @@ How far each program counts:
 | `meissel`   | 11                | 13              | never                     |
 | `--compare` | 10                | 13              | 13                        |
 
-**Python.** No size needs `--yes`. The limits keep every run short: going by the times of one count, a whole run of `table` at N = 12 takes about 29 s on one thread. One digit more would take `table` or `legendre` about two minutes, going by their growth, and `meissel` would sieve up to 10^8, at five bytes for each number.
+**Python.** No size needs `--yes`. The limits keep every run short: going by the times of one count, a whole run of `table` at N = 12 takes about 29 s on one thread. By their growth, one digit more (`table` at N = 13, `legendre` at 11) would take about two minutes for the last count alone and about 2.5 minutes for a whole run. `meissel` at 12 would sieve up to 10^8, at five bytes for each number.
 
-**Rust.** `--yes` is asked for where a run takes more than a minute: `table` at N = 16 took 2 min 38 s on 32 threads, and `--compare` at N = 13 took 5 min 15 s on one. Above N = 13 `meissel` needs too much memory: at N = 14 its sieve and lists would take about 10 GiB. `--compare` runs `meissel`, so it stops there too. `legendre` stops at the same N.
+**Rust.** `--yes` is asked for where a run takes more than a minute on the machine under [Performance](#time-and-memory): a whole run of `table` at N = 16 took 2 min 38 s on its 32 threads, and `--compare` at N = 13 took 5 min 15 s on one. With fewer threads, runs without `--yes` can take longer too: one count took 268 s for `legendre` at 13 and 79 s for `table` at 15 on one thread.
 
-The file is `primepi_1eN_<method>.txt` or `primepi_1eN_compare.txt`, in the current folder. It holds no time and no date, so the same command always writes the same file. Its columns:
+The largest N are choices, not limits of the arithmetic. `meissel` stops for its memory: at N = 14 its sieve and lists would take about 10 GiB. `--compare` runs `meissel`, so it stops there too. By its growth, `table` at 17 would take about 12 minutes and 5 GiB, and that size is the job of the planned method LMO. `legendre` at 14 would take about 9 times its 18 s at 13, and it is there to be understood, not for reach.
+
+The file is `primepi_1eN_<method>.txt` or `primepi_1eN_compare.txt`, in the current folder. It holds no time and no date, so the same command always writes the same file, over an older one of that name. Its columns:
 
 | Column      | Meaning                                                                                             |
 | ----------- | --------------------------------------------------------------------------------------------------- |
@@ -324,7 +326,13 @@ The file is `primepi_1eN_<method>.txt` or `primepi_1eN_compare.txt`, in the curr
 | `sieved to` | The largest number the method sieved. In the comparison it is the one of `meissel`.                 |
 | `steps`     | The steps of the method. The comparison has a column for each method in its place.                   |
 
-Each finished row prints its time on standard error, for example `10^10: 0.8 s`, and the last line there is the time of the whole run. With `--compare` each method has its own time. For an N that both programs accept, they write the same file, byte for byte.
+Each finished row prints its time on standard error, for example `10^10: 0.8 s`, and the last line there is the time of the whole run. With `--compare` each method has its own time, as in these two lines:
+
+```text
+10^11: legendre 3.2 s, table 0.1 s, meissel 0.2 s
+10^12: legendre 29.2 s, table 0.5 s, meissel 1.3 s
+```
+
 
 Ctrl-C ends the Python program with exit code 1; it ends the Rust program as it ends any program. Exit codes: 0 success; 1 N outside the range, a missing `--yes`, an unusable answer at the prompt, or a file or output that cannot be written; 2 an error in the arguments, or no N when standard input is not a terminal; 3 `--compare` found two methods that disagree, which would be a fault in the program.
 
@@ -347,11 +355,11 @@ Memory is given in MiB (2^20 bytes, about a million) and GiB (1024 MiB).
 | Largest N, Python       | 10                               | 12                                          | 11                                                |
 | Largest N, Rust         | 13                               | 16                                          | 13                                                |
 
-"Per extra digit" means from N to N + 1. The memory grows with √x or x^(2/3), and √10 is about 3.2 and 10^(2/3) about 4.6. The measured memory of the Rust program agrees: `table` needs 50, 154, 484 and 1,528 MiB at N = 13 to 16, and `meissel` 105, 479 and 2,217 MiB at N = 11 to 13. The growth of the steps comes from the next table, from N = 9 to 13: 9.0 to 9.2 times, 5.1 to 5.2 times, and 7.7 to 8.1 times.
+"Per extra digit" means from N to N + 1. The memory grows with √x or x^(2/3). The Rust program agrees: `table` needs 50, 154, 484 and 1,528 MiB at N = 13 to 16, and `meissel` 105, 479 and 2,217 MiB at N = 11 to 13. The growth of the steps comes from the next table, from N = 9 to 13: 9.0 to 9.2 times, 5.1 to 5.2 times, and 7.7 to 8.1 times.
 
 ### Steps
 
-A step is one φ(y, b) worked out or looked up in `legendre` and `meissel`, and one update of a cell in `table`. The first question, φ(x, π(√x)), counts too. [The example](#one-example-by-hand) lists the 12 steps of `legendre` and the 6 of `meissel` at x = 100, and shows every update of `table`. Counting steps does not depend on the machine, the language or the number of threads.
+A step is one φ(y, b) worked out or looked up, or one update of a cell in `table`. The first question, φ(x, π(√x)), counts too. [The example](#one-example-by-hand) lists the 12 steps of `legendre` and the 6 of `meissel` at x = 100, and shows every update of `table`. Counting steps does not depend on the machine, the language or the number of threads.
 
 | N   | `legendre`       | `table`       | `meissel`      |
 | --- | ---------------- | ------------- | -------------- |
@@ -379,9 +387,9 @@ The Rust program takes `table` further:
 | 15  | 58,304,573,241   |
 | 16  | 306,402,798,264  |
 
-At N = 13 `table` has the fewest steps, and not before. Its steps can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the list with v = ⌊x/k⌋, and r − p² + 1 cells of the list with v = 1, 2, …, r, if that is above 0.
+At N = 13 `table` has the fewest steps, and not before. Its steps can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the list with v = ⌊x/k⌋, and r − p² + 1 cells of the list with v = 1, 2, …, r, if that is above 0. At x = 100 this gives 35 steps, the updates of [the example](#one-example-by-hand).
 
-This also shows why they grow about 5 times with each digit. There are about n/ln n primes up to n. So there are about 4 · x^(1/4)/ln x primes up to x^(1/4), and each updates half or more of the about 2√x cells. A larger prime p updates only x/p² cells, and x/p² falls so fast that all the larger primes together add less than 4 · x^(3/4)/ln x. The total is some number times x^(3/4)/ln x. The counted steps agree: divided by x^(3/4)/ln x they give 11.3 at N = 8, 11.4 at N = 10 and 11.4 at N = 12. One digit more makes x^(3/4) 5.6 times as large, and ln x grows a little too, for example by 11/10 from N = 10 to 11. That leaves 5.6 · 10/11 = 5.1 times.
+This also shows why they grow about 5 times with each digit. Split the primes at x^(1/4). There are about n/ln n primes up to n, so about 4 · x^(1/4)/ln x primes are at most x^(1/4). Each of them updates at least half of the about 2√x cells, and never more than all. So together they make some number times x^(3/4)/ln x steps. A larger prime p updates only x/p² cells. That falls so fast that all the larger primes together add less than 4 · x^(3/4)/ln x. So the total is also some number times x^(3/4)/ln x. The counted steps agree: divided by x^(3/4)/ln x they give 11.3 at N = 8, 11.4 at N = 10 and 11.4 at N = 12. One digit more makes x^(3/4) 5.6 times as large, It also makes ln x larger, from N = 10 to 11 by the factor 11/10. So the steps grow 5.6 · 10/11 = 5.1 times.
 
 **What the steps leave out:**
 
@@ -393,19 +401,21 @@ This also shows why they grow about 5 times with each digit. There are about n/l
   | 9   | 31,622     | 0       | 1,000,000  |
   | 10  | 100,000    | 0       | 4,642,525  |
   | 11  | 316,227    | 0       | 21,547,080 |
+  | 12  | 1,000,000  | 0       | 100,000,000 |
+  | 13  | 3,162,277  | 0       | 464,166,357 |
 
-- **What a step costs in time.** It is not the same in each method or in each language, as [the times](#which-is-fastest-in-each-language) show.
-- **The threads.** The same steps can be done side by side, and not every method gains the same, as [the table of threads](#what-threads-change) shows.
-- **The memory.** It is not work, but it can decide which method is usable. It stands beside the times.
+- **What a step costs in time.** It differs by [method and language](#which-is-fastest-in-each-language).
+- **The threads.** Not every method [gains the same](#what-threads-change) from them.
+- **The memory.** It can decide which method is usable.
 - **The terms that are known to be 1.** The recursion takes them away together and does not count them.
 
 ### Time and memory
 
 Measured on `workstation` (AMD Ryzen 9 7950X, 16 cores and 32 threads; Python 3.14.4, rustc 1.101.0) on 2026-12-30, one run at a time, with nothing else running there. Most other READMEs of this repository were measured on another machine, `claude`, so do not compare their times with these. The raw output is in [primepi.txt](../docs/superpowers/evidence/readme-performance/primepi.txt). Memory is the peak of the whole process.
 
-The two tables below show **one count**, π(10^N) alone, on **one thread**. Each time is the middle one of three runs; a time over a minute was run once. A dash in a method's column marks a size above the limit of that method. A dash in a column of parts means that the parts were not timed.
+The two tables below show **one count**, π(10^N) alone, on **one thread**. The program cannot time one count, so these times come from calling the counting function, as the raw output shows. Each time is the middle one of three runs. These were run once: a time over a minute on one thread, `table` at N = 16 on 32 threads, and everything on 4, 8 and 16 threads. A dash in a method's column marks a size above the limit of that method. A dash in a column of parts means that the parts were not timed.
 
-**Python, one count, one thread.** Python itself takes about 13 MiB of the memory. The last two columns split `meissel` into its sieve (with the list of π(n)) and its recursion. They were timed in separate runs, so they do not add up exactly to the column `meissel`.
+**Python, one count, one thread.** Even the smallest run takes about 13 MiB. The last two columns split `meissel` into its sieve (with the list of π(n)) and its recursion. They were timed in separate runs, so they do not add up exactly to the column `meissel`.
 
 | N   | `legendre`     | `table`        | `meissel`      | its sieve | its recursion |
 | --- | -------------- | -------------- | -------------- | --------- | ------------- |
@@ -415,7 +425,7 @@ The two tables below show **one count**, π(10^N) alone, on **one thread**. Each
 | 11  | —              | 4.5 s, 39 MiB  | 4.6 s, 136 MiB | 0.65 s    | 3.85 s        |
 | 12  | —              | 23.7 s, 96 MiB | —              | —         | —             |
 
-**Rust, one count, one thread.** The parts of `meissel` were again timed in a separate build.
+**Rust, one count, one thread.** The parts of `meissel` were again timed apart, in a separate build with two timers in it. On one thread that build is 5 to 10% slower at N = 11 to 13 (9.9 s against 9.1 at 13).
 
 | N   | `legendre`     | `table`              | `meissel`        | its sieve | its recursion |
 | --- | -------------- | -------------------- | ---------------- | --------- | ------------- |
@@ -429,15 +439,14 @@ The two tables below show **one count**, π(10^N) alone, on **one thread**. Each
 | 15  | —              | 79 s, 484 MiB        | —                | —         | —             |
 | 16  | —              | 7 min 7 s, 1,528 MiB | —                | —         | —             |
 
-At N = 12, on one thread, the Rust `table` is 45 times as fast as the Python one: 0.53 s against 23.7 s.
+At N = 12 the Rust `table` is 45 times as fast as the Python one.
 
 What the figures show:
 
-- **`legendre` is the slowest of the three at every size where they can be compared, in both languages, on one thread.** In Python at N = 10 it takes 11 times the steps of `table` and 18 times the time.
-- **The sieve costs memory.** At N = 13 the Rust `meissel` needs 2.2 GiB and the Rust `table` 50 MiB.
-- **What grows most slowly wins in the end.** In Rust, on one thread, from N = 12 on, each extra digit makes `table` take 5.3 to 5.4 times as long, `meissel` 6.8 times and `legendre` 9.1 times. In Python the factors are about 9 for `legendre`, 5.3 to 5.9 for `table` from N = 9 to 12, and about 7 for `meissel` from N = 9 to 11.
+- **`legendre` is the slowest of the three at every size where they can be compared,** in both languages. In Python at N = 10 it takes 11 times the steps of `table` and 18 times the time.
+- **Growth of the time per extra digit.** In Rust, from N = 12 on: about 5.3 times for `table`, 6.8 for `meissel` and 9.1 for `legendre`. In Python about 9 for `legendre`, 5.3 to 5.9 for `table` from N = 9 to 12, and about 7 for `meissel` from N = 9 to 11.
 
-**A whole run** counts every smaller power of ten as well. These are the times of the real program as a user runs it:
+**A whole run** counts every smaller power of ten as well. The Rust times are of the program as a user runs it. Runs differ by a few percent: the whole run of `table` at 16 took 158 s, less than its single counts add up to, and its count of 10^16 took 129 s there against 136 s alone.
 
 - Rust, `table`, all 32 threads: 0.19 s at N = 12, 0.75 s at 13, 4.6 s at 14, 27.7 s at 15 and 2 min 38 s at 16. At 16 it needs 1.5 GiB.
 - Rust, all 32 threads, at N = 13: `legendre` 20.6 s, `meissel` 4.7 s (2.2 GiB).
@@ -448,19 +457,10 @@ What the figures show:
 
 On one thread the order is not the same:
 
-- **Python:** `meissel` is the fastest at N = 8, 9 and 10 (0.66 s against 0.84 s for `table` at 10). At N = 11 `meissel` and `table` are level (4.6 s and 4.5 s).
-- **Rust:** `table` is the fastest from N = 9 on (0.004 s against 0.005 s; at N = 8 both `table` and `meissel` take 0.001 s). The gap then widens: 0.53 s against 1.34 s at N = 12, and 2.8 s against 9.1 s at 13.
+- **Python:** `meissel` is the fastest at N = 8, 9 and 10. At N = 11 `meissel` and `table` are level.
+- **Rust:** `table` is the fastest from N = 9 on (at N = 8 `table` and `meissel` take the same 0.001 s), and the gap widens with N.
 
-The counts and the steps are the same in both languages. What differs is the time that a step costs, and how large a part of the time the sieve is. Take N = 11, one thread. `table` takes 80.3 million steps. `meissel` takes 45.4 million, so it takes 57% of the steps of `table`.
-
-|                                              | Python    | Rust       |
-| -------------------------------------------- | --------- | ---------- |
-| one step of `table`, in billionths of a second | about 56  | about 1.28 |
-| one step of the `meissel` recursion          | about 85  | about 2.27 |
-| a `meissel` step costs, in `table` steps     | 1.5       | 1.8        |
-| the sieve's share of the `meissel` time      | about 14% | about 40%  |
-
-In Python the fewer steps of `meissel` make up for the dearer step and the sieve, and the two methods come out level. In Rust a `meissel` step is dearer still, compared with a `table` step. The recursion alone then takes as long as the whole `table` (0.103 s each), and the sieve comes on top: 0.068 s more. Why a step costs more in the recursion than in the table was not measured. Why this ratio and the sieve's share differ between the languages was not measured either.
+The sieve makes most of the difference. Take N = 11, one thread: `table` takes 80.3 million steps and `meissel` 45.4 million, so `meissel` takes 57% of the steps of `table`. The sieve of `meissel` takes 0.068 s in Rust, two thirds of the time of the whole `table` (0.103 s). In Python it takes 0.65 s, one seventh of the time of `table` (4.5 s). Each step of the recursion costs about 1.5 to 1.8 times as much as a step of `table` in both languages, so the fewer steps save little or nothing. The parts of `meissel` were timed in separate runs, in Rust with a separate and slightly slower build, so small differences between these ratios mean nothing. Why a step of the recursion costs more was not measured.
 
 ### What threads change
 
@@ -477,9 +477,9 @@ In Python the fewer steps of `meissel` make up for the dearer step and the sieve
 | `table` 16    | 427 s    | 139 s  | 134 s  | 128 s  | 136 s  |
 
 - **`legendre` gains the most:** at N = 13, 32 threads are 15 times as fast as one.
-- **`meissel` gains 2.3 times at N = 13.** Its recursion gains 16 times (6.4 s to 0.39 s), but its sieve stays on one thread. The sieve is then 3.4 of about 3.8 s.
-- **`table` gains 3.1 to 4.0 times** at N = 14 to 16, and from 8 threads on almost nothing. Why it stops there was not measured.
-- **Threads do not change the winner at the large sizes.** With all 32 threads `table` is the fastest from N = 10 on. At N = 13 it takes 0.56 s, `meissel` 4.0 s and `legendre` 18.1 s. Below N = 10 all three take a few thousandths of a second.
+- **`meissel` gains 2.3 times at N = 13.** Its recursion gains 16 times (6.4 s to 0.39 s), but its sieve stays on one thread. In the separate build with timers the sieve is 3.4 of its 3.9 s on 32 threads (4.0 s in the table).
+- **`table` gains 3.1 to 4.0 times** at N = 14 to 16. Most of the gain is there at 4 threads. 16 were the fastest, and 32 are 5 to 6% slower than 16; `RAYON_NUM_THREADS=16` sets 16. Why the gain stops was not measured.
+- **Threads do not change the winner at the large sizes.** With all 32 threads `table` is the fastest from N = 10 on (0.012 s against 0.016 for `meissel` at 10, 0.039 against 0.079 at 11). At N = 13 it takes 0.56 s, `meissel` 4.0 s and `legendre` 18.1 s. Below N = 10 all three take a few thousandths of a second.
 
 ### Repeated questions
 
@@ -497,33 +497,30 @@ For the methods `legendre` and `meissel` the figures below count the different q
 | 8   | table      | 614,552   | 19,999                        | 30.7           |
 | 8   | meissel    | 108,184   | 26,110                        | 4.1            |
 
-Two things stand out. The repeats of both recursions grow with every digit, those of `meissel` from a much lower start. And the 30.7 updates of `table` are not repeats: each update is for another prime. But they are many, and most are not needed: of the 614,552 updates at 10^8, the count depends on only 122,813, one in five. (Start from the last update of the cell x. It needs the two values it reads, those need the updates that made them, and so on. The others are never used.) That is the price of updating every cell that is not settled.
+The repeats of both recursions grow with every digit, those of `meissel` from a much lower start. And the 30.7 updates of `table` are not repeats: each update is for another prime. But they are many, and most are not needed: of the 614,552 updates at 10^8, the count depends on only 122,813, one in five. (Start from the last update of the cell x. It needs the two values it reads, those need the updates that made them, and so on. The others are never used.) That is the price of updating every cell that is not settled.
 
 ### Which method to choose
 
-The times below are one count, π(x) alone, in the Rust program unless Python is named.
+The times below are for one count, π(x) alone, unless a whole run is named. They are of the Rust program unless Python is named.
 
 **For 10^6: `table`, or any other.** At this size both programs print `0.0 s` for every method, so the time does not decide. `meissel` takes by far the fewest steps, 2,362 against 24,652 and 29,913. `table` is the default and needs nothing else to be chosen.
 
-**For 10^8 to 10^10: `table`, or `meissel` in Python.** In Python, on one thread, `meissel` is a little faster and `table` needs less memory: at 10^10 the difference is 0.2 seconds and 20 MiB. In Rust, from 10^9 on, `table` is faster on one thread and needs less memory.
+**For 10^8 to 10^10: `table`, or `meissel` in Python.** In Python `meissel` is a little faster and `table` needs less memory: at 10^10 the difference is 0.2 seconds and 20 MiB, on one thread. In Rust, from 10^9 on, `table` is faster and needs less memory.
 
-**For 10^12: `table`.** On 32 threads it takes 0.14 s, `meissel` 0.66 s and `legendre` 1.9 s. On one thread the times are 0.53 s, 1.34 s and 29.6 s. In Python only `table` goes this far, in 23.7 s on one thread.
+**For 10^12: `table`.** It is the fastest in Rust, and in Python it is the only method that goes this far.
 
-**For 10^13: `table`, in Rust.** Python stops at 10^12. On 32 threads `table` takes 0.56 s with 51 MiB, `meissel` 4.0 s with 2.2 GiB, and `legendre` 18.1 s. On one thread the times are 2.8 s, 9.1 s and 268 s.
+**For 10^13: `table`, in Rust.** Python stops at 10^12. On 32 threads `table` takes 0.56 s with about 50 MiB, `meissel` 4.0 s with 2.2 GiB, and `legendre` 18.1 s.
 
-**For 10^15: `table`, in Rust.** It is the only method that gets there. It makes 58,304,573,241 steps at 10^15, which takes 24 s on 32 threads and 79 s on one. The whole run takes 27.7 s and needs 486 MiB. The other two stop at 10^13, and here is why they would not do:
+**For 10^15: `table`, in Rust.** It is the only method that gets there. It makes 58,304,573,241 steps at 10^15, which takes 24 s on 32 threads and 79 s on one. A whole run takes 27.7 s and about 485 MiB. The other two stop at 10^13, and here is why they would not do:
 
 - **`meissel`** would sieve up to 10^10. At five bytes for each number, one for the sieve and four for π(n), that is about 47 GiB.
-- **`legendre`** took 268 s at 10^13 on one thread, and one digit more takes it about 9.1 times as long. Going by that growth, 10^15 would take about 6 hours. This is a guess, not a measurement.
-- **The steps** tell the same story. `meissel` took 2.9 billion at 10^13 and grew about 8 times with each of the last digits, which gives about 190 billion at 10^15, more than three times as many as `table`.
+- **`legendre`** took 268 s at 10^13 on one thread, and one digit more takes it about 9.1 times as long. Going by that growth, 10^15 would take about 6 hours on one thread, and about 26 minutes on 32 (18.1 s · 9.3²). These are guesses, not measurements.
 
 So the method with the fewest steps at 10^6 is the wrong one at 10^15.
 
-**For 10^16: `table` in Rust, with `--yes`.** The whole run took 2 min 38 s on 32 threads and needed 1.5 GiB.
+**For 10^16: `table` in Rust, with `--yes`.** A whole run took 2 min 38 s on 32 threads and needed 1.5 GiB.
 
 **For more than 10^16: not possible here.** A fourth method, LMO, is planned. It is named after Lagarias, Miller and Odlyzko [4].
-
-**To learn how the methods work,** start with `legendre` (up to N = 10 in Python, 13 in Rust) and then use `meissel` to see what one rule saves (up to 11 in Python, 13 in Rust).
 
 ## Correctness
 
@@ -537,13 +534,13 @@ The number of primes up to 10^k is sequence A006880 [1] of the OEIS, the On-Line
 | ------- | --------------- | ----------------- | ------------------ | ------------------- |
 | π(10^k) | 346,065,536,839 | 3,204,941,750,802 | 29,844,570,422,669 | 279,238,341,033,925 |
 
-Every count of the runs under [Time and memory](#time-and-memory), in both languages, equals the one in these tables. The programs do not know these numbers and do not compare with them. If they held them, a match would prove nothing. What a program can do is compare its methods with each other: `--compare` stops with exit code 3 when two of them disagree.
+Every count of the runs under [Time and memory](#time-and-memory), in both languages, equals the one in these tables. The programs do not know these numbers and do not compare with them. If they held them, a match would prove nothing. They can compare their methods with each other: `--compare` stops with exit code 3 when two of them disagree. For `legendre` and `meissel` agreement is weaker evidence than it looks, since they share the recursion.
 
-The tests in `test_primepi.py` compare each method with a plain sieve for every x from 0 to 10,000, and next to the squares and cubes of the primes up to 97, where a wrong rounding would show. They also compare the three methods with each other at random x, and the steps with fixed values at 10^6, 10^7 and 10^8. The Rust tests (`primepi-rs/src/lib.rs`) also compare each method with a plain sieve for every x from 0 to 10,000 and next to those squares and cubes, check the steps at 10^6 to 10^8, and check that one and four threads give the same count and steps. Both test suites hold the text of the files at N = 6, and a test compares the two. In the measuring session, 43 files of each program were equal byte for byte. A test in `../tests/test_primepi_readme.py` works out the numbers of the example, the steps up to N = 8, the steps of `table` up to N = 15, the repeats and the limits of both programs again and compares them with this page. It holds the steps of the other two methods for N = 9 to 13, those of `table` at N = 16, and π(10^k) for k = 6 to 16, as fixed values. It checks no time and no memory. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
+The tests of both programs compare each method with a plain sieve for every x from 0 to 10,000, and next to the squares and cubes of the primes up to 97, where a wrong rounding would show. They also check the steps at 10^6, 10^7 and 10^8, and compare the text of the files at N = 6. In the measuring session, 43 files of each program were equal byte for byte. A test in `../tests/test_primepi_readme.py` works out many numbers of this page again, such as the example, the steps and the limits, and holds the ones that take too long as fixed values. It checks no time and no memory. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
 
 ## Build and test
 
-The Python program needs only Python. `primepi/install_deps.sh` installs what its tests need. For Rust, `primepi/primepi-rs/install_deps.sh` installs the toolchain and tools. The common targets (`make lint`, `make test`, `make coverage`) are described in the root [Quick Reference](../README.md#quick-reference). In `primepi/`, `make run` starts the Python program with its prompt and `make mutants` runs its mutation testing. In `primepi/primepi-rs/`, `make primepi` builds the Rust program, `make install` installs it, `make test` runs its lint, tests and CLI check, `make bench` its benchmarks and `make mutants` its mutation testing.
+The Python program needs only Python. `primepi/install_deps.sh` installs what its tests need. For Rust, `primepi/primepi-rs/install_deps.sh` installs the toolchain and tools. The common targets (`make lint`, `make test`, `make coverage`) are described in the root [Quick Reference](../README.md#quick-reference). `make mutants` runs mutation testing in `primepi/` and in `primepi/primepi-rs/`; `make run` in `primepi/` starts the Python program, and `make primepi`, `make install` and `make bench` serve the Rust one.
 
 ## References
 

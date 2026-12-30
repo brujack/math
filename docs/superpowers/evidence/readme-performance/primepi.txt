@@ -8,6 +8,7 @@
 # ten up to N. The parts of meissel are timed inside the function: the sieve with its running counts, then
 # the recursion. measure.sh does not fit, because it knows neither methods nor numbers of threads.
 # load_at_start is not a sign of other work: it still holds the run before.
+# "=== parts" comes from a separate build with two timers in it, 5 to 10% slower on one thread at N = 11 to 13.
 # measurement header: primepi
 host: workstation
 cpu: AMD Ryzen 9 7950X 16-Core Processor
@@ -5659,3 +5660,4 @@ meissel 10 threads=1 run=3: sieve_and_counts=0.138 whole=0.637
 meissel 11 threads=1 run=1: sieve_and_counts=0.645 whole=4.562
 meissel 11 threads=1 run=2: sieve_and_counts=0.650 whole=4.495
 meissel 11 threads=1 run=3: sieve_and_counts=0.648 whole=4.458
+=== V4 === every shared size of every mode, 43 files of each program, compared with diff -r: equal
