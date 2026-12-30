@@ -757,6 +757,16 @@ x                    pi(x)             legendre                table            
         assert_refused(&["--compare"], "13\n", 13, &prompt_text(13));
     }
 
+    /// The run itself takes minutes, so the first progress line ends it.
+    #[test]
+    #[should_panic(expected = "unexpected: 10^")]
+    fn a_large_run_starts_with_yes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut err = AcceptOnly { expected: String::new(), seen: Vec::new() };
+        let cli = parse(&["16", "--yes"]).unwrap();
+        run(cli, false, Cursor::new(""), Vec::new(), &mut err, dir.path());
+    }
+
     #[test]
     fn without_n_and_without_a_terminal_the_usage_is_given() {
         let dir = tempfile::tempdir().unwrap();
