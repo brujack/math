@@ -318,7 +318,7 @@ pub fn table(x: u64) -> (u64, u64) {
 }
 
 pub const SMOKE_SIZE: u64 = 6;
-/// The N from which table needs --yes.
+/// The N from which lmo, the default, needs --yes.
 pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(19);
 
 #[cfg(test)]
@@ -355,6 +355,7 @@ pub(crate) mod tests {
     }
 
     type Count = fn(u64) -> (u64, u64);
+    // lmo is not listed: its own tests, with the same checks, are in lmo.rs.
     const METHODS: [Count; 3] = [legendre, table, meissel];
 
     /// counts[x] is pi(x), by a sieve of its own.

@@ -452,6 +452,8 @@ mod tests {
         );
     }
 
+    // The independent copy of these texts is in primepi/test_primepi.py;
+    // tests/test_primepi_fixtures_sync.py compares the two.
     const EXPECTED_LEGENDRE: &str = include_str!("../tests/fixtures/legendre.txt");
     const EXPECTED_TABLE: &str = include_str!("../tests/fixtures/table.txt");
     const EXPECTED_MEISSEL: &str = include_str!("../tests/fixtures/meissel.txt");
@@ -700,6 +702,19 @@ mod tests {
     }
 
     #[test]
+    fn the_help_names_the_default_the_four_methods_and_the_yes_limits() {
+        let help = Cli::command().render_help().to_string();
+        for text in [
+            "How to count (default: lmo)",
+            "Count with all four methods, each on one thread, and compare",
+            "Confirm a large run: N = 19, N = 16 with --method table, N = 13 with --compare",
+            "Quick check: lmo at N = 6",
+        ] {
+            assert!(help.contains(text), "{text}: {help}");
+        }
+    }
+
+    #[test]
     fn options_that_do_not_go_together_and_bad_values_are_usage_errors() {
         for args in [
             &["--smoke", "6"][..],
@@ -743,10 +758,16 @@ mod tests {
             (&["14", "--compare", "--yes"], "13 with --compare."),
         ] {
             let dir = tempfile::tempdir().unwrap();
-            let got = call(args, false, "", dir.path());
-            assert_eq!(got.code, 1, "{args:?}");
-            assert_eq!(got.err, format!("Error: N must be between 1 and {end}\n"));
-            assert_eq!(got.out, "");
+            // A range check that broke would start a huge count here. AcceptOnly
+            // ends it at its first progress line.
+            let message = format!("Error: N must be between 1 and {end}\n");
+            let mut out = Vec::new();
+            let mut err = AcceptOnly { expected: message.clone(), seen: Vec::new() };
+            let cli = parse(args).unwrap();
+            let code = run(cli, false, Cursor::new(""), &mut out, &mut err, dir.path());
+            assert_eq!(code, 1, "{args:?}");
+            assert_eq!(String::from_utf8(err.seen).unwrap(), message);
+            assert!(out.is_empty());
             assert_eq!(file_count(dir.path()), 0);
         }
     }
