@@ -1,5 +1,9 @@
-//! Count the primes up to x without listing them: legendre, table and meissel.
+//! Count the primes up to x without listing them: legendre, table, meissel and lmo.
 //! The same counts and steps as `primepi.py`.
+
+mod lmo;
+
+pub use lmo::{cut, lmo};
 
 use clap::ValueEnum;
 use rayon::prelude::*;
@@ -311,7 +315,7 @@ pub const SMOKE_SIZE: u64 = 6;
 pub const LARGE_RUN_THRESHOLD: Option<u64> = Some(16);
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use proptest::prelude::*;
     use std::collections::HashSet;
@@ -320,7 +324,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     /// What count returns in a pool of that many threads.
-    fn in_pool<T: Send>(threads: usize, count: impl FnOnce() -> T + Send) -> T {
+    pub(crate) fn in_pool<T: Send>(threads: usize, count: impl FnOnce() -> T + Send) -> T {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
         pool.install(count)
     }
@@ -328,7 +332,7 @@ mod tests {
     /// How many threads of a pool of 4 call seen in run, which must hand out two
     /// tasks or more. Each thread waits for a second one, so chance plays no part.
     /// There is one time limit for all waits: without threads the test ends.
-    fn threads_used(run: impl FnOnce(&(dyn Fn() + Sync)) + Send) -> usize {
+    pub(crate) fn threads_used(run: impl FnOnce(&(dyn Fn() + Sync)) + Send) -> usize {
         let threads = Mutex::new(HashSet::<ThreadId>::new());
         let more = Condvar::new();
         let deadline = Instant::now() + Duration::from_secs(20);
@@ -347,7 +351,7 @@ mod tests {
     const METHODS: [Count; 3] = [legendre, table, meissel];
 
     /// counts[x] is pi(x), by a sieve of its own.
-    fn sieve_counts(limit: usize) -> Vec<u64> {
+    pub(crate) fn sieve_counts(limit: usize) -> Vec<u64> {
         let mut composite = vec![false; limit + 1];
         let (mut counts, mut count) = (vec![0; limit + 1], 0);
         for n in 2..=limit {
