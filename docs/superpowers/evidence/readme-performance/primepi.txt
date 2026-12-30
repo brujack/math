@@ -1,0 +1,5661 @@
+# primepi: raw output behind the times in primepi/README.md
+#
+# Procedure: one run at a time on workstation, nothing else running there. "one-count" is one call of
+# a counting function, pi(10^N), in a small program around the crate's library (Rust) or the module
+# (Python), under /usr/bin/time -v. It prints the seconds of the call, the count and the steps. Each was
+# run three times, and once when it takes over a minute or has 4, 8 or 16 threads. "rust program" is the
+# real program as a user runs it, with all cores, or one thread with --compare: it counts every power of
+# ten up to N. The parts of meissel are timed inside the function: the sieve with its running counts, then
+# the recursion. measure.sh does not fit, because it knows neither methods nor numbers of threads.
+# load_at_start is not a sign of other work: it still holds the run before.
+# measurement header: primepi
+host: workstation
+cpu: AMD Ryzen 9 7950X 16-Core Processor
+nproc: 32
+mem_total: 128653284 kB
+date_utc: 2026-12-30T15:26:45Z
+git_sha: 05c4d106451ab1bd28232dbfc4dc267b171e4a58
+rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
+python: Python 3.14.4
+=== rust one-count table N=8 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 8 1
+seconds=0.001 count=5761455 steps=614552
+	Command being timed: "./probe table 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 141
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=8 threads=1 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 8 1
+seconds=0.001 count=5761455 steps=614552
+	Command being timed: "./probe table 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2228
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 145
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=8 threads=1 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 8 1
+seconds=0.001 count=5761455 steps=614552
+	Command being timed: "./probe table 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 140
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=8 threads=32 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 8 32
+seconds=0.002 count=5761455 steps=614552
+	Command being timed: "./probe table 8 32"
+	User time (seconds): 0.02
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1366%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2472
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 335
+	Voluntary context switches: 373
+	Involuntary context switches: 2015
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=8 threads=32 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 8 32
+seconds=0.002 count=5761455 steps=614552
+	Command being timed: "./probe table 8 32"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 333
+	Voluntary context switches: 558
+	Involuntary context switches: 4267
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=8 threads=32 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 8 32
+seconds=0.002 count=5761455 steps=614552
+	Command being timed: "./probe table 8 32"
+	User time (seconds): 0.02
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1950%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 337
+	Voluntary context switches: 397
+	Involuntary context switches: 2636
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=9 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 9 1
+seconds=0.004 count=50847534 steps=3092168
+	Command being timed: "./probe table 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2804
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 228
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=9 threads=1 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 9 1
+seconds=0.004 count=50847534 steps=3092168
+	Command being timed: "./probe table 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2740
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 230
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=9 threads=1 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 9 1
+seconds=0.004 count=50847534 steps=3092168
+	Command being timed: "./probe table 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2740
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 226
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=9 threads=32 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 9 32
+seconds=0.004 count=50847534 steps=3092168
+	Command being timed: "./probe table 9 32"
+	User time (seconds): 0.08
+	System time (seconds): 0.00
+	Percent of CPU this job got: 2350%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 438
+	Voluntary context switches: 452
+	Involuntary context switches: 1922
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=9 threads=32 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 9 32
+seconds=0.004 count=50847534 steps=3092168
+	Command being timed: "./probe table 9 32"
+	User time (seconds): 0.07
+	System time (seconds): 0.02
+	Percent of CPU this job got: 2400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2996
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 445
+	Voluntary context switches: 472
+	Involuntary context switches: 667
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=9 threads=32 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 9 32
+seconds=0.004 count=50847534 steps=3092168
+	Command being timed: "./probe table 9 32"
+	User time (seconds): 0.05
+	System time (seconds): 0.03
+	Percent of CPU this job got: 1900%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 443
+	Voluntary context switches: 553
+	Involuntary context switches: 6022
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=10 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 10 1
+seconds=0.021 count=455052511 steps=15697618
+	Command being timed: "./probe table 10 1"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3764
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 495
+	Voluntary context switches: 2
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=10 threads=1 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 10 1
+seconds=0.021 count=455052511 steps=15697618
+	Command being timed: "./probe table 10 1"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3764
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 495
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=10 threads=1 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 10 1
+seconds=0.021 count=455052511 steps=15697618
+	Command being timed: "./probe table 10 1"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3828
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 494
+	Voluntary context switches: 2
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=10 threads=32 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 10 32
+seconds=0.012 count=455052511 steps=15697618
+	Command being timed: "./probe table 10 32"
+	User time (seconds): 0.24
+	System time (seconds): 0.05
+	Percent of CPU this job got: 2300%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4084
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 723
+	Voluntary context switches: 1129
+	Involuntary context switches: 5604
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=10 threads=32 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 10 32
+seconds=0.012 count=455052511 steps=15697618
+	Command being timed: "./probe table 10 32"
+	User time (seconds): 0.24
+	System time (seconds): 0.07
+	Percent of CPU this job got: 2616%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4020
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 722
+	Voluntary context switches: 1092
+	Involuntary context switches: 2475
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=10 threads=32 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 10 32
+seconds=0.012 count=455052511 steps=15697618
+	Command being timed: "./probe table 10 32"
+	User time (seconds): 0.21
+	System time (seconds): 0.07
+	Percent of CPU this job got: 2192%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4084
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 724
+	Voluntary context switches: 1116
+	Involuntary context switches: 10266
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=11 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 11 1
+seconds=0.103 count=4118054813 steps=80289776
+	Command being timed: "./probe table 11 1"
+	User time (seconds): 0.10
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7156
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1341
+	Voluntary context switches: 3
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=11 threads=1 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 11 1
+seconds=0.103 count=4118054813 steps=80289776
+	Command being timed: "./probe table 11 1"
+	User time (seconds): 0.09
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6900
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1341
+	Voluntary context switches: 3
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=11 threads=1 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 11 1
+seconds=0.103 count=4118054813 steps=80289776
+	Command being timed: "./probe table 11 1"
+	User time (seconds): 0.10
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7156
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1339
+	Voluntary context switches: 3
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=11 threads=32 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 11 32
+seconds=0.038 count=4118054813 steps=80289776
+	Command being timed: "./probe table 11 32"
+	User time (seconds): 0.86
+	System time (seconds): 0.13
+	Percent of CPU this job got: 2574%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1593
+	Voluntary context switches: 2307
+	Involuntary context switches: 11760
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=11 threads=32 run=2 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 11 32
+seconds=0.041 count=4118054813 steps=80289776
+	Command being timed: "./probe table 11 32"
+	User time (seconds): 0.86
+	System time (seconds): 0.19
+	Percent of CPU this job got: 2514%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7348
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1595
+	Voluntary context switches: 2980
+	Involuntary context switches: 15619
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=11 threads=32 run=3 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 11 32
+seconds=0.039 count=4118054813 steps=80289776
+	Command being timed: "./probe table 11 32"
+	User time (seconds): 0.80
+	System time (seconds): 0.10
+	Percent of CPU this job got: 2277%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7392
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1595
+	Voluntary context switches: 2397
+	Involuntary context switches: 36281
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=12 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:45Z
+load_at_start: 0.30
+command: ./probe table 12 1
+seconds=0.527 count=37607912018 steps=413540485
+	Command being timed: "./probe table 12 1"
+	User time (seconds): 0.52
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.52
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17652
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4011
+	Voluntary context switches: 3
+	Involuntary context switches: 9
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=12 threads=1 run=2 ===
+date_utc: 2026-12-30T15:26:46Z
+load_at_start: 0.36
+command: ./probe table 12 1
+seconds=0.524 count=37607912018 steps=413540485
+	Command being timed: "./probe table 12 1"
+	User time (seconds): 0.51
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.52
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17908
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4013
+	Voluntary context switches: 3
+	Involuntary context switches: 10
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=12 threads=1 run=3 ===
+date_utc: 2026-12-30T15:26:46Z
+load_at_start: 0.36
+command: ./probe table 12 1
+seconds=0.526 count=37607912018 steps=413540485
+	Command being timed: "./probe table 12 1"
+	User time (seconds): 0.52
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.52
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 17840
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4014
+	Voluntary context switches: 3
+	Involuntary context switches: 9
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=12 threads=32 run=1 ===
+date_utc: 2026-12-30T15:26:47Z
+load_at_start: 0.36
+command: ./probe table 12 32
+seconds=0.138 count=37607912018 steps=413540485
+	Command being timed: "./probe table 12 32"
+	User time (seconds): 3.21
+	System time (seconds): 0.31
+	Percent of CPU this job got: 2542%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.13
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18160
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4295
+	Voluntary context switches: 6170
+	Involuntary context switches: 43841
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=12 threads=32 run=2 ===
+date_utc: 2026-12-30T15:26:47Z
+load_at_start: 0.36
+command: ./probe table 12 32
+seconds=0.138 count=37607912018 steps=413540485
+	Command being timed: "./probe table 12 32"
+	User time (seconds): 3.44
+	System time (seconds): 0.36
+	Percent of CPU this job got: 2740%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.13
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18164
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4291
+	Voluntary context switches: 5950
+	Involuntary context switches: 5531
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=12 threads=32 run=3 ===
+date_utc: 2026-12-30T15:26:47Z
+load_at_start: 0.36
+command: ./probe table 12 32
+seconds=0.143 count=37607912018 steps=413540485
+	Command being timed: "./probe table 12 32"
+	User time (seconds): 3.38
+	System time (seconds): 0.35
+	Percent of CPU this job got: 2593%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18160
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4287
+	Voluntary context switches: 6513
+	Involuntary context switches: 29671
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=13 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:47Z
+load_at_start: 0.36
+command: ./probe table 13 1
+seconds=2.842 count=346065536839 steps=2141276698
+	Command being timed: "./probe table 13 1"
+	User time (seconds): 2.82
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.84
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 51444
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12459
+	Voluntary context switches: 3
+	Involuntary context switches: 47
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=13 threads=1 run=2 ===
+date_utc: 2026-12-30T15:26:50Z
+load_at_start: 0.36
+command: ./probe table 13 1
+seconds=2.839 count=346065536839 steps=2141276698
+	Command being timed: "./probe table 13 1"
+	User time (seconds): 2.82
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.83
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 51592
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12457
+	Voluntary context switches: 3
+	Involuntary context switches: 39
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=13 threads=1 run=3 ===
+date_utc: 2026-12-30T15:26:53Z
+load_at_start: 0.41
+command: ./probe table 13 1
+seconds=2.832 count=346065536839 steps=2141276698
+	Command being timed: "./probe table 13 1"
+	User time (seconds): 2.81
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.83
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 51188
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12456
+	Voluntary context switches: 3
+	Involuntary context switches: 49
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=13 threads=32 run=1 ===
+date_utc: 2026-12-30T15:26:56Z
+load_at_start: 0.46
+command: ./probe table 13 32
+seconds=0.555 count=346065536839 steps=2141276698
+	Command being timed: "./probe table 13 32"
+	User time (seconds): 14.43
+	System time (seconds): 0.92
+	Percent of CPU this job got: 2758%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 51956
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12780
+	Voluntary context switches: 15547
+	Involuntary context switches: 8316
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=13 threads=32 run=2 ===
+date_utc: 2026-12-30T15:26:57Z
+load_at_start: 0.46
+command: ./probe table 13 32
+seconds=0.563 count=346065536839 steps=2141276698
+	Command being timed: "./probe table 13 32"
+	User time (seconds): 14.17
+	System time (seconds): 0.94
+	Percent of CPU this job got: 2680%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 51700
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12782
+	Voluntary context switches: 16390
+	Involuntary context switches: 30215
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=13 threads=32 run=3 ===
+date_utc: 2026-12-30T15:26:57Z
+load_at_start: 0.46
+command: ./probe table 13 32
+seconds=0.570 count=346065536839 steps=2141276698
+	Command being timed: "./probe table 13 32"
+	User time (seconds): 14.44
+	System time (seconds): 0.99
+	Percent of CPU this job got: 2704%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 51952
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 12779
+	Voluntary context switches: 18673
+	Involuntary context switches: 37950
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=14 threads=1 run=1 ===
+date_utc: 2026-12-30T15:26:58Z
+load_at_start: 0.46
+command: ./probe table 14 1
+seconds=15.091 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 1"
+	User time (seconds): 15.03
+	System time (seconds): 0.05
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 157832
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39168
+	Voluntary context switches: 3
+	Involuntary context switches: 186
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=14 threads=1 run=2 ===
+date_utc: 2026-12-30T15:27:13Z
+load_at_start: 0.73
+command: ./probe table 14 1
+seconds=14.969 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 1"
+	User time (seconds): 14.89
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.96
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158196
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39168
+	Voluntary context switches: 3
+	Involuntary context switches: 199
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=14 threads=1 run=3 ===
+date_utc: 2026-12-30T15:27:28Z
+load_at_start: 0.79
+command: ./probe table 14 1
+seconds=15.050 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 1"
+	User time (seconds): 14.99
+	System time (seconds): 0.04
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158580
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39168
+	Voluntary context switches: 3
+	Involuntary context switches: 198
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=14 threads=32 run=1 ===
+date_utc: 2026-12-30T15:27:43Z
+load_at_start: 1.00
+command: ./probe table 14 32
+seconds=3.761 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 32"
+	User time (seconds): 96.60
+	System time (seconds): 3.89
+	Percent of CPU this job got: 2670%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.76
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158656
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39587
+	Voluntary context switches: 88401
+	Involuntary context switches: 225989
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=14 threads=32 run=2 ===
+date_utc: 2026-12-30T15:27:47Z
+load_at_start: 3.48
+command: ./probe table 14 32
+seconds=3.750 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 32"
+	User time (seconds): 97.49
+	System time (seconds): 4.02
+	Percent of CPU this job got: 2706%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39573
+	Voluntary context switches: 85740
+	Involuntary context switches: 137172
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=14 threads=32 run=3 ===
+date_utc: 2026-12-30T15:27:50Z
+load_at_start: 3.48
+command: ./probe table 14 32
+seconds=3.696 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 32"
+	User time (seconds): 97.01
+	System time (seconds): 4.03
+	Percent of CPU this job got: 2733%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39560
+	Voluntary context switches: 93917
+	Involuntary context switches: 265360
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=15 threads=1 run=1 ===
+date_utc: 2026-12-30T15:27:54Z
+load_at_start: 5.76
+command: ./probe table 15 1
+seconds=79.423 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 1"
+	User time (seconds): 79.23
+	System time (seconds): 0.16
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:19.42
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 496116
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 123633
+	Voluntary context switches: 3
+	Involuntary context switches: 964
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=15 threads=32 run=1 ===
+date_utc: 2026-12-30T15:29:13Z
+load_at_start: 2.39
+command: ./probe table 15 32
+seconds=24.396 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 32"
+	User time (seconds): 608.68
+	System time (seconds): 15.38
+	Percent of CPU this job got: 2557%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.39
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 496372
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 124178
+	Voluntary context switches: 453347
+	Involuntary context switches: 1245052
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=15 threads=32 run=2 ===
+date_utc: 2026-12-30T15:29:38Z
+load_at_start: 12.94
+command: ./probe table 15 32
+seconds=24.000 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 32"
+	User time (seconds): 606.54
+	System time (seconds): 15.30
+	Percent of CPU this job got: 2590%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 496576
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 124178
+	Voluntary context switches: 440229
+	Involuntary context switches: 1180619
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=15 threads=32 run=3 ===
+date_utc: 2026-12-30T15:30:02Z
+load_at_start: 18.19
+command: ./probe table 15 32
+seconds=23.562 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 32"
+	User time (seconds): 613.86
+	System time (seconds): 14.02
+	Percent of CPU this job got: 2664%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:23.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 496628
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 124104
+	Voluntary context switches: 398594
+	Involuntary context switches: 732276
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=16 threads=1 run=1 ===
+date_utc: 2026-12-30T15:30:25Z
+load_at_start: 22.03
+command: ./probe table 16 1
+seconds=427.469 count=279238341033925 steps=306402798264
+	Command being timed: "./probe table 16 1"
+	User time (seconds): 426.19
+	System time (seconds): 1.18
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 7:07.46
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1564404
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 390730
+	Voluntary context switches: 3
+	Involuntary context switches: 4769
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table N=16 threads=32 run=1 ===
+date_utc: 2026-12-30T15:37:33Z
+load_at_start: 2.07
+command: ./probe table 16 32
+seconds=136.150 count=279238341033925 steps=306402798264
+	Command being timed: "./probe table 16 32"
+	User time (seconds): 3059.81
+	System time (seconds): 164.47
+	Percent of CPU this job got: 2368%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:16.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1564340
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 391212
+	Voluntary context switches: 2437272
+	Involuntary context switches: 18075111
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=8 threads=1 run=1 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 8 1
+seconds=0.005 count=5761455 steps=2194699
+	Command being timed: "./probe legendre 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2228
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122
+	Voluntary context switches: 2
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=8 threads=1 run=2 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 8 1
+seconds=0.005 count=5761455 steps=2194699
+	Command being timed: "./probe legendre 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 119
+	Voluntary context switches: 2
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=8 threads=1 run=3 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 8 1
+seconds=0.005 count=5761455 steps=2194699
+	Command being timed: "./probe legendre 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2228
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=8 threads=32 run=1 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 8 32
+seconds=0.001 count=5761455 steps=2194699
+	Command being timed: "./probe legendre 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 900%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2536
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 370
+	Voluntary context switches: 115
+	Involuntary context switches: 269
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=8 threads=32 run=2 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 8 32
+seconds=0.000 count=5761455 steps=2194699
+	Command being timed: "./probe legendre 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1700%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 357
+	Voluntary context switches: 137
+	Involuntary context switches: 90
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=8 threads=32 run=3 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 8 32
+seconds=0.001 count=5761455 steps=2194699
+	Command being timed: "./probe legendre 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1900%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2484
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 375
+	Voluntary context switches: 154
+	Involuntary context switches: 103
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=9 threads=1 run=1 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 9 1
+seconds=0.041 count=50847534 steps=19347499
+	Command being timed: "./probe legendre 9 1"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 159
+	Voluntary context switches: 2
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=9 threads=1 run=2 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 9 1
+seconds=0.041 count=50847534 steps=19347499
+	Command being timed: "./probe legendre 9 1"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 158
+	Voluntary context switches: 2
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=9 threads=1 run=3 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 9 1
+seconds=0.041 count=50847534 steps=19347499
+	Command being timed: "./probe legendre 9 1"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 97%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2292
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 158
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=9 threads=32 run=1 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 9 32
+seconds=0.003 count=50847534 steps=19347499
+	Command being timed: "./probe legendre 9 32"
+	User time (seconds): 0.08
+	System time (seconds): 0.00
+	Percent of CPU this job got: 2150%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2804
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 387
+	Voluntary context switches: 127
+	Involuntary context switches: 263
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=9 threads=32 run=2 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 9 32
+seconds=0.003 count=50847534 steps=19347499
+	Command being timed: "./probe legendre 9 32"
+	User time (seconds): 0.07
+	System time (seconds): 0.01
+	Percent of CPU this job got: 2150%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 405
+	Voluntary context switches: 146
+	Involuntary context switches: 224
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=9 threads=32 run=3 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 9 32
+seconds=0.003 count=50847534 steps=19347499
+	Command being timed: "./probe legendre 9 32"
+	User time (seconds): 0.08
+	System time (seconds): 0.00
+	Percent of CPU this job got: 2250%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 385
+	Voluntary context switches: 221
+	Involuntary context switches: 442
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=10 threads=1 run=1 ===
+date_utc: 2026-12-30T15:39:49Z
+load_at_start: 35.97
+command: ./probe legendre 10 1
+seconds=0.365 count=455052511 steps=173354282
+	Command being timed: "./probe legendre 10 1"
+	User time (seconds): 0.36
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2804
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 263
+	Voluntary context switches: 3
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=10 threads=1 run=2 ===
+date_utc: 2026-12-30T15:39:50Z
+load_at_start: 35.97
+command: ./probe legendre 10 1
+seconds=0.363 count=455052511 steps=173354282
+	Command being timed: "./probe legendre 10 1"
+	User time (seconds): 0.36
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2760
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 262
+	Voluntary context switches: 3
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=10 threads=1 run=3 ===
+date_utc: 2026-12-30T15:39:50Z
+load_at_start: 35.97
+command: ./probe legendre 10 1
+seconds=0.363 count=455052511 steps=173354282
+	Command being timed: "./probe legendre 10 1"
+	User time (seconds): 0.36
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2804
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 262
+	Voluntary context switches: 3
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=10 threads=32 run=1 ===
+date_utc: 2026-12-30T15:39:50Z
+load_at_start: 35.97
+command: ./probe legendre 10 32
+seconds=0.026 count=455052511 steps=173354282
+	Command being timed: "./probe legendre 10 32"
+	User time (seconds): 0.70
+	System time (seconds): 0.01
+	Percent of CPU this job got: 2674%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3316
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 558
+	Voluntary context switches: 324
+	Involuntary context switches: 912
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=10 threads=32 run=2 ===
+date_utc: 2026-12-30T15:39:50Z
+load_at_start: 35.97
+command: ./probe legendre 10 32
+seconds=0.025 count=455052511 steps=173354282
+	Command being timed: "./probe legendre 10 32"
+	User time (seconds): 0.72
+	System time (seconds): 0.01
+	Percent of CPU this job got: 2834%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3316
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 540
+	Voluntary context switches: 298
+	Involuntary context switches: 859
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=10 threads=32 run=3 ===
+date_utc: 2026-12-30T15:39:51Z
+load_at_start: 35.97
+command: ./probe legendre 10 32
+seconds=0.025 count=455052511 steps=173354282
+	Command being timed: "./probe legendre 10 32"
+	User time (seconds): 0.73
+	System time (seconds): 0.01
+	Percent of CPU this job got: 2785%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3252
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 561
+	Voluntary context switches: 233
+	Involuntary context switches: 1548
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=11 threads=1 run=1 ===
+date_utc: 2026-12-30T15:39:51Z
+load_at_start: 35.97
+command: ./probe legendre 11 1
+seconds=3.290 count=4118054813 steps=1569273320
+	Command being timed: "./probe legendre 11 1"
+	User time (seconds): 3.28
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.29
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4020
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 560
+	Voluntary context switches: 3
+	Involuntary context switches: 20
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=11 threads=1 run=2 ===
+date_utc: 2026-12-30T15:39:54Z
+load_at_start: 33.25
+command: ./probe legendre 11 1
+seconds=3.299 count=4118054813 steps=1569273320
+	Command being timed: "./probe legendre 11 1"
+	User time (seconds): 3.29
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.30
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4020
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 560
+	Voluntary context switches: 3
+	Involuntary context switches: 33
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=11 threads=1 run=3 ===
+date_utc: 2026-12-30T15:39:57Z
+load_at_start: 30.66
+command: ./probe legendre 11 1
+seconds=3.277 count=4118054813 steps=1569273320
+	Command being timed: "./probe legendre 11 1"
+	User time (seconds): 3.27
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.27
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4008
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 559
+	Voluntary context switches: 3
+	Involuntary context switches: 31
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=11 threads=32 run=1 ===
+date_utc: 2026-12-30T15:40:00Z
+load_at_start: 30.66
+command: ./probe legendre 11 32
+seconds=0.223 count=4118054813 steps=1569273320
+	Command being timed: "./probe legendre 11 32"
+	User time (seconds): 6.49
+	System time (seconds): 0.08
+	Percent of CPU this job got: 2940%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4340
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 864
+	Voluntary context switches: 360
+	Involuntary context switches: 15188
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=11 threads=32 run=2 ===
+date_utc: 2026-12-30T15:40:01Z
+load_at_start: 30.66
+command: ./probe legendre 11 32
+seconds=0.233 count=4118054813 steps=1569273320
+	Command being timed: "./probe legendre 11 32"
+	User time (seconds): 6.50
+	System time (seconds): 0.06
+	Percent of CPU this job got: 2809%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4340
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 869
+	Voluntary context switches: 312
+	Involuntary context switches: 15937
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=11 threads=32 run=3 ===
+date_utc: 2026-12-30T15:40:01Z
+load_at_start: 31.17
+command: ./probe legendre 11 32
+seconds=0.230 count=4118054813 steps=1569273320
+	Command being timed: "./probe legendre 11 32"
+	User time (seconds): 6.58
+	System time (seconds): 0.10
+	Percent of CPU this job got: 2892%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.23
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 4020
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 884
+	Voluntary context switches: 304
+	Involuntary context switches: 18612
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=12 threads=1 run=1 ===
+date_utc: 2026-12-30T15:40:01Z
+load_at_start: 31.17
+command: ./probe legendre 12 1
+seconds=30.040 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 1"
+	User time (seconds): 29.97
+	System time (seconds): 0.05
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:30.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7604
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1497
+	Voluntary context switches: 4
+	Involuntary context switches: 563
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=12 threads=1 run=2 ===
+date_utc: 2026-12-30T15:40:31Z
+load_at_start: 19.41
+command: ./probe legendre 12 1
+seconds=29.578 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 1"
+	User time (seconds): 29.55
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:29.57
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7668
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1496
+	Voluntary context switches: 3
+	Involuntary context switches: 254
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=12 threads=1 run=3 ===
+date_utc: 2026-12-30T15:41:01Z
+load_at_start: 13.43
+command: ./probe legendre 12 1
+seconds=29.171 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 1"
+	User time (seconds): 29.16
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:29.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7668
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1495
+	Voluntary context switches: 3
+	Involuntary context switches: 361
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=12 threads=32 run=1 ===
+date_utc: 2026-12-30T15:41:30Z
+load_at_start: 8.53
+command: ./probe legendre 12 32
+seconds=1.926 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 32"
+	User time (seconds): 60.88
+	System time (seconds): 0.05
+	Percent of CPU this job got: 3162%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.92
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8180
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1801
+	Voluntary context switches: 363
+	Involuntary context switches: 15424
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=12 threads=32 run=2 ===
+date_utc: 2026-12-30T15:41:32Z
+load_at_start: 10.57
+command: ./probe legendre 12 32
+seconds=1.946 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 32"
+	User time (seconds): 61.55
+	System time (seconds): 0.05
+	Percent of CPU this job got: 3164%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.94
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8116
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1815
+	Voluntary context switches: 289
+	Involuntary context switches: 15648
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=12 threads=32 run=3 ===
+date_utc: 2026-12-30T15:41:34Z
+load_at_start: 10.57
+command: ./probe legendre 12 32
+seconds=1.953 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 32"
+	User time (seconds): 61.35
+	System time (seconds): 0.06
+	Percent of CPU this job got: 3143%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.95
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8180
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1820
+	Voluntary context switches: 319
+	Involuntary context switches: 15704
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=13 threads=1 run=1 ===
+date_utc: 2026-12-30T15:41:36Z
+load_at_start: 10.57
+command: ./probe legendre 13 1
+seconds=268.425 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 1"
+	User time (seconds): 268.36
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:28.42
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19188
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4428
+	Voluntary context switches: 4
+	Involuntary context switches: 2451
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=13 threads=32 run=1 ===
+date_utc: 2026-12-30T15:46:04Z
+load_at_start: 1.22
+command: ./probe legendre 13 32
+seconds=17.879 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 32"
+	User time (seconds): 568.21
+	System time (seconds): 0.45
+	Percent of CPU this job got: 3180%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:17.88
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19968
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4733
+	Voluntary context switches: 302
+	Involuntary context switches: 131010
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=13 threads=32 run=2 ===
+date_utc: 2026-12-30T15:46:22Z
+load_at_start: 10.02
+command: ./probe legendre 13 32
+seconds=18.101 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 32"
+	User time (seconds): 574.60
+	System time (seconds): 0.46
+	Percent of CPU this job got: 3176%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:18.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19700
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4749
+	Voluntary context switches: 380
+	Involuntary context switches: 131664
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre N=13 threads=32 run=3 ===
+date_utc: 2026-12-30T15:46:40Z
+load_at_start: 14.89
+command: ./probe legendre 13 32
+seconds=18.546 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 32"
+	User time (seconds): 576.63
+	System time (seconds): 0.42
+	Percent of CPU this job got: 3111%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:18.54
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19956
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4756
+	Voluntary context switches: 348
+	Involuntary context switches: 106195
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=8 threads=1 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 8 1
+seconds=0.001 count=5761455 steps=108184
+	Command being timed: "./probe meissel 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3252
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 385
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=8 threads=1 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 8 1
+seconds=0.001 count=5761455 steps=108184
+	Command being timed: "./probe meissel 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3252
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 382
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=8 threads=1 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 8 1
+seconds=0.001 count=5761455 steps=108184
+	Command being timed: "./probe meissel 8 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3316
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 384
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=8 threads=32 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 8 32
+seconds=0.001 count=5761455 steps=108184
+	Command being timed: "./probe meissel 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3720
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 613
+	Voluntary context switches: 161
+	Involuntary context switches: 257
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=8 threads=32 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 8 32
+seconds=0.001 count=5761455 steps=108184
+	Command being timed: "./probe meissel 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3572
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 625
+	Voluntary context switches: 141
+	Involuntary context switches: 345
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=8 threads=32 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 8 32
+seconds=0.001 count=5761455 steps=108184
+	Command being timed: "./probe meissel 8 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 500%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3508
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 620
+	Voluntary context switches: 204
+	Involuntary context switches: 193
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=9 threads=1 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 9 1
+seconds=0.005 count=50847534 steps=763463
+	Command being timed: "./probe meissel 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7092
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1343
+	Voluntary context switches: 2
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=9 threads=1 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 9 1
+seconds=0.005 count=50847534 steps=763463
+	Command being timed: "./probe meissel 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7092
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1343
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=9 threads=1 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 9 1
+seconds=0.005 count=50847534 steps=763463
+	Command being timed: "./probe meissel 9 1"
+	User time (seconds): 0.00
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7092
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1341
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=9 threads=32 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 9 32
+seconds=0.003 count=50847534 steps=763463
+	Command being timed: "./probe meissel 9 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 400%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1583
+	Voluntary context switches: 169
+	Involuntary context switches: 125
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=9 threads=32 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 9 32
+seconds=0.004 count=50847534 steps=763463
+	Command being timed: "./probe meissel 9 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 340%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1584
+	Voluntary context switches: 214
+	Involuntary context switches: 138
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=9 threads=32 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 9 32
+seconds=0.004 count=50847534 steps=763463
+	Command being timed: "./probe meissel 9 32"
+	User time (seconds): 0.00
+	System time (seconds): 0.01
+	Percent of CPU this job got: 375%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7412
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1586
+	Voluntary context switches: 209
+	Involuntary context switches: 288
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=10 threads=1 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 10 1
+seconds=0.027 count=455052511 steps=5855520
+	Command being timed: "./probe meissel 10 1"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 96%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24816
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5809
+	Voluntary context switches: 3
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=10 threads=1 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 10 1
+seconds=0.027 count=455052511 steps=5855520
+	Command being timed: "./probe meissel 10 1"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 96%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 24756
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5807
+	Voluntary context switches: 2
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=10 threads=1 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 10 1
+seconds=0.027 count=455052511 steps=5855520
+	Command being timed: "./probe meissel 10 1"
+	User time (seconds): 0.01
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.02
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 25044
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 5809
+	Voluntary context switches: 3
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=10 threads=32 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 10 32
+seconds=0.016 count=455052511 steps=5855520
+	Command being timed: "./probe meissel 10 32"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 311%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 25268
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 6116
+	Voluntary context switches: 236
+	Involuntary context switches: 226
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=10 threads=32 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 10 32
+seconds=0.016 count=455052511 steps=5855520
+	Command being timed: "./probe meissel 10 32"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 282%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 25332
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 6091
+	Voluntary context switches: 189
+	Involuntary context switches: 377
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=10 threads=32 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 10 32
+seconds=0.017 count=455052511 steps=5855520
+	Command being timed: "./probe meissel 10 32"
+	User time (seconds): 0.03
+	System time (seconds): 0.01
+	Percent of CPU this job got: 266%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.01
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 25012
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 6071
+	Voluntary context switches: 207
+	Involuntary context switches: 320
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=11 threads=1 run=1 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 11 1
+seconds=0.169 count=4118054813 steps=45379151
+	Command being timed: "./probe meissel 11 1"
+	User time (seconds): 0.13
+	System time (seconds): 0.03
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 107496
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26480
+	Voluntary context switches: 3
+	Involuntary context switches: 8
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=11 threads=1 run=2 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 11 1
+seconds=0.164 count=4118054813 steps=45379151
+	Command being timed: "./probe meissel 11 1"
+	User time (seconds): 0.12
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 107252
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26478
+	Voluntary context switches: 3
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=11 threads=1 run=3 ===
+date_utc: 2026-12-30T15:46:59Z
+load_at_start: 20.11
+command: ./probe meissel 11 1
+seconds=0.167 count=4118054813 steps=45379151
+	Command being timed: "./probe meissel 11 1"
+	User time (seconds): 0.13
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.16
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 107496
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26478
+	Voluntary context switches: 3
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=11 threads=32 run=1 ===
+date_utc: 2026-12-30T15:47:00Z
+load_at_start: 20.11
+command: ./probe meissel 11 32
+seconds=0.082 count=4118054813 steps=45379151
+	Command being timed: "./probe meissel 11 32"
+	User time (seconds): 0.20
+	System time (seconds): 0.04
+	Percent of CPU this job got: 307%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 107764
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26749
+	Voluntary context switches: 252
+	Involuntary context switches: 251
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=11 threads=32 run=2 ===
+date_utc: 2026-12-30T15:47:00Z
+load_at_start: 20.11
+command: ./probe meissel 11 32
+seconds=0.079 count=4118054813 steps=45379151
+	Command being timed: "./probe meissel 11 32"
+	User time (seconds): 0.22
+	System time (seconds): 0.03
+	Percent of CPU this job got: 332%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 108148
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26745
+	Voluntary context switches: 284
+	Involuntary context switches: 205
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=11 threads=32 run=3 ===
+date_utc: 2026-12-30T15:47:00Z
+load_at_start: 20.11
+command: ./probe meissel 11 32
+seconds=0.079 count=4118054813 steps=45379151
+	Command being timed: "./probe meissel 11 32"
+	User time (seconds): 0.23
+	System time (seconds): 0.04
+	Percent of CPU this job got: 341%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.08
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 107996
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 26745
+	Voluntary context switches: 257
+	Involuntary context switches: 82
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=12 threads=1 run=1 ===
+date_utc: 2026-12-30T15:47:00Z
+load_at_start: 20.11
+command: ./probe meissel 12 1
+seconds=1.342 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 1"
+	User time (seconds): 1.17
+	System time (seconds): 0.16
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 490696
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122347
+	Voluntary context switches: 3
+	Involuntary context switches: 21
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=12 threads=1 run=2 ===
+date_utc: 2026-12-30T15:47:01Z
+load_at_start: 18.66
+command: ./probe meissel 12 1
+seconds=1.338 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 1"
+	User time (seconds): 1.18
+	System time (seconds): 0.15
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.33
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 490996
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122346
+	Voluntary context switches: 3
+	Involuntary context switches: 17
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=12 threads=1 run=3 ===
+date_utc: 2026-12-30T15:47:03Z
+load_at_start: 18.66
+command: ./probe meissel 12 1
+seconds=1.310 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 1"
+	User time (seconds): 1.15
+	System time (seconds): 0.15
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.31
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 490612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122347
+	Voluntary context switches: 3
+	Involuntary context switches: 22
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=12 threads=32 run=1 ===
+date_utc: 2026-12-30T15:47:04Z
+load_at_start: 18.66
+command: ./probe meissel 12 32
+seconds=0.662 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 32"
+	User time (seconds): 1.83
+	System time (seconds): 0.16
+	Percent of CPU this job got: 300%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.66
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 491508
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122623
+	Voluntary context switches: 311
+	Involuntary context switches: 189
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=12 threads=32 run=2 ===
+date_utc: 2026-12-30T15:47:05Z
+load_at_start: 18.66
+command: ./probe meissel 12 32
+seconds=0.670 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 32"
+	User time (seconds): 1.80
+	System time (seconds): 0.17
+	Percent of CPU this job got: 295%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.67
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 491508
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122660
+	Voluntary context switches: 308
+	Involuntary context switches: 476
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=12 threads=32 run=3 ===
+date_utc: 2026-12-30T15:47:05Z
+load_at_start: 18.66
+command: ./probe meissel 12 32
+seconds=0.663 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 32"
+	User time (seconds): 1.88
+	System time (seconds): 0.18
+	Percent of CPU this job got: 311%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.66
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 491468
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122627
+	Voluntary context switches: 289
+	Involuntary context switches: 417
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=13 threads=1 run=1 ===
+date_utc: 2026-12-30T15:47:06Z
+load_at_start: 18.66
+command: ./probe meissel 13 1
+seconds=9.141 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 1"
+	User time (seconds): 8.40
+	System time (seconds): 0.72
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.14
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270192
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567175
+	Voluntary context switches: 3
+	Involuntary context switches: 129
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=13 threads=1 run=2 ===
+date_utc: 2026-12-30T15:47:15Z
+load_at_start: 15.95
+command: ./probe meissel 13 1
+seconds=9.122 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 1"
+	User time (seconds): 8.41
+	System time (seconds): 0.70
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.12
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270436
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567175
+	Voluntary context switches: 3
+	Involuntary context switches: 124
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=13 threads=1 run=3 ===
+date_utc: 2026-12-30T15:47:24Z
+load_at_start: 13.65
+command: ./probe meissel 13 1
+seconds=9.150 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 1"
+	User time (seconds): 8.42
+	System time (seconds): 0.72
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:09.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567175
+	Voluntary context switches: 3
+	Involuntary context switches: 114
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=13 threads=32 run=1 ===
+date_utc: 2026-12-30T15:47:33Z
+load_at_start: 11.70
+command: ./probe meissel 13 32
+seconds=3.977 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 32"
+	User time (seconds): 14.37
+	System time (seconds): 0.75
+	Percent of CPU this job got: 380%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.97
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270964
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567473
+	Voluntary context switches: 363
+	Involuntary context switches: 1867
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=13 threads=32 run=2 ===
+date_utc: 2026-12-30T15:47:37Z
+load_at_start: 10.92
+command: ./probe meissel 13 32
+seconds=4.008 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 32"
+	User time (seconds): 14.29
+	System time (seconds): 0.73
+	Percent of CPU this job got: 375%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270964
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567474
+	Voluntary context switches: 307
+	Involuntary context switches: 886
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel N=13 threads=32 run=3 ===
+date_utc: 2026-12-30T15:47:41Z
+load_at_start: 12.69
+command: ./probe meissel 13 32
+seconds=3.971 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 32"
+	User time (seconds): 14.28
+	System time (seconds): 0.72
+	Percent of CPU this job got: 377%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.97
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567465
+	Voluntary context switches: 350
+	Involuntary context switches: 1372
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 14 threads=4 run=1 ===
+date_utc: 2026-12-30T15:47:45Z
+load_at_start: 12.69
+command: ./probe table 14 4
+seconds=4.851 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 4"
+	User time (seconds): 16.88
+	System time (seconds): 0.51
+	Percent of CPU this job got: 358%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.85
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158196
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39199
+	Voluntary context switches: 7080
+	Involuntary context switches: 145
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 15 threads=4 run=1 ===
+date_utc: 2026-12-30T15:47:50Z
+load_at_start: 12.08
+command: ./probe table 15 4
+seconds=26.654 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 4"
+	User time (seconds): 93.05
+	System time (seconds): 1.98
+	Percent of CPU this job got: 356%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:26.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 496052
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 123665
+	Voluntary context switches: 73961
+	Involuntary context switches: 4731
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 16 threads=4 run=1 ===
+date_utc: 2026-12-30T15:48:17Z
+load_at_start: 8.87
+command: ./probe table 16 4
+seconds=138.991 count=279238341033925 steps=306402798264
+	Command being timed: "./probe table 16 4"
+	User time (seconds): 496.31
+	System time (seconds): 6.20
+	Percent of CPU this job got: 361%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:18.99
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1564596
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 390764
+	Voluntary context switches: 237646
+	Involuntary context switches: 5043
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre 12 threads=4 run=1 ===
+date_utc: 2026-12-30T15:50:36Z
+load_at_start: 4.43
+command: ./probe legendre 12 4
+seconds=7.536 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 4"
+	User time (seconds): 30.12
+	System time (seconds): 0.00
+	Percent of CPU this job got: 399%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:07.53
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7872
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1541
+	Voluntary context switches: 18
+	Involuntary context switches: 139
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre 13 threads=4 run=1 ===
+date_utc: 2026-12-30T15:50:43Z
+load_at_start: 4.36
+command: ./probe legendre 13 4
+seconds=69.187 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 4"
+	User time (seconds): 276.64
+	System time (seconds): 0.00
+	Percent of CPU this job got: 399%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:09.18
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19380
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4475
+	Voluntary context switches: 29
+	Involuntary context switches: 1247
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel 12 threads=4 run=1 ===
+date_utc: 2026-12-30T15:51:53Z
+load_at_start: 4.15
+command: ./probe meissel 12 4
+seconds=0.787 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 4"
+	User time (seconds): 1.14
+	System time (seconds): 0.16
+	Percent of CPU this job got: 166%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.78
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 490996
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122388
+	Voluntary context switches: 21
+	Involuntary context switches: 28
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel 13 threads=4 run=1 ===
+date_utc: 2026-12-30T15:51:53Z
+load_at_start: 4.15
+command: ./probe meissel 13 4
+seconds=4.965 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 4"
+	User time (seconds): 8.54
+	System time (seconds): 0.72
+	Percent of CPU this job got: 186%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.96
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567220
+	Voluntary context switches: 20
+	Involuntary context switches: 96
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 14 threads=8 run=1 ===
+date_utc: 2026-12-30T15:51:58Z
+load_at_start: 3.90
+command: ./probe table 14 8
+seconds=3.963 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 8"
+	User time (seconds): 25.82
+	System time (seconds): 1.11
+	Percent of CPU this job got: 679%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.96
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158196
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39252
+	Voluntary context switches: 19433
+	Involuntary context switches: 681
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 15 threads=8 run=1 ===
+date_utc: 2026-12-30T15:52:02Z
+load_at_start: 3.75
+command: ./probe table 15 8
+seconds=24.800 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 8"
+	User time (seconds): 164.23
+	System time (seconds): 4.38
+	Percent of CPU this job got: 679%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.80
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 495348
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 123723
+	Voluntary context switches: 168033
+	Involuntary context switches: 4682
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 16 threads=8 run=1 ===
+date_utc: 2026-12-30T15:52:27Z
+load_at_start: 5.44
+command: ./probe table 16 8
+seconds=134.414 count=279238341033925 steps=306402798264
+	Command being timed: "./probe table 16 8"
+	User time (seconds): 902.85
+	System time (seconds): 13.38
+	Percent of CPU this job got: 681%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:14.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1564660
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 390827
+	Voluntary context switches: 565713
+	Involuntary context switches: 8403
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre 12 threads=8 run=1 ===
+date_utc: 2026-12-30T15:54:42Z
+load_at_start: 6.32
+command: ./probe legendre 12 8
+seconds=3.817 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 8"
+	User time (seconds): 30.50
+	System time (seconds): 0.00
+	Percent of CPU this job got: 798%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.81
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7924
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1581
+	Voluntary context switches: 44
+	Involuntary context switches: 141
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre 13 threads=8 run=1 ===
+date_utc: 2026-12-30T15:54:45Z
+load_at_start: 6.32
+command: ./probe legendre 13 8
+seconds=35.250 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 8"
+	User time (seconds): 281.74
+	System time (seconds): 0.01
+	Percent of CPU this job got: 799%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:35.25
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19184
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4492
+	Voluntary context switches: 45
+	Involuntary context switches: 710
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel 12 threads=8 run=1 ===
+date_utc: 2026-12-30T15:55:21Z
+load_at_start: 7.06
+command: ./probe meissel 12 8
+seconds=0.702 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 8"
+	User time (seconds): 1.16
+	System time (seconds): 0.16
+	Percent of CPU this job got: 188%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.70
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 491124
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122422
+	Voluntary context switches: 36
+	Involuntary context switches: 24
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel 13 threads=8 run=1 ===
+date_utc: 2026-12-30T15:55:21Z
+load_at_start: 6.58
+command: ./probe meissel 13 8
+seconds=4.347 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 8"
+	User time (seconds): 8.89
+	System time (seconds): 0.73
+	Percent of CPU this job got: 221%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270324
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567256
+	Voluntary context switches: 48
+	Involuntary context switches: 104
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 14 threads=16 run=1 ===
+date_utc: 2026-12-30T15:55:26Z
+load_at_start: 6.58
+command: ./probe table 14 16
+seconds=3.567 count=3204941750802 steps=11144564830
+	Command being timed: "./probe table 14 16"
+	User time (seconds): 48.00
+	System time (seconds): 1.87
+	Percent of CPU this job got: 1397%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 39353
+	Voluntary context switches: 37182
+	Involuntary context switches: 2252
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 15 threads=16 run=1 ===
+date_utc: 2026-12-30T15:55:29Z
+load_at_start: 7.41
+command: ./probe table 15 16
+seconds=22.861 count=29844570422669 steps=58304573241
+	Command being timed: "./probe table 15 16"
+	User time (seconds): 315.32
+	System time (seconds): 7.38
+	Percent of CPU this job got: 1411%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:22.86
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 496756
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 123836
+	Voluntary context switches: 207293
+	Involuntary context switches: 9206
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count table 16 threads=16 run=1 ===
+date_utc: 2026-12-30T15:55:52Z
+load_at_start: 10.60
+command: ./probe table 16 16
+seconds=127.908 count=279238341033925 steps=306402798264
+	Command being timed: "./probe table 16 16"
+	User time (seconds): 1778.48
+	System time (seconds): 26.59
+	Percent of CPU this job got: 1411%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:07.90
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1564916
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 390955
+	Voluntary context switches: 954289
+	Involuntary context switches: 81773
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre 12 threads=16 run=1 ===
+date_utc: 2026-12-30T15:58:00Z
+load_at_start: 12.14
+command: ./probe legendre 12 16
+seconds=1.959 count=37607912018 steps=14350630244
+	Command being timed: "./probe legendre 12 16"
+	User time (seconds): 31.28
+	System time (seconds): 0.00
+	Percent of CPU this job got: 1596%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.96
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8180
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1655
+	Voluntary context switches: 91
+	Involuntary context switches: 59
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count legendre 13 threads=16 run=1 ===
+date_utc: 2026-12-30T15:58:02Z
+load_at_start: 12.45
+command: ./probe legendre 13 16
+seconds=18.349 count=346065536839 steps=132257778836
+	Command being timed: "./probe legendre 13 16"
+	User time (seconds): 293.20
+	System time (seconds): 0.01
+	Percent of CPU this job got: 1597%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:18.35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19380
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 4605
+	Voluntary context switches: 117
+	Involuntary context switches: 529
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel 12 threads=16 run=1 ===
+date_utc: 2026-12-30T15:58:20Z
+load_at_start: 13.24
+command: ./probe meissel 12 16
+seconds=0.670 count=37607912018 steps=361394717
+	Command being timed: "./probe meissel 12 16"
+	User time (seconds): 1.29
+	System time (seconds): 0.18
+	Percent of CPU this job got: 219%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.67
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 491120
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 122491
+	Voluntary context switches: 166
+	Involuntary context switches: 24
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust one-count meissel 13 threads=16 run=1 ===
+date_utc: 2026-12-30T15:58:21Z
+load_at_start: 13.24
+command: ./probe meissel 13 16
+seconds=3.917 count=346065536839 steps=2945045498
+	Command being timed: "./probe meissel 13 16"
+	User time (seconds): 8.77
+	System time (seconds): 0.74
+	Percent of CPU this job got: 242%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.91
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2270408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 567367
+	Voluntary context switches: 80
+	Involuntary context switches: 131
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 8 threads=1 run=1 ===
+date_utc: 2026-12-30T15:58:25Z
+load_at_start: 12.26
+command: python3 probe.py legendre 8
+seconds=0.189 count=5761455 steps=2194699
+	Command being timed: "python3 probe.py legendre 8"
+	User time (seconds): 0.20
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.20
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13200
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1657
+	Voluntary context switches: 1
+	Involuntary context switches: 7
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 8 threads=1 run=2 ===
+date_utc: 2026-12-30T15:58:25Z
+load_at_start: 12.26
+command: python3 probe.py legendre 8
+seconds=0.192 count=5761455 steps=2194699
+	Command being timed: "python3 probe.py legendre 8"
+	User time (seconds): 0.20
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.20
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13148
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1656
+	Voluntary context switches: 1
+	Involuntary context switches: 5
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 8 threads=1 run=3 ===
+date_utc: 2026-12-30T15:58:25Z
+load_at_start: 12.26
+command: python3 probe.py legendre 8
+seconds=0.209 count=5761455 steps=2194699
+	Command being timed: "python3 probe.py legendre 8"
+	User time (seconds): 0.22
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.22
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12948
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1660
+	Voluntary context switches: 1
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 9 threads=1 run=1 ===
+date_utc: 2026-12-30T15:58:26Z
+load_at_start: 12.26
+command: python3 probe.py legendre 9
+seconds=1.638 count=50847534 steps=19347499
+	Command being timed: "python3 probe.py legendre 9"
+	User time (seconds): 1.64
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13516
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1706
+	Voluntary context switches: 1
+	Involuntary context switches: 26
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 9 threads=1 run=2 ===
+date_utc: 2026-12-30T15:58:27Z
+load_at_start: 11.35
+command: python3 probe.py legendre 9
+seconds=1.629 count=50847534 steps=19347499
+	Command being timed: "python3 probe.py legendre 9"
+	User time (seconds): 1.63
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.64
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13364
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1706
+	Voluntary context switches: 1
+	Involuntary context switches: 27
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 9 threads=1 run=3 ===
+date_utc: 2026-12-30T15:58:29Z
+load_at_start: 11.35
+command: python3 probe.py legendre 9
+seconds=1.623 count=50847534 steps=19347499
+	Command being timed: "python3 probe.py legendre 9"
+	User time (seconds): 1.63
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.63
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13364
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1705
+	Voluntary context switches: 1
+	Involuntary context switches: 22
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 10 threads=1 run=1 ===
+date_utc: 2026-12-30T15:58:31Z
+load_at_start: 11.35
+command: python3 probe.py legendre 10
+seconds=15.036 count=455052511 steps=173354282
+	Command being timed: "python3 probe.py legendre 10"
+	User time (seconds): 15.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:15.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13568
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1925
+	Voluntary context switches: 1
+	Involuntary context switches: 200
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 10 threads=1 run=2 ===
+date_utc: 2026-12-30T15:58:46Z
+load_at_start: 9.06
+command: python3 probe.py legendre 10
+seconds=14.669 count=455052511 steps=173354282
+	Command being timed: "python3 probe.py legendre 10"
+	User time (seconds): 14.67
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.68
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13688
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1924
+	Voluntary context switches: 1
+	Involuntary context switches: 206
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count legendre 10 threads=1 run=3 ===
+date_utc: 2026-12-30T15:59:00Z
+load_at_start: 7.34
+command: python3 probe.py legendre 10
+seconds=14.511 count=455052511 steps=173354282
+	Command being timed: "python3 probe.py legendre 10"
+	User time (seconds): 14.51
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.52
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13620
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1925
+	Voluntary context switches: 1
+	Involuntary context switches: 206
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 8 threads=1 run=1 ===
+date_utc: 2026-12-30T15:59:15Z
+load_at_start: 6.01
+command: python3 probe.py table 8
+seconds=0.031 count=5761455 steps=614552
+	Command being timed: "python3 probe.py table 8"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13504
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1842
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 8 threads=1 run=2 ===
+date_utc: 2026-12-30T15:59:15Z
+load_at_start: 6.01
+command: python3 probe.py table 8
+seconds=0.029 count=5761455 steps=614552
+	Command being timed: "python3 probe.py table 8"
+	User time (seconds): 0.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13156
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1843
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 8 threads=1 run=3 ===
+date_utc: 2026-12-30T15:59:15Z
+load_at_start: 6.01
+command: python3 probe.py table 8
+seconds=0.032 count=5761455 steps=614552
+	Command being timed: "python3 probe.py table 8"
+	User time (seconds): 0.04
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 13744
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 1842
+	Voluntary context switches: 1
+	Involuntary context switches: 0
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 9 threads=1 run=1 ===
+date_utc: 2026-12-30T15:59:15Z
+load_at_start: 6.01
+command: python3 probe.py table 9
+seconds=0.162 count=50847534 steps=3092168
+	Command being timed: "python3 probe.py table 9"
+	User time (seconds): 0.17
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15024
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2348
+	Voluntary context switches: 1
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 9 threads=1 run=2 ===
+date_utc: 2026-12-30T15:59:15Z
+load_at_start: 6.01
+command: python3 probe.py table 9
+seconds=0.142 count=50847534 steps=3092168
+	Command being timed: "python3 probe.py table 9"
+	User time (seconds): 0.15
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15460
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2348
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 9 threads=1 run=3 ===
+date_utc: 2026-12-30T15:59:15Z
+load_at_start: 6.01
+command: python3 probe.py table 9
+seconds=0.140 count=50847534 steps=3092168
+	Command being timed: "python3 probe.py table 9"
+	User time (seconds): 0.14
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 15452
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2346
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 10 threads=1 run=1 ===
+date_utc: 2026-12-30T15:59:16Z
+load_at_start: 6.01
+command: python3 probe.py table 10
+seconds=0.835 count=455052511 steps=15697618
+	Command being timed: "python3 probe.py table 10"
+	User time (seconds): 0.84
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.85
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20820
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3825
+	Voluntary context switches: 1
+	Involuntary context switches: 12
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 10 threads=1 run=2 ===
+date_utc: 2026-12-30T15:59:16Z
+load_at_start: 5.61
+command: python3 probe.py table 10
+seconds=1.028 count=455052511 steps=15697618
+	Command being timed: "python3 probe.py table 10"
+	User time (seconds): 1.03
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.04
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 20788
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3821
+	Voluntary context switches: 1
+	Involuntary context switches: 17
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 10 threads=1 run=3 ===
+date_utc: 2026-12-30T15:59:17Z
+load_at_start: 5.61
+command: python3 probe.py table 10
+seconds=0.834 count=455052511 steps=15697618
+	Command being timed: "python3 probe.py table 10"
+	User time (seconds): 0.84
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.85
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 21144
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3824
+	Voluntary context switches: 1
+	Involuntary context switches: 11
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 11 threads=1 run=1 ===
+date_utc: 2026-12-30T15:59:18Z
+load_at_start: 5.61
+command: python3 probe.py table 11
+seconds=4.398 count=4118054813 steps=80289776
+	Command being timed: "python3 probe.py table 11"
+	User time (seconds): 4.39
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39348
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 8480
+	Voluntary context switches: 1
+	Involuntary context switches: 69
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 11 threads=1 run=2 ===
+date_utc: 2026-12-30T15:59:23Z
+load_at_start: 5.24
+command: python3 probe.py table 11
+seconds=4.714 count=4118054813 steps=80289776
+	Command being timed: "python3 probe.py table 11"
+	User time (seconds): 4.71
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.72
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39812
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 8482
+	Voluntary context switches: 1
+	Involuntary context switches: 61
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 11 threads=1 run=3 ===
+date_utc: 2026-12-30T15:59:27Z
+load_at_start: 4.90
+command: python3 probe.py table 11
+seconds=4.484 count=4118054813 steps=80289776
+	Command being timed: "python3 probe.py table 11"
+	User time (seconds): 4.48
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.49
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 39632
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 8483
+	Voluntary context switches: 1
+	Involuntary context switches: 56
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 12 threads=1 run=1 ===
+date_utc: 2026-12-30T15:59:32Z
+load_at_start: 4.59
+command: python3 probe.py table 12
+seconds=24.332 count=37607912018 steps=413540485
+	Command being timed: "python3 probe.py table 12"
+	User time (seconds): 24.30
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:24.34
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 98712
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 23216
+	Voluntary context switches: 1
+	Involuntary context switches: 310
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 12 threads=1 run=2 ===
+date_utc: 2026-12-30T15:59:56Z
+load_at_start: 3.44
+command: python3 probe.py table 12
+seconds=23.686 count=37607912018 steps=413540485
+	Command being timed: "python3 probe.py table 12"
+	User time (seconds): 23.65
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:23.70
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 98964
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 23216
+	Voluntary context switches: 1
+	Involuntary context switches: 303
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count table 12 threads=1 run=3 ===
+date_utc: 2026-12-30T16:00:20Z
+load_at_start: 2.82
+command: python3 probe.py table 12
+seconds=23.710 count=37607912018 steps=413540485
+	Command being timed: "python3 probe.py table 12"
+	User time (seconds): 23.68
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:23.72
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 98444
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 23215
+	Voluntary context switches: 1
+	Involuntary context switches: 317
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 8 threads=1 run=1 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 8
+sieve_seconds=0.000
+seconds=0.016 count=5761455 steps=108184
+	Command being timed: "python3 probe.py meissel 8"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 96%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14248
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2059
+	Voluntary context switches: 1
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 8 threads=1 run=2 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 8
+sieve_seconds=0.000
+seconds=0.016 count=5761455 steps=108184
+	Command being timed: "python3 probe.py meissel 8"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14564
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2059
+	Voluntary context switches: 1
+	Involuntary context switches: 2
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 8 threads=1 run=3 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 8
+sieve_seconds=0.000
+seconds=0.017 count=5761455 steps=108184
+	Command being timed: "python3 probe.py meissel 8"
+	User time (seconds): 0.02
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 14536
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2056
+	Voluntary context switches: 1
+	Involuntary context switches: 1
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 9 threads=1 run=1 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 9
+sieve_seconds=0.002
+seconds=0.094 count=50847534 steps=763463
+	Command being timed: "python3 probe.py meissel 9"
+	User time (seconds): 0.10
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18896
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3799
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 9 threads=1 run=2 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 9
+sieve_seconds=0.002
+seconds=0.093 count=50847534 steps=763463
+	Command being timed: "python3 probe.py meissel 9"
+	User time (seconds): 0.10
+	System time (seconds): 0.00
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18984
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3800
+	Voluntary context switches: 1
+	Involuntary context switches: 3
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 9 threads=1 run=3 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 9
+sieve_seconds=0.002
+seconds=0.099 count=50847534 steps=763463
+	Command being timed: "python3 probe.py meissel 9"
+	User time (seconds): 0.10
+	System time (seconds): 0.00
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.11
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 19164
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 3798
+	Voluntary context switches: 1
+	Involuntary context switches: 4
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 10 threads=1 run=1 ===
+date_utc: 2026-12-30T16:00:44Z
+load_at_start: 2.36
+command: python3 probe.py meissel 10
+sieve_seconds=0.009
+seconds=0.633 count=455052511 steps=5855520
+	Command being timed: "python3 probe.py meissel 10"
+	User time (seconds): 0.64
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 40060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11684
+	Voluntary context switches: 1
+	Involuntary context switches: 15
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 10 threads=1 run=2 ===
+date_utc: 2026-12-30T16:00:45Z
+load_at_start: 2.36
+command: python3 probe.py meissel 10
+sieve_seconds=0.008
+seconds=0.656 count=455052511 steps=5855520
+	Command being timed: "python3 probe.py meissel 10"
+	User time (seconds): 0.66
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.67
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 40788
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11688
+	Voluntary context switches: 1
+	Involuntary context switches: 9
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 10 threads=1 run=3 ===
+date_utc: 2026-12-30T16:00:46Z
+load_at_start: 2.36
+command: python3 probe.py meissel 10
+sieve_seconds=0.008
+seconds=0.662 count=455052511 steps=5855520
+	Command being timed: "python3 probe.py meissel 10"
+	User time (seconds): 0.66
+	System time (seconds): 0.01
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.68
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 40552
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 11683
+	Voluntary context switches: 1
+	Involuntary context switches: 7
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 11 threads=1 run=1 ===
+date_utc: 2026-12-30T16:00:46Z
+load_at_start: 2.25
+command: python3 probe.py meissel 11
+sieve_seconds=0.041
+seconds=4.510 count=4118054813 steps=45379151
+	Command being timed: "python3 probe.py meissel 11"
+	User time (seconds): 4.50
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 139880
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 48279
+	Voluntary context switches: 1
+	Involuntary context switches: 66
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 11 threads=1 run=2 ===
+date_utc: 2026-12-30T16:00:51Z
+load_at_start: 2.25
+command: python3 probe.py meissel 11
+sieve_seconds=0.052
+seconds=4.627 count=4118054813 steps=45379151
+	Command being timed: "python3 probe.py meissel 11"
+	User time (seconds): 4.62
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 139256
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 48280
+	Voluntary context switches: 1
+	Involuntary context switches: 69
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== python one-count meissel 11 threads=1 run=3 ===
+date_utc: 2026-12-30T16:00:56Z
+load_at_start: 2.31
+command: python3 probe.py meissel 11
+sieve_seconds=0.047
+seconds=4.839 count=4118054813 steps=45379151
+	Command being timed: "python3 probe.py meissel 11"
+	User time (seconds): 4.83
+	System time (seconds): 0.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.90
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 139556
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 48282
+	Voluntary context switches: 1
+	Involuntary context switches: 51
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 12 ===
+date_utc: 2026-12-30T16:01:00Z
+load_at_start: 2.21
+command: ../primepi 12
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.1 s
+Saved primepi_1e12_table.txt
+pi(10^12) = 37,607,912,018 (413,540,485 steps)
+Elapsed: 0.2 s
+	Command being timed: "../primepi 12"
+	User time (seconds): 4.71
+	System time (seconds): 0.59
+	Percent of CPU this job got: 2784%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.19
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18556
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 6086
+	Voluntary context switches: 9577
+	Involuntary context switches: 12293
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 13 ===
+date_utc: 2026-12-30T16:01:01Z
+load_at_start: 2.21
+command: ../primepi 13
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.1 s
+10^13: 0.6 s
+Saved primepi_1e13_table.txt
+pi(10^13) = 346,065,536,839 (2,141,276,698 steps)
+Elapsed: 0.8 s
+	Command being timed: "../primepi 13"
+	User time (seconds): 19.42
+	System time (seconds): 1.62
+	Percent of CPU this job got: 2777%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 52584
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 18481
+	Voluntary context switches: 28600
+	Involuntary context switches: 41131
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 14 ===
+date_utc: 2026-12-30T16:01:01Z
+load_at_start: 4.59
+command: ../primepi 14
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.1 s
+10^13: 0.6 s
+10^14: 3.8 s
+Saved primepi_1e14_table.txt
+pi(10^14) = 3,204,941,750,802 (11,144,564,830 steps)
+Elapsed: 4.6 s
+	Command being timed: "../primepi 14"
+	User time (seconds): 119.43
+	System time (seconds): 5.44
+	Percent of CPU this job got: 2733%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.56
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 158932
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 57621
+	Voluntary context switches: 114727
+	Involuntary context switches: 228539
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 15 ===
+date_utc: 2026-12-30T16:01:06Z
+load_at_start: 4.59
+command: ../primepi 15
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.1 s
+10^13: 0.6 s
+10^14: 3.8 s
+10^15: 23.2 s
+Saved primepi_1e15_table.txt
+pi(10^15) = 29,844,570,422,669 (58,304,573,241 steps)
+Elapsed: 27.7 s
+	Command being timed: "../primepi 15"
+	User time (seconds): 727.81
+	System time (seconds): 20.14
+	Percent of CPU this job got: 2699%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:27.70
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 497356
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 181268
+	Voluntary context switches: 496593
+	Involuntary context switches: 773318
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 16 --yes ===
+date_utc: 2026-12-30T16:01:34Z
+load_at_start: 15.72
+command: ../primepi 16 --yes
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.0 s
+10^12: 0.1 s
+10^13: 0.6 s
+10^14: 3.8 s
+10^15: 24.0 s
+10^16: 129.0 s
+Saved primepi_1e16_table.txt
+pi(10^16) = 279,238,341,033,925 (306,402,798,264 steps)
+Elapsed: 157.6 s
+	Command being timed: "../primepi 16 --yes"
+	User time (seconds): 4230.31
+	System time (seconds): 68.21
+	Percent of CPU this job got: 2727%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:37.61
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1565604
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 571890
+	Voluntary context switches: 1883466
+	Involuntary context switches: 3088315
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 13 --method legendre ===
+date_utc: 2026-12-30T16:04:11Z
+load_at_start: 24.39
+command: ../primepi 13 --method legendre
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.2 s
+10^12: 2.0 s
+10^13: 18.4 s
+Saved primepi_1e13_legendre.txt
+pi(10^13) = 346,065,536,839 (132,257,778,836 steps)
+Elapsed: 20.6 s
+	Command being timed: "../primepi 13 --method legendre"
+	User time (seconds): 647.51
+	System time (seconds): 0.17
+	Percent of CPU this job got: 3140%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:20.62
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 22548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 6956
+	Voluntary context switches: 898
+	Involuntary context switches: 26321
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 13 --method meissel ===
+date_utc: 2026-12-30T16:04:32Z
+load_at_start: 26.80
+command: ../primepi 13 --method meissel
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.0 s
+10^9: 0.0 s
+10^10: 0.0 s
+10^11: 0.1 s
+10^12: 0.7 s
+10^13: 3.9 s
+Saved primepi_1e13_meissel.txt
+pi(10^13) = 346,065,536,839 (2,945,045,498 steps)
+Elapsed: 4.7 s
+	Command being timed: "../primepi 13 --method meissel"
+	User time (seconds): 16.72
+	System time (seconds): 0.94
+	Percent of CPU this job got: 376%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:04.68
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2285304
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 726941
+	Voluntary context switches: 746
+	Involuntary context switches: 1156
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 10 --compare ===
+date_utc: 2026-12-30T16:04:37Z
+load_at_start: 24.73
+command: ../primepi 10 --compare
+10^1: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^2: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^3: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^4: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^5: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^6: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^7: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^8: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^9: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^10: legendre 0.4 s, table 0.0 s, meissel 0.0 s
+Saved primepi_1e10_compare.txt
+pi(10^10) = 455,052,511 (steps: legendre 173,354,282, table 15,697,618, meissel 5,855,520)
+Elapsed: 0.5 s
+	Command being timed: "../primepi 10 --compare"
+	User time (seconds): 0.45
+	System time (seconds): 0.00
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:00.46
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 29356
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 8603
+	Voluntary context switches: 1
+	Involuntary context switches: 14
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 11 --compare ===
+date_utc: 2026-12-30T16:04:37Z
+load_at_start: 24.73
+command: ../primepi 11 --compare
+10^1: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^2: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^3: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^4: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^5: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^6: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^7: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^8: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^9: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^10: legendre 0.4 s, table 0.0 s, meissel 0.0 s
+10^11: legendre 3.2 s, table 0.1 s, meissel 0.2 s
+Saved primepi_1e11_compare.txt
+pi(10^11) = 4,118,054,813 (steps: legendre 1,569,273,320, table 80,289,776, meissel 45,379,151)
+Elapsed: 3.9 s
+	Command being timed: "../primepi 11 --compare"
+	User time (seconds): 3.89
+	System time (seconds): 0.03
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.93
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 112764
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 35121
+	Voluntary context switches: 1
+	Involuntary context switches: 59
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 12 --compare ===
+date_utc: 2026-12-30T16:04:41Z
+load_at_start: 24.73
+command: ../primepi 12 --compare
+10^1: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^2: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^3: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^4: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^5: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^6: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^7: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^8: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^9: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^10: legendre 0.4 s, table 0.0 s, meissel 0.0 s
+10^11: legendre 3.2 s, table 0.1 s, meissel 0.2 s
+10^12: legendre 29.2 s, table 0.5 s, meissel 1.3 s
+Saved primepi_1e12_compare.txt
+pi(10^12) = 37,607,912,018 (steps: legendre 14,350,630,244, table 413,540,485, meissel 361,394,717)
+Elapsed: 35.0 s
+	Command being timed: "../primepi 12 --compare"
+	User time (seconds): 34.75
+	System time (seconds): 0.21
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:34.98
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 507000
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 160052
+	Voluntary context switches: 1
+	Involuntary context switches: 482
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 24
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== rust program 13 --compare --yes ===
+date_utc: 2026-12-30T16:05:16Z
+load_at_start: 14.23
+command: ../primepi 13 --compare --yes
+10^1: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^2: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^3: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^4: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^5: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^6: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^7: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^8: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^9: legendre 0.0 s, table 0.0 s, meissel 0.0 s
+10^10: legendre 0.4 s, table 0.0 s, meissel 0.0 s
+10^11: legendre 3.2 s, table 0.1 s, meissel 0.2 s
+10^12: legendre 29.2 s, table 0.5 s, meissel 1.3 s
+10^13: legendre 267.9 s, table 2.8 s, meissel 9.1 s
+Saved primepi_1e13_compare.txt
+pi(10^13) = 346,065,536,839 (steps: legendre 132,257,778,836, table 2,141,276,698, meissel 2,945,045,498)
+Elapsed: 314.7 s
+	Command being timed: "../primepi 13 --compare --yes"
+	User time (seconds): 313.68
+	System time (seconds): 0.94
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:14.70
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2293440
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 734921
+	Voluntary context switches: 1
+	Involuntary context switches: 4266
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+exit: 0
+=== parts of meissel and legendre ===
+meissel 10 threads=1 run=1: sieve_and_counts=0.014 recursion=0.013
+seconds=0.029 count=455052511 steps=5855520
+meissel 10 threads=1 run=2: sieve_and_counts=0.014 recursion=0.013
+seconds=0.028 count=455052511 steps=5855520
+meissel 10 threads=1 run=3: sieve_and_counts=0.014 recursion=0.013
+seconds=0.028 count=455052511 steps=5855520
+meissel 10 threads=32 run=1: sieve_and_counts=0.014 recursion=0.001
+seconds=0.016 count=455052511 steps=5855520
+meissel 10 threads=32 run=2: sieve_and_counts=0.013 recursion=0.001
+seconds=0.015 count=455052511 steps=5855520
+meissel 10 threads=32 run=3: sieve_and_counts=0.014 recursion=0.001
+seconds=0.016 count=455052511 steps=5855520
+meissel 11 threads=1 run=1: sieve_and_counts=0.068 recursion=0.103
+seconds=0.175 count=4118054813 steps=45379151
+meissel 11 threads=1 run=2: sieve_and_counts=0.068 recursion=0.103
+seconds=0.177 count=4118054813 steps=45379151
+meissel 11 threads=1 run=3: sieve_and_counts=0.067 recursion=0.098
+seconds=0.172 count=4118054813 steps=45379151
+meissel 11 threads=32 run=1: sieve_and_counts=0.069 recursion=0.007
+seconds=0.080 count=4118054813 steps=45379151
+meissel 11 threads=32 run=2: sieve_and_counts=0.069 recursion=0.007
+seconds=0.082 count=4118054813 steps=45379151
+meissel 11 threads=32 run=3: sieve_and_counts=0.067 recursion=0.007
+seconds=0.080 count=4118054813 steps=45379151
+meissel 12 threads=1 run=1: sieve_and_counts=0.611 recursion=0.822
+seconds=1.459 count=37607912018 steps=361394717
+meissel 12 threads=1 run=2: sieve_and_counts=0.647 recursion=0.823
+seconds=1.496 count=37607912018 steps=361394717
+meissel 12 threads=1 run=3: sieve_and_counts=0.614 recursion=0.824
+seconds=1.472 count=37607912018 steps=361394717
+meissel 12 threads=32 run=1: sieve_and_counts=0.620 recursion=0.050
+seconds=0.701 count=37607912018 steps=361394717
+meissel 12 threads=32 run=2: sieve_and_counts=0.595 recursion=0.048
+seconds=0.673 count=37607912018 steps=361394717
+meissel 12 threads=32 run=3: sieve_and_counts=0.584 recursion=0.049
+seconds=0.663 count=37607912018 steps=361394717
+meissel 13 threads=1 run=1: sieve_and_counts=3.384 recursion=6.370
+seconds=9.865 count=346065536839 steps=2945045498
+meissel 13 threads=1 run=2: sieve_and_counts=3.382 recursion=6.533
+seconds=10.037 count=346065536839 steps=2945045498
+meissel 13 threads=1 run=3: sieve_and_counts=3.399 recursion=6.314
+seconds=9.833 count=346065536839 steps=2945045498
+meissel 13 threads=32 run=1: sieve_and_counts=3.401 recursion=0.393
+seconds=3.919 count=346065536839 steps=2945045498
+meissel 13 threads=32 run=2: sieve_and_counts=3.397 recursion=0.396
+seconds=3.918 count=346065536839 steps=2945045498
+meissel 13 threads=32 run=3: sieve_and_counts=3.362 recursion=0.388
+seconds=3.883 count=346065536839 steps=2945045498
+legendre 12 threads=1 run=1: sieve_and_counts=0.004 recursion=32.303
+seconds=32.308 count=37607912018 steps=14350630244
+legendre 12 threads=1 run=2: sieve_and_counts=0.004 recursion=32.252
+seconds=32.257 count=37607912018 steps=14350630244
+legendre 12 threads=1 run=3: sieve_and_counts=0.004 recursion=32.014
+seconds=32.019 count=37607912018 steps=14350630244
+legendre 12 threads=32 run=1: sieve_and_counts=0.004 recursion=2.043
+seconds=2.047 count=37607912018 steps=14350630244
+legendre 12 threads=32 run=2: sieve_and_counts=0.004 recursion=2.067
+seconds=2.071 count=37607912018 steps=14350630244
+legendre 12 threads=32 run=3: sieve_and_counts=0.004 recursion=2.076
+seconds=2.081 count=37607912018 steps=14350630244
+=== done 2026-12-30T16:13:02Z ===
+=== python parts of meissel ===
+meissel 9 threads=1 run=1: sieve_and_counts=0.033 whole=0.108
+meissel 9 threads=1 run=2: sieve_and_counts=0.033 whole=0.103
+meissel 9 threads=1 run=3: sieve_and_counts=0.033 whole=0.109
+meissel 10 threads=1 run=1: sieve_and_counts=0.148 whole=0.621
+meissel 10 threads=1 run=2: sieve_and_counts=0.139 whole=0.653
+meissel 10 threads=1 run=3: sieve_and_counts=0.138 whole=0.637
+meissel 11 threads=1 run=1: sieve_and_counts=0.645 whole=4.562
+meissel 11 threads=1 run=2: sieve_and_counts=0.650 whole=4.495
+meissel 11 threads=1 run=3: sieve_and_counts=0.648 whole=4.458

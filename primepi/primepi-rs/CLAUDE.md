@@ -33,7 +33,7 @@ make mutants   # cargo-mutants
 | `meissel`   | 13        | never              |
 | `--compare` | 13        | 13                 |
 
-`LARGE_RUN_THRESHOLD` is the `--yes` limit of `table`. **Never run or test at a limit with `--yes`.** Above 13 the sieve of `meissel` needs too much memory.
+`LARGE_RUN_THRESHOLD` is the `--yes` limit of `table`. `../../tests/test_primepi_readme.py` reads these limits from the lines of `src/lib.rs` as text and compares them with `../README.md`, so run it after a change of them. **Never run or test at a limit with `--yes`.** Above 13 the sieve of `meissel` needs too much memory.
 
 ## Exit codes
 
