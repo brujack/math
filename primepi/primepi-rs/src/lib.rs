@@ -1,6 +1,7 @@
 //! Count the primes up to x without listing them: legendre, table and meissel.
 //! The same counts and steps as `primepi.py`.
 
+use clap::ValueEnum;
 use rayon::prelude::*;
 use std::ops::Range;
 
@@ -9,11 +10,60 @@ use std::ops::Range;
 const PIECE: usize = 1024;
 
 /// The way to count the primes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Method {
     Legendre,
     Table,
     Meissel,
+}
+
+impl Method {
+    /// The name on the command line, in the files and in the messages.
+    pub fn name(self) -> &'static str {
+        match self {
+            Method::Legendre => "legendre",
+            Method::Table => "table",
+            Method::Meissel => "meissel",
+        }
+    }
+}
+
+/// What one run does: one method, or all three compared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    One(Method),
+    Compare,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::One(method) => method.name(),
+            Mode::Compare => "compare",
+        }
+    }
+
+    /// The largest N. Above 13 meissel's sieve needs too much memory.
+    pub fn largest(self) -> u64 {
+        match self {
+            Mode::One(Method::Table) => 16,
+            _ => 13,
+        }
+    }
+
+    /// The N from which a run needs --yes, if any N does.
+    pub fn yes_from(self) -> Option<u64> {
+        match self {
+            Mode::One(Method::Table) => LARGE_RUN_THRESHOLD,
+            Mode::One(_) => None,
+            Mode::Compare => Some(13),
+        }
+    }
+}
+
+/// Whether a run up to 10^n is refused without --yes.
+pub fn needs_yes(mode: Mode, n: u64) -> bool {
+    mode.yes_from().is_some_and(|limit| n >= limit)
 }
 
 /// The largest whole number whose cube is at most x.
@@ -514,6 +564,32 @@ mod tests {
         ] {
             let got = [Legendre, Table, Meissel].map(|method| sieved_to(method, x));
             assert_eq!(got, limits, "x = {x}");
+        }
+    }
+
+    const ONE_EACH: [Mode; 4] = [
+        Mode::One(Method::Table),
+        Mode::One(Method::Legendre),
+        Mode::One(Method::Meissel),
+        Mode::Compare,
+    ];
+
+    #[test]
+    fn each_mode_has_its_name_largest_n_and_yes_limit() {
+        assert_eq!(ONE_EACH.map(Mode::name), ["table", "legendre", "meissel", "compare"]);
+        assert_eq!(ONE_EACH.map(Mode::largest), [16, 13, 13, 13]);
+        assert_eq!(ONE_EACH.map(Mode::yes_from), [Some(16), None, None, Some(13)]);
+    }
+
+    #[test]
+    fn yes_is_needed_from_the_limit_of_the_mode_up() {
+        for (mode, limit) in [(Mode::One(Method::Table), 16), (Mode::Compare, 13)] {
+            assert!(!needs_yes(mode, limit - 1), "{mode:?}");
+            assert!(needs_yes(mode, limit), "{mode:?}");
+            assert!(needs_yes(mode, limit + 1), "{mode:?}");
+        }
+        for method in [Method::Legendre, Method::Meissel] {
+            assert!(!needs_yes(Mode::One(method), 13), "{method:?}");
         }
     }
 }
