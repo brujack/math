@@ -400,6 +400,11 @@ fn each_chunk<T: Send>(segments: u64, size: u64, work: impl Fn(Range<u64>) -> T 
     starts.par_iter().with_max_len(1).map(chunk).collect()
 }
 
+/// The sum of what work finds for each of the first a primes, on all threads.
+fn each_prime(a: usize, work: impl Fn(usize) -> Sum + Sync + Send) -> Sum {
+    (0..a).into_par_iter().map(work).reduce(Sum::default, Sum::add)
+}
+
 /// lmo, with segments of so many words and chunks of as many segments as
 /// size_for says. The result does not depend on them. Each chunk calls seen, so
 /// that a test sees which threads run the chunks.
@@ -419,7 +424,7 @@ fn count_in_chunks(
     let segments = leaves.segments(words);
     let size = size_for(segments);
     let (free, chunks) = rayon::join(
-        || (0..a).into_par_iter().map(|b| leaves.without_sieve(b)).reduce(Sum::default, Sum::add),
+        || each_prime(a, |b| leaves.without_sieve(b)),
         || {
             each_chunk(segments, size, |range| {
                 seen();
@@ -443,7 +448,7 @@ pub fn lmo(x: u64) -> (u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::{in_pool, sieve_counts, threads_used};
+    use crate::tests::{in_pool, neighbours_run_together, sieve_counts, threads_used};
     use crate::{legendre, meissel, table};
     use proptest::prelude::*;
 
@@ -671,6 +676,24 @@ mod tests {
         // Segments of one word: 27 chunks.
         let used = threads_used(|seen| {
             count_in_chunks(1_000_000, 1, |_| 1, seen);
+        });
+        assert!(used >= 2, "{used}");
+    }
+
+    #[test]
+    fn each_chunk_is_a_task_of_its_own() {
+        assert!(neighbours_run_together(|started| {
+            each_chunk(64, 1, |range| started(range.start as usize));
+        }));
+    }
+
+    #[test]
+    fn the_leaves_without_a_sieve_use_more_than_one_thread() {
+        let used = threads_used(|seen| {
+            each_prime(2, |_| {
+                seen();
+                Sum::default()
+            });
         });
         assert!(used >= 2, "{used}");
     }

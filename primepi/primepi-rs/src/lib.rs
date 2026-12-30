@@ -354,6 +354,34 @@ pub(crate) mod tests {
         threads.into_inner().unwrap().len()
     }
 
+    /// Whether tasks 0 and 1 of run overlap in a pool of 4. Each calls started with
+    /// its number and waits until the other has started, which only happens when
+    /// two threads can have one of these neighbours each.
+    pub(crate) fn neighbours_run_together(
+        run: impl FnOnce(&(dyn Fn(usize) + Sync)) + Send,
+    ) -> bool {
+        let running = Mutex::new([false; 2]);
+        let more = Condvar::new();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let late = Mutex::new(false);
+        let started = |i: usize| {
+            if i >= 2 {
+                return;
+            }
+            let mut both = running.lock().unwrap();
+            both[i] = true;
+            more.notify_all();
+            let left = deadline.saturating_duration_since(Instant::now());
+            let (_both, wait) = more.wait_timeout_while(both, left, |r| !r[1 - i]).unwrap();
+            if wait.timed_out() {
+                *late.lock().unwrap() = true;
+            }
+        };
+        in_pool(4, || run(&started));
+        let all_ran = *running.lock().unwrap() == [true; 2];
+        all_ran && !late.into_inner().unwrap()
+    }
+
     type Count = fn(u64) -> (u64, u64);
     // lmo is not listed: its own tests, with the same checks, are in lmo.rs.
     const METHODS: [Count; 3] = [legendre, table, meissel];
@@ -535,23 +563,12 @@ pub(crate) mod tests {
 
     #[test]
     fn each_term_is_a_task_of_its_own() {
-        // Terms 0 and 1 are neighbours. Each waits until the other has started,
-        // which only happens when two threads can have one of them each.
-        let started = Mutex::new([false; 2]);
-        let more = Condvar::new();
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let term = |i: usize, _| {
-            if i >= 2 {
-                return (0, 0);
-            }
-            let mut both = started.lock().unwrap();
-            both[i] = true;
-            more.notify_all();
-            let left = deadline.saturating_duration_since(Instant::now());
-            let (_both, wait) = more.wait_timeout_while(both, left, |s| !s[1 - i]).unwrap();
-            (u64::from(wait.timed_out()), 0)
-        };
-        assert_eq!(in_pool(4, || sum_terms(&[2; 64], term)), (0, 0));
+        assert!(neighbours_run_together(|started| {
+            sum_terms(&[2; 64], |i, _| {
+                started(i);
+                (0, 0)
+            });
+        }));
     }
 
     #[test]

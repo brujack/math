@@ -64,6 +64,7 @@ make mutants   # cargo-mutants
 `src/main.rs`:
 
 - `Cli`: the arguments
+- `x_over_ln`: the estimate x/ln x in whole numbers, with `LN_10_E18`
 - `fmt_int`, `method_row`, `value`, `line_of`, `file_lines`: the text of the files
 - `status`, `timed`, `method_rows`, `compare_row`, `report`, `summary`: count and build the rows
 - `cannot_write`, `count_and_save`: write the file, then show it
@@ -83,7 +84,7 @@ A block must never read a cell of its own, so that each read gets the value from
 - `small[v]` is S(v). Cell `v` reads `small[v / p]`. `small_blocks` goes from the top down, and each block ends where `v / p` is below its start.
 - The large cells go first, because they read small cells that must still be old.
 
-- `lmo`: `count_in_chunks` runs the leaves without a sieve (one task for each prime) and the chunks (`each_chunk`, one task each) at the same time.
+- `lmo`: `count_in_chunks` runs the leaves without a sieve (`each_prime`, the primes shared out among the threads) and the chunks (`each_chunk`, one task each) at the same time.
 
 `--compare` runs in a pool of one thread (`pool_for`), so that its times compare the methods and not how well each one splits.
 

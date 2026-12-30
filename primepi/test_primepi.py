@@ -184,7 +184,7 @@ def special_by_definition(x, y, primes):
         for m, f in of.items():
             if m * p > y and mu(f) and all(q > p for q in f):
                 u = x // (m * p)
-                total -= mu(f) * (1 if u < p else phi[u])
+                total -= mu(f) * phi[u]
                 steps += u >= p
         for multiple in range(p, len(standing), p):
             standing[multiple] = 0

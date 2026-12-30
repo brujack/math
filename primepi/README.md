@@ -113,7 +113,7 @@ The methods differ in how they answer the questions.
 **`lmo` cuts the recursion off early.** It opens a question only while the number that x has been divided by is small. It answers all the questions that are left while one sieve runs past.
 
 - _What it gains:_ the fewest steps of the four from N = 5 on, and they grow most slowly. In the Rust program it also needs very little memory, because for large x it never holds the whole sieve, only small pieces of it.
-- _What it pays:_ it is the longest of the four to explain and to program. It sieves up to x/y, where `table` needs no sieve. The Python program keeps that whole sieve, and its memory grows fast.
+- _What it pays:_ it is the longest of the four to explain and to program. It sieves up to x/y, where `table` needs no sieve. The Python program keeps that whole sieve. It takes about as much memory as `table` up to N = 12, where it is a third more, and it grows faster after that.
 - _When to use it:_ whenever the count is what you want. It is the default, also for very large x. [Which method to choose](#which-method-to-choose) goes from 10^6 to 10^19.
 
 Two lessons come out of the comparison. The figures are under [Performance](#performance).
