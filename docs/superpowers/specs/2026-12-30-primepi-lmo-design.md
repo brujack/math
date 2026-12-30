@@ -1,6 +1,7 @@
 # primepi: LMO, the fourth method and the new default
 
 - **Date:** 2026-12-30
+- **Approved:** 2026-12-30
 - **Scope:** `primepi/` (Python and Rust), stage 2. Stage 1 is `2026-12-29-primepi-design.md`; its rules stay in force except where a requirement below changes them.
 
 ## Purpose
@@ -121,19 +122,19 @@ Reviewed at commit: `e3387f3d9ab949e889a6b34093e650b0e1d87406`
 
 Finding: Worth building at this scope. (1) The script behind the step values is not in the repo, and no test compares steps over a range of x. (2) One thread of LMO already beats `table` on 32, so the spec should say why the chunks exist. (3) Wide columns serve nothing in the comparison file. (4) V2 to V4 could pass on nothing. (5) "One list of π" should say four bytes.
 Assumption: the real Rust program, readable and without unsafe code, keeps roughly the speed of the throwaway one at 10^18 and 10^19. V1 settles it.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "yes"); the speed assumption is accepted, to be settled by V1.
 
 ### Ergonomics
 
 Finding: (1) The example at x = 100 shows only one of the three ways to answer a special leaf. (2) `x/ln x` prints wrong last digits from N = 18 on, and the README's section on precision becomes false. (3) 23-wide columns only make the comparison harder to read. (4) The benchmark and the crate's description are not covered.
 Assumption: a reader can learn LMO from the README with x = 100 as the only example. V5 settles it.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "yes"); V5 settles the assumption.
 
 ### Risk
 
 Finding: The mathematics and all pinned steps were confirmed by an independent brute force. (1) No test pins a known count where Rust uses more than one chunk; comparing 1 with 4 threads cannot see a wrong carry. (2) The running sum at N = 19 fits neither i64 nor u64. (3) `x/ln x` as above.
 Assumption: a test at 10^10 or below reaches the code for several chunks. R9 no longer depends on it.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "yes"); see the changes below.
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -145,7 +146,7 @@ Changes made for these findings: R4, R7, R9, R12, V1 to V4 changed; R14 (`x/ln x
 
 Finding: No issues. Every new number was reproduced independently.
 Assumption: as in Goal-Fit; V1 settles it.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "yes"); no finding; the speed assumption is accepted, to be settled by V1.
 
 ## External Review
 
@@ -157,9 +158,9 @@ Report: [round1.md](2026-12-30-primepi-lmo-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | R9: segment and chunk lengths are arguments of an internal function; tiny lengths are tested for x from 0 to 3,000 and from 1,000,000 to 1,003,000 (about 26 segments each, where x up to 3,000 alone would fit in one), and the run at 10^12 asserts at least four chunks. | unjudged | |
-| F1.2 | Fixed | Purpose, R13 and R17 limit the memory claim to Rust and state Python's memory against `table`. | unjudged | |
-| F1.3 | Fixed | Measured again with the rule's factor on `workstation`: N = 13 (factor 7) 5.5 s and 455 MiB, N = 12 (factor 6) 1.16 s and 123 MiB. | unjudged | |
-| F1.4 | Fixed | R6: `table` keeps 16 as its own value, with a test. | unjudged | |
+| F1.1 | Fixed | R9: segment and chunk lengths are arguments of an internal function; tiny lengths are tested for x from 0 to 3,000 and from 1,000,000 to 1,003,000 (about 26 segments each, where x up to 3,000 alone would fit in one), and the run at 10^12 asserts at least four chunks. | unjudged | Addressed ("yes") |
+| F1.2 | Fixed | Purpose, R13 and R17 limit the memory claim to Rust and state Python's memory against `table`. | unjudged | Addressed ("yes") |
+| F1.3 | Fixed | Measured again with the rule's factor on `workstation`: N = 13 (factor 7) 5.5 s and 455 MiB, N = 12 (factor 6) 1.16 s and 123 MiB. | unjudged | Addressed ("yes") |
+| F1.4 | Fixed | R6: `table` keeps 16 as its own value, with a test. | unjudged | Addressed ("yes") |
 
 Stopped: reviewer recommended stopping in round 1
