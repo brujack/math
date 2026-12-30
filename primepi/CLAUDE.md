@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+This file provides guidance to Claude when working with code in this directory.
+
+## Repository Overview
+
+Python CLI that counts the primes up to each power of ten, up to 10^N, by three methods: `table` (default), `legendre` and `meissel`. `README.md` derives them and says what each one costs; the choices are in `../docs/adr/0064-primepi-methods-and-default.md`. The Rust program is not here yet.
+
+## Running the Script
+
+```bash
+make run       # python3 primepi.py (prompt)
+make lint      # ruff check .
+make test      # lint + pytest test_primepi.py -v + shared CLI contract harness
+make coverage  # pytest --cov, fails under 90%
+make mutants   # cosmic-ray; no survivor allowed
+```
+
+```bash
+python3 primepi.py 6                   # writes primepi_1e6_table.txt
+python3 primepi.py 6 --method meissel  # writes primepi_1e6_meissel.txt
+python3 primepi.py 6 --compare --show  # writes primepi_1e6_compare.txt and prints it
+python3 primepi.py --smoke             # table at N=6
+```
+
+## Code Layout
+
+- `legendre(x)`, `table(x)`, `meissel(x)`: each returns π(x) and its steps, for any whole x ≥ 0
+- `_phi`, `_by_recursion`: the recursion of `legendre` and `meissel`; `look_up` is the only difference
+- `sieved_to(method, x)`, `icbrt(x)`, `_sieve(limit)`: how far a method sieves, and the sieve
+- `method_rows`, `compare_rows`, `file_lines`: the rows and the text of the files
+- `LIMITS`: the largest N and the `--yes` limit of each method and of `--compare`; `LARGE_RUN_THRESHOLD` is the one of `table`
+- `main` and the functions before it: arguments, prompt, range, saving, failed writes
+
+## Important Behavior
+
+- **Largest N:** table 12, meissel 11, legendre 10, `--compare` 10. No size needs `--yes`.
+- **Exit codes:** 0 success, 1 range, prompt or write error, 2 argument error, 3 the methods disagree.
+- **A step** is one φ(y, b) worked out or looked up, or one update of a cell. A change of the counting code that moves a step count is a change of the documented figures.
+- **No published count in the program** (ADR-0064). They are in tests and documentation only.
+- **`meissel` has no separate P2 sum:** the lookup rule applies at every level.
+- **The file holds no time**, so the same command always writes the same bytes. Times go to stderr.
+- **Order in `table`:** the largest v goes first, because a cell reads a smaller one that must still be old.
+
+## Testing
+
+- `test_primepi.py` reads no other file of the repository: `make mutants` runs it in a folder that holds only the module and its test.
+- `mutants-equivalent.toml` lists the mutants that change nothing, each with its reason.
+- `../tests/test_primepi_readme.py` computes the example, the steps and the repeats that `README.md` states, and runs its Quick start examples. It fails when one of them or a heading under `## The mathematics` changes. Run it from the root with `python3 -m unittest tests.test_primepi_readme`.
+- The times in `README.md` are measurements and no test checks them. Measure again after a change of the counting code.
