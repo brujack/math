@@ -141,13 +141,17 @@ fn cli_large_run_without_yes_is_refused() {
         let mut err = BufReader::new(child.stderr.take().unwrap());
         let mut first = String::new();
         err.read_line(&mut first).unwrap();
-        let refused = first == format!("Error: {n} is a large run; pass --yes to proceed.\n");
+        // The end of stderr follows a refusal. A second line means that the run went on.
+        let mut second = String::new();
+        err.read_line(&mut second).unwrap();
+        let refused = second.is_empty()
+            && first == format!("Error: {n} is a large run; pass --yes to proceed.\n");
         if !refused {
             // The run started, so stop it instead of waiting for the result.
             child.kill().unwrap();
         }
         let status = child.wait().unwrap();
-        assert!(refused, "{args:?}: {first}");
+        assert!(refused, "{args:?}: {first}{second}");
         assert_eq!(status.code(), Some(1));
         assert_eq!(file_count(dir.path()), 0);
     }

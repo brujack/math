@@ -758,6 +758,7 @@ x                    pi(x)             legendre                table            
     }
 
     /// The run itself takes minutes, so the first progress line ends it.
+    /// If `status` writes nothing, only the test runner's time limit ends it.
     #[test]
     #[should_panic(expected = "unexpected: 10^")]
     fn a_large_run_starts_with_yes() {
