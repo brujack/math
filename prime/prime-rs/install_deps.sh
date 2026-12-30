@@ -67,7 +67,7 @@ install_rust() {
 install_cargo_tools() {
     if ! cargo nextest --version >/dev/null 2>&1; then
         printf "==> Installing cargo-nextest\n"
-        cargo install cargo-nextest --locked --version 0.9.148 || return 1
+        cargo install cargo-nextest --locked --version 0.9.154 || return 1
     fi
     if ! cargo machete --version >/dev/null 2>&1; then
         printf "==> Installing cargo-machete\n"

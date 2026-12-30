@@ -55,7 +55,7 @@ jobs:
       - name: Install cargo-nextest and cargo-machete
         uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
-          tool: cargo-nextest@0.9.148,cargo-machete@0.9.2
+          tool: cargo-nextest@0.9.154,cargo-machete@0.9.2
           fallback: none
 
       - name: Run tests
@@ -123,7 +123,7 @@ jobs:
       - name: Install cargo-nextest and cargo-machete
         uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
-          tool: cargo-nextest@0.9.148,cargo-machete@0.9.2
+          tool: cargo-nextest@0.9.154,cargo-machete@0.9.2
           fallback: none
 
       - name: Run tests
