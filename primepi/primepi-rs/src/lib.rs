@@ -37,7 +37,7 @@ fn sieve(limit: usize) -> Vec<bool> {
     prime[1] = false;
     for p in 2..=limit.isqrt() {
         if prime[p] {
-            for multiple in (p * p..=limit).step_by(p) {
+            for multiple in (p.pow(2)..=limit).step_by(p) {
                 prime[multiple] = false;
             }
         }
