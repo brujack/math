@@ -14,6 +14,7 @@ import contextlib
 import itertools
 import math
 import os
+import signal
 import sys
 import time
 from array import array
@@ -407,12 +408,26 @@ def save_despite_stdout() -> Iterator[None]:
         sys.exit(1)
 
 
+def _ignore_ctrl_c() -> None:
+    """Drop every further Ctrl-C, also while Python shuts down.
+
+    Going straight to SIG_IGN makes Python print a traceback for a Ctrl-C that it has
+    noted but not yet handled, so a handler that does nothing takes that one.
+    """
+    signal.signal(signal.SIGINT, lambda _signum, _frame: None)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Main entry point."""
     args = parse_args(argv)
     try:
         _run(args)
     except KeyboardInterrupt:
+        try:
+            _ignore_ctrl_c()
+        except KeyboardInterrupt:  # Another one came first.
+            _ignore_ctrl_c()
         _say("\nInterrupted.")
         sys.exit(1)
 

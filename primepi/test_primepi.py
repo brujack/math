@@ -7,6 +7,7 @@ import itertools
 import os
 import pathlib
 import runpy
+import signal
 import subprocess
 import sys
 import tempfile
@@ -643,6 +644,38 @@ def interrupt(*args):
 
 
 class TestCtrlC(CommandLine):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+
+    def test_the_first_one_makes_the_program_ignore_the_next(self):
+        with mock.patch.dict(primepi.METHODS, {"table": interrupt}):
+            self.run_main("2")
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_one_just_before_the_next_are_ignored_changes_nothing(self):
+        with (
+            mock.patch.dict(primepi.METHODS, {"table": interrupt}),
+            mock.patch.object(
+                primepi, "_ignore_ctrl_c", side_effect=[KeyboardInterrupt, None]
+            ) as ignore,
+        ):
+            self.assertEqual(self.run_main("2"), (1, "", "\nInterrupted.\n"))
+        self.assertEqual(ignore.call_count, 2)
+
+    def test_one_already_noted_meets_a_handler_that_does_nothing(self):
+        # Meeting SIG_IGN instead, it makes Python print a traceback.
+        with mock.patch("signal.signal") as set_handler:
+            primepi._ignore_ctrl_c()
+        (_, takes_it), last = (call.args for call in set_handler.call_args_list)
+        self.assertIsNone(takes_it(signal.SIGINT, None))
+        self.assertEqual(last, (signal.SIGINT, signal.SIG_IGN))
+
+    def test_an_undisturbed_run_leaves_the_handler_alone(self):
+        before = signal.getsignal(signal.SIGINT)
+        self.run_main("2")
+        self.assertIs(signal.getsignal(signal.SIGINT), before)
+
     def test_in_a_count_exits_1_and_writes_nothing(self):
         for argv in (("2",), ("2", "--compare")):
             with (
