@@ -502,6 +502,22 @@ def vulnerability_hold_gaps(config):
     return gaps
 
 
+def muted_security_prs(config):
+    """Return the disabling packageRules that also silence security PRs.
+
+    An ``enabled: false`` rule stops a dependency's vulnerability PR as well,
+    unless ``vulnerabilityAlerts`` sets ``enabled: true``. A dry run on 2026-12-29
+    found RUSTSEC-2026-0412 in cargo-nextest 0.9.148 and dropped it that way.
+    """
+    if (config.get("vulnerabilityAlerts") or {}).get("enabled") is True:
+        return []
+    return [
+        f"packageRules[{i}] disables updates and their security PRs"
+        for i, rule in enumerate(config.get("packageRules", []))
+        if rule.get("enabled") is False
+    ]
+
+
 class TestVulnerabilityPrsAreHeld(unittest.TestCase):
     def setUp(self):
         self.config = load_config()
@@ -607,6 +623,34 @@ class TestVulnerabilityPrsAreHeld(unittest.TestCase):
             "vulnerabilityAlerts automerge",
             lambda c: c["vulnerabilityAlerts"].pop("automerge"),
         )
+
+    def test_disabled_tools_still_get_security_prs(self):
+        self.assertEqual(muted_security_prs(self.config), [])
+
+    def test_disable_rule_without_enabled_alerts_is_flagged(self):
+        disabled = [
+            i
+            for i, rule in enumerate(self.config["packageRules"])
+            if rule.get("enabled") is False
+        ]
+        self.assertEqual(len(disabled), 1)
+        expected = [
+            f"packageRules[{disabled[0]}] disables updates and their security PRs"
+        ]
+        for value in (False, None, "true"):
+            with self.subTest(value=value):
+                config = copy.deepcopy(self.config)
+                config["vulnerabilityAlerts"]["enabled"] = value
+                self.assertEqual(muted_security_prs(config), expected)
+        config = copy.deepcopy(self.config)
+        config["vulnerabilityAlerts"].pop("enabled", None)
+        self.assertEqual(muted_security_prs(config), expected)
+        config.pop("vulnerabilityAlerts")
+        self.assertEqual(muted_security_prs(config), expected)
+
+    def test_config_without_a_disable_rule_mutes_nothing(self):
+        self.assertEqual(muted_security_prs({}), [])
+        self.assertEqual(muted_security_prs({"packageRules": [{"enabled": True}]}), [])
 
     def test_empty_config_reports_every_missing_piece(self):
         gaps = vulnerability_hold_gaps({})
