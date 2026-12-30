@@ -1,7 +1,9 @@
 # primepi
 
 [![primepi-py](https://github.com/brujack/math/actions/workflows/primepi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-py.yml)
+[![primepi-rs](https://github.com/brujack/math/actions/workflows/primepi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/primepi-rs.yml)
 ![python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/python.json)
+![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/rust.json)
 
 Counts the primes up to 10^N exactly, without listing them. It can do so by three methods, and it shows what each one costs. This is the Python program; a Rust program follows. Part of the [math repository](../README.md).
 
@@ -241,18 +243,18 @@ Everything runs on one thread, so on one processor core at a time. Nothing on th
 
 ### From math to code
 
-| Step                                   | Mathematics                                    | Python                     |
-| -------------------------------------- | ---------------------------------------------- | -------------------------- |
-| Legendre's formula                     | π(x) = φ(x, a) + a − 1                         | `primepi.py:_by_recursion` |
-| The recursion, and where it stops      | φ(y, b) = y − φ(⌊y/p_1⌋, 0) − …                | `primepi.py:_phi`          |
-| Settled answers, `meissel` only        | φ(z, i − 1) = π(z) − (i − 1) + 1               | `primepi.py:_phi`          |
-| How far each method sieves             | ⌊√x⌋, or ⌊x/⌊∛x⌋⌋                              | `primepi.py:sieved_to`     |
-| The sieve                              | cross out the multiples of each prime          | `primepi.py:_sieve`        |
-| The cube root                          | ⌊∛x⌋                                           | `primepi.py:icbrt`         |
-| The update of a cell in `table`        | new S(v) = S(v) − (S(⌊v/p⌋) − S(p − 1))        | `primepi.py:table`         |
-| The estimate and its error             | x/ln x                                         | `primepi.py:method_rows`   |
-| Meissel's form with P2 (not used here) | π(x) = φ(x, a) + a − 1 − P2                    | —                          |
-| The prime number theorem (cited)       | π(x) / (x/ln x) tends to 1                     | —                          |
+| Step                                   | Mathematics                                    | Python                     | Rust                                 |
+| -------------------------------------- | ---------------------------------------------- | -------------------------- | ------------------------------------ |
+| Legendre's formula                     | π(x) = φ(x, a) + a − 1                         | `primepi.py:_by_recursion` | `primepi-rs/src/lib.rs:by_recursion` |
+| The recursion, and where it stops      | φ(y, b) = y − φ(⌊y/p_1⌋, 0) − …                | `primepi.py:_phi`          | `primepi-rs/src/lib.rs:phi`          |
+| Settled answers, `meissel` only        | φ(z, i − 1) = π(z) − (i − 1) + 1               | `primepi.py:_phi`          | `primepi-rs/src/lib.rs:term`         |
+| How far each method sieves             | ⌊√x⌋, or ⌊x/⌊∛x⌋⌋                              | `primepi.py:sieved_to`     | `primepi-rs/src/lib.rs:sieved_to`    |
+| The sieve                              | cross out the multiples of each prime          | `primepi.py:_sieve`        | `primepi-rs/src/lib.rs:sieve`        |
+| The cube root                          | ⌊∛x⌋                                           | `primepi.py:icbrt`         | `primepi-rs/src/lib.rs:icbrt`        |
+| The update of a cell in `table`        | new S(v) = S(v) − (S(⌊v/p⌋) − S(p − 1))        | `primepi.py:table`         | `primepi-rs/src/lib.rs:cross_out`    |
+| The estimate and its error             | x/ln x                                         | `primepi.py:method_rows`   | `primepi-rs/src/main.rs:method_row`  |
+| Meissel's form with P2 (not used here) | π(x) = φ(x, a) + a − 1 − P2                    | —                          | —                                    |
+| The prime number theorem (cited)       | π(x) / (x/ln x) tends to 1                     | —                          | —                                    |
 
 The code departs from the formulas in two places. `_phi` takes away all terms that are 1 at once. And the code for `meissel` is Legendre's formula with the lookup rule, not the form with P2.
 
