@@ -364,6 +364,16 @@ def _save(filename: str, lines: list[str]) -> None:
         sys.exit(1)
 
 
+def _ignore_ctrl_c() -> None:
+    """Drop every further Ctrl-C, also while Python shuts down.
+
+    Going straight to SIG_IGN makes Python print a traceback for a Ctrl-C that it has
+    noted but not yet handled, so a handler that does nothing takes that one.
+    """
+    signal.signal(signal.SIGINT, lambda _signum, _frame: None)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
 class _KeepFirstError:
     """Passes text on until a write fails, then drops the rest and keeps that first error."""
 
@@ -406,16 +416,6 @@ def save_despite_stdout() -> Iterator[None]:
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         print(f"Error: {out.error}", file=sys.stderr)
         sys.exit(1)
-
-
-def _ignore_ctrl_c() -> None:
-    """Drop every further Ctrl-C, also while Python shuts down.
-
-    Going straight to SIG_IGN makes Python print a traceback for a Ctrl-C that it has
-    noted but not yet handled, so a handler that does nothing takes that one.
-    """
-    signal.signal(signal.SIGINT, lambda _signum, _frame: None)
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
 
 
 def main(argv: list[str] | None = None) -> None:
