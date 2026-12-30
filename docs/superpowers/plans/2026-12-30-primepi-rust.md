@@ -265,7 +265,7 @@ files_touched:
   - docs/adr/0064-primepi-methods-and-default.md
   - tests/test_primepi_readme.py
   - docs/superpowers/evidence/readme-performance/primepi.txt
-depends_on: [4]
+depends_on: [4, 6]
 ```
 
 - [ ] Input: the orchestrator's measurements, as a file named in the dispatch. Do not measure or estimate a figure.
@@ -312,13 +312,15 @@ files_touched:
   - tests/test_release_workflows.py
   - tests/test_rust_ci_jobs.py
   - tests/test_rust_smoke_sizes.py
-  - tests/test_primepi_readme.py
+  - primepi/README.md
   - README.md
   - CLAUDE.md
   - AGENTS.md
-depends_on: [5]
+depends_on: [4]
 ```
 
+- [ ] This task runs before Task 5, while the measurements run. In `primepi/README.md` it adds only what a root test asks for, such as the badges of the crate. No figure and no comparison.
+- [ ] `scripts/pre-push`: a push that changes only the fixtures or `primepi/test_primepi.py` runs the root suite, as for the pfactor corpus. A test in `pre_push.bats` shows it.
 - [ ] List the places with `git grep -lE 'pfactor-rs|pfactor/pfactor'` and `git grep -lw zeta`, both without `docs/` and the project's own folder. Commit the crate before running the suites: several tests read `git ls-files`. A test file outside the list that holds a crate count is in scope; name it in the report.
 - [ ] The root README: the project tables, the counts written as words, and the "Rust CLI contract" section with the limits of `primepi` (16, and 13 with `--compare`).
 - [ ] Root `CLAUDE.md` has 29,996 of 30,000 bytes. "`primepi/` Python" becomes "`primepi/` Python+Rust" (5 bytes more). Pay for it by shortening "Guidance for Claude when working in this repository." to "Guidance for Claude in this repository.", which loses no rule.
