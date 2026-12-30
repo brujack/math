@@ -506,8 +506,8 @@ def muted_security_prs(config):
     """Return the disabling packageRules that also silence security PRs.
 
     An ``enabled: false`` rule stops a dependency's vulnerability PR as well,
-    unless ``vulnerabilityAlerts`` sets ``enabled: true``. cargo-nextest 0.9.148
-    sat unreported under RUSTSEC-2026-0412 that way until 2026-12-29.
+    unless ``vulnerabilityAlerts`` sets ``enabled: true``. A dry run on 2026-12-29
+    found RUSTSEC-2026-0412 in cargo-nextest 0.9.148 and dropped it that way.
     """
     if (config.get("vulnerabilityAlerts") or {}).get("enabled") is True:
         return []

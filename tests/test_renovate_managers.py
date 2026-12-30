@@ -135,6 +135,8 @@ def _tool_input_rules() -> list[dict]:
 class ToolInputBumpsDisabledTest(unittest.TestCase):
     """Renovate must not bump taiki-e/install-action ``tool:`` versions.
 
+    A security PR is the one exception, and only as an alarm.
+
     The same versions are pinned where Renovate cannot edit them: the render
     templates (``@CRATE@`` makes them invalid YAML, so ``with:`` inputs are never
     parsed there), every ``cargo install --version`` in install_deps.sh, and test
