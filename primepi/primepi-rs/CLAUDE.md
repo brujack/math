@@ -109,9 +109,10 @@ A block must never read a cell of its own, so that each read gets the value from
 
 Run `make mutants`, not bare `cargo mutants`: the Makefile sets the memory limit of each test run. No mutant may be missed.
 
-Five mutants time out. A timeout counts as caught, but cargo-mutants then exits 3, so `make` reports an error.
+Eleven mutants time out. A timeout counts as caught, but cargo-mutants then exits 3, so `make` reports an error.
 
 - `icbrt`, `-=` to `+=` and `-=` to `/=`: the loop never ends.
 - `Recursion::count`, `x / p` to `x * p`: the terms become far too large to work out.
 - `status` to `()`: `a_large_run_starts_with_yes` waits for a progress line to stop the run, and none comes.
-- `Leaves::segments`, `x / y` to `x * y`: far too many segments to sieve.
+- `cut` to 1, `Leaves::of` and `Leaves::segments`, `x / y` to `x * y`, and `numbers_in` to 1 or to `128 + words`: far too much to sieve.
+- `cross_out` and `cross_out_and_count`, `+=` to `*=`: bit 0 stays bit 0, so the loop never ends.
