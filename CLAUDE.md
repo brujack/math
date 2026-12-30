@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude when working in this repository.
+Guidance for Claude in this repository.
 
 One line per rule; detail behind pointers to `ai-config/docs/knowledge/math-*.md`. `CLAUDE.md` is capped at 30,000 bytes by `scripts/claude_md_budget.py` (ADR-0028).
 
@@ -11,7 +11,7 @@ A trailing pointer on a rule means: before acting on that rule's subject, read t
 Mathematical tools.
 
 Each sub-project's `CLAUDE.md` is the source of truth for its detail (a crate's is `<crate>/<crate>-rs/CLAUDE.md`); keep this file and those in sync. → ai-config/docs/knowledge/math-overview.md § Sub-project table
-Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `primepi/` Python, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust. → ai-config/docs/knowledge/math-overview.md § Sub-project table
+Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `primepi/` Python+Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust. → ai-config/docs/knowledge/math-overview.md § Sub-project table
 Rust crates live at `<project>/<project>-rs/` (e.g. `pi/pi-rs`); the Python sub-projects sit at `<project>/` (those marked Python above).
 
 ## Architectural Decision Records
@@ -173,7 +173,7 @@ Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml`, o
 
 Pre-commit: `scripts/pre-commit` (`make install-hooks`) runs `make lint` on staged sub-projects and root `.py`, and ggshield (absent or exit 3 warns `SECRET SCAN DID NOT RUN`; other failures block). → ai-config/docs/knowledge/math-ci.md § Pre-commit hook
 
-Pre-push: `scripts/pre-push` scans new commits + messages with gitleaks 8.30.1 (absent blocks), then runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or the pfactor corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_linux_only_rust` on crate `.rs` changes, `tests.test_primepi_readme` on its README or `primepi.py`, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
+Pre-push: `scripts/pre-push` scans new commits + messages with gitleaks 8.30.1 (absent blocks), then runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or pfactor/primepi corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_linux_only_rust` on crate `.rs` changes, `tests.test_primepi_readme` on its README or `primepi.py`, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
 
 Pre-push runs each `make test < /dev/null` (the `resource_tracker` hang). → ai-config/docs/knowledge/math-ci.md § resource_tracker gotcha
 

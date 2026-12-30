@@ -435,6 +435,26 @@ teardown() {
     grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
 }
 
+@test "primepi-rs fixture-only change reaches the root test target" {
+    # primepi/test_primepi.py and the crate compare their output with these files,
+    # which are neither .py nor .rs, so without a trigger no suite would run.
+    export MOCK_GIT_DIFF_NAMES="primepi/primepi-rs/tests/fixtures/table.txt"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
+}
+
+@test "primepi/test_primepi.py change reaches the root test target" {
+    # The other side of the fixtures: scripts.yml runs on this file too.
+    setup_harness_stub # a module change also triggers other (stubbed) checks
+    export MOCK_GIT_DIFF_NAMES="primepi/test_primepi.py"
+    run bash "${PG_HOOK}" \
+        <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
+    [ "$status" -eq 0 ]
+    grep -q "make -C ${BATS_TEST_TMPDIR}/fake-worktree test\$" "${MOCK_CALLS_FILE}"
+}
+
 @test ".github/workflows/scripts.yml change reaches the root test target" {
     # Regression guard: tests/scripts/makefile.bats:133 greps this workflow
     # file, so editing it can turn the root suite red while the hook stays
