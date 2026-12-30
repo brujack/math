@@ -1,6 +1,7 @@
 # primepi: count the primes without listing them
 
 - **Date:** 2026-12-29
+- **Approved:** 2026-12-29
 - **Scope:** new project `primepi/` (Python and Rust), stage 1. LMO is stage 2 and gets its own spec.
 
 ## Purpose
@@ -339,21 +340,21 @@ All three lenses implemented formulas from the text. They found no wrong count, 
 Finding: The steps misled on meissel: with the lookup rule in place, the separate correction P2 saves nothing. Meissel follows from legendre and not from table. The file showed meissel's steps without its sieve. `x/ln x` and `error` had no stated purpose. The derivations had gaps.
 Assumption: LMO will be built. To settle: ask the operator.
 Changed: meissel became legendre with the lookup rule; the file got the column `sieved to`; Purpose says what x/ln x shows. The operator said on 2026-12-29 that LMO follows in its own spec, straight after stage 1.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 #### Ergonomics
 
 Finding: The file layout, the lines on the screen and the progress of a long run were not defined. Comparing the methods took three runs.
 Assumption: A user wants one method per run. To settle: ask the operator.
 Changed: the layout and every line are written out; `--compare` was added after the operator said yes on 2026-12-29.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 #### Risk
 
 Finding: A fixture outside the crate's folder breaks the mutation run. `CLAUDE.md` has 4 bytes left. No test went above 10^8. The limits of the methods other than the default had no test. The doubled cell was described only for squares.
 Assumption: The table at N = 16 takes about 26 minutes on `claude`. To settle: one timed run at N = 15.
 Changed: tests at 10^7 and 10^10 and refusal tests were added; R22 covers `CLAUDE.md`. The run at N = 15 on `claude` took 302 s, as the growth predicted.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 ### Round 2 (reviewed at `fcad8be`, all three lenses again, because the design changed)
 
@@ -364,21 +365,21 @@ All three implemented the methods again from the new text, with no wrong count a
 Finding: Several reasons the README was to give were false. The table uses the settled values below p² as well, so the two methods do not remove one waste each. The claim about how LMO joins them had no basis. The form with P2 has the same value as the lookup rule but not the same cost. Meissel does not win at small N because its sieve is cheap. Peak memory was not required in the README. A reader test passes when the reader repeats a false README.
 Assumption: The sieve makes meissel lose at N = 12. To settle: time the sieve and the recursion separately.
 Changed: it was timed and is false: at N = 12 the recursion alone takes longer than the whole table run. The README plan was rewritten around that, the claim about LMO was removed, V6 asks for a figure behind every reason, and R21 asks for peak memory.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 #### Ergonomics
 
 Finding: The crossing between table and meissel was stated for Rust and is different in Python. The table takes more steps than legendre up to N = 5, and nothing said so. The README order used symbols before defining them. `--compare` hid the times. `--smoke`, the prompt and an N that is not a number were not defined.
 Assumption: Meissel is faster than the table at N = 11 in Rust. To settle: three runs each on an idle machine.
 Changed: it was run three times on `workstation` and is false: the table is faster at every size from 10 to 13, and in Python at 10. The other points are written out.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 #### Risk
 
 Finding: Python's mutation run copies only the module and its test, so a fixture read from elsewhere would make every mutant count as killed. A change of the fixtures would not run the Python tests. The crossing was stated for Rust only. Testing and R14 disagreed.
 Assumption: As Goal-Fit.
 Changed: the expected files are held once for each language with a root test that compares them, as pfactor's corpus is.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 ### Round 3 (reviewed at `0d6ff1a`, risk lens only, on the new text about threads and the README)
 
@@ -387,7 +388,7 @@ Disposition:
 Finding: The block argument is sound: checked for every x from 2 to 19,999 in a model, and built in Rust. But "waits for memory" and "walks through memory in order" are causes that the figures do not show. With all cores meissel's recursion is faster than the table, so the reasons hold for one thread only and every time needs its thread count. A program that never used threads would pass R23, and the comparison that decides about splitting is a mutant no test of results can kill.
 Assumption: Memory speed limits the table's gain from threads. To settle: run eight tables on one thread each at the same time.
 Changed: the causes are gone, since the design does not depend on them; times name their threads; the decision about splitting is gone and the blocks have tests of their own; a test shows that threads are used.
-Disposition:
+Disposition: Addressed (operator, 2026-12-29: "Approved").
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -403,12 +404,12 @@ Report: [round1.md](2026-12-29-primepi-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | The causes "waits for memory" and "walks through memory in order" are removed. The figures now say which part was measured: the sieve's share and the time per step. | unjudged | |
-| F1.2 | Fixed | Repeats measured again by the author with the same result (36.2, 4.1 and 30.7 at 10^8). They are in "What was measured", in part 2 of the README plan and in R18 and R21. | unjudged | |
-| F1.3 | Fixed | R23 asks for pinned tests of the blocks and for a test that threads are used. No comparison decides about splitting, so there is no mutant to exclude. | unjudged | |
-| F1.4 | Fixed | R20 now asks for a root test that reads the numbers from the README. | unjudged | |
-| F1.5 | Measured | legendre on `workstation`, N = 12: 26.7 s on 1 thread, 6.8 s on 4, 3.5 s on 8, 1.8 s on 16 and 32. The row is in the table of threads. | unjudged | |
-| F1.6 | Fixed | Added to "Rejected alternatives" and as one sentence in the README plan. | unjudged | |
-| F1.7 | Fixed | "What the figures say" gives the change: at N = 11 the recursion alone is faster than the table, at N = 12 it is not. | unjudged | |
+| F1.1 | Fixed | The causes "waits for memory" and "walks through memory in order" are removed. The figures now say which part was measured: the sieve's share and the time per step. | unjudged | approved 2026-12-29 ("Approved") |
+| F1.2 | Fixed | Repeats measured again by the author with the same result (36.2, 4.1 and 30.7 at 10^8). They are in "What was measured", in part 2 of the README plan and in R18 and R21. | unjudged | approved 2026-12-29 ("Approved") |
+| F1.3 | Fixed | R23 asks for pinned tests of the blocks and for a test that threads are used. No comparison decides about splitting, so there is no mutant to exclude. | unjudged | approved 2026-12-29 ("Approved") |
+| F1.4 | Fixed | R20 now asks for a root test that reads the numbers from the README. | unjudged | approved 2026-12-29 ("Approved") |
+| F1.5 | Measured | legendre on `workstation`, N = 12: 26.7 s on 1 thread, 6.8 s on 4, 3.5 s on 8, 1.8 s on 16 and 32. The row is in the table of threads. | unjudged | approved 2026-12-29 ("Approved") |
+| F1.6 | Fixed | Added to "Rejected alternatives" and as one sentence in the README plan. | unjudged | approved 2026-12-29 ("Approved") |
+| F1.7 | Fixed | "What the figures say" gives the change: at N = 11 the recursion alone is faster than the table, at N = 12 it is not. | unjudged | approved 2026-12-29 ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
