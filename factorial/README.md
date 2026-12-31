@@ -99,7 +99,7 @@ The recursion visits the arguments n, ⌊n/2⌋, ⌊n/4⌋, … down to 1.
 
 ### Precision
 
-Exact integer arithmetic, no rounding error. Every quantity the program forms is an integer: primes, exponents, prime powers, partial products, the swing and the factorial itself. Python's built-in `int` and Rust's `rug::Integer` (GMP) are arbitrary-precision integers, so each addition and multiplication returns the exact result at any size, and no floating-point number appears anywhere in either implementation. The only limits are time and memory.
+Exact integer arithmetic, no rounding error. Every quantity the program forms is an integer: primes, exponents, prime powers, partial products, the swing and the factorial itself. Python's built-in `int` and Rust's `rug::Integer` (GMP) are arbitrary-precision integers, so each addition and multiplication returns the exact result at any size, and no floating-point number takes part in the calculation (only the elapsed time that the programs print is one). The only limits are time and memory.
 
 Two consequences follow. First, the order in which partial products are combined does not matter, because integer multiplication is associative and commutative; this is what makes the parallel chunking in [Algorithm](#algorithm) safe. Second, the answer can be checked bit for bit against known values (see [Correctness](#correctness)); there is no tolerance to choose.
 

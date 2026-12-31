@@ -69,7 +69,7 @@ One condition makes this correct. Segments start above every small prime, so a p
 
 ### The prime number theorem (cited, not proved here)
 
-π(x) is close to x / ln x for large x, and the ratio tends to 1. This was proved independently by Hadamard and de la Vallée Poussin in 1896; see Crandall and Pomerance (References). The program does not use it to compute anything. It explains the output: about one number in ln(10^N) = 2.3·N is prime near 10^N, which is why the number of primes grows like 10^N / N. The output file grows faster, almost like 10^N, because each prime is written with about N + 1 characters (the measured file sizes grow by a factor of about 9.9 per step of N, the prime count by about 9). There is no closed formula for π(10^N): the values in the table in Performance are computed (and published as OEIS A006880), not derived.
+π(x) is close to x / ln x for large x, and the ratio tends to 1. This was proved independently by Hadamard and de la Vallée Poussin in 1896; see Crandall and Pomerance (References). The program does not use it to compute anything. It explains the output: about one number in ln(10^N) = 2.3·N is prime near 10^N, which is why the number of primes grows like 10^N / N. The output file grows faster, almost like 10^N, because each prime is written with about N + 1 characters (the measured file sizes grow by a factor of about 9.9 per step of N, the prime count by about 9). There is no simple closed formula for π(10^N): the values in the table in Performance are counted by this program (and published as OEIS A006880). [`primepi`](../primepi/README.md) finds them without listing the primes.
 
 ### Worked example: N = 2, L = 100
 

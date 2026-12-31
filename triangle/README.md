@@ -106,7 +106,7 @@ All of these are classical theorems (nothing here is conjectured). Each proof is
 
 | Condition                    | Triangles                                                                         |
 | ---------------------------- | --------------------------------------------------------------------------------- |
-| A >= 90 degrees and a <= b   | none (the angle opposite the longer side cannot be obtuse or right)               |
+| A >= 90 degrees and a <= b   | none (an angle of 90 degrees or more lies opposite the strictly longest side)     |
 | A >= 90 degrees and a > b    | one: the + root                                                                   |
 | A < 90 degrees and a >= b    | one: the + root (the product b^2 - a^2 is not positive, so the other root is not) |
 | A < 90 degrees and a < h     | none (a cannot reach the line)                                                    |

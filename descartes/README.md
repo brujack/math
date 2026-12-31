@@ -125,7 +125,7 @@ Its two roots again add up to `2 (k1 z1 + k2 z2 + k3 z3)`, so a reflection also 
 
 ### The packing is a tree
 
-Apply reflections to the root quadruple, every circle in turn, without end: the circles obtained fill the outer circle (an **Apollonian packing**). Call a quadruple **reduced** when no reflection lowers its largest curvature. Graham, Lagarias, Mallows, Wilks and Yan prove that every integral Descartes quadruple reduces to such a root, and that the quadruples of a packing form a tree: every quadruple other than the root has exactly one reflection that lowers a curvature (its parent), and so is reached from the root by exactly one path of curvature-raising reflections. The program relies on this twice. `validate_root` reduces a user's root by lowering reflections until none lowers (it terminates because the largest curvature strictly falls through integers). `pack` walks only curvature-raising reflections, so every circle is visited once and the walk stops at curvature `n`, because curvatures along a path strictly increase.
+Apply reflections to the root quadruple, every circle in turn, without end: the circles obtained fill the outer circle (an **Apollonian packing**). Call a quadruple **reduced** when no reflection lowers its largest curvature. Graham, Lagarias, Mallows, Wilks and Yan prove that every integral Descartes quadruple reduces to such a root, and that the quadruples of a packing form a tree: every quadruple other than the root has exactly one reflection that leads back towards the root (to its parent), and so is reached from the root by exactly one path. That reflection lowers a curvature, with one exception. In some roots one circle has a mirror image of the same curvature, as the 3 in `(-1, 2, 2, 3)`. Then the way back from that mirror image keeps the curvature. The program relies on this twice. `validate_root` reduces a user's root by lowering reflections until none lowers (it terminates because the largest curvature strictly falls through integers). `pack` takes all four reflections of the root, and after that only curvature-raising ones. So every circle is visited once, and the walk stops at curvature `n`, because after the first step the curvatures along a path strictly increase.
 
 ### Growth of the circle count
 
@@ -199,7 +199,7 @@ Why Python and Rust differ: Rust uses `i64` and a `u64` bitmap, with no interpre
 | Centre of a reflected circle             | `k' z' = 2 (sum of k z over the other three) - k z`            | `descartes.py:_child`           | `descartes-rs/src/lib.rs:child`             |
 | Circles with centres up to `n`           | the same walk carrying `z`                                     | `descartes.py:visible`          | `descartes-rs/src/lib.rs:visible`           |
 | Integrality (a theorem, no code) | integer k1, k2, k3, k4 give an integer k', so every curvature of an integral packing is an integer | — | — |
-| Tree structure (a theorem, no code) | every quadruple except the root has exactly one curvature-lowering reflection | — | — |
+| Tree structure (a theorem, no code) | every quadruple except the root has exactly one reflection towards the root | — | — |
 | Growth law (a theorem, no code) | N(T) ~ c T^a, a ≈ 1.30568 (computed numerically) | — | — |
 
 Departures from the textbook form:

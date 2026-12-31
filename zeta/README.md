@@ -117,7 +117,8 @@ Take the first zeros. The Gram points are g_(−1) = 9.66691, g_0 = 17.84560, g_
 - **Proven, used as a premise** (cited): the Riemann–von Mangoldt formula (Edwards, ch. 6); the explicit bound on S(T) behind Turing's method (Trudgian 2011); the Riemann–Siegel formula with its remainder bound 0.127·t^(−3/4) for t ≥ 200 (Gabcke's bound, as coded in `gabcke_bound`); the Euler–Maclaurin remainder bound for ζ (Johansson 2015, Theorem 1); the Stirling series for ln Γ with its error bound (DLMF 5.11).
 - **Proven by this program for each N from 2 to 7**: all zeros with 0 < γ ≤ 10^N are on the line, simple, and counted. The proof is a computation with certified enclosures, so it is as trustworthy as the code, the MPFR library and the cited inequalities.
 - **Proven elsewhere, never used**: RH for every γ, by Alpöge's Lean 4 proof (released 2026-11-20, reported verified by the Lean FRO and the Mathlib Initiative on 2026-11-21, [joint statement](https://leanprover-community.github.io/blog/posts/riemann-hypothesis/)). The program's finite-range proof does not depend on it and does not check it.
-- **Conjectured, never assumed**: Gram's law and Rosser's rule (used only to guess where to look, then checked); that the zero spacings follow the Gaussian Unitary Ensemble law (the `--refine` histogram compares to the Wigner surmise as an illustration, not as part of the proof).
+- **Usually true, known to fail, never assumed**: Gram's law and Rosser's rule. Gram's law fails at some Gram points, and Brent found the first exception to Rosser's rule at Gram point 13,999,525 (see References). The program uses them only to guess where to look, and checks each point and each block.
+- **Conjectured, never assumed**: that the zero spacings follow the Gaussian Unitary Ensemble law (the `--refine` histogram compares to the Wigner surmise as an illustration, not as part of the proof).
 
 ### Precision
 
@@ -222,9 +223,9 @@ These are the substitutes that were tried. They do not show that no other set of
 | Precision schedule           | 64, 128, 256, 512 bits, climb while width halves       | `zeta-rs/src/zfun.rs:certified_sign_ladder`       |
 | Cap on the schedule          | 64 ≤ cap ≤ 512, widen-only                             | `zeta-rs/src/config.rs:VerifyConfig`              |
 | Sign at a Gram point         | certified sign of Z over a Gram bracket                | `zeta-rs/src/boundary.rs:certify_boundary`        |
-| Gram's law (a conjecture, checked per point) | (−1)^n Z(g_n) > 0 marks a good Gram point | `zeta-rs/src/boundary.rs:is_good` |
+| Gram's law (it can fail, checked per point) | (−1)^n Z(g_n) > 0 marks a good Gram point | `zeta-rs/src/boundary.rs:is_good` |
 | Sign changes in a Gram block | alternations of certified sign up to Rosser's count    | `zeta-rs/src/isolate.rs:isolate_block`            |
-| Rosser's rule (a conjecture, checked per block) | a Gram block of length k holds at least k sign changes (fails only below k) | `zeta-rs/src/turing.rs:check_rosser` |
+| Rosser's rule (it can fail, checked per block) | a Gram block of length k holds at least k sign changes (fails only below k) | `zeta-rs/src/turing.rs:check_rosser` |
 | Turing block count           | K from Trudgian eq. 2.1                                | `zeta-rs/src/turing.rs:trudgian_rhs`              |
 | Turing bound N(g_M) ≤ M + 1  | blocks after g_M, each with Rosser's count             | `zeta-rs/src/turing.rs:establish`                 |
 | Choice of M                  | g_M ≥ max(T, 168π)                                     | `zeta-rs/src/turing.rs:choose_m`                  |
