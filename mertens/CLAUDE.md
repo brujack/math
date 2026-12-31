@@ -4,7 +4,7 @@ This file provides guidance to Claude when working with code in this directory.
 
 ## Repository Overview
 
-Python CLI that adds up the Möbius function μ(n) to each power of ten, the Mertens function M(x), and with `--walk` finds the highest and lowest M(n)/√n of each stretch. `README.md` is the lesson; `REFERENCE.md` is the manual (usage, how we measured, correctness, build and test); the choices are in `../docs/adr/0067-mertens-one-sum-and-a-sieve-in-pieces.md`. A Rust program in `mertens-rs/` follows.
+Python CLI that adds up the Möbius function μ(n) to each power of ten, the Mertens function M(x), and with `--walk` finds the highest and lowest M(n)/√n of each stretch. `README.md` is the lesson; `REFERENCE.md` is the manual (usage, how we measured, correctness, build and test); the choices are in `../docs/adr/0067-mertens-one-sum-and-a-sieve-in-pieces.md`. The Rust program is in `mertens-rs/` (its `CLAUDE.md` has the detail); it writes the same files.
 
 ## Running the Script
 

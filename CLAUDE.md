@@ -7,7 +7,7 @@ A trailing pointer on a rule means: before acting on that rule's subject, read t
 ## Repository Overview
 
 Each sub-project's `CLAUDE.md` is the source of truth for its detail (a crate's is `<crate>/<crate>-rs/CLAUDE.md`); keep this file and those in sync. → ai-config/docs/knowledge/math-overview.md § Sub-project table
-Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `primepi/` Python+Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust, `mertens/` Python. → ai-config/docs/knowledge/math-overview.md § Sub-project table
+Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `primepi/` Python+Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust, `mertens/` Python+Rust. → ai-config/docs/knowledge/math-overview.md § Sub-project table
 Rust crates live at `<project>/<project>-rs/` (e.g. `pi/pi-rs`); the Python sub-projects sit at `<project>/` (those marked Python above).
 
 ## Architectural Decision Records

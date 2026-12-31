@@ -1,7 +1,9 @@
 # mertens
 
 [![mertens-py](https://github.com/brujack/math/actions/workflows/mertens-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/mertens-py.yml)
+[![mertens-rs](https://github.com/brujack/math/actions/workflows/mertens-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/mertens-rs.yml)
 ![python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/python.json)
+![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/rust.json)
 
 In 1897 Franz Mertens published a table 50 pages long [[2](#references)]. It follows a walk of 10,000 steps along a straight line. Each number tells the walker what to do: one step forward, one step back, or stand still. On both sides of the start stands a fence, and the fences move outwards as the walk goes on. In the whole table, from the second step on, the walker never touches a fence. Mertens judged it "very probable" that this never happens.
 
@@ -269,19 +271,19 @@ Three things in it are worth a look:
 <details>
 <summary>The table, for readers of code</summary>
 
-| Step | Mathematics | Python |
-| --- | --- | --- |
-| The score μ(n), by sieving | sign changes for each prime p, 0 for multiples of p² | `mertens.py:mobius` |
-| How far the sieve goes | u = ⌊x^(2/3)⌋ | `mertens.py:sieve_limit` |
-| The cube root | ⌊∛n⌋ | `mertens.py:icbrt` |
-| The terms beyond the sieve | ⌊x/i⌋ > u and μ(i) ≠ 0 | `mertens.py:large_terms` |
-| Which terms of a line are taken one by one, and which in groups of equal ones | r = ⌊√y⌋ | `mertens.py:small_ranges` |
-| The small terms of one line | S(y) = 1 − Σ M(⌊y/k⌋) over ⌊y/k⌋ ≤ u | `mertens.py:_rest` |
-| The fast way | M(x) = Σ μ(i) · S(⌊x/i⌋) | `mertens.py:mertens` |
-| Which of two places is nearer to its fence | a · \|a\| · n > b · \|b\| · m | `mertens.py:higher` |
-| When a block can be skipped | no M in it above the record, record ≥ 0 | `mertens.py:may_be_higher` |
-| The walk over one stretch | M(n) = M(n − 1) + μ(n) | `mertens.py:walk` |
-| The check between the two ways | walk M(10^k) = fast M(10^k) | `mertens.py:walk_lines` |
+| Step | Mathematics | Python | Rust |
+| --- | --- | --- | --- |
+| The score μ(n), by sieving | sign changes for each prime p, 0 for multiples of p² | `mertens.py:mobius` | `mertens-rs/src/sieve.rs:scores_into` |
+| How far the sieve goes | u = ⌊x^(2/3)⌋ | `mertens.py:sieve_limit` | `mertens-rs/src/fast.rs:sieve_limit` |
+| The cube root | ⌊∛n⌋ | `mertens.py:icbrt` | `mertens-rs/src/fast.rs:icbrt` |
+| The terms beyond the sieve | ⌊x/i⌋ > u and μ(i) ≠ 0 | `mertens.py:large_terms` | `mertens-rs/src/fast.rs:by_i` |
+| Which terms of a line are taken one by one, and which in groups of equal ones | r = ⌊√y⌋ | `mertens.py:small_ranges` | `mertens-rs/src/fast.rs:last_k_and_q` |
+| The small terms of one line | S(y) = 1 − Σ M(⌊y/k⌋) over ⌊y/k⌋ ≤ u | `mertens.py:_rest` | `mertens-rs/src/fast.rs:inside_part` |
+| The fast way | M(x) = Σ μ(i) · S(⌊x/i⌋) | `mertens.py:mertens` | `mertens-rs/src/fast.rs:mertens` |
+| Which of two places is nearer to its fence | a · \|a\| · n > b · \|b\| · m | `mertens.py:higher` | `mertens-rs/src/walk.rs:higher` |
+| When a block can be skipped | no M in it above the record, record ≥ 0 | `mertens.py:may_be_higher` | `mertens-rs/src/walk.rs:may_hold_higher` |
+| The walk over one stretch | M(n) = M(n − 1) + μ(n) | `mertens.py:walk` | `mertens-rs/src/walk.rs:walk` |
+| The check between the two ways | walk M(10^k) = fast M(10^k) | `mertens.py:walk_lines` | `mertens-rs/src/main.rs:walk_report` |
 
 </details>
 

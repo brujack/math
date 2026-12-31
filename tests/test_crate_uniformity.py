@@ -165,7 +165,7 @@ class TestCheckAndWrite(unittest.TestCase):
             self.assertEqual(
                 (root / "pi" / "pi-rs" / "Makefile").read_text(), "build pi\n"
             )
-        self.assertEqual(len(first), 16)
+        self.assertEqual(len(first), 17)
         self.assertEqual(second, [])
 
     def test_write_creates_missing_parent_directories(self):
@@ -174,7 +174,7 @@ class TestCheckAndWrite(unittest.TestCase):
             kinds = {"Makefile": "{crate}/{crate}-rs/.config/Makefile"}
             written = rcf.write(root, kinds)
             self.assertEqual(rcf.check(root, kinds), [])
-        self.assertEqual(len(written), 16)
+        self.assertEqual(len(written), 17)
 
     def _sh_tree(self, tmp):
         root = pathlib.Path(tmp)
@@ -243,8 +243,8 @@ class TestCheckAndWrite(unittest.TestCase):
 
 
 class TestRepoCratesMatchTemplates(unittest.TestCase):
-    def test_every_kind_covers_all_16_crates(self):
-        self.assertEqual(len(rcf.CRATES), 16)
+    def test_every_kind_covers_all_17_crates(self):
+        self.assertEqual(len(rcf.CRATES), 17)
         self.assertEqual(
             set(rcf.KINDS),
             {
@@ -421,7 +421,7 @@ class TestThreadFallback(unittest.TestCase):
 
     START = "/// The pool that does the parallel work"
     END = "\n}\n"
-    COPIES = ("e", "factorial", "pfactor", "pi", "prime", "primepi")
+    COPIES = ("e", "factorial", "mertens", "pfactor", "pi", "prime", "primepi")
 
     @staticmethod
     def _sources(crate):
@@ -444,6 +444,7 @@ class TestThreadFallback(unittest.TestCase):
                 "descartes",
                 "e",
                 "factorial",
+                "mertens",
                 "pfactor",
                 "pi",
                 "prime",
@@ -472,7 +473,7 @@ class TestThreadFallback(unittest.TestCase):
 
 
 class TestCargoTomlShape(unittest.TestCase):
-    """R1: the 16 Cargo.toml files differ only in name, description and extra deps."""
+    """R1: the 17 Cargo.toml files differ only in name, description and extra deps."""
 
     # Sections every crate must carry identically (tomllib-parsed values).
     SHARED_TABLES = ("lints", "dev-dependencies")
