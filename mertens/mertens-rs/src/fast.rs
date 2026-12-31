@@ -73,6 +73,16 @@ impl Sum {
         Self { x, root: x.isqrt(), primes, large }
     }
 
+    /// The jobs of these pieces, those of one piece next to each other.
+    fn jobs(&self, pieces: impl Iterator<Item = u64>, most_tasks: u64) -> Vec<Job> {
+        pieces
+            .flat_map(|lo| {
+                let count = tasks(lo, self.root).min(most_tasks);
+                (0..count).map(move |task| Job { lo, task, tasks: count })
+            })
+            .collect()
+    }
+
     /// What one task adds for the piece lo to hi. Task 0 also carries the sum of
     /// the scores, so that the tasks of a piece add up to the piece.
     fn task(&self, job: Job, hi: u64) -> PieceSum {
@@ -268,16 +278,6 @@ struct Job {
     tasks: u64,
 }
 
-/// The jobs of these pieces, those of one piece next to each other.
-fn jobs(pieces: impl Iterator<Item = u64>, root: u64, most_tasks: u64) -> Vec<Job> {
-    pieces
-        .flat_map(|lo| {
-            let count = tasks(lo, root).min(most_tasks);
-            (0..count).map(move |task| Job { lo, task, tasks: count })
-        })
-        .collect()
-}
-
 thread_local! {
     /// Kept from one job to the next, so that no memory is taken and given back
     /// for each piece.
@@ -306,7 +306,7 @@ fn mertens_with(x: u64, settings: Settings) -> i64 {
     for first in (1..=u).step_by((piece * batch) as usize) {
         let pieces = (first..=u).step_by(piece as usize).take(batch as usize);
         // The heavy jobs are next to each other, each for a thread of its own.
-        let parts = in_parallel(&jobs(pieces, sum.root, most_tasks), |&job| {
+        let parts = in_parallel(&sum.jobs(pieces, most_tasks), |&job| {
             (job.lo, sum.task(job, piece_end(job.lo, piece, u)))
         });
         (before, inside) = join(before, inside, &parts);
@@ -461,9 +461,17 @@ mod tests {
     }
 
     #[test]
+    fn the_piece_at_the_root_is_split_and_the_next_one_is_not() {
+        let sum = Sum::new(10_000, 464);
+        assert_eq!(sum.jobs([100].into_iter(), 64).len(), 64);
+        assert_eq!(sum.jobs([101].into_iter(), 64).len(), 1);
+        assert_eq!(sum.jobs([100].into_iter(), 5).len(), 5);
+    }
+
+    #[test]
     fn a_piece_above_the_root_is_one_job_that_goes_through_the_pairs() {
         let sum = Sum::new(10_000, 464);
-        assert_eq!(jobs([101].into_iter(), sum.root, 64).len(), 1);
+        assert_eq!(sum.jobs([101].into_iter(), 64).len(), 1);
         let mut buffers = Buffers::default();
         sum.total_up(101, 197, &mut buffers);
         let whole = sum.by_pairs(101, &buffers.totals);
@@ -567,6 +575,16 @@ mod tests {
         for threads in [1, 4] {
             assert_eq!(in_pool(threads, || mertens(10_000_000)), 1037, "{threads}");
         }
+    }
+
+    #[test]
+    fn mertens_runs_on_more_than_one_thread() {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
+        // The 64 tasks of the first piece and 35 more pieces take far longer than
+        // a system needs to run a second thread, also with 2 cores that are busy.
+        pool.install(|| mertens(10_000_000_000));
+        let used = pool.broadcast(|_| BUFFERS.with_borrow(|buffers| !buffers.totals.is_empty()));
+        assert!(used.iter().filter(|&&used| used).count() > 1, "{used:?}");
     }
 
     proptest! {

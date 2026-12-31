@@ -144,11 +144,15 @@ thread_local! {
 /// 2 <= lo <= hi <= 10^13. before is M(lo - 1). Of equal ratios the smallest n
 /// is given.
 pub fn walk(lo: u64, hi: u64, before: i64) -> (i64, Point, Point) {
-    walk_with(lo, hi, before, PIECE, BATCH)
+    walk_with(lo, hi, before, SETTINGS)
 }
 
+/// What changes only the speed of walk: the numbers in one piece and the pieces
+/// in one batch.
+const SETTINGS: (u64, u64) = (PIECE, BATCH);
+
 /// walk with its settings given.
-fn walk_with(lo: u64, hi: u64, before: i64, piece: u64, batch: u64) -> (i64, Point, Point) {
+fn walk_with(lo: u64, hi: u64, before: i64, (piece, batch): (u64, u64)) -> (i64, Point, Point) {
     let primes = primes_up_to(hi.isqrt());
     // The first record is the point at lo.
     let first = Point { n: lo, total: before + i64::from(mobius(lo, lo)[0]) };
@@ -219,11 +223,10 @@ mod tests {
         mobius(1, n).into_iter().map(i64::from).sum()
     }
 
-    const SETTINGS: [(u64, u64); 7] =
-        [(1, 1), (1, 3), (2, 1), (2, 3), (7, 1), (7, 3), (PIECE, BATCH)];
+    const TRIED: [(u64, u64); 7] = [(1, 1), (1, 3), (2, 1), (2, 3), (7, 1), (7, 3), SETTINGS];
 
     fn check(lo: u64, hi: u64, before: i64, piece: u64, batch: u64) {
-        let found = walk_with(lo, hi, before, piece, batch);
+        let found = walk_with(lo, hi, before, (piece, batch));
         let expected = walk_slowly(lo, hi, before);
         assert_eq!(found, expected, "{lo}..={hi} {before} {piece} {batch}");
     }
@@ -255,7 +258,7 @@ mod tests {
             for (lo, total) in [(2, 0), (5, -2), (95, 2)] {
                 assert_eq!(total_at(lo), total);
                 for hi in [lo, lo + 1, lo + 13, lo + 14, 1000] {
-                    for (piece, batch) in SETTINGS {
+                    for (piece, batch) in TRIED {
                         check(lo, hi, total_at(lo - 1), piece, batch);
                     }
                 }
@@ -268,7 +271,7 @@ mod tests {
         in_pool(1, || {
             for digits in 1..=4 {
                 let lo = 2.max(10u64.pow(digits - 1) + 1);
-                for (piece, batch) in SETTINGS {
+                for (piece, batch) in TRIED {
                     check(lo, 10u64.pow(digits), total_at(lo - 1), piece, batch);
                 }
             }
@@ -281,9 +284,32 @@ mod tests {
         let first = point(39, 0);
         // Both n in one piece, and in two pieces of one batch and of two.
         for (piece, batch) in [(2, 1), (1, 2), (1, 1)] {
-            let found = walk_with(39, 40, total_at(38), piece, batch);
+            let found = walk_with(39, 40, total_at(38), (piece, batch));
             assert_eq!(found, (0, first, first), "{piece} {batch}");
         }
+        // Here the point at 39 is not the first record, so that the second look
+        // has to keep it against the equal one at 40: in one piece, in three
+        // pieces of one batch, and in three batches.
+        assert!(total_at(38) < 0);
+        for (piece, batch) in [(3, 1), (1, 3), (1, 1)] {
+            let (total, highest, _) = walk_with(38, 40, total_at(37), (piece, batch));
+            assert_eq!((total, highest), (0, first), "{piece} {batch}");
+        }
+    }
+
+    #[test]
+    fn the_settings_of_walk() {
+        assert_eq!(SETTINGS, (131_072, 256));
+    }
+
+    #[test]
+    fn walk_runs_on_more_than_one_thread() {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
+        // 64 pieces take far longer than a system needs to run a second thread,
+        // also with 2 cores that are busy.
+        pool.install(|| walk(2, 64 * PIECE, 1));
+        let used = pool.broadcast(|_| BUFFERS.with_borrow(|buffers| !buffers.scores.is_empty()));
+        assert!(used.iter().filter(|&&used| used).count() > 1, "{used:?}");
     }
 
     #[test]
@@ -347,7 +373,7 @@ mod tests {
     fn one_and_four_threads_give_the_same_points() {
         let expected = walk_slowly(2, 300_000, 1);
         for threads in [1, 4] {
-            let found = in_pool(threads, || walk_with(2, 300_000, 1, 1000, 16));
+            let found = in_pool(threads, || walk_with(2, 300_000, 1, (1000, 16)));
             assert_eq!(found, expected, "{threads}");
         }
     }
@@ -360,10 +386,10 @@ mod tests {
             lo in 2u64..1_000_000,
             length in 0u64..3000,
             before in -3000i64..3000,
-            setting in 0..SETTINGS.len(),
+            setting in 0..TRIED.len(),
         ) {
-            let (piece, batch) = SETTINGS[setting];
-            let found = in_pool(1, || walk_with(lo, lo + length, before, piece, batch));
+            let (piece, batch) = TRIED[setting];
+            let found = in_pool(1, || walk_with(lo, lo + length, before, (piece, batch)));
             prop_assert_eq!(found, walk_slowly(lo, lo + length, before));
         }
     }

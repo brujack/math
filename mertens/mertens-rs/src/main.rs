@@ -325,7 +325,11 @@ mod tests {
     fn without_seconds(err: &str) -> String {
         let words = err.split_inclusive([' ', '\n']).map(|word| {
             let number = word.trim_end_matches([' ', '\n']);
-            let timed = number.contains('.') && number.parse::<f64>().is_ok();
+            // Seconds have exactly one digit after the point.
+            let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+            let timed = number.split_once('.').is_some_and(|(whole, tenth)| {
+                !whole.is_empty() && tenth.len() == 1 && digits(whole) && digits(tenth)
+            });
             if timed { word.replacen(number, "S", 1) } else { word.to_string() }
         });
         words.collect()
@@ -531,6 +535,17 @@ mod tests {
         }
     }
 
+    /// The run itself takes far too long, so the first progress line ends it.
+    /// If `status` writes nothing, only the test runner's time limit ends it.
+    #[test]
+    #[should_panic(expected = "unexpected: 10^")]
+    fn a_large_run_starts_with_yes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut err = AcceptOnly { expected: String::new(), seen: Vec::new() };
+        let cli = parse(&["17", "--yes"]).unwrap();
+        run(cli, false, Cursor::new(""), Vec::new(), &mut err, dir.path());
+    }
+
     #[test]
     fn without_n_and_without_a_terminal_the_usage_is_given() {
         let dir = tempfile::tempdir().unwrap();
@@ -568,6 +583,17 @@ mod tests {
             assert_eq!(got.err, err);
             assert_eq!(file_count(dir.path()), 0);
         }
+    }
+
+    #[test]
+    fn a_prompt_that_cannot_be_shown_ends_the_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut err = Vec::new();
+        let cli = parse(&[]).unwrap();
+        let code = run(cli, true, Cursor::new("2\n"), FailFlush, &mut err, dir.path());
+        assert_eq!(code, 1);
+        assert_eq!(String::from_utf8(err).unwrap(), "Error: flush failed\n");
+        assert_eq!(file_count(dir.path()), 0);
     }
 
     #[test]
