@@ -67,7 +67,7 @@ With these two rules you jump from the pair at k to the pair at 2k in one go. Wi
 
 ### Closed form (Binet's formula)
 
-There is also a formula that gives F(n) without any earlier Fibonacci number. It needs two special numbers. φ = (1 + √5)/2 ≈ 1.6180339887 is the golden ratio, and ψ = (1 − √5)/2 ≈ −0.6180339887 is the same with a minus sign before the root. They are the two solutions of x² = x + 1. If you add them, the roots cancel: φ + ψ = 1. If you multiply them, you get (1 − 5)/4: φψ = −1, so ψ = −1/φ.
+There is also a formula that gives F(n) without any earlier Fibonacci number. It needs two special numbers. φ = (1 + √5)/2 ≈ 1.6180339887 is the golden ratio, and ψ = (1 − √5)/2 ≈ −0.6180339887 is the same with a minus sign before the root. They are the two solutions of x² = x + 1. If you add them, the roots cancel: φ + ψ = 1. If you subtract them, the ones cancel: φ − ψ = √5. If you multiply them, you get (1 − 5)/4: φψ = −1, so ψ = −1/φ.
 
 **Identity.** F(n) = (φ^n − ψ^n)/√5 for all n ≥ 0.
 
@@ -79,7 +79,11 @@ _Proof._ Call the right side G(n) = (φ^n − ψ^n)/√5. We show that G follows
 
 Here log10 is the base-10 logarithm: log10 x is the power to which 10 must be raised to give x. A number with d digits has a logarithm between d − 1 and d, so the logarithm tells us the number of digits.
 
-Three rules of logarithms are needed: log(a · b) = log a + log b, log(a/b) = log a − log b, and log(a^n) = n · log a.
+Three rules of logarithms are needed. Each one is a rule of powers of 10 seen from the other side:
+
+- log10(a · b) = log10 a + log10 b, because 10^x · 10^y = 10^(x+y). For example, 100 · 1,000 = 100,000 and 2 + 3 = 5.
+- log10(a/b) = log10 a − log10 b, for the same reason.
+- log10(a^n) = n · log10 a, because a^n is a multiplied n times.
 
 Let λ = log10 φ ≈ 0.20898764 and σ = log10 √5 ≈ 0.34948500. In Binet's formula, take φ^n out of the bracket:
 
@@ -89,7 +93,7 @@ The three rules turn this into
 
     log10 F(n) = nλ − σ + log10(1 − (ψ/φ)^n)
 
-The last term is small, and we call it the error term. ψ/φ without its sign is about 0.382, so its powers shrink fast. From n = 49 on, the smallest count in the table above, the error term is below 10^−20.
+The last term is small, and we call it the error term. ψ/φ without its sign is about 0.382, so its powers shrink fast. The smallest count in the table above is 49, and 0.382^49 is about 3 × 10^−21. So from n = 49 on the error term is below 10^−20.
 
 So log10 F(n) is nλ − σ almost exactly, and each step of n adds λ, about 0.209 digits. A number has one digit more than the whole part of its logarithm: log10 of 1,000 is 3, and 1,000 has 4 digits.
 
@@ -101,13 +105,13 @@ The error term could spoil this only if (D + σ)/λ were a whole number, or clos
 
 For the five exponents the quantity (D + σ)/λ is 49.52, 480.17, 4786.64, 47851.39 and 478498.87 (computed with 40 digits of precision). All five are far from a whole number, so the error term changes nothing, and the program writes exactly n\* numbers: 49, 480, 4,786, 47,851 and 478,498. This is a proof for these five values, not for every D. The counts measured for X = 1 to 4 agree. So does the size of the X = 5 file, 23,925,540,686 B: it is the sum of all digit counts, plus one line end for each number.
 
-**Output size.** The n-th number has about nλ digits. The file holds the sum of these for n = 1 to n\*. The sum 1 + 2 + … + n\* is about n\*²/2, so the file has about λ · n\*²/2 bytes. With n\* ≈ D/λ this is D²/(2λ) ≈ 2.39·D² bytes. For D = 10^5 it gives about 2.4 × 10^10 bytes, and the measured file has 23.9 GB. For small D the rule is too low, because it leaves out the line ends and the parts of digits: at D = 10 it gives 239 bytes, and the file has 313.
+**Output size.** The n-th number has about nλ digits. The file holds the sum of these for n = 1 to n\*. The sum 1 + 2 + … + n\* is about n\*²/2, because it has n\* terms and they are n\*/2 on average, so the file has about λ · n\*²/2 bytes. With n\* ≈ D/λ this is D²/(2λ) ≈ 2.39·D² bytes. For D = 10^5 it gives about 2.4 × 10^10 bytes, and the measured file has 23.9 GB. For small D the rule is too low, because it leaves out the line ends and the parts of digits: at D = 10 it gives 239 bytes, and the file has 313.
 
 ### Worked example
 
-Check F(10) = 55 by hand. Adding from the start values: 0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, so F(10) = 55. Binet's formula agrees: φ^10 = 122.9918694, φ^10/√5 = 55.0036361, and the nearest integer is 55. The difference 0.0036361 is exactly ψ^10/√5 = φ^−10/√5 = 0.0081306/2.2360680, which is below 1/2 as the rounding argument requires.
+Check F(10) = 55 by hand. Adding from the start values: 0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, so F(10) = 55. Binet's formula agrees: φ^10 = 122.9918694, φ^10/√5 = 55.0036361, and the nearest integer is 55. The difference is the second part of the formula, ψ^10/√5 = 0.0081306/2.2360680 = 0.0036361. It is below one half, as the rounding argument says.
 
-Now trace the program's loop for the limit 10 (that is, D = 1 digit; the command line only allows D = 10^X, but the generator function accepts any digit bound). Start with (a, b) = (0, 1) and write b while b < 10:
+Now trace the program's loop for the limit 10 (that is, D = 1 digit; the command line only allows D = 10^X, but the loop works for any number of digits). Start with (a, b) = (0, 1) and write b while b < 10:
 
 | step | (a, b) before | b < 10? | written | (a, b) after |
 | ---- | ------------- | ------- | ------- | ------------ |
@@ -142,7 +146,7 @@ One Python detail: since Python 3.11, converting an integer of more than 4,300 d
 
 ### What is proven and what is conjectured
 
-Everything that the program and this README use is proven above: the doubling rules, Binet's formula, the rounding consequence, and the counts for the five exponents. One thing is left open, and nothing here needs it: whether n\* = ⌊(D + σ)/λ⌋ holds for every D. Standard references for Binet's formula and the properties of F(n) are Concrete Mathematics (chapter 6) and OEIS A000045 (see [References](#references)).
+The doubling rules, Binet's formula, the rounding consequence, and the counts for the five exponents are proven above. The program itself needs none of them: it only adds, as the definition says. One thing is not proven here, and nothing here needs it: whether n\* = ⌊(D + σ)/λ⌋ holds for every D. Standard references for Binet's formula and the properties of F(n) are Concrete Mathematics (chapter 6) and OEIS A000045 (see [References](#references)).
 
 ## Ways to solve it
 
@@ -156,8 +160,8 @@ There are two questions here, and they have different answers.
 To find F(n), find F(n − 1) and F(n − 2) in the same way, and add.
 
 - _What it gains:_ it is the definition, word for word. It is the shortest program.
-- _What it pays:_ it forgets. F(5) asks for F(4) and F(3), and F(4) asks for F(3) again. No answer is kept, so all the work under F(3) is done twice, and this happens at every level. Only F(0) and F(1) are answered at once. Every answer is a sum of such ones and zeros, so there are about as many questions as the answer is large: exactly 2 · F(n + 1) − 1, for F(5) 15 of them. That grows like the Fibonacci numbers themselves, about 1.6 times for each step of n. Memory is no problem: at any moment only one chain of open questions waits, from n down to 1.
-- _How far it gets:_ F(35) already takes 29,860,703 questions and 1.0 seconds. F(45) would take about 123 times as long.
+- _What it pays:_ it forgets. F(5) asks for F(4) and F(3), and F(4) asks for F(3) again. No answer is kept, so all the work under F(3) is done twice, and this happens at every level. Only F(0) and F(1) are answered at once. Let Q(n) be the number of questions for F(n). Then Q(0) = Q(1) = 1 and Q(n) = 1 + Q(n − 1) + Q(n − 2). Add 1 on both sides, and Q(n) + 1 follows the rule of Fibonacci, but starts with 2 and 2 in place of 1 and 1. So Q(n) + 1 = 2 · F(n + 1), and Q(n) = 2 · F(n + 1) − 1. For F(5) these are 15 questions. That grows like the Fibonacci numbers themselves, about 1.6 times for each step of n. Memory is no problem: at any moment only one chain of open questions waits, from n down to 1.
+- _How far it gets:_ F(35) already takes 29,860,703 questions and 1.0 seconds. F(45), ten steps further, would take φ^10 times as long, about 123 times.
 
 ### Adding up: remember the last two
 
@@ -172,7 +176,7 @@ Start with 0 and 1. Add them, move on, and repeat.
 Use the two rules from above to go from k to 2k. The binary digits of n say when to add 1.
 
 - _What it gains:_ very few steps. F(1,000,000) takes 20 instead of a million. It keeps only two numbers.
-- _What it pays:_ each step multiplies, and multiplying two long numbers costs far more than adding them. On paper, adding goes through the digits once, and multiplying goes through all digits of one number for every digit of the other. Computers have better ways, but the gap stays large. The last step has the longest numbers and takes most of the time. On its way it passes only a few Fibonacci numbers. To list them all, you must keep all earlier numbers and do one doubling step for each new one.
+- _What it pays:_ each step multiplies, and multiplying two long numbers costs far more than adding them. On paper, adding goes through the digits once, and multiplying goes through all digits of one number for every digit of the other. Computers have better ways: in the table below, going from n = 1,000,000 to n = 10,000,000 costs about 40 times the work, not 100. But the gap to adding stays large. The last step has the longest numbers and takes most of the time. On its way it passes only a few Fibonacci numbers. To list them all, you do one doubling step for each new number. F(n) is made from the two numbers near n/2, so at least the upper half of the numbers found so far must stay in memory.
 - _How far it gets:_ F(10,000,000), a number with 2,089,877 digits, takes 2.4 seconds.
 
 ### Closed formula: calculate it directly
@@ -180,7 +184,7 @@ Use the two rules from above to go from k to 2k. The binary digits of n say when
 Binet's formula gives F(n) without any other Fibonacci number: the whole number nearest to φ^n/√5.
 
 - _What it gains:_ on paper it is the shortest way of all. It also says at once how long F(n) is, and this README uses it for that. It needs almost no work or memory.
-- _What it pays:_ the formula is exact, but √5 has endless digits, and a computer keeps only some of them. The usual 64-bit floating-point numbers (called `float` or `double`), which computers use for fractions, keep about 16. So φ is a little wrong from the start, and every multiplication by φ adds to the error, while the number itself gets longer too. At n = 60 the result is off by 0.003, at n = 65 by 0.04, at n = 70 by 0.44. Rounding to the nearest whole number still repairs that. At n = 71 it is off by 0.69, more than one half, and rounding goes to the wrong number.
+- _What it pays:_ the formula is exact, but √5 has endless digits, and a computer keeps only some of them. The usual 64-bit floating-point numbers (called `float` or `double`), which computers use for fractions, keep about 16. So φ is a little wrong from the start, and every multiplication by φ adds to the error, while the number itself gets longer too. At n = 60 the result is off by 0.003, at n = 65 by 0.04, at n = 70 by 0.44. Rounding to the nearest whole number still repairs that. At n = 71 it is off by 0.69, more than one half, and rounding goes to the wrong number. You can also see it in the digits: the error grows about as fast as F(n), and F(71) has 15 digits, nearly all of the 16 that the computer keeps.
 - _How far it gets:_ at n = 71. It gives 308,061,521,170,130, and F(71) is 308,061,521,170,129. To go further, √5 is needed to about as many digits as the answer has, and every multiplication must then work with numbers of that length. That is the work of fast doubling again, plus the work for √5.
 
 ### Side by side
@@ -198,7 +202,7 @@ Each way is a few lines of Python in [fib.py](../docs/superpowers/evidence/readm
 | 1,000,000  | 208,988   | —         | 7.1 s      | 0.061 s       | no answer      |
 | 10,000,000 | 2,089,877 | —         | —          | 2.4 s         | no answer      |
 
-The closed formula is wrong from n = 71 to n = 1,474. From n = 1,475 on, its numbers are too large for the 64-bit format, and Python stops with an error. A dash means that we did not run it. At n = 1,000 Python stops the recursion, because the chain of open questions gets too long; without that limit it would not end in a lifetime. At n = 10,000,000 adding up would take about 100 times as long as in the row above.
+The closed formula is wrong from n = 71 to n = 1,474. From n = 1,475 on, φ^n is larger than about 1.8 × 10^308. That is the largest number in the 64-bit format, which keeps 16 digits and the place of the decimal point, but the place has a limit too. Python then stops with an error. A dash means that we did not run it. At n = 1,000 Python stops the recursion, because the chain of open questions gets too long; without that limit it would not end in a lifetime. At n = 10,000,000 adding up would take about 100 times as long as in the row above.
 
 **All numbers with at most 10^X digits.** Here fast doubling keeps all earlier numbers and does one doubling step for each new one.
 
@@ -214,15 +218,15 @@ The last row is the whole job of this program: 4,786 numbers at X = 3, and 47,85
 
 **For one number, use fast doubling.** At n = 1,000,000 it finds the number more than 100 times as fast as adding up, and the lead grows with n. Below about n = 1,000 both are too fast to matter, and adding up is easier to get right.
 
-**For all of them, add up.** Every number is needed anyway, and each costs only one addition. Fast doubling needs multiplications for each one. At X = 4 it takes 3.0 s to find the numbers, and adding up takes 0.022 s. It also has to keep the earlier numbers: 138 MiB of memory at the peak, and adding up needs 32 MiB.
+**For all of them, add up.** Every number is needed anyway, and each costs only one addition. Fast doubling needs multiplications for each one. At X = 4 it takes 3.0 s to find the numbers, and adding up takes 0.022 s. It also has to keep the earlier numbers: 138 MiB of memory at the peak (1 MiB is about a million bytes), and adding up needs 32 MiB. Python alone takes 22 MiB of each.
 
 **For a part of the list, use both.** Suppose you want only the last 1,000 numbers with at most 10,000 digits. The formula for the count says that the last one is F(47,851), so the first one is F(46,852). Jump to the pair F(46,852), F(46,853) by fast doubling, and add up from there.
 
 **But most of the time goes elsewhere.** Look at the column for adding up at X = 4. Finding all the numbers takes 0.022 s. Turning them into decimal digits takes 15.1 s. Writing the file adds 0.2 s. So no better way to find the numbers can make this Python program noticeably faster.
 
-Why are the digits so slow? A computer holds whole numbers in binary. To get decimal digits, the simple way is to divide again and again by a power of ten, and each division goes through the whole number. A number with ten times the digits needs ten times as many divisions, and each one takes ten times as long: about 100 times the work. X = 4 also has ten times as many numbers as X = 3. Together that is about 1,000 times the work, and we measure about 700.
+Why are the digits so slow? A computer holds whole numbers in binary. To get decimal digits, the simple way is to divide again and again by a power of ten, and each division goes through the whole number. A number with ten times the digits needs ten times as many divisions, and each one takes ten times as long: about 100 times the work. X = 4 also has ten times as many numbers as X = 3. Together that is about 1,000 times the work, and we measure about 700 for the digits alone. One reason for the difference is that Python uses a faster method above about 9,000 digits.
 
-So the way to a faster program is to avoid this step. Python's `decimal` module holds numbers as decimal digits from the start. The same loop of additions with such numbers writes the same file at X = 4 in 0.57 s, about 27 times as fast. `fib.py` does not do this.
+So the way to a faster program is to avoid this step. Python's `decimal` module holds numbers as decimal digits from the start. The same loop of additions with such numbers writes the same file at X = 4 in 0.57 s, about 27 times as fast. `fib.py` holds its numbers in binary, as Python does by itself; the change is an idea for later.
 
 The lesson: the best way depends on the question. And before you improve a program, find out where its time goes.
 
@@ -232,8 +236,8 @@ The program answers the second question, so it adds up. Every number on the way 
 
 It keeps the last two Fibonacci numbers (a, b), writes b, then replaces (a, b) by (b, a + b), and stops when b ≥ 10^D. The limit 10^D is computed once before the loop, so the stopping test is a single comparison of whole numbers. A number has more than D digits exactly when it is 10^D or more, so there is no need to count digits.
 
-- **Time.** There are n\* ≈ D/λ ≈ 4.785·D numbers with up to D digits, so all additions together take time that grows with D². The digits cost more. In Python, turning one number into digits takes time that grows with nearly the square of its length, so the whole job grows with nearly D³. From X = 3 to X = 4 it takes about 600 times as long (see [Side by side](#side-by-side)).
-- **Memory.** It grows in step with D: the limit, a and b have at most D + 1 digits each. A write buffer of 8 MiB comes on top. The Python program first holds the whole (small) output in memory for X ≤ 2.
+- **Time.** There are n\* ≈ D/λ ≈ 4.785·D numbers with up to D digits, so for large D all additions together take time that grows with D². (At X = 3 and 4 most numbers are still so short that the loop around the addition costs more than the addition.) The digits cost more. In Python, up to about 9,000 digits, turning one number into digits takes time that grows with nearly the square of its length. So up to X = 4 the whole job grows with nearly D³. For longer numbers Python changes to a faster method, and the time grows more slowly. From X = 3 to X = 4 the whole job takes about 600 times as long (see [Side by side](#side-by-side)).
+- **Memory.** It grows in step with D: the limit, a and b have at most D + 1 digits each. A write buffer of 8 MiB comes on top: a place in memory that collects the text, so that the disk is used less often. The Python program first holds the whole (small) output in memory for X ≤ 2.
 - **Why Python and Rust differ.** The way is the same. Python uses its built-in integers and `str()` for the decimal digits, and writes to the file through an 8 MiB text buffer (X ≥ 3) or a `StringIO`, a text held in memory (X ≤ 2). Rust uses `rug::Integer` (GMP) and formats with `writeln!`, through an 8 MiB `BufWriter`. Measured: the Rust program is about 9 times faster at X = 4 (see [Performance](#performance)). We did not measure which part of the Rust program makes the difference.
 
 ### From math to code
@@ -344,7 +348,7 @@ Found 4,786 Fibonacci numbers with up to 10^3 digits
 Saved to fib_1e3.txt
 ```
 
-Rust. First build it once with `make fib` in `fib-rs/`. If the tools are missing, run `fib-rs/install_deps.sh`. Then, from this directory:
+Rust. First build it once with `make fib` in `fib-rs/`. If the tools are missing, run `fib-rs/install_deps.sh`. Then, from this directory (the file lands in `fib-rs/`):
 
 ```bash
 cd fib-rs

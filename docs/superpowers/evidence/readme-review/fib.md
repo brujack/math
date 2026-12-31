@@ -44,8 +44,8 @@ Every statement of the README before the teaching layout, from top to bottom.
 | Proven | Standard references: Concrete Mathematics chapter 6, OEIS A000045 | kept | - | same |
 | Algorithm | The method is the textbook one | dropped | it says nothing now that Ways to solve it names the method and compares it with others | How this program does it |
 | Algorithm | Keep (a, b), write b, step, stop when b >= 10^D; limit computed once; single comparison | kept | - | How this program does it |
-| Algorithm | Time: n* about 4.785·D numbers, 0.694·k bits, O(D²) adding, output at least Θ(D²) | kept | O and Θ are written in words | same |
-| Algorithm | Memory O(D), 3.32·D bits, 8 MiB buffer; Python buffers small output | kept | O is written in words | same |
+| Algorithm | Time: n* about 4.785·D numbers, 0.694·k bits, O(D²) adding, output at least Θ(D²) | corrected | the figure in bits is dropped: it came without a derivation, and nothing uses it | same |
+| Algorithm | Memory O(D), 3.32·D bits, 8 MiB buffer; Python buffers small output | corrected | the figure in bits is dropped: it came without a derivation, and nothing uses it | same |
 | Algorithm | Python uses `str()` and an 8 MiB buffer or `StringIO`; Rust `rug`, `writeln!`, `BufWriter`; about 9 times faster at X = 4; cause not profiled | kept | `StringIO` is explained | same |
 | From math to code | Paths are relative; a symbol in two rows does both steps | kept | - | From math to code |
 | From math to code | The table, eleven rows | kept | unchanged | From math to code |
@@ -180,6 +180,22 @@ Tasks, none of them solved in the text: explain the ways and their tradeoffs; F(
 | How to run it: no sizes or times, the build step unclear, `--yes` differs between the programs | a table at the start of the section, and the build step before the command |
 | "Not profiled" | reworded |
 | Words of the trade under Performance and Correctness (median, control group, property tests, mutation testing) | kept: these parts are the record of the measurements and tests, and a learner can skip them |
+
+### The second round
+
+A second reviewer checked everything that had changed since the first version, and a third reader saw only the corrected README.
+
+| Finding | Answer |
+| --- | --- |
+| "The whole job grows with nearly D³" holds only up to about 9,000 digits; above that Python uses a faster conversion | corrected in both places |
+| Listing by doubling needs only the upper half of the numbers in memory, not all | corrected |
+| The figures in bits were marked as kept | corrected in the table above |
+| Optional: "left open" sounds like an open problem; φ^n, not F(n), is too large from n = 1,475 on; "about as many questions as the answer is large" | reworded |
+| Reader: reasons were missing for the number of questions, the rules of logarithms, the error below 10^−20, φ − ψ, the largest 64-bit number, how fast the error grows, and why doubling needs earlier numbers | all given |
+| Reader: "Everything is proven above" was not true of the rules of logarithms | reworded |
+| Reader: growth of 32, 600 and 700 times without a comparison; memory with Python itself in it | explained |
+
+The third reader found the rule for steps of one, two or three stairs from the text, worked out F(13) = 233 by doubling, and estimated that a computer that keeps 32 digits is right up to about n = 140 to 145. Calculated with 32 digits, the formula is first wrong at n = 142.
 
 ## Links
 
