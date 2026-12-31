@@ -14,7 +14,7 @@ For people who use the program in a script, or who maintain it. The lesson is in
 | `--smoke`      | Compute 1,000! as a quick check; combined with `n` it is an error. Overrides `--show` to off.                                                                                    |
 | `-h`, `--help` | Print help and exit 0.                                                                                                                                                           |
 
-Output: standard output gets `Computing <n>! ...`, the digits when `--show` is given, `<digits> digits written to factorial_<n>.txt in <t>s`, then `Computed in <t>s`. The digits file is `factorial_<n>.txt` in the current directory, overwritten on each run.
+Output: standard output gets `Computing <n>! ...`, the digits when `--show` is given, `<digits> digits written to factorial_<n>.txt in <t>s`, then `Computed in <t>s`. The digits file is `factorial_<n>.txt` in the current directory, overwritten on each run. It holds only the digits, with no separator and no trailing newline.
 
 | Exit code | When                                                                                                                                                                                                                                                              |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -70,7 +70,7 @@ Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷
 
 ### The ways in the lesson
 
-The times and counts under [Side by side](README.md#a-race-with-c) come from [a measuring program](../docs/superpowers/evidence/readme-ways/factorial.py), not from `factorial`; its [output](../docs/superpowers/evidence/readme-ways/factorial.txt) is kept. Its counts of small multiplications come from a model of CPython's multiplication, which treats a square like any other product and does not count additions.
+The times and counts under [A race with C](README.md#a-race-with-c) come from [a measuring program](../docs/superpowers/evidence/readme-ways/factorial.py), not from `factorial`; its [output](../docs/superpowers/evidence/readme-ways/factorial.txt) is kept. Its counts of small multiplications come from a model of CPython's multiplication, which treats a square like any other product and does not count additions.
 
 The times for 52! are not in that output. Each is the best of 5 series of 10,000 calls in one process (Python 3.14.8, `claude`, 2026-12-31): `math.factorial` 0.6 µs, in order 5 µs, balanced 6 µs, prime swing 21 µs.
 

@@ -92,4 +92,4 @@ On 2026-12-31 the operator asked for better storytelling. The running text was t
 | OEIS A001113, A000142 | the HTTP status | 200 for both; the sequences are those of today's README |
 | Brent and Zimmermann, ISBN 978-0-521-19469-3 | not looked at again | unchanged |
 
-`git hash-object e/README.md`: `831597776d90142d059908e6843c83f415e74128`
+`git hash-object e/README.md`: `9238f4dba3183d87b9f4a9534ff44f34c914ffa3`

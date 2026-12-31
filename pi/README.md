@@ -120,7 +120,7 @@ By a second formula of the same kind, for example π/4 = arctan(1/2) + arctan(1/
 
 ### Two brothers and a living room
 
-In 1988 the brothers David and Gregory Chudnovsky published a new series [[1](#references)]. By then π had become a race, and they were in it: a billion digits, and then a billion more. They ran it on the large computers of others. In the end they [built one of their own](https://www.newyorker.com/magazine/1992/03/02/the-mountains-of-pi), from parts that they had ordered by mail. It stood in what had been the living room of Gregory's apartment.
+In 1988 the brothers David and Gregory Chudnovsky published a new series [[1](#references)]. By then π had become a race, and a year later they were in it: a billion digits, on the large computers of others. Then they [built one of their own](https://www.newyorker.com/magazine/1992/03/02/the-mountains-of-pi), from parts that they had ordered by mail, and went on to more than two billion. It stood in what had been the living room of Gregory's apartment.
 
 Look at what the first two pieces of their series do:
 

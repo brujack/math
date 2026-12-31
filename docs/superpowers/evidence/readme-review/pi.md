@@ -97,7 +97,7 @@ On 2026-12-31 the operator asked for better storytelling. The running text was t
 
 ## Version reviewed
 
-`git hash-object pi/README.md`: `09b4f7330579d6763ab3bd32da9f2658347628e9`
+`git hash-object pi/README.md`: `ee785feddb8d0bc7be7d35a0e55fcbae4eedd566`
 
 ## Review of 2026-12-03 (the README before the teaching layout)
 

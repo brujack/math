@@ -85,7 +85,7 @@ M(n) is the cost of multiplying two n-bit integers. Time is O((log d)^2 · M(d))
 
 ### The ways side by side
 
-The table under [Side by side](README.md#the-race) comes from [pi.py](../docs/superpowers/evidence/readme-ways/pi.py) and its [output](../docs/superpowers/evidence/readme-ways/pi.txt). The times of those ways compare with each other, not with the times of the programs, which use GMP and more than one core. The time of the first program is in the same output.
+The table under [The race](README.md#the-race) comes from [pi.py](../docs/superpowers/evidence/readme-ways/pi.py) and its [output](../docs/superpowers/evidence/readme-ways/pi.txt). The times of those ways compare with each other, not with the times of the programs, which use GMP and more than one core. The time of the first program is in the same output.
 
 ## Correctness
 

@@ -38,7 +38,7 @@ If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-The programs, one in Python and one in Rust, go right up to the wall: you say how many decimal places of e you want, and they write them into a file, cut off after the last one and not rounded. They are part of the [math repository](../README.md).
+The programs, one in Python and one in Rust, go as close to the wall as you like: you say how many decimal places of e you want, and they write them into a file, cut off after the last one and not rounded. They are part of the [math repository](../README.md).
 
 ## How it works
 
@@ -119,7 +119,7 @@ The sum, by far. It needs 13 pieces. The bank needs about 10^10 payments.
 
 ### Be the bank
 
-Still, begin with the bank, because it is so simple. Add the interest ten times a year, a hundred times, a thousand times. Every extra zero gives you about one more right digit, and never more than that. For ten digits you would have to pay out interest ten thousand million times.
+Still, begin with the bank, because it is so simple. Add the interest ten times a year, a hundred times, a thousand times. Every extra zero gives you about one more right digit, and that is all. For ten digits you would have to pay out interest ten thousand million times.
 
 A computer knows a short cut. To raise x to the 8th power it does not multiply seven times: it squares three times, ((x²)²)². That helps, and yet 3,000 places of e take almost six seconds that way. And something worse is waiting. We did these sums with long whole numbers. Suppose that you use the ordinary numbers of a computer, which keep about 16 digits.
 
@@ -147,7 +147,7 @@ So the bank is slow, and at the end it cheats you.
 
 ### Thirteen pieces
 
-Now forget the payments and take the sum: 1 + 1 + 1/2 + 1/6 + … Each piece is the one before it, divided by the next number, by 2, by 3, by 4, and so they melt away under your hands.
+Now forget the payments and take the sum: 1 + 1 + 1/2 + 1/6 + … Each piece is the one before it, divided by the next number, by 2, by 3, by 4, and so they melt away under your hands. (The 2 before the point counts as a digit here.)
 
 | Pieces | Sum                       | Right digits |
 | ------ | ------------------------- | ------------ |
@@ -196,7 +196,7 @@ _Proof._ P is a product over j, so it splits at m. For Q, split the sum at m: th
 
 The leaf of piece k is the range [k, k+1): P = Q = k+1. Take care: its Q/P is 1, not 1/k!, because of the factor a!.
 
-### Thirty times as fast
+### The same pieces
 
 | Way                 | 1,000 places | 3,000 places | 100,000 places | 1,000,000 places |
 | ------------------- | ------------ | ------------ | -------------- | ---------------- |
