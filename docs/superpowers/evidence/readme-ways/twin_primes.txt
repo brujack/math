@@ -1,0 +1,69 @@
+Ways to find twin primes
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 1.29
+The ways are plain Python: compare their times with each other,
+not with the Rust program. A pair is (p, p+2), both below the limit.
+The pairs below 100: (3, 5), (5, 7), (11, 13), (17, 19), (29, 31), (41, 43), (59, 61), (71, 73)
+All ways give the same pairs below 10, 100 and 1,000.
+
+The work of each way. Tested: calls of the test of one number.
+way                   limit           tested       divisions     pairs
+division, all odd p   10^3               665           2,898        35
+division, 6k-1        10^3               252           1,565        35
+division, all odd p   10^4             6,226          65,300       205
+division, 6k-1        10^4             2,282          35,748       205
+division, all odd p   10^5            59,589       1,516,031     1,224
+division, 6k-1        10^5            21,472         829,606     1,224
+division, all odd p   10^6           578,495      37,023,100     8,169
+division, 6k-1        10^6           205,931      20,088,725     8,169
+
+sieve and scan: no divisions.
+limit          crossings-out       odd p looked at
+10^3                   1,409                   498
+10^4                  16,979                 4,998
+10^5                 193,076                49,998
+10^6               2,122,046               499,998
+
+The sum of 1/p + 1/(p+2) over all pairs below the limit.
+Floats: added from the smallest pair up. Exact: with whole numbers,
+40 places, rounded to 20. Checked with fractions at the first.
+limit      pairs  floats                nearest float         exact                   float error
+10^3          35  1.5180324635595908    1.518032463559591     1.51803246355959098853     -2.3e-16
+10^4         205  1.6168935574322008    1.6168935574322008    1.61689355743220064617      1.1e-16
+10^5       1,224  1.6727995848277404    1.6727995848277415    1.67279958482774154801     -1.2e-15
+10^6       8,169  1.7107769308042158    1.710776930804221     1.71077693080422110628     -5.3e-15
+10^7      58,980  1.7383570439172515    1.7383570439172709    1.73835704391727093880     -1.9e-14
+
+824,633,702,441 and 824,633,702,443 are both prime.
+1/824633702441 = 1.2126596294086669568e-12 (20 digits, whole numbers)
+
+Peak memory of a run at the limit 10: 24.5 MiB
+
+question          way                   limit   seconds of each run                 median s    peak MiB
+count the pairs   division, all odd p   10^3    0.000240 0.000253 0.000229          0.000240        24.5
+count the pairs   division, all odd p   10^4    0.003248 0.003130 0.003135          0.003135        24.5
+count the pairs   division, all odd p   10^5    0.059257 0.057689 0.056743          0.057689        24.5
+count the pairs   division, all odd p   10^6    1.748814 1.739086 1.757927          1.748814        24.5
+count the pairs   division, all odd p   10^7    52.668831 52.642182 52.650873      52.650873        24.5
+count the pairs   division, 6k-1        10^3    0.000108 0.000106 0.000106          0.000106        24.5
+count the pairs   division, 6k-1        10^4    0.001490 0.001510 0.001490          0.001490        24.5
+count the pairs   division, 6k-1        10^5    0.028120 0.027415 0.028264          0.028120        24.5
+count the pairs   division, 6k-1        10^6    0.921496 0.924308 0.915638          0.921496        24.5
+count the pairs   division, 6k-1        10^7    27.798382 28.098692 28.045792      28.045792        24.4
+count the pairs   sieve and scan        10^3    0.000052 0.000051 0.000052          0.000052        24.5
+count the pairs   sieve and scan        10^4    0.000332 0.000337 0.000334          0.000334        24.5
+count the pairs   sieve and scan        10^5    0.002989 0.003019 0.002940          0.002989        24.6
+count the pairs   sieve and scan        10^6    0.028935 0.028853 0.029522          0.028935        25.8
+count the pairs   sieve and scan        10^7    0.285044 0.289660 0.280138          0.285044        40.0
+count the pairs   sieve and scan        10^8    3.257032 3.214692 3.259113          3.257032       167.2
+pairs to a file   division, all odd p   10^6    1.751366 1.752114 1.779806          1.752114        24.5
+pairs to a file   division, 6k-1        10^6    0.924262 0.932351 0.921272          0.924262        24.5
+pairs to a file   sieve and scan        10^6    0.033295 0.032635 0.033058          0.033058        25.8
+
+Every timed count is the known one (OEIS A007508).
+Every timed file has the same bytes as the pairs of the sieve.
+The file at 10^6 is byte for byte the one of twin-primes 6 (Rust).
+All checks passed.

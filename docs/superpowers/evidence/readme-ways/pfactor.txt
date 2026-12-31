@@ -1,0 +1,55 @@
+Ways to split n = p * q
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8, gmpy2 2.3.2
+Load at the start: 1.08
+The ways are Python on one core: their times compare with each other, not with the Rust program. Rho and the curves compute with gmpy2.
+Rho alone has no step limit. In 'all three' it stops after 1,048,576 steps for each c = 1, 2, 3, as in the program.
+Curves: levels up to 25 digits, as the program's default. Alone at 4 digits they stop after 25 curves.
+The first number of a process that reaches a level of curves also builds the table of that level.
+2^67 - 1 = 147573952589676412927 = 193707721 * 761838257287
+Ten numbers p * q for each size, seed 2026. The first of each size:
+   4 digits: 3583 * 6151
+   6 digits: 148537 * 221539
+   8 digits: 49697833 * 74414777
+  10 digits: 7523814383 * 8947266803
+  12 digits: 337260278609 * 714225303973
+  15 digits: 250442888336657 * 424281628454141
+  18 digits: 306035762251822027 * 972112759092069851
+  20 digits: 20338945190606302577 * 29503670689232437751
+Peak memory of a run that computes nothing: 25.4 MiB
+
+way              digits  split    median s     worst s     MiB  counts for one number: median (max)
+trial division        4  10/10    0.000086    0.000294    25.4  divisions 1,392 (max 4,404)  [runs: 3]
+trial division        6  10/10    0.007867    0.025651    25.4  divisions 119,578 (max 388,569)  [runs: 3]
+trial division        8  10/10    0.983815    2.193203    25.4  divisions 14,922,058 (max 33,305,676)  [runs: 3]
+rho                   4  10/10    0.000047    0.000125    25.4  steps 126 (max 254)  [runs: 3]
+rho                   6  10/10    0.000237    0.000439    25.4  steps 674 (max 1,634)  [runs: 3]
+rho                   8  10/10    0.002566    0.003677    25.4  steps 9,764 (max 13,486)  [runs: 3]
+rho                  10  10/10    0.029204    0.058803    25.4  steps 104,302 (max 203,806)  [runs: 3]
+rho                  12  10/10    0.188682    0.533581    25.4  steps 675,722 (max 1,876,162)  [runs: 3]
+rho                  15  10/10    6.920545   17.556173    25.4  steps 25,938,772 (max 61,147,546)  [runs: 1]
+curves                4   0/10    0.141340    0.145203    25.4  curves 25 (max 25)  [runs: 3]
+curves                6  10/10    0.006231    0.032835    25.5  curves 1 (max 4)  [runs: 3]
+curves                8  10/10    0.007619    0.020860    25.5  curves 1 (max 3)  [runs: 3]
+curves               10  10/10    0.014131    0.045399    25.5  curves 2 (max 4)  [runs: 3]
+curves               12  10/10    0.010013    0.043407    25.8  curves 1 (max 4)  [runs: 3]
+curves               15  10/10    0.104988    0.375654    26.2  curves 9 (max 26)  [runs: 3]
+curves               18  10/10    0.455536    1.692703    26.6  curves 28 (max 49)  [runs: 3]
+curves               20  10/10    4.560804   16.230780    29.9  curves 85 (max 147)  [runs: 1]
+all three             4  10/10    0.000043    0.006107    26.5  divisions 400 (max 1,097); steps 0 (max 0); curves 0 (max 0)  [runs: 3]
+all three             6  10/10    0.001385    0.007301    26.5  divisions 9,592 (max 9,592); steps 674 (max 1,634); curves 0 (max 0)  [runs: 3]
+all three             8  10/10    0.003831    0.010484    26.2  divisions 9,592 (max 9,592); steps 9,764 (max 13,486); curves 0 (max 0)  [runs: 3]
+all three            10  10/10    0.029932    0.064688    26.5  divisions 9,592 (max 9,592); steps 104,302 (max 203,806); curves 0 (max 0)  [runs: 3]
+all three            12  10/10    0.185433    0.830985    26.3  divisions 9,592 (max 9,592); steps 675,722 (max 2,941,878); curves 0 (max 0)  [runs: 3]
+all three            15  10/10    1.031002    1.286546    26.9  divisions 9,592 (max 9,592); steps 3,145,722 (max 3,145,722); curves 9 (max 26)  [runs: 3]
+all three            18  10/10    1.359261    2.608495    26.6  divisions 9,592 (max 9,592); steps 3,145,722 (max 3,145,722); curves 28 (max 49)  [runs: 3]
+all three            20  10/10    5.691900   17.533433    29.9  divisions 9,592 (max 9,592); steps 3,145,722 (max 3,145,722); curves 85 (max 147)  [runs: 1]
+trial division   2^67-1    1/1    6.393868    6.393868    25.4  divisions 96,853,861 (max 96,853,861)  [runs: 3]
+rho              2^67-1    1/1    0.003950    0.003950    25.4  steps 13,786 (max 13,786)  [runs: 3]
+curves           2^67-1    1/1    0.016167    0.016167    25.4  curves 1 (max 1)  [runs: 3]
+all three        2^67-1    1/1    0.011320    0.011320    26.2  divisions 9,592 (max 9,592); steps 13,786 (max 13,786); curves 0 (max 0)  [runs: 3]
+
+Checked: every factor found is one of the two primes that made the number, both are prime (Miller-Rabin, exact below 3.3 * 10^24), and the product is n. So all ways agree. Runs of one row give the same counts.
+Checked: pfactor.py --trace gives the same primes for the first number of each size of 'all three' and for 2^67 - 1, and names the same step, with the same c or sigma and B1.
+All checks passed.
