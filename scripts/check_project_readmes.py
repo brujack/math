@@ -83,11 +83,31 @@ SUBSECTIONS: tuple[tuple[str, str], ...] = (  # (## section, ### it must hold)
 OUTSIDE_WORK = ("References", "Other programs")
 ONE_WAY_START = "One sensible way:"
 
-# Projects not rewritten yet. Rewriting a README takes its project out. When
+# Projects not rewritten yet, by name, so that a new project gets the new
+# layout. Rewriting a README takes its project out. When
 # this is empty, delete it with all that serves only the old layout: HEADINGS,
 # _check_old_sections, _check_precision (PRECISION_PROJECTS stays), and the
 # branches on this set in _check_headings and check_project.
-OLD_LAYOUT: frozenset[str] = frozenset(PROJECTS) - {"fib"}
+OLD_LAYOUT: frozenset[str] = frozenset(
+    {
+        "amicable",
+        "clique",
+        "collatz",
+        "descartes",
+        "e",
+        "factorial",
+        "goldbach",
+        "perfect-numbers",
+        "pfactor",
+        "pi",
+        "prime",
+        "primepi",
+        "sq",
+        "triangle",
+        "twin-primes",
+        "zeta",
+    }
+)
 # Projects with one sensible way to solve their problem: a paragraph, no table.
 ONE_WAY: frozenset[str] = frozenset()
 

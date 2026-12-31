@@ -348,6 +348,18 @@ class TestAnchorLinks(RepoCase):
         self.write("x/doc.md", "# Here\n")
         self.assertEqual(self.linked("[a](doc.md#gone)"), self.dead("doc.md#gone"))
 
+    def test_query_does_not_hide_a_dead_anchor(self) -> None:
+        self.write("x/d.md", "# Here\n")
+        self.assertEqual(self.linked("[a](d.md?p=1#gone)"), self.dead("d.md?p=1#gone"))
+
+    def test_upper_case_suffix_is_still_markdown(self) -> None:
+        self.write("x/D.MD", "# Here\n")
+        self.assertEqual(self.linked("[a](D.MD#q)"), self.dead("D.MD#q"))
+
+    def test_percent_encoded_path_is_decoded(self) -> None:
+        self.write("x/a b.md", "# Here\n")
+        self.assertEqual(self.linked("[a](a%20b.md#z)"), self.dead("a%20b.md#z"))
+
     def test_reference_style_dead_anchor_fails(self) -> None:
         self.assertEqual(self.linked("[r]: #gone"), self.dead("#gone"))
 
@@ -474,6 +486,9 @@ class TestNewLayout(NewCase):
 
     def test_code_span_with_a_comment_marker_hides_nothing(self) -> None:
         self.assertEqual(self.check(("Maths.", "Use `<!--` here.")), [])
+
+    def test_comment_marker_in_a_tilde_fence_hides_nothing(self) -> None:
+        self.assertEqual(self.check(("Maths.", "~~~\n<!--\n~~~")), [])
 
     def test_repeated_required_subsection_fails(self) -> None:
         cases = {
@@ -621,6 +636,11 @@ class TestWays(NewCase):
             with self.subTest(wrapped=wrapped):
                 self.assertEqual(self.check((WAYS_TABLE, wrapped)), list(self.NO_TABLE))
 
+    def test_a_later_shorter_table_does_not_hide_a_long_one(self) -> None:
+        short = "| Way |\n|---|\n| one |"
+        out = self.check((WAYS_TABLE, f"{WAYS_TABLE}\n\nText.\n\n{short}"))
+        self.assertEqual(out, [])
+
     def test_table_under_a_subheading_counts(self) -> None:
         self.assertEqual(self.check((WAYS_TABLE, f"### All\n\n{WAYS_TABLE}")), [])
 
@@ -677,6 +697,9 @@ class TestHeadingFormula(NewCase):
             ["y/README.md: heading holds a $...$ formula: ### Bound $n$"],
         )
 
+    def test_comment_line_in_a_fence_is_no_heading(self) -> None:
+        self.assertEqual(self.check(("Maths.", "```sh\n# $A and $B\n```")), [])
+
     def test_dollars_in_code_or_prose_pass(self) -> None:
         edit = ("Maths.", "### `$A` and `$B`\n\nIt costs $n$.")
         self.assertEqual(self.check(edit), [])
@@ -694,9 +717,15 @@ class TestHeadings(RepoCase):
     def mutate(self, old: str, new: str) -> None:
         self.project(readme=good_readme("x").replace(old, new))
 
+    def assert_headings_differ(self) -> None:
+        out = self.failures()
+        self.assertTrue(
+            any(m.startswith("x/README.md: ## headings differ: ") for m in out), out
+        )
+
     def test_missing_heading_fails(self) -> None:
         self.mutate("## Usage\n", "")
-        self.assertTrue(any("headings" in m for m in self.failures()))
+        self.assert_headings_differ()
 
     def test_reordered_heading_fails(self) -> None:
         text = (
@@ -706,11 +735,11 @@ class TestHeadings(RepoCase):
             .replace("## TMP", "## Performance")
         )
         self.project(readme=text)
-        self.assertTrue(any("headings" in m for m in self.failures()))
+        self.assert_headings_differ()
 
     def test_extra_heading_fails(self) -> None:
         self.mutate("## Usage", "## Extra\n\ntext\n\n## Usage")
-        self.assertTrue(any("headings" in m for m in self.failures()))
+        self.assert_headings_differ()
 
     def test_heading_in_fence_ignored(self) -> None:
         text = good_readme("x").replace("Usage.", "```\n## Fake\n```")
