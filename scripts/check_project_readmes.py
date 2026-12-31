@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Check every project README against the README standard (spec requirement R8).
+"""Check every project README against the README standard.
+
+The standard is docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+(R1 to R5, R13 to R15 and its amendments, and the rule of its component 4 that a
+heading holds no formula). A rewritten project has a lesson, README.md, and a
+manual for the person who maintains the program, REFERENCE.md. A project in
+OLD_LAYOUT is not rewritten yet and is checked against the sections of the
+2026-12-02 spec; anchors are checked for both.
 
 Usage: check_project_readmes.py [project ...]
 
@@ -13,10 +20,14 @@ Standard library only.
 
 import argparse
 import ast
+import html
 import re
 import sys
+import unicodedata
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
+from itertools import groupby, pairwise
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -42,7 +53,7 @@ PROJECTS: tuple[str, ...] = (
     "zeta",
 )
 
-HEADINGS: tuple[str, ...] = (
+HEADINGS: tuple[str, ...] = (  # of a project in OLD_LAYOUT
     "What it computes",
     "Quick start",
     "The mathematics",
@@ -53,6 +64,56 @@ HEADINGS: tuple[str, ...] = (
     "Build and test",
     "References",
 )
+
+NEW_HEADINGS: tuple[str, ...] = (
+    "What it computes",
+    "How it works",
+    "Ways to solve it",
+    "How this program does it",
+    "Outside work",
+    "Our results",
+    "How to run it",
+)
+SUBSECTIONS: tuple[tuple[str, str], ...] = (  # (## section, ### it must hold)
+    ("How this program does it", "From math to code"),
+    ("Outside work", "References"),
+    ("Our results", "Performance"),
+    ("How to run it", "Quick start"),
+)
+# The `##` sections of REFERENCE.md; none of them belongs into the README.
+REFERENCE_HEADINGS = ("Usage", "How we measured", "Correctness", "Build and test")
+NEED_START = "**What you need:**"
+TRY_START = "**Try it first:**"
+OUTSIDE_WORK = ("References", "Other programs")
+ONE_WAY_START = "One sensible way:"
+
+# Projects not rewritten yet, by name, so that a new project gets the new
+# layout. Rewriting a README takes its project out. When
+# this is empty, delete it with all that serves only the old layout: HEADINGS,
+# _check_old_sections, _check_precision (PRECISION_PROJECTS stays), and the
+# branches on this set in _check_headings and check_project.
+OLD_LAYOUT: frozenset[str] = frozenset(
+    {
+        "amicable",
+        "clique",
+        "collatz",
+        "descartes",
+        "e",
+        "factorial",
+        "goldbach",
+        "perfect-numbers",
+        "pfactor",
+        "pi",
+        "prime",
+        "primepi",
+        "sq",
+        "triangle",
+        "twin-primes",
+        "zeta",
+    }
+)
+# Projects with one sensible way to solve their problem: a paragraph, no table.
+ONE_WAY: frozenset[str] = frozenset()
 
 PRECISION_PROJECTS = frozenset(
     {"pi", "e", "zeta", "fib", "factorial", "triangle", "descartes"}
@@ -93,6 +154,19 @@ RUST_KINDS = r"(?:fn|struct|enum|trait|type|const|static)"
 IMPL_RE = re.compile(r"^\s*(?:unsafe\s+)?impl\b(.*)$")
 MOD_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+")
 SEPARATOR_CELL_RE = re.compile(r":?-+:?")
+THEMATIC_BREAK_RE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
+ATX_HEADING_RE = re.compile(r" {0,3}#{1,6}(?:\s+|$)(.*?)(?:\s+#+)?\s*$")
+CODE_SPAN_RE = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
+# A code span or the start of a comment, whichever comes first on a line.
+SPAN_OR_COMMENT_RE = re.compile(rf"{CODE_SPAN_RE.pattern}|<!--")
+# What GitHub does not render as heading text, with what stays of it.
+UNRENDERED = (
+    (re.compile(r"!\[[^\]]*\]\([^)]*\)"), ""),
+    (re.compile(r"\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])"), r"\1"),
+    (re.compile(r"</?[A-Za-z][^>]*>"), ""),
+    (re.compile(r"(?<!\w)(_{1,2})(?=\S)(.*?\S)\1(?!\w)"), r"\2"),
+)
+SLUG_CATEGORIES = ("L", "M", "Nd", "Nl", "Pc")
 DASH = "\u2014"
 
 
@@ -144,14 +218,117 @@ def _headings(lines: list[str], prefix: str = "## ") -> list[tuple[int, str]]:
     ]
 
 
-def _section(lines: list[str], title: str) -> list[str]:
-    """Body lines of the `## <title>` section, empty when absent."""
-    marks = _headings(lines)
-    for pos, (start, name) in enumerate(marks):
-        if name == title:
-            end = marks[pos + 1][0] if pos + 1 < len(marks) else len(lines)
-            return lines[start + 1 : end]
+def _comment_free(line: str) -> tuple[str, bool]:
+    """`line` without its comments, and whether one stays open at its end."""
+    kept = ""
+    pos = 0
+    while found := SPAN_OR_COMMENT_RE.search(line, pos):
+        if found.group() != "<!--":
+            kept += line[pos : found.end()]
+            pos = found.end()
+            continue
+        kept += line[pos : found.start()]
+        close = line.find("-->", found.end())
+        if close == -1:
+            return kept, True
+        pos = close + 3
+    return kept + line[pos:], False
+
+
+def _uncommented(lines: list[str]) -> list[str]:
+    """`lines` with the text of HTML comments removed and every line kept in its
+    place; a comment marker in fenced code or in a code span is text."""
+    out: list[str] = []
+    fence = ""
+    open_comment = False
+    for line in lines:
+        if open_comment:
+            _, closed, rest = line.partition("-->")
+            kept, open_comment = _comment_free(rest) if closed else ("", True)
+        elif fence or line.lstrip()[:3] in ("```", "~~~"):
+            marker = line.lstrip()[:3]
+            fence = "" if marker == fence else fence or marker
+            kept = line
+        else:
+            kept, open_comment = _comment_free(line)
+        out.append(kept)
+    return out
+
+
+def _visible(lines: list[str]) -> list[str]:
+    """`lines` with fenced code and HTML comments left blank."""
+    text = _uncommented(lines)
+    return [
+        "" if fenced else line
+        for line, fenced in zip(text, _fence_flags(text), strict=True)
+    ]
+
+
+def _atx_headings(lines: list[str], level: int) -> list[tuple[int, str]]:
+    """(index, name) of every heading of `level` in any ATX spelling: indented,
+    with closing `#`s or with a tab."""
+    found = []
+    for index, line in _prose(lines):
+        match = ATX_HEADING_RE.match(line)
+        rest = line.lstrip()
+        if match and len(rest) - len(rest.lstrip("#")) == level:
+            found.append((index, match.group(1).strip()))
+    return found
+
+
+# --- anchors ---------------------------------------------------------------
+
+
+def _rendered(text: str) -> str:
+    """Heading text as GitHub shows it; code spans stay as they are written."""
+    parts = CODE_SPAN_RE.split(text)
+    plain = parts[0::3]
+    for pattern, kept in UNRENDERED:
+        plain = [pattern.sub(kept, part) for part in plain]
+    spans = [*parts[2::3], ""]
+    return "".join(html.unescape(p) + c for p, c in zip(plain, spans, strict=True))
+
+
+def _slug(heading: str) -> str:
+    """GitHub's anchor of a heading, before repeats are numbered."""
+    kept = [
+        char
+        for char in _rendered(heading).strip().lower()
+        if char in " -" or unicodedata.category(char).startswith(SLUG_CATEGORIES)
+    ]
+    return "".join(kept).replace(" ", "-")
+
+
+def _anchors(lines: list[str]) -> set[str]:
+    """Every anchor the headings of a Markdown file get; a repeat takes -1, -2."""
+    repeats: dict[str, int] = {}
+    for line in _visible(lines):
+        match = ATX_HEADING_RE.match(line)
+        if not match:
+            continue
+        base = slug = _slug(match.group(1))
+        while slug in repeats:
+            repeats[base] += 1
+            slug = f"{base}-{repeats[base]}"
+        repeats[slug] = 0
+    return set(repeats)
+
+
+def _section(lines: list[str], title: str, level: int = 2) -> list[str]:
+    """Body of the `##` or `###` section `title`, empty when absent; it ends at
+    the next heading of its own level or above."""
+    heading = "#" * level + " "
+    end_re = re.compile(rf"#{{1,{level}}} ")
+    prose = _prose(lines)
+    for start, line in prose:
+        if line.startswith(heading) and line[len(heading) :].strip() == title:
+            ends = (i for i, other in prose if i > start and end_re.match(other))
+            return lines[start + 1 : next(ends, len(lines))]
     return []
+
+
+def _subsection(lines: list[str], parent: str, title: str) -> list[str]:
+    return _section(_section(lines, parent), title, level=3)
 
 
 # --- links -----------------------------------------------------------------
@@ -185,10 +362,28 @@ def _link_failure(root: Path, readme: Path, raw: str, skip_github: bool) -> str 
     return None
 
 
+def _anchor_failure(root: Path, readme: Path, raw: str) -> str | None:
+    """A dead anchor into a Markdown file, for a link that `_link_failure` passed,
+    so a local target is inside the repository and exists."""
+    if SCHEME_RE.match(raw) or "#" not in raw:
+        return None
+    path, _, fragment = raw.partition("#")
+    name = unquote(path.split("?")[0])
+    target = (readme.parent / name).resolve() if name else readme.resolve()
+    if target.suffix.lower() != ".md":
+        return None
+    if unquote(fragment) in _anchors(_lines(target)) | {"top"}:
+        return None
+    where = readme.relative_to(root).as_posix()
+    return f"{where}: anchor {raw} matches no heading"
+
+
 def _check_links(root: Path, readme: Path, skip_github: bool = False) -> list[str]:
     failures = []
     for raw in _raw_links(_lines(readme)):
-        message = _link_failure(root, readme, raw, skip_github)
+        message = _link_failure(root, readme, raw, skip_github) or _anchor_failure(
+            root, readme, raw
+        )
         if message:
             failures.append(message)
     return failures
@@ -205,11 +400,18 @@ def _check_root_link(project: str, lines: list[str]) -> list[str]:
 
 
 def _check_headings(project: str, lines: list[str]) -> list[str]:
+    expected = list(HEADINGS if project in OLD_LAYOUT else NEW_HEADINGS)
     found = [name for _, name in _headings(lines)]
-    if found == list(HEADINGS):
+    if found == expected:
         return []
+    if project in OLD_LAYOUT and found == list(NEW_HEADINGS):
+        message = (
+            f"{project}/README.md: has the new ## headings: remove {project} from "
+            "OLD_LAYOUT in scripts/check_project_readmes.py"
+        )
+        return [message]
     return [
-        f"{project}/README.md: ## headings differ: expected {list(HEADINGS)}, found {found}"
+        f"{project}/README.md: ## headings differ: expected {expected}, found {found}"
     ]
 
 
@@ -223,14 +425,14 @@ def _implementations(root: Path, project: str) -> list[tuple[str, str]]:
     ]
 
 
-def _first_section_text(lines: list[str]) -> str:
+def _head(lines: list[str]) -> list[str]:
+    """The lines before the first `##`."""
     marks = _headings(lines)
-    end = marks[0][0] if marks else len(lines)
-    return "\n".join(lines[:end])
+    return lines[: marks[0][0]] if marks else lines
 
 
 def _check_badges(root: Path, project: str, lines: list[str]) -> list[str]:
-    head = _first_section_text(lines)
+    head = "\n".join(_head(lines))
     failures = []
     for kind, lang in _implementations(root, project):
         ci = CI_BADGE.format(p=project, kind=kind)
@@ -246,10 +448,10 @@ def _check_badges(root: Path, project: str, lines: list[str]) -> list[str]:
     return failures
 
 
-def _check_performance(project: str, lines: list[str]) -> list[str]:
-    if any("claude" in line for line in _section(lines, "Performance")):
+def _check_performance(project: str, body: list[str], heading: str) -> list[str]:
+    if any("claude" in line for line in body):
         return []
-    return [f"{project}/README.md: ## Performance has no line naming `claude`"]
+    return [f"{project}/README.md: {heading} has no line naming `claude`"]
 
 
 def _is_separator_row(line: str) -> bool:
@@ -315,9 +517,9 @@ def _reference_entries(body: list[str]) -> list[str]:
     return entries
 
 
-def _check_references(project: str, lines: list[str]) -> list[str]:
+def _check_references(project: str, entries: list[str]) -> list[str]:
     failures = []
-    for entry in _reference_entries(_section(lines, "References")):
+    for entry in entries:
         if not REFERENCE_ID_RE.search(entry):
             failures.append(
                 f"{project}/README.md: reference without an OEIS, DOI, arXiv or ISBN identifier: {entry.strip()}"
@@ -332,6 +534,229 @@ def _check_precision(project: str, lines: list[str]) -> list[str]:
     if any(line.strip() == "### Precision" for _, line in _prose(body)):
         return []
     return [f"{project}/README.md: ### Precision missing under ## The mathematics"]
+
+
+def _check_old_sections(project: str, lines: list[str]) -> list[str]:
+    failures = _check_performance(
+        project, _section(lines, "Performance"), "## Performance"
+    )
+    entries = _reference_entries(_section(lines, "References"))
+    failures += _check_references(project, entries)
+    return failures + _check_precision(project, lines)
+
+
+# --- the new layout --------------------------------------------------------
+
+
+def _check_subsections(project: str, lines: list[str]) -> list[str]:
+    required = list(SUBSECTIONS)
+    if project in PRECISION_PROJECTS:
+        required.append(("How it works", "Precision"))
+    failures = []
+    everywhere = Counter(name for _, name in _headings(lines, "### "))
+    for parent, title in required:
+        if everywhere[title] > 1:
+            failures.append(f"{project}/README.md: ### {title} stands more than once")
+        found = [name for _, name in _headings(_section(lines, parent), "### ")]
+        if title not in found:
+            failures.append(
+                f"{project}/README.md: ### {title} missing under ## {parent}"
+            )
+    return failures
+
+
+def _check_run_link(project: str, lines: list[str]) -> list[str]:
+    if "#how-to-run-it" in _raw_links(_head(lines)):
+        return []
+    return [f"{project}/README.md: no link to #how-to-run-it before the first ##"]
+
+
+def _data_rows(body: list[str]) -> int:
+    """Rows below the header of the longest table in `body` that hold anything."""
+    most = 0
+    for is_table, group in groupby(body, lambda line: line.lstrip().startswith("|")):
+        block = list(group)
+        if is_table and len(block) > 1 and _is_separator_row(block[1]):
+            rows = [r for r in block[2:] if not _is_separator_row(r)]
+            most = max(most, sum(any(_split_row(r)) for r in rows))
+    return most
+
+
+def _has_table(body: list[str]) -> bool:
+    return any(
+        line.lstrip().startswith("|") and _is_separator_row(line) for line in body
+    )
+
+
+def _ends_a_block(line: str) -> bool:
+    """True when the line after this one cannot continue a paragraph."""
+    return (
+        not line.strip()
+        or line.startswith("#")
+        or THEMATIC_BREAK_RE.match(line) is not None
+    )
+
+
+def _paragraphs(body: list[str], start: str) -> list[int]:
+    """Indices of the lines that begin a paragraph with `start`: at the start of
+    the line, after a blank line, a heading, a `---` rule or nothing."""
+    return [
+        index
+        for index, (before, line) in enumerate(zip(["", *body], body, strict=False))
+        if line.startswith(start) and _ends_a_block(before)
+    ]
+
+
+def _says(body: list[str], start: str) -> bool:
+    """True when a paragraph begins with `start` and has text behind it."""
+    return any(body[i][len(start) :].strip() for i in _paragraphs(body, start))
+
+
+def _table_start(body: list[str]) -> int:
+    """Index of the header row of the first table, or the length of `body`."""
+    for index, (header, below) in enumerate(pairwise(body)):
+        piped = header.lstrip().startswith("|") and below.lstrip().startswith("|")
+        if piped and _is_separator_row(below):
+            return index
+    return len(body)
+
+
+def _check_one_way(project: str, body: list[str]) -> list[str]:
+    where = (
+        f"{project}/README.md: {project} is in ONE_WAY in "
+        "scripts/check_project_readmes.py, so ## Ways to solve it"
+    )
+    failures = []
+    if not _paragraphs(body, ONE_WAY_START):
+        failures.append(
+            f'{where} needs a paragraph beginning "{ONE_WAY_START}"; '
+            f"or take {project} out of ONE_WAY and write a table"
+        )
+    if _has_table(body):
+        failures.append(f"{where} takes no table")
+    return failures
+
+
+def _check_ways(project: str, lines: list[str]) -> list[str]:
+    body = _visible(_section(lines, "Ways to solve it"))
+    if project in ONE_WAY:
+        return _check_one_way(project, body)
+    failures = []
+    if _paragraphs(body, ONE_WAY_START):
+        failures.append(
+            f'{project}/README.md: "{ONE_WAY_START}" but {project} is not in ONE_WAY '
+            "in scripts/check_project_readmes.py: add it there, or write a table "
+            "instead"
+        )
+    if _data_rows(body) < 2:
+        failures.append(
+            f"{project}/README.md: ## Ways to solve it has no table with two rows "
+            "below its header"
+        )
+    return failures
+
+
+def _check_outside_work(project: str, lines: list[str]) -> list[str]:
+    body = _section(lines, "Outside work")
+    return [
+        f"{project}/README.md: ### {name} under ## Outside work: only "
+        f"{' and '.join(OUTSIDE_WORK)} are allowed"
+        for _, name in _headings(body, "### ")
+        if name not in OUTSIDE_WORK
+    ]
+
+
+def _check_formulas(project: str, lines: list[str]) -> list[str]:
+    """A formula in a heading would make its anchor unreadable."""
+    return [
+        f"{project}/README.md: heading holds a $...$ formula: {line.strip()}"
+        for line in _visible(lines)
+        if ATX_HEADING_RE.match(line)
+        and re.search(r"\$[^$]+\$", CODE_SPAN_RE.sub("", line))
+    ]
+
+
+def _check_need(project: str, lines: list[str]) -> list[str]:
+    if _says(_visible(_head(lines)), NEED_START):
+        return []
+    message = f'no paragraph beginning "{NEED_START}" before the first ##'
+    return [f"{project}/README.md: {message}"]
+
+
+def _check_try(project: str, lines: list[str]) -> list[str]:
+    """A question before the answer: ahead of the table of the ways, or anywhere
+    when the project has one sensible way and so no table."""
+    missing = f'no paragraph beginning "{TRY_START}"'
+    if project in ONE_WAY:
+        if _says(_visible(lines), TRY_START):
+            return []
+        return [f"{project}/README.md: {missing}"]
+    body = _visible(_section(lines, "Ways to solve it"))
+    if _says(body[: _table_start(body)], TRY_START):
+        return []
+    message = f"## Ways to solve it has {missing} before its first table"
+    return [f"{project}/README.md: {message}"]
+
+
+def _check_manual_stays_out(project: str, lines: list[str]) -> list[str]:
+    return [
+        f"{project}/README.md: {mark} {name} belongs into REFERENCE.md"
+        for level, mark in ((2, "##"), (3, "###"))
+        for _, name in _atx_headings(lines, level)
+        if name in REFERENCE_HEADINGS
+    ]
+
+
+def _links_to(lines: list[str], name: str) -> bool:
+    """True when a link leads to the file `name` beside this one; a link written
+    in a code span is text."""
+    text = [CODE_SPAN_RE.sub("", line) for _, line in _prose(lines)]
+    return any(raw.split("#")[0].removeprefix("./") == name for raw in _raw_links(text))
+
+
+def _check_reference_file(project: str, path: Path, lines: list[str]) -> list[str]:
+    """REFERENCE.md beside the README `lines`, and the links between the two."""
+    where = f"{project}/REFERENCE.md"
+    if not path.is_file():
+        failures = [f"{where} missing"]
+        manual = None
+    else:
+        failures = []
+        manual = _uncommented(_lines(path))
+    if not _links_to(_section(lines, "How to run it"), "REFERENCE.md"):
+        failures.append(
+            f"{project}/README.md: no link to REFERENCE.md under ## How to run it"
+        )
+    if manual is None:
+        return failures
+    sections = _atx_headings(manual, 2)
+    found = [name for _, name in sections]
+    if found != list(REFERENCE_HEADINGS):
+        failures.append(
+            f"{where}: ## headings differ: expected {list(REFERENCE_HEADINGS)}, "
+            f"found {found}"
+        )
+    head = manual[: sections[0][0]] if sections else manual
+    if not _links_to(head, "README.md"):
+        failures.append(f"{where}: no link to README.md before the first ##")
+    return failures
+
+
+def _check_new_sections(project: str, lines: list[str]) -> list[str]:
+    failures = _check_subsections(project, lines)
+    failures += _check_run_link(project, lines)
+    failures += _check_need(project, lines)
+    failures += _check_try(project, lines)
+    failures += _check_manual_stays_out(project, lines)
+    failures += _check_ways(project, lines)
+    failures += _check_outside_work(project, lines)
+    failures += _check_formulas(project, lines)
+    body = _subsection(lines, "Our results", "Performance")
+    failures += _check_performance(project, body, "### Performance")
+    entries = _reference_entries(_subsection(lines, "Outside work", "References"))
+    if not entries:
+        failures.append(f"{project}/README.md: ### References has no entry")
+    return failures + _check_references(project, entries)
 
 
 # --- math-to-code table ----------------------------------------------------
@@ -826,17 +1251,26 @@ def check_project(root: Path, project: str) -> list[str]:
     if not readme.is_file():
         return [f"{project}/README.md missing"]
     lines = _lines(readme)
+    if project not in OLD_LAYOUT:
+        lines = _uncommented(lines)  # what a comment holds is not there
     failures = _check_headings(project, lines)
     failures += _check_links(root, readme)
     failures += _check_root_link(project, lines)
+    reference = root / project / "REFERENCE.md"
+    if reference.is_file():
+        failures += _check_links(root, reference)
     descartes = root / DESCARTES_RS_README
     if project == "descartes" and descartes.is_file():
         failures += _check_links(root, descartes)
     failures += _check_badges(root, project, lines)
-    failures += _check_performance(project, lines)
-    failures += _check_references(project, lines)
-    failures += _check_precision(project, lines)
-    failures += _check_code_refs(root, project, lines, _Sources())
+    if project in OLD_LAYOUT:
+        failures += _check_old_sections(project, lines)
+        table_scope = lines
+    else:
+        failures += _check_new_sections(project, lines)
+        failures += _check_reference_file(project, reference, lines)
+        table_scope = _section(lines, "How this program does it")
+    failures += _check_code_refs(root, project, table_scope, _Sources())
     return failures
 
 
@@ -867,7 +1301,7 @@ def check_root(root: Path) -> list[str]:
 
 
 def main(argv: list[str], root: Path = REPO_ROOT) -> int:
-    parser = argparse.ArgumentParser(description="Check project READMEs (R8).")
+    parser = argparse.ArgumentParser(description="Check project READMEs.")
     parser.add_argument("--root", type=Path, default=root, help="repository root")
     parser.add_argument("projects", nargs="*")
     args = parser.parse_args(argv)

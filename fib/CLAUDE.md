@@ -12,6 +12,7 @@ Current structure:
 - `fib-rs/` — Rust implementation using rug/GMP for large digit counts
 - `install_deps.sh` — rendered from `scripts/crate_templates/python/install_deps.sh`: GMP + MPFR (Homebrew, apt or dnf/yum) and every pinned Python package
 - `test_fib.py` — unit tests
+- `README.md` — the lesson; `REFERENCE.md` — the manual (options, exit codes, how we measured, tests, build), ADR-0066
 
 ## Running the Script
 
@@ -100,6 +101,6 @@ make coverage  # pytest --cov, fails under 90%
 Update this file whenever you:
 
 - Rename or add a function → update Code Layout
-- Add or remove a Makefile target → update Running section and `README.md`
+- Add or remove a Makefile target → update Running section and `REFERENCE.md`
 - Change the valid exponent range or large-N threshold → update Important Behavior
 - Add test classes or change coverage → update Testing table

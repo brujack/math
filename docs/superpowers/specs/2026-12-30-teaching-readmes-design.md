@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Approved:** 2026-12-30
+- **Re-approved:** 2026-12-30, operator: "Change the standard" (the split into README.md and REFERENCE.md, R13 to R18)
 - **Scope:** the README of each of the 17 projects, and the checker that holds their shape. No program changes. Replaces the section list of `2026-12-02-project-readme-standard-design.md` (ADR-0054); its other rules stay in force except where a requirement below changes them.
 
 ## Purpose
@@ -37,6 +38,8 @@ So the best way depends on the question, which is what the section has to teach.
 ## Design
 
 ### 1. The sections
+
+> Changed by the amendments of R2 and R13 to R18: Usage, Correctness, Build and test, and How we measured stand in `REFERENCE.md`.
 
 Seven `##` headings, in this order. Six old sections live on as `###` headings (Quick start, Usage, Performance, Correctness, Build and test, References), so links to them, such as `fib/README.md#usage`, keep working. `#the-mathematics` and `#algorithm` do not: 13 links inside 8 READMEs point there and have to change with their README. Everything below a moved heading moves down one level too, so `###` becomes `####`.
 
@@ -203,3 +206,46 @@ Report: [round1.md](2026-12-30-teaching-readmes-design.external-review/round1.md
 | F1.9 | Fixed | Component 1 says six and names them. | unjudged | Addressed ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Amendments
+
+- finding R8 (2026-12-30, trial, reviewer B): DIFFERS — Fast doubling is timed at n = 10,000,000, but there check_against_adding_mod (docs/superpowers/evidence/readme-ways/fib.py:222) compares it with adding up only modulo 1,000,000,007, so full agreement is not required at every size timed as the requirement says; every other part of R8 is met.
+- R8 -> `[trial]` `docs/superpowers/evidence/readme-ways/fib.py` measures these ways with the standard library only. It stops with an error unless recursion, adding up and fast doubling give F(35) = 9,227,465, unless the last two agree at every size at which both are timed, and modulo 1,000,000,007 at the sizes at which only fast doubling is timed, unless their listings have 4,786 numbers at X = 3 and 47,851 at X = 4 and at X = 3 are the same file as that of `fib.py`, and unless the closed formula is first wrong at n = 71. It prints that n. It says in its first lines that it is not part of the program. Its output is committed as `fib.txt` with the machine, the date and the Python version, and every figure in the README's table is in that file. — adding up takes about 12 minutes at n = 10,000,000, and the comparison of remainders takes seconds.
+- R2 -> `[trial]` For a rewritten project the checker requires `### From math to code` under `## How this program does it`, `### References` under `## Outside work`, `### Performance` under `## Our results`, `### Quick start` under `## How to run it`, and `### Precision` under `## How it works` for the projects that need it today. It fails when one of the sections of `REFERENCE.md` (R13) stands in the README. A `###` section ends at the next `##` or `###` heading. The checks of today on badges, links, references, the math-to-code table and the host name in Performance apply to these subsections, and a missing subsection is a failure. `### References` has at least one entry. Under `## Outside work` only `### References` and `### Other programs` are allowed. — the reference material moves to a file of its own, so that the README is a lesson.
+- R4 reviewed: the set now lists the 16 names, so that a new project gets the new layout.
+- adds R13 [trial]: A rewritten project has a file `REFERENCE.md` beside its README with exactly these `##` headings in this order: Usage, How we measured, Correctness, Build and test. The README links to it under `## How to run it`, and it links to the README before its first `##`. The checks on links and anchors apply to it, and a missing file is a failure. — exit codes, test details and the way we measured are for a person who maintains the program, and a student who meets them stops reading.
+- adds R14 [trial]: Before the first `##`, the README of a rewritten project has a paragraph that begins with "**What you need:**" and says which mathematics the reader needs, at the true level of the project: grade 10 for `fib`, and university mathematics where the subject asks for it. The text is not made easier to reach a lower level. — each project needs a different level, and the reader should know it first.
+- adds R15 [trial]: The README of a rewritten project has at least one paragraph that begins with "**Try it first:**" and asks the reader something before the text answers it. Under `## Ways to solve it` one stands before the first table. A project with one sensible way needs one anywhere. — an answer lands harder when the reader has made a guess.
+- adds R16 [trial]: The introduction of `fib/README.md` names the surprise, that finding the numbers takes almost none of the time. The text says that the program does not use fast doubling and why it is worth knowing. `### How big is F(n)?` stands under `## How this program does it`, after the comparison. — the surprise is the best lesson of the README, and the logarithms stood in the way before the reader had a reason for them.
+- adds R17 [trial]: A change of a project's `REFERENCE.md` alone runs the README check in the pre-push hook and in the workflow `scripts.yml`. — otherwise a dead link in it would show only in the next pull request.
+- adds R18 [rest]: Each further project meets R13 to R15, with the surprise of its own results in the introduction where there is one, and its fresh readers have the level that R14 names. — the same standard for all projects.
+- finding R2 (2026-12-30, trial, reviewer B): DIFFERS — The math-to-code table check is given the whole ## How this program does it section, not the ### From math to code subsection, so a table placed elsewhere in that section is accepted while the subsection holds none (the body of _check_code_refs is outside the diff); the other parts (required subsections, manual sections kept out, section ends, References entry, Outside work allow-list, Performance and references per subsection) are met.
+- R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+
+## Spec alignment (2026-12-30, trial)
+
+- spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+- anchor: 652c98d40aa6c2f6cd8c699237aade1c9becd4c1
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R13, R14, R15, R16, R17
+- out of scope: R11, R12, R18
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R2 | B | DIFFERS | The math-to-code table check is given the whole ## How this program does it section, not the ### From math to code subsection, so a table placed elsewhere in that section is accepted while the subsection holds none (the body of _check_code_refs is outside the diff); the other parts (required subsections, manual sections kept out, section ends, References entry, Outside work allow-list, Performance and references per subsection) are met. | - R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function. |
+
+### Reviewed
+
+- R4 reviewed: the set now lists the 16 names, so that a new project gets the new layout.
+- R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded

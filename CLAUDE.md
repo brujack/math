@@ -99,7 +99,7 @@ Do not enable `missing_docs` (no cross-crate consumers). → ai-config/docs/know
 
 **TDD is required.** Write the failing test first, then the minimum implementation. Add tests in the same commit as the code.
 
-Every test covers more than the happy path; three categories are required for every function:
+Every function needs three categories of tests beyond the happy path:
 
 - **Boundary value tests** — empty/zero/null input, single vs multiple elements, min/max valid values, one above/below valid range
 - **Error path tests** — what happens on failure, dependency failure, partial failure
@@ -173,7 +173,7 @@ Coverage jobs only upload `coverage-badge-<project>-<lang>`; `auto-merge.yml`, o
 
 Pre-commit: `scripts/pre-commit` (`make install-hooks`) runs `make lint` on staged sub-projects and root `.py`, and ggshield (absent or exit 3 warns `SECRET SCAN DID NOT RUN`; other failures block). → ai-config/docs/knowledge/math-ci.md § Pre-commit hook
 
-Pre-push: `scripts/pre-push` scans new commits + messages with gitleaks 8.30.1 (absent blocks), then runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or pfactor/primepi corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_linux_only_rust` on crate `.rs` changes, `tests.test_primepi_readme` on its README, `primepi.py`, `lib.rs`, `tests.test_project_readmes` on README/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
+Pre-push: `scripts/pre-push` scans new commits + messages with gitleaks 8.30.1 (absent blocks), then runs `make test` concurrently (`scripts/parallel-make-test.sh`, `PRE_PUSH_JOBS` default 8) for sub-projects with `.py`/`.rs` source changes, and root `make test` when the push touches `scripts/`, `tests/`, `typings/`, `deny.toml`, the root `Makefile` or pfactor/primepi corpus files, else root `make lint-hooks` when it touches any `.sh`, `scripts/cli_contract.py` alone over the Python CLIs when it changes, `tests.test_mutants_exclusions` alone on crate `src/` or `mutants.toml` changes, `tests.test_linux_only_rust` on crate `.rs` changes, `tests.test_primepi_readme` on its README, `primepi.py`, `lib.rs`, `tests.test_project_readmes` on README/REFERENCE/source/`docs/`/`LICENSE` changes, and refuses a commit taking `CLAUDE.md` past 30000 bytes; other docs-only and deletion pushes skip gates; it is permanent. → ai-config/docs/knowledge/math-ci.md § Pre-push hook
 
 Pre-push runs each `make test < /dev/null` (the `resource_tracker` hang). → ai-config/docs/knowledge/math-ci.md § resource_tracker gotcha
 
@@ -247,7 +247,7 @@ Sub-project `CLAUDE.md` files hold implementation detail; this file is the entry
 
 ## Notes
 
-Verify rust-check wrapper changes with `bats tests/scripts/rust_check.bats` plus a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
+Verify rust-check wrapper changes with `bats tests/scripts/rust_check.bats` and a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
 
 - Generated output files (`pi_*_digits.txt`, `e_*_digits.txt`, `factorial_*.txt`, `<name>_1e*.txt` from primes, twin-primes, fib, sq, amicable, collatz, perfect-numbers, descartes, primepi) are artifacts covered by `.gitignore`; never commit them.
 
@@ -256,6 +256,6 @@ Verify rust-check wrapper changes with `bats tests/scripts/rust_check.bats` plus
 The universal DoD in `behavior.md` applies. math adds:
 
 - [ ] Rust coverage ≥90% on Linux CI — verify from CI output (`gh run view --repo brujack/math <id> --log | grep Coverage`)
-- [ ] BATS failure-mode tests added/updated for any new or modified CLI
-- [ ] Plan index updated (`docs/superpowers/README.md`) if this PR implements a tracked spec
-- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (`tests/test_project_readmes.py`)
+- [ ] BATS failure-mode tests for any new or modified CLI
+- [ ] Plan index updated (`docs/superpowers/README.md`) for a tracked spec
+- [ ] New CLI: root `README.md` tables, `<cli>/README.md` (lesson), `REFERENCE.md` (manual, ADR-0066; `tests/test_project_readmes.py`)

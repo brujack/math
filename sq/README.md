@@ -174,7 +174,7 @@ The Python runs measured 0.11 s, 0.10 s and 0.10 s; the Rust runs all rounded to
 
 ## Build and test
 
-Dependencies: `sq/install_deps.sh` for Python and `sq/sq-rs/install_deps.sh` for Rust. Standard targets (`make run`, `make lint`, `make test`, `make coverage`, `make sq`, `make install`) are in the root [Quick Reference](../CLAUDE.md#quick-reference). Beyond those:
+Dependencies: `sq/install_deps.sh` for Python and `sq/sq-rs/install_deps.sh` for Rust. Standard targets (`make run`, `make lint`, `make test`, `make coverage`, `make sq`, `make install`) are in the root [Quick Reference](../README.md#quick-reference). Beyond those:
 
 - Python `make test` also runs `../scripts/cli_contract.py sq.py`, which checks the shared command-line contract.
 - Python `make coverage` fails under 90%.

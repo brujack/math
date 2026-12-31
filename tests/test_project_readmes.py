@@ -1,4 +1,5 @@
-"""Every sub-project README meets the project README standard (spec R8, R10).
+"""Every sub-project README meets the project README standard (R8 and R10 of
+the 2026-12-02 spec).
 
 Runs `scripts/check_project_readmes.py` over the real tree: the literal project
 list must equal the set derived from the workflows, the root README must link

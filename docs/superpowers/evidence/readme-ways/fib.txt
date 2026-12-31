@@ -1,0 +1,56 @@
+Ways to get Fibonacci numbers
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-30
+Python: 3.15.3
+Files are written to: /var/tmp
+Load at the start: 0.78
+Closed formula is first wrong at n = 71: it gives 308061521170130, F(71) is 308061521170129.
+It is wrong at every n from 71 to 1474, and gives no answer from n = 1475 on.
+Peak memory of a run that computes nothing: 21.8 MiB
+
+question            way             size          seconds of each run                 median s    peak MiB
+one F(n)            recursion       n = 20        0.000782 0.000768 0.000785          0.000782        21.8
+one F(n)            recursion       n = 25        0.008715 0.008664 0.008636          0.008664        21.8
+one F(n)            recursion       n = 30        0.097393 0.096923 0.094618          0.096923        21.8
+one F(n)            recursion       n = 35        1.046650 1.052439 1.055554          1.052439        21.8
+one F(n)            adding up       n = 35        0.000003 0.000003 0.000002          0.000003        21.8
+one F(n)            adding up       n = 1000      0.000064 0.000058 0.000058          0.000058        21.8
+one F(n)            adding up       n = 10000     0.001463 0.001454 0.001457          0.001457        21.8
+one F(n)            adding up       n = 100000    0.079244 0.079009 0.078268          0.079009        21.8
+one F(n)            adding up       n = 1000000   7.077417 7.124438 7.082428          7.082428        22.1
+one F(n)            fast doubling   n = 35        0.000004 0.000004 0.000003          0.000004        21.8
+one F(n)            fast doubling   n = 1000      0.000008 0.000008 0.000009          0.000008        21.8
+one F(n)            fast doubling   n = 10000     0.000046 0.000046 0.000046          0.000046        21.8
+one F(n)            fast doubling   n = 100000    0.001575 0.001568 0.001563          0.001568        21.8
+one F(n)            fast doubling   n = 1000000   0.062592 0.060172 0.059984          0.060172        22.2
+one F(n)            fast doubling   n = 10000000  2.353019 2.305362 2.357492          2.353019        26.9
+one F(n)            closed formula  n = 35        0.000005 0.000005 0.000004          0.000005        21.8
+one F(n)            closed formula  n = 70        0.000005 0.000004 0.000005          0.000005        21.8
+all, integers only  adding up       X = 3         0.000702 0.000683 0.000682          0.000683        21.8
+all, integers only  fast doubling   X = 3         0.009184 0.009367 0.009182          0.009184        23.0
+all, to digits      adding up       X = 3         0.022016 0.022183 0.022176          0.022176        21.8
+all, to a file      adding up       X = 3         0.024992 0.025560 0.025312          0.025312        24.3
+all, to a file      fast doubling   X = 3         0.033908 0.034102 0.034201          0.034102        25.4
+all, to a file      adding decimals X = 3         0.008713 0.008786 0.008732          0.008732        24.3
+all, integers only  adding up       X = 4         0.022655 0.022264 0.022382          0.022382        21.8
+all, integers only  fast doubling   X = 4         3.032668 2.987166 2.991460          2.991460       125.2
+all, to digits      adding up       X = 4         15.160568 15.155934 15.170289      15.160568        24.6
+all, to a file      adding up       X = 4         15.325792 15.406347 15.413636      15.406347        31.7
+all, to a file      fast doubling   X = 4         18.411236 18.322278 18.294387      18.322278       138.6
+all, to a file      adding decimals X = 4         0.485467 0.701401 0.615207          0.615207        29.9
+
+F(20) has 4 digits.
+F(25) has 5 digits.
+F(30) has 6 digits.
+F(35) has 7 digits.
+F(70) has 15 digits.
+F(1000) has 209 digits.
+F(10000) has 2090 digits.
+F(100000) has 20899 digits.
+F(1000000) has 208988 digits.
+F(10000000) has 2089877 digits.
+adding-up-3.txt is byte for byte the file that fib/fib.py 3 writes.
+fast-doubling-3.txt is byte for byte the file that fib/fib.py 3 writes.
+adding-decimals-3.txt is byte for byte the file that fib/fib.py 3 writes.
+n = 10000000: fast doubling agrees with adding up modulo 1000000007.
+All checks passed.
