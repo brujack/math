@@ -348,3 +348,30 @@ Stopped: reviewer recommended stopping in round 1
 - V5: no evidence recorded
 - V6: no evidence recorded
 - V7: no evidence recorded
+
+## Spec alignment (2026-12-31, sums)
+
+- spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+- anchor: 406c359f0a2d78631df86de2cb3867562de713b7
+- in scope: R26, R27
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- R4 reviewed: the set now lists the 16 names, so that a new project gets the new layout.
+- R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded

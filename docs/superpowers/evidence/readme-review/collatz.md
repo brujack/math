@@ -1,6 +1,6 @@
 # Review of the teaching README: collatz
 
-`collatz/README.md`: `2c6b29bab529fc9eec88d9811431bc82108813bf`, `collatz/REFERENCE.md`: `96787e72f066af5f30d941b8425f242c6d8197c8`.
+`collatz/README.md`: `2c6b29bab529fc9eec88d9811431bc82108813bf`, `collatz/REFERENCE.md`: `bd3bd30748bafeb1d5e2b4d17c8fda25e4a46f90`.
 
 ## Old statements
 
