@@ -1,0 +1,60 @@
+Ways to get a factorial
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 0.92
+The ways use Python's own whole numbers. factorial/factorial.py uses GMP
+if gmpy2 is installed, so its times do not compare with these.
+52! = 80658175170943878571660636856403766975289505440883277824000000000000
+It has 68 digits. All ways give this number.
+
+The multiplications for 100000!. A length is a number of 30-bit digits.
+Long: both factors are over 70 digits (Karatsuba).
+Length x length: the sum over all multiplications (school method).
+Model: the pairs of digits that CPython multiplies, with Karatsuba.
+way                  multiplications      long   length x length             model
+multiply in order              99999         0        2407654117        2407654117
+balanced products              99998       506        1278484227         152576031
+prime swing                    14157        70         922916898         103737174
+
+Peak memory of a run that computes nothing: 24.3 MiB
+math.factorial is the reference: a C program, divide and conquer.
+
+question            way                 size          seconds of each run                 median s    peak MiB
+integer only        multiply in order   n = 1000      0.000220 0.000217 0.000240          0.000220        24.2
+integer only        balanced products   n = 1000      0.000193 0.000197 0.000196          0.000196        24.2
+integer only        prime swing         n = 1000      0.000271 0.000273 0.000266          0.000271        24.2
+integer only        math.factorial      n = 1000      0.000048 0.000049 0.000047          0.000048        24.2
+integer only        multiply in order   n = 10000     0.014646 0.014732 0.014688          0.014688        24.2
+integer only        balanced products   n = 10000     0.004833 0.004668 0.004764          0.004764        24.2
+integer only        prime swing         n = 10000     0.003632 0.003632 0.003537          0.003632        24.3
+integer only        math.factorial      n = 10000     0.002425 0.002380 0.002433          0.002425        24.2
+integer only        multiply in order   n = 100000    1.864722 1.866742 1.859474          1.864722        24.6
+integer only        balanced products   n = 100000    0.183237 0.187542 0.181036          0.183237        25.1
+integer only        prime swing         n = 100000    0.112255 0.112804 0.112421          0.112421        25.4
+integer only        math.factorial      n = 100000    0.132647 0.133131 0.133685          0.133131        25.1
+integer only        multiply in order   n = 200000    10.622923 10.603461 10.599866      10.603461        25.0
+integer only        balanced products   n = 200000    0.598972 0.591602 0.594809          0.594809        25.5
+integer only        prime swing         n = 200000    0.352671 0.352240 0.348389          0.352240        26.5
+integer only        math.factorial      n = 200000    0.446316 0.443068 0.448865          0.446316        25.8
+integer only        multiply in order   n = 400000    50.079102 49.752785 49.812506      49.812506        25.3
+integer only        balanced products   n = 400000    1.921262 1.929464 1.919378          1.921262        28.1
+integer only        prime swing         n = 400000    1.109454 1.112219 1.107866          1.109454        28.6
+integer only        math.factorial      n = 400000    1.472901 1.471410 1.469549          1.471410        28.4
+integer only        balanced products   n = 1000000   9.295257 9.294094 9.369071          9.295257        35.1
+integer only        prime swing         n = 1000000   5.158136 5.201913 5.164693          5.164693        35.8
+integer only        math.factorial      n = 1000000   7.297435 7.241741 7.269229          7.269229        34.6
+digits to a file    multiply in order   n = 100000    1.954031 1.952579 1.952198          1.952579        25.4
+digits to a file    balanced products   n = 100000    0.278615 0.277904 0.281196          0.278615        25.9
+digits to a file    prime swing         n = 100000    0.208229 0.205465 0.209039          0.208229        26.2
+digits to a file    math.factorial      n = 100000    0.232467 0.229069 0.229370          0.229370        25.8
+
+1000! has 2568 digits.
+10000! has 35660 digits.
+100000! has 456574 digits.
+200000! has 973351 digits.
+400000! has 2067110 digits.
+1000000! has 5565709 digits.
+The file of 100000! is byte for byte the one of factorial/factorial.py 100000.
+All checks passed.

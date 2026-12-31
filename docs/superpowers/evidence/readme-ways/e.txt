@@ -1,0 +1,97 @@
+Ways to get the digits of e
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Numbers: Python's own whole numbers (e/e.py uses gmpy2)
+Files are written to: /var/tmp
+Load at the start: 0.92
+series and splitting give the known 50 places: 2.71828182845904523536028747135266249775724709369995
+series and splitting give the same 1000 places as e/e.py (the program, with gmpy2).
+
+The bank: 1 dollar, 100 % interest a year, added n times: (1 + 1/n)^n
+interest                 n   cents  dollars              digits right
+once                     1     200  2.0000000000000000              1
+each month              12     261  2.6130352902246781              1
+each day               365     271  2.7145674820218743              3
+each hour             8760     271  2.7181266916204521              4
+each second       31536000     271  2.7182817853609708              7
+As an exact ratio, n = 12: the bottom n^n has 44 bits.
+As an exact ratio, n = 365: the bottom n^n has 3107 bits.
+As an exact ratio, n = 8760: the bottom n^n has 114728 bits.
+
+(1 + 1/n)^n with whole numbers and with 64-bit floating point
+n       whole numbers          right   floating point         right
+10^1    2.593742460100000000       1   2.5937424601000023         1
+10^2    2.704813829421526093       2   2.7048138294215285         2
+10^3    2.716923932235892457       3   2.7169239322355936         3
+10^4    2.718145926825224864       4   2.7181459268249255         4
+10^5    2.718268237174489668       5   2.7182682371922975         5
+10^6    2.718280469319376883       6   2.7182804690957534         6
+10^7    2.718281692544966271       7   2.7182816941320818         7
+10^8    2.718281814867636217       8   2.7182817983473577         7
+10^9    2.718281827099904322       9   2.7182820520115603         6
+10^10   2.718281828323131143      10   2.7182820532347876         6
+10^11   2.718281828445453826      11   2.71828205335711           6
+10^12   2.718281828457686094      12   2.7185234960372378         4
+10^13   2.718281828458909321      12   2.716110034086901          3
+10^14   2.718281828459031643      14   2.716110034087023          3
+10^15   2.718281828459043876      15   3.035035206549262          0
+10^16   2.718281828459045099      16   1.0                        0
+10^17   2.718281828459045221      17   1.0                        0
+Floating point is best at n = 10^7: 7 digits.
+
+The series: how many digits are right after so many terms (1 is the first)
+terms   sum                      digits right
+5       2.70833333333333333333              2
+10      2.71828152557319223985              7
+20      2.71828182845904523492             18
+50      2.71828182845904523536             64
+100     2.71828182845904523536            158
+
+Sizes of the work
+limit      D = 10       n = 10^11, 37 squarings of numbers of 140 bits
+limit      D = 100      n = 10^101, 336 squarings of numbers of 738 bits
+limit      D = 1000     n = 10^1001, 3326 squarings of numbers of 6717 bits
+limit      D = 3000     n = 10^3001, 9970 squarings of numbers of 20005 bits
+series     D = 10       about 29 terms, each a number of at most 101 bits
+series     D = 100      about 81 terms, each a number of at most 400 bits
+series     D = 1000     about 458 terms, each a number of at most 3390 bits
+series     D = 3000     about 1150 terms, each a number of at most 10034 bits
+series     D = 10000    about 3255 terms, each a number of at most 33287 bits
+series     D = 100000   about 25211 terms, each a number of at most 332261 bits
+series     D = 1000000  about 205026 terms, each a number of at most 3321996 bits
+splitting  D = 10       29 terms, p = 29! has 103 bits
+splitting  D = 100      81 terms, p = 81! has 402 bits
+splitting  D = 1000     458 terms, p = 458! has 3394 bits
+splitting  D = 3000     1150 terms, p = 1150! has 10040 bits
+splitting  D = 10000    3255 terms, p = 3255! has 33292 bits
+splitting  D = 100000   25211 terms, p = 25211! has 332267 bits
+splitting  D = 1000000  205026 terms, p = 205026! has 3321996 bits
+
+Peak memory of a run with D = 0: 24.4 MiB
+
+question          way        places       seconds of each run                   median s  peak MiB
+value only        limit      D = 10       0.000031 0.000030 0.000031            0.000031      24.4
+value only        limit      D = 100      0.000866 0.000858 0.001101            0.000866      24.4
+value only        limit      D = 1000     0.364583 0.365451 0.367794            0.365451      24.4
+value only        limit      D = 3000     5.856837 5.839675 5.859833            5.856837      27.0
+value only        series     D = 10       0.000008 0.000008 0.000008            0.000008      24.4
+value only        series     D = 100      0.000025 0.000018 0.000018            0.000018      24.3
+value only        series     D = 1000     0.000279 0.000291 0.000276            0.000279      24.4
+value only        series     D = 3000     0.001819 0.001863 0.001824            0.001824      24.4
+value only        series     D = 10000    0.015326 0.015315 0.015317            0.015317      24.4
+value only        series     D = 100000   1.105947 1.100944 1.101778            1.101778      24.5
+value only        series     D = 1000000  98.017608                            98.017608      25.7
+value only        splitting  D = 10       0.000018 0.000018 0.000020            0.000018      24.4
+value only        splitting  D = 100      0.000038 0.000038 0.000038            0.000038      24.4
+value only        splitting  D = 1000     0.000229 0.000233 0.000230            0.000230      24.4
+value only        splitting  D = 3000     0.000961 0.000955 0.000949            0.000955      24.4
+value only        splitting  D = 10000    0.003529 0.003552 0.003546            0.003546      24.4
+value only        splitting  D = 100000   0.089804 0.090425 0.089628            0.089804      25.1
+value only        splitting  D = 1000000  3.075509 3.090270 3.093001            3.090270      32.2
+digits to a file  series     D = 1000000  98.309583                            98.309583      28.8
+    of which: value 98.060472 s, to digits 0.248346 s, to the file 0.000765 s
+digits to a file  splitting  D = 1000000  3.280524 3.347359 3.343778            3.343778      31.9
+    of which: value 3.097025 s, to digits 0.245971 s, to the file 0.000782 s
+
+All checks passed.

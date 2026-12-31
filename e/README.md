@@ -5,13 +5,282 @@
 [![e-rs](https://github.com/brujack/math/actions/workflows/e-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/e-rs.yml)
 [![e-rs coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/rust.json)](../README.md#coverage)
 
-Calculates Euler's number e = 2.71828... to any number of decimal places by summing its Taylor series with binary splitting on GMP, once in Python (`e.py`, gmpy2 with an mpmath fallback) and once in Rust (`e-rs`, rug and rayon). Both write the digits to `e_<digits>_digits.txt`. Back to the [repository README](../README.md).
+A bank makes you an offer. You bring 1 dollar, and it pays 100 % interest a year. After one year you have 2 dollars.
+
+Another bank pays the same 100 %, but it adds the interest every month, one twelfth each time. The interest earns interest too, and after one year you have $2.61. That is better. A third bank does it every day, and a fourth every second.
+
+**Try it first:** how much do you have after one year at the bank that adds the interest every second? Ten dollars? A thousand? Write your guess down.
+
+<details>
+<summary>The answer</summary>
+
+| The interest is added | Times a year | After one year |
+| --------------------- | ------------ | -------------- |
+| once                  | 1            | $2.00          |
+| every month           | 12           | $2.61          |
+| every day             | 365          | $2.71          |
+| every hour            | 8,760        | $2.71          |
+| every second          | 31,536,000   | $2.71          |
+
+The bank rounds down to whole cents. Between once a day and once a second there is not one cent.
+
+</details>
+
+However often the bank adds the interest, you never get past a wall. The wall is a number: 2.718281828459045… In 1683 Jacob Bernoulli looked at this very question and found that the wall lies between 2 and 3 ([the story of the number e](https://mathshistory.st-andrews.ac.uk/HistTopics/e/) at the University of St Andrews). Today the number is called _e_. The name comes from Leonhard Euler. It turns up wherever something grows or shrinks in proportion to what is there: money, bacteria, the heat left in a cooling cup of coffee.
+
+The programs here work out e to as many digits as you like. This README asks: **how do you calculate a wall that you only come near to?**
+
+**What you need:** school mathematics up to about grade 11: powers, fractions, and formulas with a letter that counts. One proof uses a theorem from first-year calculus, and says so.
+
+This is one of three lessons that belong together: [factorial](../factorial/README.md), e and [pi](../pi/README.md), best in this order. Each can also be read alone.
+
+If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-The first N decimal places of e, truncated (not rounded) at the last place. The Python and Rust programs agree digit for digit; the digits match OEIS [A001113](https://oeis.org/A001113). The Python fallback path (no gmpy2) prints the same digits; see [Precision](#precision).
+The programs, one in Python and one in Rust, go as close to the wall as you like: you say how many decimal places of e you want, and they write them into a file, cut off after the last one and not rounded. They are part of the [math repository](../README.md).
 
-## Quick start
+## How it works
+
+### From the bank to a sum
+
+If the bank adds the interest n times a year, each time you get 1/n of what you have. So after one year you have
+
+    (1 + 1/n)^n
+
+What is in this power? Multiply it out for n = 2: (1 + 1/2) · (1 + 1/2) = 1 + 2 · (1/2) + (1/2)² = 2.25. In general you choose from each of the n brackets either the 1 or the 1/n. You multiply what you chose, and you add the results of all choices:
+
+- The 1 from every bracket: that gives 1. It is your dollar.
+- The 1/n from one bracket: there are n choices, so n · (1/n) = 1. This is the interest on your dollar.
+- The 1/n from two brackets: there are n(n − 1)/2 choices, so this piece is n(n − 1)/2 · 1/n² = 1/2 · (1 − 1/n). That is a little less than 1/2. It is the interest on the interest.
+- The 1/n from three brackets: there are n(n − 1)(n − 2)/6 choices, so this piece is 1/6 · (1 − 1/n) · (1 − 2/n). That is a little less than 1/6. And so on.
+
+The more often the bank adds the interest, the closer the factors such as 1 − 1/n come to 1. So the pieces come closer to 1, 1, 1/2, 1/6, 1/24, … The numbers under the fraction lines are 1, 1, 2, 6, 24. These are factorials, written with the sign !: 4! = 1 · 2 · 3 · 4 = 24, and 0! = 1 (OEIS [A000142](https://oeis.org/A000142)). So the wall should be
+
+    e = 1/0! + 1/1! + 1/2! + 1/3! + 1/4! + …
+
+**Is that really so?** A larger n also brings more pieces, so let us be careful. Two steps are enough:
+
+- _The bank never gets above the sum._ Each of its pieces is the piece of the sum in the same place times factors such as 1 − 1/n, and none of these is above 1. And the sum has more pieces.
+- _The bank gets as close as you like._ Take only the first ten pieces. When n grows, they come as close as you like to 1/0! + 1/1! + … + 1/9!, and the bank has all of these and more. The same is true for the first hundred pieces, or for any number of them. And the first pieces of the sum, if you take enough of them, come as close as you like to the whole sum; [Theorem 2](#how-close-after-n-pieces) below says how close.
+
+So the wall is exactly the sum.
+
+### The e of calculus
+
+People who know calculus meet the same number in another place: e^x is the only function that is its own derivative and is 1 at x = 0, and e is its value at x = 1. You do not need this for what follows. Theorem 1 says that it is the same number.
+
+Five pieces of the sum give 1 + 1 + 1/2 + 1/6 + 1/24 = 2.708…, and more pieces come closer to e.
+
+**Theorem 1.** e = sum over k ≥ 0 of 1/k!.
+
+In words: add 1/k! for k = 0, 1, 2 and so on without end, and you get the e of calculus.
+
+<details>
+<summary>The proof</summary>
+
+_Proof sketch._ This step uses a theorem from first-year calculus. Taylor's theorem for e^x about 0 with the Lagrange remainder gives e^x = (the sum of x^k/k! for k below N) + e^t x^N/N! for some t between 0 and x, where N is any whole number above 0. At x = 1 the remainder is below e/N!, which tends to 0. The coefficients are 1/k! because every derivative of e^x at 0 equals 1.
+
+</details>
+
+### How close after N pieces
+
+Stop after 1/4!. What is missing is 1/5! + 1/6! + 1/7! + … Each of these is at least 5 times smaller than the one before it. So the whole rest is only a little more than its first piece.
+
+Write S_N for the sum of the first N pieces (the pieces of a series are also called its terms): S_N = 1/0! + 1/1! + ... + 1/(N−1)!.
+
+**Theorem 2 (truncation error).** For N ≥ 1, 0 < e − S_N < (N+1) / (N · N!).
+
+In words: what is left out after N pieces is only a little more than the first piece that is left out, 1/N!.
+
+<details>
+<summary>The proof</summary>
+
+_Proof._ The tail is 1/N! · (1 + 1/(N+1) + 1/((N+1)(N+2)) + ...). Each later factor is at most 1/(N+1), so the bracket is below the geometric series 1 + r + r² + ... = 1/(1 − r) with r = 1/(N+1), which is (N+1)/N. ∎
+
+</details>
+
+### Precision
+
+How many pieces are enough for D places after the point? For D places take pieces until N! has a few digits more than 10^D, not just as many. Take 5 places. With 9 pieces, 9! = 362,880 has as many digits as 10^5, and the sum is 2.71827877: the last of the 5 places is wrong. With 10 pieces the sum is 2.71828152, and all 5 are right.
+
+The programs pick N by a formula and add 50 pieces as a margin. For a million places they take 205,414 pieces. The [reference](REFERENCE.md#precision) has the formula, and why the digits are cut off and not rounded.
+
+## Ways to solve it
+
+**Try it first:** you now know two ways to e: be the bank and add the interest very often, or add the pieces 1, 1, 1/2, 1/6 and so on. Which one gives you ten digits sooner? And how many steps does the better one take?
+
+<details>
+<summary>The answer</summary>
+
+The sum, by far. It needs 13 pieces. The bank needs about 10^10 payments.
+
+</details>
+
+### Be the bank
+
+Still, begin with the bank, because it is so simple. Add the interest ten times a year, a hundred times, a thousand times. Every extra zero gives you about one more right digit, and that is all. For ten digits you would have to pay out interest ten thousand million times.
+
+A computer knows a short cut. To raise x to the 8th power it does not multiply seven times: it squares three times, ((x²)²)². That helps, and yet 3,000 places of e take almost six seconds that way. And something worse is waiting. We did these sums with long whole numbers. Suppose that you use the ordinary numbers of a computer, which keep about 16 digits.
+
+**Try it first:** what happens to your dollar when the bank pays more and more often, and rounds each time to 16 digits?
+
+<details>
+<summary>The answer</summary>
+
+(The right digits count the 2 before the point.)
+
+| n     | (1 + 1/n)^n in 64-bit numbers | Right digits |
+| ----- | ----------------------------- | ------------ |
+| 10^5  | 2.71826823719…                | 5            |
+| 10^7  | 2.71828169413…                | 7            |
+| 10^10 | 2.71828205323…                | 6            |
+| 10^13 | 2.71611003408…                | 3            |
+| 10^15 | 3.03503520654…                | 0            |
+| 10^16 | 1.0                           | 0            |
+
+It gets better, then worse, and at last your dollar has not grown at all. The reason stands in the bracket: 1 + 1/n. Only the first few digits of 1/n fit beside the 1. One error of the size 1/10^16 is nothing, but the power repeats it n times. With n = 10^16 nothing of 1/n is left. So the computer adds nothing, and 1 to any power is 1. More work made the answer wrong.
+
+</details>
+
+So the bank is slow, and at the end it cheats you.
+
+### Thirteen pieces
+
+Now forget the payments and take the sum: 1 + 1 + 1/2 + 1/6 + … Each piece is the one before it, divided by the next number, by 2, by 3, by 4, and so they melt away under your hands. (The 2 before the point counts as a digit here.)
+
+| Pieces | Sum                       | Right digits |
+| ------ | ------------------------- | ------------ |
+| 5      | 2.7083333333…             | 2            |
+| 10     | 2.7182815255…             | 7            |
+| 20     | 2.71828182845904523492…   | 18           |
+| 50     | 2.71828182845904523536…   | 64           |
+| 100    | 2.71828182845904523536…   | 158          |
+
+Thirteen pieces for ten digits, and twenty for 18. You can do that with a pencil. For a million places it takes about 205,000 pieces. But then every piece is a number with up to a million digits, and that adds up to 98 seconds.
+
+### Adding in pairs: binary splitting
+
+**Try it first:** add 1/0! + 1/1! + 1/2! + 1/3! as fractions. When do the numbers get long, if you go from left to right? And if you add neighbours first?
+
+With plain fractions, from left to right you get 2, then 5/2, then 16/6. In pairs: 1/0! + 1/1! = 2/1 and 1/2! + 1/3! = 4/6, and together 16/6. Both give 8/3. With four pieces nothing is long. With a thousand, from left to right every step adds to a long fraction.
+
+The trick: do not write decimals, keep fractions, and add neighbours first, then the pairs, then the pairs of pairs. Most of these sums are between short numbers. Only the last few are long, and then both numbers are long. For that case there is a faster way to multiply than the one from school. The trick splits both numbers, so it needs two long ones; [factorial](../factorial/README.md) tells its story. At the end there is one single long division.
+
+**P and Q are only names for what you have just done.** Number the pieces from 0: piece k is 1/k!. A range [a, b) holds the pieces from a up to b, with a but not b. P is the bottom of its fraction, and Q is the top.
+
+A single piece is a range of its own, called a leaf. To merge two neighbouring ranges, that is to join them, multiply the two bottoms; then multiply the left top by the right bottom and add the right top.
+
+Leaves: [0,1) = (1,1), [1,2) = (2,2), [2,3) = (3,3), [3,4) = (4,4), each as (P, Q).
+
+- Merge [0,1) and [1,2): P = 1·2 = 2, Q = 1·2 + 2 = 4.
+- Merge [2,3) and [3,4): P = 3·4 = 12, Q = 3·4 + 4 = 16.
+- Merge the two halves: P = 2·12 = 24, Q = 4·12 + 16 = 64.
+
+Q / P = 64 / 24 = 8/3, and 1/0! + 1/1! + 1/2! + 1/3! = 1 + 1 + 1/2 + 1/6 = 8/3. The error bound of Theorem 2 gives 5/(4 · 24) ≈ 0.052 against the real gap e − 8/3 ≈ 0.0516.
+
+In the middle, Q/P is not the plain sum of the pieces. It is that sum times a!. For [2, 4), Q/P = 16/12, which is 2! · (1/2! + 1/3!). For [4, 6), with the pieces 1/4! and 1/5!, P = 5 · 6 = 30 and Q = 30 + 6 = 36, and 36/30 = 4! · (1/4! + 1/5!). For a = 0 the factor is 1.
+
+In general, P(a, b) = b! / a! (the product of j+1 for j from a to b−1), and Q(a, b) = sum over k from a to b−1 of b!/k!. Both are whole numbers.
+
+**Theorem 3 (merge rule).** For a < m < b: P(a, b) = P(a, m) · P(m, b) and Q(a, b) = Q(a, m) · P(m, b) + Q(m, b). The full range gives S_N = Q(0, N) / P(0, N).
+
+In words: two neighbouring ranges become one with three multiplications and one addition of whole numbers.
+
+<details>
+<summary>The proof</summary>
+
+_Proof._ P is a product over j, so it splits at m. For Q, split the sum at m: the terms k < m are b!/k! = (m!/k!) · (b!/m!), which sum to Q(a, m) · P(m, b); the terms k ≥ m are Q(m, b) directly. For [0, N) the quotient is the sum of N!/k! divided by N!, which is S_N. ∎
+
+</details>
+
+The leaf of piece k is the range [k, k+1): P = Q = k+1. Take care: its Q/P is 1, not 1/k!, because of the factor a!.
+
+### The same pieces
+
+| Way                 | 1,000 places | 3,000 places | 100,000 places | 1,000,000 places |
+| ------------------- | ------------ | ------------ | -------------- | ---------------- |
+| the bank            | 0.37 s       | 5.9 s        | —              | —                |
+| the series in order | 0.0003 s     | 0.0018 s     | 1.1 s          | 98 s             |
+| the series in pairs | 0.0002 s     | 0.0010 s     | 0.090 s        | 3.1 s            |
+
+(Small Python programs, one core; [how we measured](#how-the-ways-were-measured). A dash was not run.)
+
+The last two rows add the same pieces. One after the other, a million places take 98 seconds. In pairs, with one long division at the end, they take 3. Nobody found a better formula in between. Somebody only thought about the order.
+
+### Back to the bank
+
+The bank needed ten billion payments for ten digits. The sum needs 13 pieces.
+
+**Try it first:** no bank pays 100 %. Suppose that it pays 50 % a year and adds the interest every second. How much do you have after one year? And after two?
+
+<details>
+<summary>The answer</summary>
+
+After two years you have e again, $2.71. In one year there are n payments of 0.5/n each, which is 1/(2n). In two years there are 2n such payments, so you have (1 + 1/(2n))^(2n), and that goes to e. One year is half of that way, and the two halves multiply your money by the same factor. So after one year you have √e = 1.6487…, the number that times itself gives e. That is $1.64.
+
+</details>
+
+In the same way 10 % a year needs ten years to reach e. Every rate has its wall, and each of these walls is a power of e. One number stands behind all the banks.
+
+## How this program does it
+
+The programs add the series in pairs, as above. For large sizes they use all cores of your machine: the range of pieces is cut into parts, the cores add the parts, and Theorem 3 merges them. Python starts worker processes for this, and Rust uses threads. At the end comes one long division in whole numbers, floor(Q · 10^D / P), where floor means: drop what is after the point. The [reference](REFERENCE.md#inner-workings) has the rest.
+
+### From math to code
+
+The table shows where each step of the mathematics stands in the two programs, with paths relative to this directory.
+
+<details>
+<summary>The table, for readers of code</summary>
+
+| Step                                      | Mathematics                              | Python                    | Rust                          |
+| ----------------------------------------- | ---------------------------------------- | ------------------------- | ----------------------------- |
+| Number of terms N                         | log10(N!) > D with a Stirling correction | `e.py:_calculate_e_gmpy2` | `e-rs/src/lib.rs:compute_e`   |
+| Leaf (P, Q) = (k+1, k+1)                  | Theorem 3, leaf                          | `e.py:_taylor_bs`         | `e-rs/src/lib.rs:bs_leaf`     |
+| Merge of two ranges                       | Theorem 3, merge rule                    | `e.py:_tree_combine`      | `e-rs/src/lib.rs:bs_merge`    |
+| Recursive split of [a, b)                 | Theorem 3, halving at m                  | `e.py:_taylor_bs`         | `e-rs/src/lib.rs:bs`          |
+| Parallel evaluation of independent ranges | Theorem 3 (ranges merge in any tree)     | `e.py:_bs_chunk_worker`   | `e-rs/src/lib.rs:bs`          |
+| e = Q / P to D decimals                    | Theorem 3, full range; floor(Q · 10^D / P) | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
+| Keep D decimals                           | Precision: truncation, exact             | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
+| Preview value (Python only)               | Q / P with both shifted to at most 2^30 − 2 bits | `e.py:_calculate_e_gmpy2` | — |
+| Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits (cut to D places later, by `_e_to_str`) | `e.py:calculate_e` | — |
+
+</details>
+
+## Outside work
+
+### References
+
+1. OEIS [A001113](https://oeis.org/A001113): decimal expansion of e.
+2. OEIS [A000142](https://oeis.org/A000142): the factorial numbers.
+3. R. P. Brent and P. Zimmermann, _Modern Computer Arithmetic_, Cambridge University Press, 2010, ISBN 978-0-521-19469-3 (binary splitting for series of rationals).
+
+## Our results
+
+### How the ways were measured
+
+Small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X), kept as [evidence](../docs/superpowers/evidence/readme-ways/e.py) with their [output](../docs/superpowers/evidence/readme-ways/e.txt). They are not part of `e`. The time is for e as a long whole number, not yet written as digits. The whole job for a million places, with the digits written to a file, takes 98.3 s in order and 3.3 s in pairs. At 1,000 places the last two give the same digits as our `e.py`.
+
+### Performance
+
+Whole runs of the two programs on `claude` (AMD Threadripper 3960X, 24 cores). The time is from start to finish, and the memory is the largest seen. A dash means that the run was too short to measure its memory. [How we measured](REFERENCE.md#how-we-measured) has the details and the other sizes.
+
+| Digits         | Python time (s)                 | Python memory | Rust time (s) | Rust memory |
+| -------------- | ------------------------------- | ------------- | ------------- | ----------- |
+| 1,000          | 0.39                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
+| 1,000,000      | 0.54                            | — (run < 1 s) | 0.13          | — (run < 1 s) |
+| 10,000,000     | 3.12                            | 161.2 MiB     | 1.91          | 98.5 MiB    |
+| 100,000,000    | 40.71                           | 966.2 MiB     | 28.21         | 994.6 MiB   |
+| 1,000,000,000  | 558.05 (after a fix)   | 7.59 GiB RSS  | 392.70 (after a fix) | 8.36 GiB RSS |
+
+A billion places (10^9) take 558 s in Python and 393 s in Rust, each with about 8 GiB of memory, and both write the same digits.
+
+## How to run it
+
+The [reference](REFERENCE.md#usage) has all options, exit codes and the output file.
+
+### Quick start
 
 Python, from `e/` (needs gmpy2 and mpmath, installed by `bash install_deps.sh`):
 
@@ -45,177 +314,3 @@ Saving to e_50_digits.txt...
 
 Full precision e saved to e_50_digits.txt
 ```
-
-## The mathematics
-
-### Definitions
-
-- n! is the factorial, n! = 1 · 2 · ... · n, with 0! = 1 (OEIS [A000142](https://oeis.org/A000142)).
-- e is the unique number with d/dx e^x = e^x and e^0 = 1, evaluated at x = 1.
-- N is the number of series terms summed; S_N is the partial sum of the first N terms.
-- D is the number of decimal places requested.
-
-### The series
-
-**Theorem 1.** e = sum over k ≥ 0 of 1/k!.
-
-_Proof sketch._ Taylor's theorem for e^x about 0 with the Lagrange remainder gives e^x = sum_{k<N} x^k/k! + e^t x^N/N! for some t between 0 and x. At x = 1 the remainder is below e/N!, which tends to 0. The coefficients are 1/k! because every derivative of e^x at 0 equals 1.
-
-Write S_N = 1/0! + 1/1! + ... + 1/(N-1)!, the sum of the first N terms.
-
-**Theorem 2 (truncation error).** For N ≥ 1, 0 < e − S_N < (N+1) / (N · N!).
-
-_Proof._ The tail is 1/N! · (1 + 1/(N+1) + 1/((N+1)(N+2)) + ...). Each later factor is at most 1/(N+1), so the bracket is below the geometric series 1 + r + r² + ... with r = 1/(N+1), which sums to (N+1)/N. ∎
-
-To get D correct decimals the program needs the tail below 10^−D, so it needs N! ≥ about 10^D: N is chosen so that log10(N!) exceeds D (see [Precision](#precision)).
-
-### Binary splitting
-
-Summing N rational terms with a running fraction costs a long division per term. Binary splitting instead keeps one exact fraction for a whole index range [a, b) and merges ranges pairwise, so almost all the work is a few huge multiplications that GMP does with sub-quadratic algorithms.
-
-For a range [a, b) define the integers P(a, b) = b! / a! (the product of j+1 for j from a to b−1) and Q(a, b) = sum over k from a to b−1 of b!/k!.
-
-**Theorem 3 (merge rule).** For a < m < b: P(a, b) = P(a, m) · P(m, b) and Q(a, b) = Q(a, m) · P(m, b) + Q(m, b). The full range gives S_N = Q(0, N) / P(0, N).
-
-_Proof._ P is a product over j, so it splits at m. For Q, split the sum at m: the terms k < m are b!/k! = (m!/k!) · (b!/m!), which sum to Q(a, m) · P(m, b); the terms k ≥ m are Q(m, b) directly. For [0, N) the quotient is the sum of N!/k! divided by N!, which is S_N. ∎
-
-A single index k is a leaf: P(k, k+1) = Q(k, k+1) = k+1 (for k = 0 that is 1 and 1).
-
-### Worked example (N = 4)
-
-Leaves: [0,1) = (1,1), [1,2) = (2,2), [2,3) = (3,3), [3,4) = (4,4), each as (P, Q).
-
-- Merge [0,1) and [1,2): P = 1·2 = 2, Q = 1·2 + 2 = 4.
-- Merge [2,3) and [3,4): P = 3·4 = 12, Q = 3·4 + 4 = 16.
-- Merge the two halves: P = 2·12 = 24, Q = 4·12 + 16 = 64.
-
-Q / P = 64 / 24 = 8/3, and 1/0! + 1/1! + 1/2! + 1/3! = 1 + 1 + 1/2 + 1/6 = 8/3. The error bound of Theorem 2 gives 5/(4 · 24) ≈ 0.052 against the real gap e − 8/3 ≈ 0.0516.
-
-### Proven and conjectured
-
-Theorems 1 to 3 are proven above (standard results; for binary splitting see Brent and Zimmermann, _Modern Computer Arithmetic_, in [References](#references)). Nothing here is conjectured. That the digits of e are normal in base 10 is open and the program does not rely on it.
-
-### Precision
-
-- **Terms.** From the requested D the code forms n0 = D / log10(D+1), L = max(log10 n0, 1), deficit = max(0, D − n0 · (L − log10 e)) and N = floor(n0 + deficit / L) + 50 (D = 1 uses N = 20). The aim is log10(N!) > D by Stirling's formula, log10(N!) ≈ N · (log10 N − log10 e); one Newton-style step corrects the naive n0, which undershoots for D above roughly 340, and the +50 is a safety margin. By Theorem 2 the truncation error is then below about 10^−(log10(N!)). Computed with `math.lgamma` for D = 2, 10, 100, 1,000, 10,000, 1,000,000 and 1,000,000,000, log10(N!) − D is 69.4, 79.1, 100.9, 142.2, 222.3, 2,081.5 and 680,908 (spot checks, not a proof for every D).
-- **Digits from an integer division.** Both programs write floor(Q · 10^D / P), computed in GMP integers and printed in base 10, so the D decimals are the exact truncation of Q / P. Q / P is S_N, which is below e by less than (N+1) / (N · N!) (Theorem 2). So truncating it gives other digits than truncating e only if e has a run of zeros just after place D that is long enough to be used up by that small gap. No float is involved, so there is no working precision to choose.
-- **Why not MPFR.** MPFR's default exponent range stops at 2^30 − 1, and gmpy2 keeps that cap whatever its context says (gmpy2 2.3.2, MPFR 4.2.2: `mpfr(mpz(1) << 1073741823)` is inf even after `set_context(emax=get_emax_max())`). Past about 3.2 × 10^8 digits P and Q have more than 2^30 bits, so `mpfr(Q) / mpfr(P)` was inf / inf = NaN. Until 2026-12-03 both programs divided in MPFR: e.py exited 1 at 10^9 digits (`_format_mantissa: exp must be >= 1, got 0`), and e-rs exited 0 having written `NaN.000...`.
-- **Preview (Python).** The 100-digit preview still uses an MPFR value, built after shifting Q and P right by the same amount until neither exceeds 2^30 − 2 bits, so it carries about 2^30 bits at most; the file never uses it.
-- **Limit (Rust).** D must fit in a `u32` (4,294,967,295); the program refuses a larger SIZE.
-- **mpmath fallback (Python only).** Without gmpy2 the program sets `mpmath.mp.dps = D + 50`, takes mpmath's own constant e, and prints `D + 1` significant digits with `nstr(..., rnd=mpmath.libmp.round_down)`, so it truncates as the main path does. Without `rnd`, `nstr` rounds the last decimal place, which this path did until 2026-12-23. This path does not use the series above.
-
-## Algorithm
-
-Method: Taylor series, binary splitting, then one integer division floor(Q · 10^D / P) and its base-10 conversion (GMP, in both programs).
-
-Cost: with n = D · log2(10) bits and M(n) the cost of multiplying n-bit integers, binary splitting takes O(M(n) · log n) bit operations. P and Q each have about D digits at the end (log10(N!) is about D), so memory is a small multiple of D digits; at 10^9 digits the measured maximum RSS is about 8 bytes per digit in Python and 9 in Rust (7.59 GiB and 8.36 GiB), the integer quotient and its decimal string adding to P and Q.
-
-Python and Rust differ in how the range [0, N) is distributed. Python splits it into at most `_CPU_COUNT` contiguous chunks (minimum 100 terms each), computes each in a `ProcessPoolExecutor` worker, sends the (P, Q) pairs back as plain ints (pickling), and merges them with a pairwise tree in the main process. Rust recurses with `rayon::join` above 512 terms and serially below, in one address space, so there is no IPC or copying. Only Python has a process pool, and it falls back to serial if the pool fails (`PermissionError`/`OSError`); Rust has no such fallback.
-
-### From math to code
-
-Paths are relative to this directory.
-
-| Step                                      | Mathematics                              | Python                    | Rust                          |
-| ----------------------------------------- | ---------------------------------------- | ------------------------- | ----------------------------- |
-| Number of terms N                         | log10(N!) > D with a Stirling correction | `e.py:_calculate_e_gmpy2` | `e-rs/src/lib.rs:compute_e`   |
-| Leaf (P, Q) = (k+1, k+1)                  | Theorem 3, leaf                          | `e.py:_taylor_bs`         | `e-rs/src/lib.rs:bs_leaf`     |
-| Merge of two ranges                       | Theorem 3, merge rule                    | `e.py:_tree_combine`      | `e-rs/src/lib.rs:bs_merge`    |
-| Recursive split of [a, b)                 | Theorem 3, halving at m                  | `e.py:_taylor_bs`         | `e-rs/src/lib.rs:bs`          |
-| Parallel evaluation of independent ranges | Theorem 3 (ranges merge in any tree)     | `e.py:_bs_chunk_worker`   | `e-rs/src/lib.rs:bs`          |
-| e = Q / P to D decimals                    | Theorem 3, full range; floor(Q · 10^D / P) | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
-| Keep D decimals                           | Precision: truncation, exact             | `e.py:_gmpy2_str_from_PQ` | `e-rs/src/lib.rs:pq_to_decimal` |
-| Preview value (Python only)               | Q / P with both shifted to at most 2^30 − 2 bits | `e.py:_calculate_e_gmpy2` | — |
-| Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits (cut to D places later, by `_e_to_str`) | `e.py:calculate_e` | — |
-| Taylor series (Theorem 1, a theorem, no code) | e = Σ_{k≥0} 1/k! | — | — |
-| Truncation error (Theorem 2, a theorem, no code) | 0 < e − S_N < (N+1) / (N · N!) | — | — |
-
-Departures from the textbook form:
-
-- The textbook sum adds 1/k! one term at a time; here every k is a leaf and the sum is never formed term by term.
-- The leaf for k = 0 is (1, 1) and for k > 0 is (k+1, k+1), so that P(0, N) = N!; the sum includes the k = 0 term 1/0!.
-- Python pickles (P, Q) as ints between processes and merges chunks by a pairwise tree; Rust never leaves the address space.
-- The final value is an exact integer quotient, not an MPFR float; see Precision for why.
-- The split point is the midpoint: `(a + b) >> 1` in Python, `a + (b - a) / 2` in Rust; the two agree for non-negative a and b.
-
-## Usage
-
-### Python: `python3 e.py [DIGITS] [--show] [--yes] [--smoke]`
-
-| Argument  | Meaning                                                                                                       |
-| --------- | ------------------------------------------------------------------------------------------------------------- |
-| `DIGITS`  | Decimal places, a positive integer. Omit it at a terminal to be prompted. A non-integer is an argparse error. |
-| `--show`  | Also print the digit string to stdout.                                                                        |
-| `--yes`   | Confirm a large run. Sizes of 1,000,001 and above exit 1 without it.                                          |
-| `--smoke` | Quick check at 10,000 digits. It takes no `DIGITS`; the digits are not printed.                               |
-| `-h`      | Usage text.                                                                                                   |
-
-Exit codes: 0 success (also EOF at the large-run `Continue with N digits? (y/n)` prompt); 1 `DIGITS` below 1, a large run without `--yes`, EOF at the number prompt, a file-write error, or a stdout that goes away mid-run, as with `| head` (the file is saved first); 2 argparse errors (non-integer `DIGITS`, `--smoke` with `DIGITS`, no `DIGITS` with stdin not a terminal).
-
-Output file: `e_<DIGITS>_digits.txt` in the current directory, always written: a header line, a rule, a blank line, the digits `2.718...`, a blank line and `Total decimal places: <DIGITS>` (no trailing newline).
-
-### Rust
-
-```text
-e [--show] [--yes] [--smoke] [SIZE]
-```
-
-| Argument          | Meaning                 |
-| ----------------- | ----------------------- |
-| `SIZE`            | Decimal places, 1 to 4,294,967,295. Optional at a terminal. |
-| `--show`          | Also print the full digit line to standard output. Off with `--smoke`. |
-| `--yes`           | Confirm a large run. Needed from 200,000,000 digits, ignored below that. |
-| `--smoke`         | Run at 10,000 digits (the `SMOKE_SIZE`); takes no `SIZE`. |
-| `-h`, `--help`    | Print usage and exit 0. |
-| `-V`, `--version` | Print the version and exit 0. |
-
-With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (decimal places of e, 1-4294967295): `; unlike the Python program it does not ask again after a bad answer. Up to 1,000,000 digits it prints a preview of min(100, SIZE) digits. With `--show` the digits are printed before the last line. Progress goes to standard error; a progress line that cannot be written there does not stop the run.
-
-From 200,000,000 digits (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 200000000 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: very large numbers may take a long time.` to standard error and proceeds. The Python program asks for `--yes` from 1,000,001 digits.
-
-Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: digits must be between 1 and 4294967295.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
-
-Output file: `e_<SIZE>_digits.txt` in the current directory, with the same layout as Python's but a different header line (`... using Taylor/Rayon`). It is written after the calculation ends and overwritten if it exists.
-
-When the system refuses to start threads, for example in a container with a low process limit, the Rust program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and writes the same digits on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
-
-## Performance
-
-Host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), measured 2026-12-03 between 06:17Z and 06:34Z; the 1-minute load average at the start of each run was between 1.16 and 2.63. Command: `python3 e/e.py <digits>` (with `--yes` from 10^7 digits, since the threshold is 1,000,001) and `e/e-rs/target/release/e <digits>`, each from the repository root (the Rust program now also needs `--yes` from 200,000,000 digits); `elapsed` is wall time, memory is the maximum anonymous sample (`anon_peak`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/e.txt`.
-
-| Digits         | Python time (s)                 | Python memory | Rust time (s) | Rust memory |
-| -------------- | ------------------------------- | ------------- | ------------- | ----------- |
-| 10             | 0.38                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 100            | 0.38                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 1,000          | 0.39                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 10,000         | 0.43                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 100,000        | 0.47                            | — (run < 1 s) | 0.01          | — (run < 1 s) |
-| 1,000,000      | 0.54                            | — (run < 1 s) | 0.13          | — (run < 1 s) |
-| 10,000,000     | 3.12                            | 161.2 MiB     | 1.91          | 98.5 MiB    |
-| 100,000,000    | 40.71                           | 966.2 MiB     | 28.21         | 994.6 MiB   |
-| 1,000,000,000  | 558.05 (after fix, see below)   | 7.59 GiB RSS  | 392.70 (after fix) | 8.36 GiB RSS |
-| 10,000,000,000 | not run                         |               | not runnable (above the `u32` digit limit) |             |
-
-Practical limits: 10^9 digits takes 558 s in Python and 393 s in Rust, each using about 8 GiB, and both write the same digit line (same SHA-256). 10^10 digits is not run: it is above Rust's `u32` digit limit (see Precision), and for Python it would need roughly 10 times that, by extrapolation.
-
-The 10^9 row comes from one run of each program after the exponent-range fix (2026-12-03, 20:55Z and 21:05Z, 1-minute load 0.75 and 1.00, `/usr/bin/time -v` under the same 64G and 600 s caps), recorded in the `after the exponent-range fix` blocks at the end of the evidence file. Its memory is `time -v` maximum RSS, not the sampled anonymous peak of the other rows. In the original ladder, Python failed at 10^9 (exit 1) and Rust's "61.40 s, 4.80 GiB" was a run that wrote `NaN.000...` and exited 0; the measurement checked exit status only (see Precision, "Why not MPFR").
-
-## Correctness
-
-- Known values: the first 50 decimals, `2.71828182845904523536028747135266249775724709369995`, are checked in both test suites (the Python `E_REF` constant and the Rust `E_REF`); the sequence is OEIS [A001113](https://oeis.org/A001113). Larger sizes are checked for the right length and digit prefix.
-- Python tests (`test_e.py`) cover the merge and leaf rules, `_tree_combine` (including an empty list), end-to-end accuracy against the reference digits, the mpmath fallback, the process-pool failure fallbacks, the CLI contract (`scripts/cli_contract.py`) and file output. gmpy2-only tests skip without gmpy2.
-- Rust tests (unit tests in `e-rs/src/lib.rs` and `e-rs/src/main.rs`, and `e-rs/tests/cli.rs`) cover `bs`/`bs_leaf`/`bs_merge` consistency (including a range above the rayon threshold), `pq_to_decimal` (including P and Q above 2^30 bits), the number of series terms, the prompt, the `--yes` refusal and warning, `--show`, file writing and exit codes.
-- Coverage and mutation results for this project are in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
-
-## Build and test
-
-Dependencies: `bash install_deps.sh` (Python: GMP, MPFR and the pinned packages) and `bash e-rs/install_deps.sh` (Rust: GMP, MPFR, the toolchain and the test tools). The common targets (`make run`, `make lint`, `make test`, `make e`, `make install`) are in the [root Quick Reference](../README.md#quick-reference). Beyond that:
-
-- `e/`: `make coverage` (tests plus a coverage report), `make mutants` (cosmic-ray, with `mutants-baseline`, `mutants-diff`, `mutants-weakening`, `mutants-report`, `mutants-clean`), `make clean`.
-- `e/e-rs/`: `make bench` (Criterion benchmarks), `make mutants` and `make mutants-diff` (cargo-mutants), `make clean`.
-
-## References
-
-- OEIS [A001113](https://oeis.org/A001113): decimal expansion of e.
-- OEIS [A000142](https://oeis.org/A000142): the factorial numbers.
-- R. P. Brent and P. Zimmermann, _Modern Computer Arithmetic_, Cambridge University Press, 2010, ISBN 978-0-521-19469-3 (binary splitting for series of rationals).

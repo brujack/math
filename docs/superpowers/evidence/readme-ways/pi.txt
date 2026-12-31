@@ -1,0 +1,74 @@
+Ways to get the digits of pi
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 0.75
+Every way uses Python's own whole numbers on one core.
+pi/pi.py uses gmpy2 and more cores, so do not compare with its times.
+
+Every exact way gives the first 50 places that are known.
+At 1,000 places every exact way gives byte for byte the file that pi/pi.py writes (its first line says: using gmpy2/MPFR).
+Way 1, Leibniz's series:
+          10 terms: 3.04183961892940221113, places right: 0, error 9.975e-02
+         100 terms: 3.13159290355855276427, places right: 1, error 1.000e-02
+       1,000 terms: 3.14059265383979292587, places right: 2, error 1.000e-03
+      10,000 terms: 3.14149265359004323847, places right: 3, error 1.000e-04
+     100,000 terms: 3.14158265358979348658, places right: 4, error 1.000e-05
+   1,000,000 terms: 3.14159165358979323686, places right: 5, error 1.000e-06
+  10,000,000 terms: 3.14159255358979323344, places right: 6, error 1.000e-07
+
+Terms and sizes of the numbers:
+  1,000 places, 10 guard digits:
+    one fixed-point number: 3,356 bits
+    Machin: 722 + 212 = 934 terms, 1.071 places a term
+    Chudnovsky term by term: 71 terms, 14.085 places a term
+    binary splitting: 81 terms; P 1,666 bits, Q 5,447 bits, T 5,471 bits
+  100,000 places, 10 guard digits:
+    one fixed-point number: 332,227 bits
+    Machin: 71,541 + 21,025 = 92,566 terms, 1.080 places a term
+    Chudnovsky term by term: 7,052 terms, 14.180 places a term
+    binary splitting: 7,152 terms; P 287,855 bits, Q 624,764 bits, T 624,788 bits
+
+Machin without guard digits, in units of the last place:
+  1,000 places: off by 167
+  100,000 places: off by -1,242
+
+Peak memory of a run that computes nothing: 24.5 MiB
+N is the number of decimal places, n the number of terms.
+
+question            way               size             seconds of each run                 median s    peak MiB
+sum of n terms      Leibniz           n = 10           0.000007 0.000005 0.000005          0.000005        24.5
+sum of n terms      Leibniz           n = 100          0.000023 0.000023 0.000022          0.000023        24.5
+sum of n terms      Leibniz           n = 1,000        0.000223 0.000223 0.000234          0.000223        24.4
+sum of n terms      Leibniz           n = 10,000       0.002256 0.002189 0.002276          0.002256        24.5
+sum of n terms      Leibniz           n = 100,000      0.021971 0.022061 0.021786          0.021971        24.5
+sum of n terms      Leibniz           n = 1,000,000    0.227704 0.222203 0.225896          0.225896        24.5
+sum of n terms      Leibniz           n = 10,000,000   2.290757 2.251010 2.289456          2.289456        24.5
+pi as integer       Machin            N = 1,000        0.001034 0.001036 0.001040          0.001036        24.5
+pi as integer       Machin            N = 10,000       0.074984 0.075010 0.075618          0.075010        24.4
+pi as integer       Machin            N = 100,000      7.064973 7.083020 7.083196          7.083020        24.7
+pi as integer       Chudnovsky terms  N = 1,000        0.000247 0.000248 0.000255          0.000248        24.5
+pi as integer       Chudnovsky terms  N = 10,000       0.014605 0.014542 0.014653          0.014605        24.5
+pi as integer       Chudnovsky terms  N = 100,000      1.233568 1.201245 1.220276          1.220276        25.5
+pi as integer       Chudnovsky terms  N = 300,000      11.126962 11.135658 11.147514      11.135658        28.6
+pi as integer       binary splitting  N = 1,000        0.000220 0.000219 0.000214          0.000219        24.5
+pi as integer       binary splitting  N = 10,000       0.006092 0.006160 0.006163          0.006160        24.5
+pi as integer       binary splitting  N = 100,000      0.237629 0.238720 0.237066          0.237629        25.9
+pi as integer       binary splitting  N = 300,000      1.359605 1.366601 1.354614          1.359605        28.7
+pi as integer       binary splitting  N = 1,000,000    9.591491 9.571134 9.589599          9.589599        38.2
+digits to a file    Machin            N = 100,000      7.115451 7.103957 7.087780          7.103957        25.4
+digits to a file    Chudnovsky terms  N = 100,000      1.263330 1.263885 1.253222          1.263330        25.8
+digits to a file    binary splitting  N = 100,000      0.258681 0.262492 0.261097          0.261097        25.6
+parts of the work   binary splitting  N = 100,000      0.231387 0.232241 0.231795          0.231795        25.9
+    of which series: 0.126332925 s
+    of which square root: 0.055176099 s
+    of which last multiply and divide: 0.045534249 s
+
+The first program, 1,000,000 places:
+  mpmath 1.4.1, backend gmpy
+the first program   mpmath            N = 1,000,000    0.431540 0.430517 0.427072          0.430517        46.7
+    of which pi_value = mpmath.pi: 0.000000470 s
+    of which +pi_value: 0.430516516 s
+
+All checks passed.

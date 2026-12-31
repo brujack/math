@@ -1,123 +1,99 @@
-# V5 README review: factorial
+# Review of the teaching README: factorial
 
-- Project: `factorial` (Python `factorial/factorial.py`, Rust `factorial/factorial-rs/src/`)
-- README blob: `9a3457c33b3bf8c7fd6d315d804542a5705a291d` (round 2, `git hash-object factorial/README.md`, uncommitted working tree on `ef620d0`); round 1 reviewed `25278138e910561864671eb63c2e97222820fa66`
-- Date: 2026-12-03
-- Reviewer model: Claude Opus 5.5 (`claude-opus-5-5`)
+## Old statements
 
-## Record of checks
+Every statement of `factorial/README.md` at `HEAD` before the split, from top to bottom, grouped by section.
 
-### 1. Mathematics
+| Old section | Statement | Mark | Reason | Stands now |
+| --- | --- | --- | --- | --- |
+| head | Title and four badges | kept | unchanged | README, above the first `##` |
+| head | Computes N! exactly by prime swing, writes a file; two implementations; part of the math repository | corrected | the lesson opens with a pack of cards; the facts moved | README, opening, What it computes, How this program does it |
+| What it computes | Definition of N!, the output file, the growth figures, the excerpt | corrected | the letter is n throughout the lesson | README, What it computes |
+| What it computes | Exact, not an approximation and not Stirling's formula | corrected | Stirling is not explained at that place | README, What it computes; How many digits |
+| Quick start | Python and Rust commands, outputs, stderr and thread count | kept | the stdout and thread sentences are under Usage | README, Quick start; REFERENCE, Usage |
+| The mathematics | Intro on who reads the section | dropped | the lesson layout replaces it; the table is linked from the reference | none |
+| Notation | `n`, `p`, floor, `n!`, `v_p(k)`, `a mod 2` | corrected | no block; each sign stands where it is first needed | README, Prime swing and the folded proof |
+| The swing | Definition, (1), Theorem with (2), proof, (3) | corrected | names and numbers kept; an example stands first; the proof is folded; "Identity" and "circular" are gone | README, Prime swing |
+| Precision | Exact arithmetic, order does not matter, the 4,300 digit limit | corrected | the lesson keeps a short form | README, Precision; REFERENCE, Exact numbers |
+| Worked example | 10! by hand | kept | lead-in changed | README, Prime swing |
+| How many digits | Digit count, Stirling's series, three counts | corrected | it checks the program, so it stands with the checks | REFERENCE, How many digits |
+| What is proven | Proven, no conjecture, Borwein not attained | corrected | links changed | REFERENCE, Correctness |
+| Algorithm | Sieve, recursion, cost, Borwein's bound | corrected | a short form in the lesson, the full text in the reference | README, How this program does it; REFERENCE, Cost of the algorithm |
+| Why Python and Rust differ | Parallelism, big integers, concurrency, memory | corrected | the 102% run is marked as older than GMP multiplication | REFERENCE, Why Python and Rust differ |
+| From math to code | Rows with code | corrected | folded; the letter is n | README, From math to code |
+| From math to code | Four rows without code: identity (1), Legendre, nested floors, digit count | dropped | each formula stands in the lesson or the reference | README, Prime swing; REFERENCE, How many digits |
+| From math to code | Departures from the textbook form | corrected | the sentence on the table links to the README | REFERENCE, Where the code departs from the formulas |
+| Usage | Arguments, output, exit codes, large runs, threads | kept | text unchanged | REFERENCE, Usage |
+| Performance | The table | corrected | column header `n`; the rows for 10 to 10,000 moved | README, Performance; REFERENCE, The runs |
+| Performance | Host, method, digit counts, later measurement, practical limits | kept | text unchanged; the lesson repeats the 284 s and 34 s | REFERENCE, The runs |
+| Correctness | Known values, cross-check, tests, coverage | kept | one link changed | REFERENCE, How it is checked |
+| Build and test | Installers, targets, generated files | kept | unchanged | REFERENCE, Build and test |
+| References | Five entries | corrected | numbered in today's order; A000984 says "swing(n) for even n"; Borwein's entry explains M(b); Klarreich is new as 6 | README, References |
 
-- Notation: `n, m, j, k`, `p`, `⌊x⌋`, `n!`, `v_p(k)`, `a mod 2` are all defined before use. `swing` is defined at its first use in (the swing) and `F` at (3).
-- Identity (1) `n! = swing(n) · (⌊n/2⌋!)²` follows directly from the definition. It holds at n = 0 and n = 1 (swing = 1). "Reaches 0! or 1! after ⌊log₂ n⌋ steps" holds for n ≥ 1 (n = 2, 3 take 1 step; n = 4..7 take 2).
-- Legendre's formula and its counting argument (a number divisible by exactly p^e is counted once for each j = 1..e): correct.
-- Swing proof, checked by hand: ⌊⌊m/2⌋/p^j⌋ = ⌊m/(2p^j)⌋ = ⌊⌊m/p^j⌋/2⌋ = ⌊q/2⌋ (nested-floor rule applied twice with positive integer divisors). Each term is q − 2⌊q/2⌋ = q mod 2. So v_p(swing(m)) = e_p(m) ≥ 0. For p > m both factorials have v_p = 0. A positive rational with all prime exponents ≥ 0 is an integer. The proof is complete and correct.
-- Recursion (3): F(0) = F(1) = 1 and F(n) = swing(n) · F(⌊n/2⌋)². Correct.
-- Worked example, done by hand: e_2(10): quotients 5, 2, 1, odd 5, 1, so 2 and 2² = 4. e_3: quotients 3, 1, so 2 and 9. e_5: quotient 2, so 0. e_7: quotient 1, so 1 and 7. swing(10) = 252, and 3,628,800 / 14,400 = 252. swing(5) = 2·3·5 = 30 (p = 2: quotients 2, 1, one odd). swing(2) = 2. F(2) = 2, F(5) = 30·4 = 120, F(10) = 252·14,400 = 3,628,800. All agree with OEIS A056040 data (a(2)=2, a(5)=30, a(6)=20, a(10)=252).
-- Digit counts: `floor(lgamma(n+1)/ln 10)+1` gives 5,565,709 (10⁶), 65,657,060 (10⁷), 756,570,557 (10⁸), 2,568 (1,000) and 19 (20). These match the README and the evidence `output_bytes`.
-- Proven vs conjectured: everything is proven, no conjecture. Borwein's bound is a published theorem and the README says the program does not attain it. Correct.
-- `### Precision` is present and says the arithmetic is exact integer arithmetic, as spec component 2 requires for factorial.
+## Statements checked
 
-### 2. Math-to-code table
+| Statement | How checked | Result |
+| --- | --- | --- |
+| 52! in each of the four ways | best of 5 series of 10,000 calls, Python 3.14.8 | 0.6, 5, 6 and 21 µs: "a millionth of a second, in any order" was wrong |
+| Multiplications for the prime powers | sum over all swing levels of 100,000! | 121 powers, 166 multiplications |
+| Why balance saves half | F = 50,557 long digits; average result 24,076; halves 23,612 · 26,945 | the rounded picture gives 2,400 and 1,250 million against 2,408 and 1,278 |
+| 0.58 s against 0.21 s | `calculate_factorial(100000)`: 0.31 s with 48 workers, 0.02 s on one core | the worker processes are most of the difference |
+| 99,000 step of the in-order way | log10 of 99,000! | 451,576 digits |
+| 52! and its 68 digits | `readme-ways/factorial.txt` | right |
+| Shuffles since the universe began | 10^10 · 13.8·10^9 years in seconds / 52! = 5.4·10^-41 | below 1 order in 10^40 |
+| 50 s against 2 s | 400,000!: 49.8 s in order, 1.92 s balanced | right for the order alone |
+| 47 · 52 by Karatsuba | computed | 2,444 |
+| Python's Karatsuba limit | `KARATSUBA_CUTOFF` 70 in the measuring program, which follows `Objects/longobject.c`; digits of 30 bits | right for a product; CPython's limit for a square is higher, and the model does not have it |
+| Counts of multiplications, table of times, file times | `readme-ways/factorial.txt` | right |
+| 15 parts out of 16 | 1 − 152.6 / 2407.7 = 0.937 | about right |
+| `math.factorial` ahead for small n, behind from 100,000! | same file: 0.133 s against 0.112 s at 100,000; behind also at 200,000, 400,000 and 10^6 | right for the prime swing only, at the measured sizes |
+| The program's prime swing | `factorial.py` and `lib.rs` | a running product inside a group, unlike the measuring program |
+| Commands of Quick start | run from a scratch folder, Rust built with `--release`, Python 3.15.3 | output as printed |
 
-I opened each function.
+## Readers
 
-- `factorial.py:_sieve` and `lib.rs:sieve`: sieve of Eratosthenes, `bytearray` and `Vec<bool>`. Correct.
-- `_compute_swing_chunk` and `compute_swing_chunk`: the `q //= p; if q & 1` exponent loop and `p**exp` running product, with a break at p > m. Correct.
-- `_compute_swing` and `compute_swing`: filter to p ≤ m (list comprehension, `take_while`), chunk, then combine. Correct.
-- `_tree_combine_int`: pairwise reduction. Rust has `—`, which is right: rayon `reduce` sits inside `compute_swing`.
-- `_factorial_rec` and `factorial_rec`: `half * half * swing`, base n ≤ 1. Correct.
-- `calculate_factorial` (both): n ≤ 1 returns 1 without sieving. Python raises `ValueError` on n < 0. Rust takes `u64`. Correct.
-- `_write_factorial_file` and `main.rs:run`: `str(int(result))` and `to_string_radix(10)`, then the file write. Correct.
-- The departure prose (loop equals the sum of floors, filtered prime list, `—` cell, gmpy2 `mpz` wrap) matches the code.
+### The first round
 
-### 3. Quick start (V1)
+The opening made the student read on ("the order in which you multiply decides whether you wait 50 seconds or 2").
 
-I re-ran the commands in `~/.cache/math-readme-measure/rv-factorial/` and removed that directory afterwards.
+A student and an editor:
 
-- `venv/bin/python3` (3.14.8) `factorial.py 20`: output identical to the excerpt. The file holds `2432902008176640000`.
-- `factorial-rs/target/release/factorial 20`: stderr identical to the excerpt once the absolute path is replaced by `...`. Stdout was 0 bytes and the file is the same.
-- `~/.local/bin/python3.9 factorial.py 20`: fails at import (see F1).
+| Finding | Answer |
+| --- | --- |
+| A remark on what n! counts breaks the story of the cards | removed; the cards come back after the timings |
+| Notation and digit counting stand before the first way | each sign stands where it is needed; the digit count is in the reference |
+| Why does the trick work, and why · 100, · 10, · 1? | both explained with 47 · 52 |
+| Why one multiplication less, and why does balance save half? | both explained, with a picture in round numbers |
+| Why divide by 5! twice? | the question of two equal halves stands before it |
+| The theorem comes before any example, and the proof stops the reader | the table of 10! stands first; the proof is folded |
+| "Identity" and "circular" are words of a textbook | removed |
+| The code table is not for every reader | folded |
+| Small rows of the performance table say nothing | moved to the reference |
+| The three lessons do not know of each other | a sentence under "What you need" links them |
 
-### 4. Citations (V3)
+A claim checker:
 
-- OEIS A000142 (OEIS JSON): "Factorial numbers: n! = 1*2*3*4*...*n ...". Supports the claim.
-- OEIS A056040: "Swinging factorial, a(n) = 2^(n-(n mod 2))*Product_{k=1..n} k^((-1)^(k+1))". It names Luschny, and its data match swing(n). Supports the claim.
-- OEIS A000984: "Central binomial coefficients: binomial(2*n,n) = (2*n)!/(n!)^2". swing(2k) = (2k)!/(k!)² = A000984(k), and swing(6) = 20 = A000984(3). Supports the claim.
-- OEIS A034886: "Number of digits in n!". Supports the claim.
-- doi:10.1016/0196-6774(85)90006-9: doi.org returns 302 to Elsevier pii 0196677485900069. Crossref gives "On the complexity of calculating factorials", Peter B. Borwein, Journal of Algorithms 6, 376-380, 1985-09. The README attaches the O(log log n · M(n log n)) result to it, which is that paper's result.
+| Finding | Answer |
+| --- | --- |
+| The in-order number at 99,000 has about 450,000 digits, not 400,000 | corrected |
+| 14,157 leaves out the multiplications for the prime powers | said, with about 170 |
+| `math.factorial` also balances; C is not why it loses | the text says that both run the same long multiplication and only the work counts |
+| 52! in a millionth of a second in any order | measured; the sentence gives each way |
+| The program's 0.58 s does not match the 0.21 s of the small program | the reason is measured and said |
+| The reference says formula (2) is proved "above" | it links to the lesson |
+| The reference lost the sentence on the thread count | it stands under Usage |
 
-### 5. Performance
+### After the readers: told as a story
 
-- Caption: host `claude`, CPU, 48 threads, 247 GiB, 2026-12-03 and the command templates all match the evidence header. Load range 1.03 to 1.31 matches the min and max of `load_at_start`. Python 3.14.8 and gmpy2 2.3.2 match the `interpreter:` line, and `factorial 0.2.0` matches `rust_binary`.
-- I checked every row against its `RESULT` line (MiB = bytes/2²⁰):
-  - py 10: 0.08 s, 3883008 = 3.70 MiB.
-  - py 100: 0.08 s, 4947968 = 4.72 MiB.
-  - py 1,000: 0.08 s, 4886528 = 4.66 MiB.
-  - py 10⁴: 0.17 s, 4272128 = 4.07 MiB.
-  - py 10⁵: 0.58 s, 7032832 = 6.71 MiB.
-  - py 10⁶: 7.72 s, 37486592 = 35.75 MiB.
-  - py 10⁷: 267.44 s, 335421440 = 319.88 MiB.
-  - py 10⁸: `> 10 min` (exit 124).
-  - rs 10, 100, 1,000: 0.00 s, `unsampled`.
-  - rs 10⁴: 2777088 = 2.65 MiB.
-  - rs 10⁵: 0.03 s, 4706304 = 4.49 MiB.
-  - rs 10⁶: 0.58 s, 5152768 = 4.91 MiB.
-  - rs 10⁷: 11.45 s, 222937088 = 212.6 MiB.
-  - rs 10⁸: 204.66 s, 2505912320 = 2.33 GiB.
-  - rs 10⁹: `> 10 min` (exit 124).
-- Digit counts equal `output_bytes`. The stop reasons are verbatim. No py 10⁹ block exists, which is consistent with "not run".
-- "102% of one CPU" at py 10⁷ matches `Percent of CPU this job got: 102%` (evidence line 718).
-- The ad hoc gmpy2 claim (Algorithm, "Big-integer arithmetic") is not in the evidence file and is not in the Performance table. It is labelled honestly: it says it is ad hoc, names host and date, and gives no figures. The mechanism agrees with the code: `_gmpy2` is used only at `factorial.py:188` (`return _gmpy2.mpz(result)`). I reproduced it on `claude` (load 1.70) with the venv, against a run with `sys.modules['gmpy2'] = None` (`_HAS_GMPY2` False confirmed). Computed times: N = 10⁵ 0.39/0.39 s with gmpy2 against 0.38/0.38 s without. N = 10⁶ 5.65/5.65 s with gmpy2 against 5.58/5.62 s without. They are indistinguishable. Not raised.
+On 2026-12-31 the operator asked for better storytelling. The running text was told anew after the readers' round: the order of the scenes, some headings and the endings changed, `## What it computes` became shorter, and how the ways were measured moved under `## Our results`. The rows above on places in the lesson describe the text that the readers saw.
 
-### 6. Usage
+## Links
 
-- Python: `parse_args` has positional `n` (metavar `n`) and `--show`, `--yes` ("ignored when this program has none") and `--smoke` (sets `args.show = False`). These match the table.
-- Python exit codes, observed: `-5` gives exit 1 with `Error: n must be a non-negative integer, got -5` on stderr. No arg with stdin `/dev/null` gives exit 2 with `SIZE is required when stdin is not a terminal`. `--smoke 5` gives exit 2 with `--smoke takes no SIZE`. EOF, Ctrl-C and `PermissionError` give exit 1, read from `get_target_n` and `main`.
-- Rust exit codes, observed: `--version` prints `factorial 0.2.0`. `-5` gives exit 1 with `Error: '-5' is not a valid non-negative integer` (`allow_hyphen_values`). `1 2` gives exit 2 from clap. An I/O error gives exit 1 through `run(...).unwrap_or(1)`.
-- Build targets: `factorial/Makefile` has run, lint, test, coverage, mutants*, mutants-weakening, mutants-report, mutants-clean and clean. `factorial-rs/Makefile` has factorial, install, lint, test, bench (`cargo bench`), mutants, mutants-diff and clean. The bench sizes 100, 1,000 and 5,000 match `benches/factorial.rs`.
-- Correctness claims: `FACTORIAL_REF` keys are 0-5, 10 and 20. Rust tests check 0, 1, 5, 10 and 20. The swing(6) · 36 = 720 test exists in both languages (`test_factorial.py:195`, `lib.rs:210`). Hypothesis `test_recurrence` covers n in 1..50. Proptest is present in `lib.rs` and `main.rs`, and `tests/cli.rs` exists.
+| Link | What was looked at | Result |
+| --- | --- | --- |
+| Klarreich 2020, DOI 10.1145/3371387 | Crossref, and the article at cacm.acm.org by question | supports the seminar of 1960, the age of 23 and the later methods; it does not say "within a week" |
+| Karatsuba, "The complexity of computations", <http://www.ccas.ru/personal/karatsuba/divcen.pdf> | the paper, by question | supports the seminar in the autumn of 1960, "exactly within a week", and "Kolmogorov was very agitated because this contradicted his very plausible conjecture" |
+| Borwein 1985, DOI 10.1016/0196-6774(85)90006-9 | Crossref | title, volume and pages match |
+| OEIS A000142, A056040, A000984, A034886 | not fetched again | unchanged from today's README |
 
-## Findings
-
-F1: Quick start / Python — "Python (3.9 or later)" is false. On 3.9 the program fails at import, and its real floor is 3.10. — `~/.local/bin/python3.9 factorial/factorial.py 20` (CPython 3.9.25) exits 1 with `TypeError: unsupported operand type(s) for |: 'type' and 'NoneType'` at `factorial.py:32` (`LARGE_RUN_THRESHOLD: int | None = None`). A module-level annotation is evaluated at runtime, and there is no `from __future__ import annotations`. `main()` also calls `sys.set_int_max_str_digits(0)` without a guard, and that function exists only from 3.10.7 / 3.11 in the 3.10+ line. CI tests 3.14 only (`factorial-py.yml` `python-version: "3.14"`). Either state the version actually supported, or record the 3.9 incompatibility as a Backlog defect (spec component 11).
-
-F2: Algorithm / Why Python and Rust differ (Parallelism) — "below that, or if the pool cannot start (...), it prints a message and computes serially" says a message is printed below the 1,000-prime threshold. It is not. — `factorial.py:127-129`: when `len(relevant) < _MIN_PARALLEL_PRIMES` (or there is one chunk), it returns `_compute_swing_chunk(m, relevant)` silently. Only the `except (PermissionError, OSError)` branch (`factorial.py:138-143`) prints "Parallel mode unavailable ...; falling back to serial." The Quick start output for N = 20 confirms that no message appears.
-
-F3: What it computes — spec component 1 requires "a small real output excerpt" in this section. The section gives digit counts but shows no program output or file content. — README lines 10-18. The 20! digits appear only under Quick start. A one-line excerpt fixes it, for example the `factorial_20.txt` content `2432902008176640000`.
-
-## Checked and not raised
-
-- Algorithm: "the balanced product tree ... is used only to combine chunks in Python". Rayon's `reduce` over `par_chunks` also combines along its split tree. The sentence is about named code (Rust has no balanced-tree function), and the point it makes, that per-chunk products are running products, holds for both. Not raised.
-- "the work for a chunk is quadratic in the number of primes in it": each step multiplies a growing product by a small `p^e`, so it is linear in the product's size, and the sum over the chunk is quadratic. Correct.
-- "CPython multiplies large integers with Karatsuba": correct for 3.14 (`longobject.c`, no FFT).
-- The attribution of the Python 10⁷ time to "large single-threaded multiplications and the final decimal conversion" is an inference with no profile behind it. It agrees with the 102% CPU figure and with the serial top-level `half * half * swing`. Not raised.
-- Python `PermissionError` on file write prints `Error: ...` to stdout, not stderr. The README gives no stream for that row, so it is not contradicted.
-- Rust `sieve` `u32` truncation beyond 2³²: correct (`i as u32`, `lib.rs:23`). It is outside the measured range, as stated.
-- The module docstring line "Falls back to mpmath.factorial if gmpy2 is not installed" (`factorial.py:7`) is stale: the fallback is plain `int`, and mpmath is not used. This is a code comment, not README content, so it is out of scope here.
-
-Round 1 result: FINDINGS (F1-F3).
-
-## Round 2
-
-README blob `9a3457c33b3bf8c7fd6d315d804542a5705a291d` (`git hash-object factorial/README.md`), 2026-12-03, Claude Opus 5.5 (`claude-opus-5-5`).
-
-- F1 fixed. The Quick start now says "3.10.7 or later, because the script uses `int | None` annotations and `sys.set_int_max_str_digits`; CI tests 3.14". Both reasons hold:
-  - Evaluating `int | None` at runtime needs 3.10, and 3.9.25 fails with the `TypeError` seen in round 1.
-  - In the 3.10 line, `sys.set_int_max_str_digits` arrived in 3.10.7.
-  - `~/.local/share/uv/python/cpython-3.10.22-linux-x86_64-gnu/bin/python3.10 factorial.py 1000` ran in `~/.cache/math-readme-measure/rv-factorial/` (removed afterwards) and exited 0, writing 2,568 digits.
-  - `factorial-py.yml` pins `python-version: "3.14"`.
-  - The Precision line no longer names "3.11 and later". It now reads "Python refuses to convert an integer with more than 4,300 digits ...", which is true for every version from the stated 3.10.7 floor.
-- F2 fixed. The Parallelism bullet now reads "The serial path for fewer than 1,000 primes is silent; only the pool-failure fallback prints a message". This matches `factorial.py:127-129` (silent return) and `:138-143` (the message).
-- F3 fixed, and the excerpt is real. What it computes now shows the start of `factorial_1000.txt`, `402387260077093773543702433923003985719374864210714632543799...`, and says "2,568 digits in all". Two checks confirm it:
-  - `str(math.factorial(1000))[:60]` gives the same 60 digits and its length is 2568.
-  - The 3.10.22 run above wrote a `factorial_1000.txt` whose first 60 bytes are identical and whose size is 2568 bytes.
-- Sub-second memory rule:
-  - These cells now read `— (run < 1 s)`: Python 10 to 10⁵ and Rust 10 to 10⁶. For every one of them, all three evidence runs are under 1 s (py 10⁵: 0.58, 0.59, 0.57 s; rs 10⁶: 0.58, 0.57, 0.59 s; all smaller sizes are lower).
-  - No cell at or above 1 s was dashed. Python 10⁶ runs took 7.72, 7.72 and 7.75 s, and its 35.8 MiB is kept, as are 319.9 MiB, 212.6 MiB and 2.33 GiB.
-  - The caption sentence ("samples memory at the start and then once a second, so a run under 1 s records one early sample, not a peak") matches `measure.sh:367-389`: the loop reads `memory.stat` `anon` at tick 0, then calls `isleep 1` between samples.
-  - The README has no leftover `unsampled` or dropped MiB figure: grep finds MiB only on the 10⁶ and 10⁷ rows.
-- New defects introduced by the fixes: none found. I re-checked the What it computes, Quick start, Precision, Parallelism and Performance sections in full. The figures still trace to the evidence file. The new text names no new function, flag or citation.
-
-Verdict: PASS
+`git hash-object factorial/README.md`: `9615ca0d18d30f1e6dec7f34736e729f8bcc91aa`
