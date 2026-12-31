@@ -94,18 +94,14 @@ ONE_WAY_START = "One sensible way:"
 # branches on this set in _check_headings and check_project.
 OLD_LAYOUT: frozenset[str] = frozenset(
     {
-        "amicable",
         "clique",
-        "collatz",
         "descartes",
-        "perfect-numbers",
-        "sq",
         "triangle",
         "zeta",
     }
 )
 # Projects with one sensible way to solve their problem: a paragraph, no table.
-ONE_WAY: frozenset[str] = frozenset()
+ONE_WAY: frozenset[str] = frozenset({"sq"})
 
 PRECISION_PROJECTS = frozenset(
     {"pi", "e", "zeta", "fib", "factorial", "triangle", "descartes"}

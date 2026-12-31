@@ -52,7 +52,7 @@ Fermat found a rule in 1640: if n is a prime greater than 2, then 2^(n−1) leav
 
 </details>
 
-The rule works in one direction only. 341 = 11 · 31 is not a prime, and yet 2^340 leaves the remainder 1. So a remainder of 1 proves nothing. 2^67 − 1 is such a case: with the 2 the rule says nothing, but with 3 in place of 2 the remainder is not 1, and that settles it. (The rule holds for 3 too, for every prime above 3.) Lucas had a sharper test, made for numbers of the form 2^p − 1, an early form of the [Lucas-Lehmer test](../perfect-numbers/README.md#theorem-3-lucas-lehmer-the-mersenne-primality-test).
+The rule works in one direction only. 341 = 11 · 31 is not a prime, and yet 2^340 leaves the remainder 1. So a remainder of 1 proves nothing. 2^67 − 1 is such a case: with the 2 the rule says nothing, but with 3 in place of 2 the remainder is not 1, and that settles it. (The rule holds for 3 too, for every prime above 3.) Lucas had a sharper test, made for numbers of the form 2^p − 1, an early form of the [Lucas-Lehmer test](../perfect-numbers/README.md#eleven-thousand-squares).
 
 The programs use a sharper test as well, the strong Baillie-PSW test. Every prime passes it. No number that is not prime is known to pass it, but nobody has proved that there is none. So for a large number, "prime" from this program is very strong evidence and not a proof. Small numbers are proven by division. The [reference](REFERENCE.md#how-a-prime-is-accepted) has the details.
 

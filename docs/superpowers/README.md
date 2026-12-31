@@ -97,6 +97,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-31 | [Teaching README of primepi](plans/2026-12-31-teaching-readme-primepi.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#400) |
 | 2026-12-31 | [Teaching READMEs of pi, e and factorial](plans/2026-12-31-teaching-readmes-pi-e-factorial.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | In progress |
 | 2026-12-31 | [Teaching READMEs of prime, twin-primes, goldbach and pfactor](plans/2026-12-31-teaching-readmes-primes.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | In progress |
+| 2026-12-31 | [Teaching READMEs of perfect-numbers, amicable, collatz and sq](plans/2026-12-31-teaching-readmes-sums.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | In progress |
 
 ---
 

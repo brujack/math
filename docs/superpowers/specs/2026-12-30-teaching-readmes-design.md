@@ -234,6 +234,8 @@ Stopped: reviewer recommended stopping in round 1
 - adds R25 [primes]: `docs/superpowers/evidence/readme-ways/prime.py`, `twin_primes.py`, `goldbach.py` and `pfactor.py` measure the ways of their README with the standard library only, except that `pfactor.py` takes rho and the elliptic curves from the program of the project, which needs `gmpy2`, and says so, in the manner of R8: the ways are checked against each other and against published counts or known factors, and where the program of the project writes a file, the lines of numbers are the same as those of the program at one small size. The program takes no path from its command line. — the comparison of each lesson needs its own figures.
 - finding R25 (2026-12-31, primes, reviewer A): DIFFERS — Two narrow differences. (1) pfactor.py takes more from the project than rho and the elliptic curves: all_three (pfactor.py:156-169) also uses project.small_primes(), and its divisibility test is gmpy2's; the docstring says so for the small primes, but the exception in R25 does not name them. (2) goldbach.py checks its two ways against each other, against pairs worked by hand (UP_TO_10, OF_100) and against the Rust program's file, but its pair totals (8222, 425751) are compared with no published count, and PAIR_COUNTS, which cites no source, is checked with sieve and pairs_of rather than with the two ways. The rest is met: prime.py checks every run against COUNTS, twin_primes.py against KNOWN (OEIS A007508), pfactor.py against the primes that made each number and Cole's factors; prime.txt, twin_primes.txt and goldbach.txt record byte equality with the program's file at sizes 4, 6 and 3 to 5; the three others import the standard library only; no command line takes a path.
 - R25 -> `docs/superpowers/evidence/readme-ways/prime.py`, `twin_primes.py`, `goldbach.py` and `pfactor.py` measure the ways of their README with the standard library only, except that `pfactor.py` takes the small primes, rho and the elliptic curves from the program of the project, which needs `gmpy2`, and says so, in the manner of R8: the ways are checked against each other and against published counts, known factors or the file of the program, and where the program of the project writes a file, the lines of numbers are the same as those of the program at one small size. The program takes no path from its command line. — the header of `pfactor.py` names the small primes too, and the pairs of `goldbach.py` are the same, byte for byte, as those of the program.
+- adds R26 [sums]: The READMEs of `perfect-numbers`, `amicable`, `collatz` and `sq` meet R1 to R3, R5, R9, R13 to R15 and R19, each with its `REFERENCE.md`, and leave the set of R4. `perfect-numbers` opens with the postmark of Urbana that announced a prime, `amicable` with the pair that Fermat, Descartes and Euler had missed, `collatz` with the month at Yale, and `sq` with Babbage's machine that could only add. — four programs that anybody can start by hand.
+- adds R27 [sums]: `docs/superpowers/evidence/readme-ways/perfect_numbers.py`, `amicable.py`, `collatz.py` and `sq.py` measure the ways of their README with the standard library only, in the manner of R8: the ways are checked against each other and against published values, a way that misses solutions says which, and the lines of numbers in the file are the same as those of the program at one small size. The program takes no path from its command line. — the comparison of each lesson needs its own figures.
 
 ## Spec alignment (2026-12-30, trial)
 
@@ -331,6 +333,33 @@ Stopped: reviewer recommended stopping in round 1
 | ID | Reviewer | Verdict | Reason | Amendment |
 | --- | --- | --- | --- | --- |
 | R25 | A | DIFFERS | Two narrow differences. (1) pfactor.py takes more from the project than rho and the elliptic curves: all_three (pfactor.py:156-169) also uses project.small_primes(), and its divisibility test is gmpy2's; the docstring says so for the small primes, but the exception in R25 does not name them. (2) goldbach.py checks its two ways against each other, against pairs worked by hand (UP_TO_10, OF_100) and against the Rust program's file, but its pair totals (8222, 425751) are compared with no published count, and PAIR_COUNTS, which cites no source, is checked with sieve and pairs_of rather than with the two ways. The rest is met: prime.py checks every run against COUNTS, twin_primes.py against KNOWN (OEIS A007508), pfactor.py against the primes that made each number and Cole's factors; prime.txt, twin_primes.txt and goldbach.txt record byte equality with the program's file at sizes 4, 6 and 3 to 5; the three others import the standard library only; no command line takes a path. | - R25 -> `docs/superpowers/evidence/readme-ways/prime.py`, `twin_primes.py`, `goldbach.py` and `pfactor.py` measure the ways of their README with the standard library only, except that `pfactor.py` takes the small primes, rho and the elliptic curves from the program of the project, which needs `gmpy2`, and says so, in the manner of R8: the ways are checked against each other and against published counts, known factors or the file of the program, and where the program of the project writes a file, the lines of numbers are the same as those of the program at one small size. The program takes no path from its command line. — the header of `pfactor.py` names the small primes too, and the pairs of `goldbach.py` are the same, byte for byte, as those of the program. |
+
+### Reviewed
+
+- R4 reviewed: the set now lists the 16 names, so that a new project gets the new layout.
+- R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded
+
+## Spec alignment (2026-12-31, sums)
+
+- spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+- anchor: 406c359f0a2d78631df86de2cb3867562de713b7
+- in scope: R26, R27
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
 
 ### Reviewed
 

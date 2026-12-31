@@ -5,132 +5,164 @@
 [![collatz-rs](https://github.com/brujack/math/actions/workflows/collatz-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/collatz-rs.yml)
 ![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/collatz/rust.json)
 
-Finds the Collatz "record-setters" up to 10^N: the starting numbers whose trip down to 1 takes more steps than any smaller starting number. Two implementations (Python and Rust) share one algorithm and produce identical output. Part of the [math repository](../README.md).
+Around 1960 a problem came to Yale. You can explain it to a child.
+
+Think of a number. If it is even, halve it. If it is odd, multiply it by 3 and add 1. Do the same with the result, and go on.
+
+Take 6: 6, 3, 10, 5, 16, 8, 4, 2, 1. You have arrived at 1. Does every number get there?
+
+"For about a month everybody at Yale worked on it, with no result", the mathematician Shizuo Kakutani remembered. Then he mentioned it at the University of Chicago, and the same thing happened there. People began to joke that it was part of a plot to slow down mathematics in the United States [[1](#references)].
+
+How can something so simple stop so many clever people? Try it yourself. Start with 27, and take a large sheet of paper. (Or guess first how high it climbs and how many steps it takes.)
+
+**What you need:** multiplying by 3, adding 1 and halving, about grade 5. Near the end, one paragraph speaks of chances. The letters T and L are only short names, and each is explained where it appears.
+
+This is one of four lessons that anybody can begin by hand: [sq](../sq/README.md), collatz, [amicable](../amicable/README.md) and [perfect-numbers](../perfect-numbers/README.md). Read them in any order.
+
+It is part of the [math repository](../README.md). If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-Take any positive integer. If it is even, halve it; if it is odd, triple it and add 1. Repeat. The Collatz conjecture says you always reach 1. The number of steps that takes is the _chain length_ of the starting number: 6 takes 8 steps (`6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1`).
+The way of a number down to 1 is its walk, and the number of steps is the length of the walk: 8 for the number 6. Our programs send every number up to 10^N on its way and write down the record holders, those that walk longer than every smaller number. There is one program in Python and one in Rust.
 
-A _record-setter_ is a starting number whose chain length is strictly greater than that of every smaller starting number. The program scans 1 to 10^N and reports each record-setter with its chain length, one line per record. For N = 3 that is 20 lines, from `1 0` to `871 178`.
+## How it works
 
-## Quick start
+### The walk of 27
 
-Both programs write `collatz_1eN.txt` in the current directory. Run them from a scratch directory.
+26 is a tame number. It is down at 1 after 10 steps. 28 needs 18. And between them stands 27.
 
-Python (standard library only):
+**Try it first:** if you have not done it yet, do it now. How high does 27 climb, and how many steps does it take?
 
-```console
-$ python3 collatz.py 3 --show
-Collatz Record Finder (Python)
-========================================
-Scanning 1..10^3 = 1,000 for chain-length records
+<details>
+<summary>The answer</summary>
 
-1 0
-2 1
-3 7
-6 8
-7 16
-9 19
-18 20
-25 23
-27 111
-54 112
-73 115
-97 118
-129 121
-171 124
-231 127
-313 130
-327 143
-649 144
-703 170
-871 178
+It climbs to 82, falls to 41, climbs again. After 77 steps it stands at 9,232. Then it falls, stumbles up again, falls, and after 111 steps it is home.
 
-Saved 20 records to collatz_1e3.txt
+Every seventh step of the walk, and the last one. One `#` stands for about 200:
+
+```text
+step number
+   0     27
+   7     47
+  14    484 ##
+  21    137 #
+  28    233 #
+  35    395 ##
+  42    668 ###
+  49   1132 ######
+  56    319 ##
+  63   3238 ################
+  70    911 #####
+  77   9232 ##############################################
+  84    433 ##
+  91    122 #
+  98     35
+ 105     10
+ 111      1
 ```
 
-Rust (release binary, `make collatz` in `collatz-rs/`):
+</details>
 
-```console
-$ ./target/release/collatz 3 --show
-Collatz Record Finder (Rust)
-========================================
-Scanning 1..10^3 = 1000 for chain-length records
+Nothing about 27 tells you that this will happen. Its neighbours know nothing of it. There is nothing that you could take hold of, and that may be what defeated Yale.
 
-1 0
-2 1
-3 7
-6 8
-7 16
-9 19
-18 20
-25 23
-27 111
-54 112
-73 115
-97 118
-129 121
-171 124
-231 127
-313 130
-327 143
-649 144
-703 170
-871 178
+What else could a number do, if it did not come down to 1? It could run in a circle and pass the same numbers again and again. Or it could climb for ever. Nobody has ever seen either.
 
-Saved 20 records to collatz_1e3.txt
-```
+### Who walks longest?
 
-Without `--show` neither program prints the records; they are in the file.
+| Start            | 1 | 2 | 3 | 6 | 7  | 9  | 18 | 25 | 27  |
+| ---------------- | - | - | - | - | -- | -- | -- | -- | --- |
+| Steps down to 1  | 0 | 1 | 7 | 8 | 16 | 19 | 20 | 23 | 111 |
 
-## The mathematics
+25 held the record with 23 steps, until 27 came with 111. Is 27 the worst that can happen, or only the worst among the small ones? To know that, you have to send them all.
 
-### Definitions
+## Ways to solve it
 
-Let n be a positive integer. The _Collatz map_ T sends n to n/2 when n is even and to 3n + 1 when n is odd. Write T^k(n) for k applications of T. The _chain length_ L(n) is the least k with T^k(n) = 1, so L(1) = 0. The conjecture is that L(n) is defined for every n ≥ 1. Call n a _record-setter_ when L(n) > L(m) for every m with 1 ≤ m < n. The record-setters up to 10^N are what the program lists.
+### Send everybody home
 
-### Conjectured, and what is known
+The honest way: take every number, walk with it to 1, and count. For the numbers up to a hundred thousand that is fast enough. For the numbers up to a million it takes 131 million steps, and our small program is busy for ten seconds. A number needs 131 steps on average, up to a million, and every walk begins as if nobody had ever walked before.
 
-- **Conjecture (Collatz, 1937).** L(n) is finite for every n ≥ 1. It is open. Lagarias's survey [1] gives the history and the partial results.
-- **Verified by computer** for every starting value up to 2^68 [2] (later work extends this further). The program only ever needs 10^12 or less. For every N the programs accept, the walk is therefore known to end at 1 and the program terminates.
-- **Proven in a weaker sense.** Tao showed that almost all orbits (in logarithmic density) reach values below any function that grows without bound [3]. That is not the conjecture.
-- **Heuristic, not a proof.** Treat parity as a fair coin. Combining an odd step with the halving that must follow (3n + 1 is always even), the orbit multiplies by 3/2 or 1/2 with equal probability, so its logarithm drifts by (1/2)·ln(3/4) ≈ −0.144 per combined step, downward. This suggests chain lengths of order ln n, and is why records grow slowly (the 20 records below 1000 reach a length of only 178).
+But somebody has.
 
-### The recurrence the program relies on
+**Try it first:** you know that 6 needs 8 steps. How many does 12 need? How many 24?
 
-For n > 1,
+<details>
+<summary>The answer</summary>
 
-    L(n) = 1 + L(T(n)),    L(1) = 0.
+9 and 10. After one step 12 is at 6, and from there you know the way. After one step 24 is at 12.
 
-This is immediate from the definition: the first step takes n to T(n), and the remaining steps are the chain of T(n). It lets the program reuse answers: once L(m) is known for some m on the orbit of n, the length of n is L(m) plus the number of steps from n to m.
+</details>
 
-**Back-fill identity.** Let the orbit of n be n = a_0, a_1, ..., a_{p-1}, a_p = m, where a_p is the first element with a known length. Then for each 0 ≤ j ≤ p, L(a_j) = L(m) + (p − j). Proof: apply the recurrence p − j times, starting at a_j. So one walk from n fixes the length of every orbit element at once.
+### Ask those who have been there
 
-**Why the walk is short when scanning upward.** The program visits n = 1, 2, 3, ... in order. When it reaches n, every m < n (and ≤ the limit) already has its length stored. The orbit of n therefore stops as soon as it falls below n. For the whole orbit to run long before dropping below n, it would have to climb well above n first, and the heuristic above says it rarely does. The measured total time grows by roughly a factor of 10 per N (see Performance), consistent with a bounded average work per n. This speed-up is empirical, not proven.
+Every walk that meets an old path may stop. The rest is known. So write down, for each number, how far it is from home. When 7 sets out, it goes 22, 11, 34, 17, 52, 26, 13, 40, 20, and then it comes to 10. 10 knows: six steps. So 7 needs 16, and now 22, 11, 34 and all the others on the way know their distance too.
 
-**Record test.** With M(n) = max over m ≤ n of L(m) (and M(0) = −1), n is a record-setter exactly when L(n) > M(n−1). The program keeps a running maximum, starting at −1, so n = 1 (L = 0) is always the first record.
+From now on hardly any number walks far. Up to a million, a number takes 2.36 steps on average, and then it meets one that knows. The million takes 0.76 seconds instead of ten.
 
-### Worked example
+It is not free. The list needs a place for every number: 4 bytes each, 40 million bytes for ten million numbers, 4 GB for a thousand million. You pay for time with memory, and in the end it is memory that stops you.
 
-Chain length of 6 by hand: `6 → 3 → 10 → 5 → 16 → 8 → 4 → 2 → 1`. That is 8 steps, so L(6) = 8, matching the line `6 8` in the output. With the recurrence: L(1) = 0, L(2) = 1, L(4) = 2, L(8) = 3, L(16) = 4, L(5) = 5, L(10) = 6, L(3) = 7, L(6) = 8.
+Look at the steps, not at the seconds.
 
-Records at the start: L(1) = 0 is a record (nothing smaller). L(2) = 1 > 0, record. L(3) = 7 > 1, record. L(4) = 2 and L(5) = 5 are not above 7. L(6) = 8 > 7, record. L(7) = 16 > 8, record. This reproduces `1 0`, `2 1`, `3 7`, `6 8`, `7 16` from the output above.
+| Numbers up to | Send everybody home: steps a number | time    | Ask those who have been there: steps a number | time     |
+| ------------- | ----------------------------------- | ------- | --------------------------------------------- | -------- |
+| 1,000         | 60                                  | 0.004 s | 2.37                                          | 0.0008 s |
+| 10,000        | 85                                  | 0.063 s | 2.33                                          | 0.0075 s |
+| 100,000       | 108                                 | 0.81 s  | 2.35                                          | 0.075 s  |
+| 1,000,000     | 131                                 | 9.9 s   | 2.36                                          | 0.76 s   |
+| 10,000,000    | —                                   | —       | 2.36                                          | 7.8 s    |
 
-## Algorithm
+Small Python programs, Python's own numbers, one core, host `claude`, not the programs of `collatz`; a dash was not run ([Our results](#our-results)).
 
-The method is a scan with a vector memo table. `cache[n]` holds L(n) + 1, and 0 means "not computed yet" (the +1 lets 0 serve as the empty marker, since L(1) = 0 is a legitimate value). `cache[1]` is seeded to 1. For each n from 1 to 10^N:
+### Up to a million
 
-1. Walk n, T(n), T²(n), ... collecting the visited values in a path, until the walk reaches a value that is at most the limit and already cached.
-2. Back-fill: assign every path value that is within the limit its length by the identity above.
-3. Compare L(n) with the running maximum and emit a record when it is larger.
+Up to a million, the longest walk belongs to 837,799: 524 steps, and on the way it climbs to almost three thousand million. Then it comes down, like all the others. All million of them came home.
 
-Path values above the limit are walked and counted but never stored, because the table has only 10^N + 1 cells.
+So is it true?
 
-- **Time:** one walk per n, with a short average length (empirical, see above); total time is roughly linear in 10^N.
-- **Memory:** 4 bytes per table entry, so about 4 × 10^N bytes. This is the practical limit on N (see Performance).
-- **Python versus Rust:** both use the same table and the same walk. Python builds its table with `array.array("I", [0]) * (limit + 1)`, which repeats a one-entry array in place, so its peak is also 4 bytes per entry, but its interpreted loop is far slower. Rust allocates `vec![0u32; limit + 1]` directly (zeroed memory, 4 bytes per entry) and compiles the loop. Python integers do not overflow. Rust walks in `u64` and checks every 3n + 1 for overflow, because orbits climb far above their start: 12327829503 (below 10^11) peaks at 20722398914405051728, above 2^64 − 1. `collatz_next` returns `None` there and `walk_above_u64` continues in `u128` until a value fits in `u64` again. Those values are counted but never stored, since they are above the limit. The check costs almost nothing, while a walk entirely in `u128` measured up to 1.3 times slower.
+### Why everybody believes it
+
+After 3n + 1 the number is always even, so a halving always follows. Take the two together, and there are only two kinds of steps: times 3 and halved, which makes a number about one and a half times as large, and halved alone. It looks as if a coin decided which one comes. One of each takes you from about 100 to about 150 and then to about 75. On average you go down.
+
+But 27 went up to 9,232 first. An average is not a promise.
+
+Computers have sent home every number up to 2^71, a number with 22 digits [[7](#references)]. That proves less than it seems: Christian Goldbach once made a guess that held for 104 years, until somebody came to 5,777 ([that story](../goldbach/README.md)).
+
+In 2019 Terence Tao came closer than anybody before him [[3](#references)]. Draw a line that rises as slowly as you like, so slowly that it needs a million numbers for every step up, but that never stops rising. Tao proved that almost every number comes down below that line. It is an astonishing thing to know. And it is still not the answer, because "almost every" leaves room for one that does not, and below the line is not yet at 1.
+
+Does every number get there? That is called the Collatz conjecture, and nobody knows.
+
+### Who asked?
+
+Not even that is certain [[1](#references)]. The question is named after Lothar Collatz. In his notebook of 1932 there is another rule, not this one [[6](#references)]. Later he said that this one was his too, and that he had told it in many talks. But he never printed it, and in 1986 he said why: "Because I couldn't solve it I never published anything" [[6](#references)].
+
+So it went from mouth to mouth, to Yale and to Chicago and round the world, and nobody who heard it could solve it either. Paul Erdős said: "Mathematics is not yet ready for such problems" [[1](#references)].
+
+## How this program does it
+
+The programs ask those who have been there, and they go from 1 upwards. Here are the first lengths for 6, from the end of its walk backwards: L(1) = 0, L(2) = 1, L(4) = 2, L(8) = 3, L(16) = 4, L(5) = 5, L(10) = 6, L(3) = 7, L(6) = 8. Each is one more than the one before:
+
+Write T(n) for the number that follows n, and L(n) for the length of the walk of n:
+
+L(n) = 1 + L(T(n)) for n > 1, and L(1) = 0.
+
+This rule gives all the lengths of a walk at once. When 7 reaches 10, which has length 6, the number before it, 20, has length 7, then 40 has 8, and so back to 7, which has 16.
+
+**Back-fill identity.** Let the walk of n be n = a_0, a_1, …, a_p = m, where a_p is the first number on it whose length is known. Then L(a_j) = L(m) + (p − j) for each j from 0 to p. In words: a number's length is the known length plus its distance from the known number.
+
+<details>
+<summary>The proof</summary>
+
+Apply L(a) = 1 + L(T(a)) once at a_j, again at a_(j+1), and so on, p − j times in all. Each time adds 1, and the last one arrives at a_p = m. ∎
+
+</details>
+
+The list holds 10^N + 1 places. A walk may climb above 10^N: those numbers are counted, but not written down. The [reference](REFERENCE.md#inner-workings) has the rest.
 
 ### From math to code
+
+The table shows where each step stands in the two programs, with paths relative to this directory.
+
+<details>
+<summary>The table, for readers of code</summary>
 
 | Step                                  | Mathematics               | Python                        | Rust                                     |
 | ------------------------------------- | ------------------------- | ----------------------------- | ---------------------------------------- |
@@ -142,94 +174,77 @@ Path values above the limit are walked and counted but never stored, because the
 | Scan, table, record test              | L(n) > M(n−1)             | `collatz.py:generate_records` | `collatz-rs/src/lib.rs:generate_records` |
 | Reject N outside 1..12                | limit 10^N fits the table | `collatz.py:get_exponent`     | `collatz-rs/src/main.rs:try_run`         |
 | Large-N warning                       | table is 4 × 10^N bytes   | `collatz.py:get_exponent`     | `collatz-rs/src/lib.rs:warns_large_n`    |
-| Collatz conjecture (a conjecture, no code) | L(n) is finite for every n ≥ 1 | — | — |
-| Computer verification (cited, no code) | L(n) is finite for every n ≤ 2^68 | — | — |
-| Tao's theorem (a theorem, no code) | almost all orbits (logarithmic density) fall below any f(n) → ∞ | — | — |
-| Parity heuristic (a heuristic, no code) | log drift (1/2)·ln(3/4) ≈ −0.144 per combined step | — | — |
 
-Departures from the textbook form. The textbook defines L by repeated application of T; the program replaces repeated work by one table lookup and a back-fill. The stored value is L + 1, not L, so that 0 can mean "empty". Orbit values above the limit are walked but not cached. The Python warning for N > 7 is advisory only: Python never refuses a run. Rust refuses N > 9 unless `--yes` is given, and then warns and proceeds.
+</details>
 
-## Usage
+## Outside work
 
-### Python
-
-```text
-python3 collatz.py [-h] [--show] [--yes] [--smoke] [N]
-```
-
-| Argument       | Meaning                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `N`            | Scan 1..10^N, integer 1 to 12. Optional at a terminal (the program prompts); required when stdin is not a terminal. |
-| `--show`       | Also print each record to stdout. Without it the records go only to the file.                                       |
-| `--smoke`      | Quick check at N = 5. Takes no `N`.                                                                                 |
-| `--yes`        | Accepted and ignored (this program has no large-run confirmation).                                                  |
-| `-h`, `--help` | Print usage and exit 0.                                                                                             |
-
-Output file: `collatz_1eN.txt` in the current directory, one line per record, `<n> <chain_length>`. Stdout ends with `Saved <k> records to collatz_1eN.txt`.
-
-Exit codes: 0 success; 1 N outside 1..12, end of input at the prompt, `KeyboardInterrupt` or a `PermissionError` writing the file; 2 argument error (non-integer `N`, `--smoke` with `N`, no `N` with stdin not a terminal).
-
-Warnings depend on how N is given. With N as an argument, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` to stderr. At the interactive prompt, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow.` to stdout instead. The figure is the table, 4 bytes per entry; the interpreter adds a few MB (see Performance).
-
-### Rust
-
-```text
-collatz [--show] [--yes] [--smoke] [SIZE]
-```
-
-| Argument          | Meaning                                                                       |
-| ----------------- | ----------------------------------------------------------------------------- |
-| `SIZE`            | Exponent N; scans 1..10^N. Valid 1 to 12. Optional at a terminal.             |
-| `--show`          | Also print each record to standard output as it is found. Off with `--smoke`. |
-| `--yes`           | Confirm a large run. Needed for N ≥ 10, ignored below that.                   |
-| `--smoke`         | Run at N=5 (the `SMOKE_SIZE`); takes no `SIZE`.                               |
-| `-h`, `--help`    | Print usage and exit 0.                                                       |
-| `-V`, `--version` | Print the version and exit 0.                                                 |
-
-With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (scans 1..10^N for Collatz records, 1-12): `; unlike the Python program it does not ask again after a bad answer. When the scan ends it writes `collatz_1eN.txt` in the current directory, one line per record, and prints `Saved <k> records to collatz_1eN.txt`, as the Python program does.
-
-N ≥ 10 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 10 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: N=<n> may require significant time and memory.` to standard error and proceeds. The Python program has no such refusal.
-
-Exit codes: 0 success; 1 for N outside 1 to 12, negative included (`Error: N must be between 1 and 12.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer). If the table cannot be allocated the process aborts with exit 134 (see Performance).
-
-## Performance
-
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads), 2026-12-03, single-threaded. Each cell that took under 60 s is the median of 3 runs and its memory is the maximum of the 3; slower cells are a single run. The 1-minute load average at the start of each run was between 1.00 and 2.43. Command template: `python3 collatz/collatz.py N` and `collatz/collatz-rs/target/release/collatz N`, each with a 10 minute limit; the Rust program now also needs `--yes` for N ≥ 10. Memory is the maximum anonymous sample of the process (`anon_peak_bytes`); the sampler reads at the start of the run and then once a second, so a run under 1 s records at most one early sample, not a peak, and is shown as `— (run < 1 s)`. Python 3.14.8.
-
-| N   | Python time | Python memory         | Rust time         | Rust memory       |
-| --- | ----------- | --------------------- | ----------------- | ----------------- |
-| 1   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
-| 2   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
-| 3   | 0.04 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
-| 4   | 0.05 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
-| 5   | 0.14 s      | — (run < 1 s) | 0.00 s            | — (run < 1 s) |
-| 6   | 1.09 s      | 11.4 MiB              | 0.03 s            | — (run < 1 s) |
-| 7   | 10.74 s     | 45.8 MiB              | 0.39 s            | — (run < 1 s) |
-| 8   | 109.80 s    | 389 MiB               | 4.37 s            | 383 MiB           |
-| 9   | > 10 min    | 3.73 GiB at the limit | 43.64 s           | 3.73 GiB          |
-| 10  | not run     | not run               | 436.69 s          | 37.3 GiB          |
-| 11  | not run     | not run               | failed (exit 134) | failed (exit 134) |
-
-Time grows about 10 times per step in N in both implementations, and Rust is faster than Python by 36 times at N = 6, 27.5 times at N = 7 and 25.1 times at N = 8. Rust's 0.03 s at N = 6 is recorded to a resolution of 0.01 s, so that first ratio could lie anywhere from about 31 to 44. The Python memory column was measured again on 2026-12-29, after the table stopped being built from a temporary list: N = 6 to 9 on the same host and Python 3.14.8, sampling anonymous memory every 20 ms, with other work running on the host. Both implementations use about 4 bytes per entry. The times are those of 2026-12-03.
-
-**Practical limits.** The table needs about 4 bytes per entry up to 10^N, so memory, not time, ends the scale. Rust at N = 11 with `--yes` aborts at once with `memory allocation of 400000000004 bytes failed` (exit 134): it asks for 400 GB on a host with about 247 GiB. N = 10 needs about 40 GB and took 7.3 minutes. Python was stopped at the 10 minute limit at N = 9 and was not tried above that; N = 10 needs the same 40 GB table as Rust and, at its speed, hours.
-
-The Python warning prints `~4000 MB` at N = 9, and the measured peak there was 3.73 GiB, about 4000 MB.
-
-## Correctness
-
-The record-setters for starting values up to 10^N are OEIS A006877, and the corresponding step counts are A006878 [4]; A006577 gives the chain length of every n [5]. The output for N = 3 (`1 0`, `2 1`, `3 7`, `6 8`, `7 16`, `9 19`, `18 20`, `25 23`, `27 111`, `54 112`, `73 115`, `97 118`, `129 121`, `171 124`, `231 127`, `313 130`, `327 143`, `649 144`, `703 170`, `871 178`) matches those sequences, and `27 111` is the well-known chain length of 27. The two implementations produce identical record lists (compare the output above).
-
-The tests in `test_collatz.py` and `collatz-rs/src/main.rs` check the single step, chain lengths of known values, the record generator, the argument and prompt handling and the exit codes; the Python suite also runs the shared CLI contract harness `../scripts/cli_contract.py`. For coverage and mutation results see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
-
-## Build and test
-
-Install dependencies with `collatz/install_deps.sh` (Python) and `collatz/collatz-rs/install_deps.sh` (Rust). The common targets (`make lint`, `make test`, `make coverage`, `make collatz`, `make install`) are described in the root [Quick Reference](../README.md#quick-reference). Python adds `make run` (`python3 collatz.py`); `make mutants` in either directory runs mutation testing.
-
-## References
+### References
 
 1. J. C. Lagarias, "The 3x + 1 problem and its generalizations", _American Mathematical Monthly_ 92 (1985) 3-23, DOI 10.1080/00029890.1985.11971528.
 2. D. Barina, "Convergence verification of the Collatz problem", _Journal of Supercomputing_ 77 (2021) 2681-2688, DOI 10.1007/s11227-020-03368-x.
 3. T. Tao, "Almost all orbits of the Collatz map attain almost bounded values", arXiv:1909.03562.
-4. OEIS [A006877](https://oeis.org/A006877) and [A006878](https://oeis.org/A006878): records of the Collatz step count and their starting values.
+4. OEIS [A006877](https://oeis.org/A006877) and [A006878](https://oeis.org/A006878): the starting values of the records, and their step counts.
 5. OEIS [A006577](https://oeis.org/A006577): number of halving and tripling steps to reach 1 in the 3x + 1 problem.
+6. J. C. Lagarias, "The 3x+1 problem: an annotated bibliography (1963-1999)", arXiv:math/0309224.
+7. D. Barina, "Improved verification limit for the convergence of the Collatz conjecture", _Journal of Supercomputing_ 81 (2025) 810, DOI 10.1007/s11227-025-07337-0.
+
+## Our results
+
+The two ways of the lesson were measured with small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X), with Python 3.14.8. Each time is the median of three runs: the middle one. They are kept as [evidence](../docs/superpowers/evidence/readme-ways/collatz.py) with their [output](../docs/superpowers/evidence/readme-ways/collatz.txt). Their times compare with each other, not with the times of `collatz`.
+
+### Performance
+
+Whole runs of the two programs of `collatz` on `claude` (AMD Threadripper 3960X, 24 cores). A dash means that the run was too short to measure its memory. [How we measured](REFERENCE.md#how-we-measured) has the details and the other sizes.
+
+| Numbers up to | Python time | Python memory         | Rust time | Rust memory   |
+| ------------- | ----------- | --------------------- | --------- | ------------- |
+| 10^3          | 0.04 s      | — (run < 1 s)         | 0.00 s    | — (run < 1 s) |
+| 10^6          | 1.09 s      | 11.4 MiB              | 0.03 s    | — (run < 1 s) |
+| 10^8          | 109.80 s    | 389 MiB               | 4.37 s    | 383 MiB       |
+| 10^9          | > 10 min    | 3.73 GiB at the limit | 43.64 s   | 3.73 GiB      |
+| 10^10         | not run     | not run               | 436.69 s  | 37.3 GiB      |
+
+## How to run it
+
+The [reference](REFERENCE.md#usage) has all options, exit codes and the output file.
+
+### Quick start
+
+Both programs write `collatz_1eN.txt` in the current directory, so run them from an empty directory. N = 3 gives 20 records.
+
+Python, from `collatz/` (standard library only):
+
+```console
+$ python3 collatz.py 3 --show
+Collatz Record Finder (Python)
+========================================
+Scanning 1..10^3 = 1,000 for chain-length records
+
+1 0
+2 1
+3 7
+...
+703 170
+871 178
+
+Saved 20 records to collatz_1e3.txt
+```
+
+Rust, from `collatz/collatz-rs/` (after `make collatz`):
+
+```console
+$ ./target/release/collatz 3 --show
+Collatz Record Finder (Rust)
+========================================
+Scanning 1..10^3 = 1000 for chain-length records
+
+1 0
+2 1
+3 7
+...
+703 170
+871 178
+
+Saved 20 records to collatz_1e3.txt
+```

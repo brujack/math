@@ -5,15 +5,165 @@
 ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/python.json)
 ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/sq/rust.json)
 
-`sq` lists every perfect square that has at most 10^N decimal digits, one `square | root` line per square, and saves the list to a file. Only N=1 is accepted, which gives the 99,999 squares up to 9,999,800,001. A Python and a Rust implementation share one algorithm. Back to the [project index](../README.md).
+One morning in London, after breakfast, Charles Babbage led his guests into the drawing room and [showed them a machine](https://www.gutenberg.org/ebooks/57532). They were three: Dr Lloyd and Dr Robinson from Ireland, and Professor Malthus. The machine was made of wheels with numbers on them, and all that it could do was add.
+
+He set it to work. The wheels showed 1. Then 2. Then 3. The machine went on counting, one more each time, and it was not very exciting. Would it ever do anything else? Babbage had them look at how it was built, and they agreed: before it reached 999,990 it could show nothing but the counting numbers.
+
+And after that? Babbage knew. He told them beforehand what would happen at a million.
+
+Lady Byron saw the same machine in June 1833, and she noticed something stranger. "It raised several Nos. to the 2nd & 3rd powers", she wrote to Dr William King [[1](#references), [2](#references)]. The 2nd power of 7 is 7 · 7 = 49: its square. But the machine could not multiply. It could only add.
+
+How do you make squares out of adding?
+
+**What you need:** adding and multiplying, about grade 5. One part uses powers of ten.
+
+This is one of four lessons that anybody can begin by hand: sq, [collatz](../collatz/README.md), [amicable](../amicable/README.md) and [perfect-numbers](../perfect-numbers/README.md). Read them in any order.
+
+To run the program at once, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-A perfect square is the integer k² for a positive integer k. Given N, the program computes D = 10^N, the largest number of digits a square may have, and prints every k² that has at most D digits, together with its root k. For N=1, D=10, so the list runs from `1 | 1` to `9999800001 | 99999`.
+Our program writes such squares in a list: every square of at most ten digits, each with the number that was squared, its _root_. There are 99,999 of them, from `1 | 1` to `9999800001 | 99999`. ([Why just these](REFERENCE.md#where-the-list-ends).)
 
-The input is deliberately odd: N is an exponent of an exponent, so the digit limit is 10^N and the numeric limit is 10^(10^N). Only N=1 is practical (see [Usage](#usage)).
+## How it works
 
-## Quick start
+### Dots
+
+**Try it first:** write down 1, 4, 9, 16, 25, 36. Under each gap write how much it takes from one to the next. What do you see?
+
+<details>
+<summary>The gaps</summary>
+
+3, 5, 7, 9, 11: the odd numbers, one after the other.
+
+</details>
+
+Is that luck? Lay it out with dots.
+
+```text
+o o o x
+o o o x
+o o o x
+x x x x
+```
+
+The nine circles are 3 · 3. The seven crosses go around them like a corner, and now it is 4 · 4. A corner always has as many dots on one side as the square is wide, as many on the other, and one in the angle: 3 + 3 + 1. The next one needs 4 + 4 + 1, which is two dots more, and so it goes on. It has to, for every square, however large.
+
+### A book full of mistakes
+
+Why did anybody want a machine for this? In Babbage's time a ship found its way with a book of printed tables, thousands of numbers that people had worked out by hand, copied by hand and set in type by hand. At every one of these steps somebody could slip. Babbage tells of nineteen mistakes in a book of logarithms. The Nautical Almanac printed the corrections. One of them was wrong, and a correction of the correction was printed, and that one needed another ([_Passages from the Life of a Philosopher_](https://www.gutenberg.org/ebooks/57532)).
+
+A wheel does not slip. So he wanted wheels that could make tables, and wheels can add.
+
+## Ways to solve it
+
+### Three wheels
+
+Now you can build a machine that does this. You need three numbers. The first is always 2. The second is the corner, and the third is the square. Turn the handle: add the corner to the square, then add the 2 to the corner.
+
+```text
+the 2   corner   square
+  2        1        0
+  2        3        1
+  2        5        4
+  2        7        9
+  2        9       16
+```
+
+Two additions, and there is the next square. The handle goes round, the squares come out, and nobody has multiplied anything.
+
+**Try it first:** turn the handle three more times. The next squares are 25, 36 and 49; do the wheels agree?
+
+One wheel more gives the third powers.
+
+**Try it first:** write down 1, 8, 27, 64, 125. Write the gaps, then the gaps between the gaps, and go on.
+
+<details>
+<summary>The gaps of the gaps</summary>
+
+The gaps are 7, 19, 37, 61. Their gaps are 12, 18, 24. And their gaps are 6 and 6: always 6. So set four wheels to 6, 6, 1 and 0. At each turn add the third to the fourth, the second to the third, and the first to the second. The fourth wheel shows 1, 8, 27, 64, and on.
+
+</details>
+
+That is what Lady Byron had seen: the 2nd powers and the 3rd, and nothing inside but adding.
+
+### And your computer?
+
+One sensible way: take 1, 2, 3 and so on, and multiply each by itself. We raced both. To write out the 99,999 squares, multiplying takes 0.061 seconds and Babbage's adding 0.064; without the writing the adding needs a third more. In our small Python programs, two additions cost more than one multiplication. What was the only way for these wheels is a detour here. (How we timed it: [Our results](#our-results).)
+
+There is a third way that nobody should take: ask every number below ten thousand million whether it is a square. That would take about 16 minutes, an estimate. Only one number in a hundred thousand is a square, so nearly every question is wasted.
+
+### What happened at a million
+
+Back to the drawing room. Babbage has put the machine forward to 999,990, and it goes on counting, always one more than before. Anybody who saw only the numbers would bet on one more, for ever. Then the million came. "After the millionth term", he wrote, "a new law was taken up." The next number was not one more. The machine had broken its rule.
+
+But nothing was out of order. Babbage had set the wheels that way before they began to count, and had said so. He wanted to show that a machine can be made to change its rule when its maker chooses. It shows us something more: you can watch a rule hold a million times and still not know it. (How long would you count before you were sure? He asks that himself, in chapter 2 of [_The Ninth Bridgewater Treatise_](https://archive.org/details/ninthbridgewatai00babb).)
+
+So how do we know that all 99,999 squares in our list are right? Not because the first thousand look right. We know it because of the corner: one side, the other side, and one dot in the angle. He could tell his wheels to stop obeying after a million. Nobody can tell the dots.
+
+## How this program does it
+
+Both programs, in Python and in Rust, take the direct way. They walk k = 1, 2, 3, ... and write `k² | k` while k² is below L = 10^10, the first number with eleven digits. That is 99,999 multiplications and 99,999 lines. Because the test is k² < L, no number has to be turned into text to count its digits.
+
+Python's whole numbers can be as large as the memory holds, so `k * k` never overflows. Rust uses 64-bit numbers and checks each multiplication with `checked_mul`; the largest square here is far below the limit. Python holds the whole text, about 1.8 MB, before it writes the file. Rust writes line by line through a small buffer. Both always write the file, and print the list only with `--show`.
+
+### From math to code
+
+Each step of the mathematics has a place in both programs. The letters are explained in the [reference](REFERENCE.md#where-the-list-ends).
+
+<details>
+<summary>The table</summary>
+
+| Step                             | Mathematics                         | Python                   | Rust                                |
+| -------------------------------- | ----------------------------------- | ------------------------ | ----------------------------------- |
+| Digit limit D = 10^N             | D from the input N                  | `sq.py:main`             | `sq-rs/src/main.rs:try_run` |
+| Exclusive bound L = 10^D         | m has at most D digits iff m < L    | `sq.py:generate_squares` | `sq-rs/src/lib.rs:generate_squares` |
+| Iterate roots and stop at k² ≥ L | S increasing, stop at first failure | `sq.py:generate_squares` | `sq-rs/src/lib.rs:generate_squares` |
+| Write each line `k² \| k`        | output of S(1), ..., S(K)           | `sq.py:main`             | `sq-rs/src/lib.rs:generate_squares` |
+| Count the squares                | count equals K                      | `sq.py:main`             | `sq-rs/src/lib.rs:generate_squares` |
+| Format the count with commas     | none, presentation only             | `sq.py:main`             | `sq-rs/src/lib.rs:fmt_int` |
+| Accept only N = 1 (argument)     | practical limit                     | `sq.py:get_exponent`     | `sq-rs/src/main.rs:try_run` |
+| Accept only N = 1 (prompt)       | practical limit                     | `sq.py:get_exponent`     | `sq-rs/src/main.rs:try_run` |
+| Largest root (analysis, no code) | k² < 10^D iff k < 10^(D/2); K = 10^(D/2) − 1 for even D | — | — |
+
+</details>
+
+## Outside work
+
+### References
+
+1. Dorothy Stein, _Ada: A Life and a Legacy_, MIT Press, 1985, chapter 2. ISBN 0-262-19242-X. It prints Lady Byron's letter to Dr William King of 21 June 1833.
+2. Christopher Hollings, Ursula Martin and Adrian Rice, "The early mathematical education of Ada Lovelace", _BSHM Bulletin_ 32 (2017), 221-234. doi 10.1080/17498430.2017.1325297. It gives the place of the letter in the Bodleian Library.
+3. OEIS [A000290](https://oeis.org/A000290), "The squares: a(n) = n^2."
+4. G. H. Hardy and E. M. Wright, _An Introduction to the Theory of Numbers_, 6th ed., Oxford University Press, 2008. ISBN 978-0-19-921986-5.
+
+## Our results
+
+The three ways, as small Python programs, with the list written to a file. Look at the two columns on the right: they stay close together at every size.
+
+| Squares below | Asking every number         | Multiplying | Adding odd numbers |
+| ------------- | --------------------------- | ----------- | ------------------ |
+| 10^7          | 0.97 s                      | —           | —                  |
+| 10^10         | about 16 minutes, estimated | 0.061 s     | 0.064 s            |
+| 10^12         | —                           | 0.61 s      | 0.65 s             |
+| 10^14         | —                           | 6.1 s       | 6.4 s              |
+
+These times are from Python 3.14.8 on one core of host `claude`, median of three runs, on 2026-12-31. A dash means: not timed. Compare them with each other only. The programs of this project are other code, so their times do not compare with these. All sizes and the counts of the work are in the [reference](REFERENCE.md#the-ways-compared).
+
+### Performance
+
+The programs of this project at N = 1, median of three runs on host `claude`:
+
+| Implementation | N   | Time     | Output file |
+| -------------- | --- | -------- | ----------- |
+| Python         | 1   | 0.10 s   | 1,842,635 B |
+| Rust           | 1   | < 0.01 s | 1,842,635 B |
+
+More in the [reference](REFERENCE.md#how-we-measured).
+
+## How to run it
+
+### Quick start
 
 Python, from the `sq/` directory:
 
@@ -47,140 +197,4 @@ Saved to sq_1e1.txt
 
 Each run writes `sq_1e1.txt` (1,842,635 bytes) in the current directory; its first lines are `1 | 1`, `4 | 2`, `9 | 3` and its last is `9999800001 | 99999`.
 
-## The mathematics
-
-### Definitions
-
-- N is the input, a positive integer. D = 10^N is the maximum number of decimal digits allowed in a square.
-- L = 10^D is the exclusive upper bound: a positive integer m has at most D decimal digits exactly when m < L.
-- k is a positive integer, the root. S(k) = k² is its square.
-- K is the largest root whose square has at most D digits. The program prints S(1), ..., S(K).
-
-### Digit count and the stopping rule
-
-A positive integer m has exactly d decimal digits when 10^(d−1) ≤ m < 10^d. So "at most D digits" is the same as m < 10^D = L. This is a definition, not a theorem, and it lets the program compare numbers instead of converting each square to a string.
-
-### The squares are increasing
-
-For positive integers a < b we have a² < b², because b² − a² = (b − a)(b + a) and both factors are positive. Hence S is strictly increasing on k ≥ 1. Two consequences follow:
-
-1. The squares are produced in increasing order with no duplicates.
-2. Once S(k) ≥ L, every later square is also ≥ L, so the first failure is a safe place to stop. No search past it can find another valid square.
-
-### The largest root
-
-The valid roots are the k with k² < 10^D, that is k < 10^(D/2). So K is the largest integer below 10^(D/2), and the count of squares is K. When D is even, 10^(D/2) is an integer and K = 10^(D/2) − 1.
-
-For N=1, D=10 and K = 10^5 − 1 = 99,999. The last square is
-
-(10^5 − 1)² = 10^10 − 2·10^5 + 1 = 9,999,800,001,
-
-which has 10 digits, while 10^5 squared is 10^10, which has 11. The count and the last value are exactly the program's output.
-
-### Worked example (hand-checkable)
-
-The program rejects N=2, but the same rule with a smaller digit limit shows it by hand. Take D=2 (at most two digits, so L=100). The roots are k < 10^(2/2) = 10, so K = 9 and the squares are 1, 4, 9, 16, 25, 36, 49, 64, 81. The next square is 10² = 100, which is not below 100, so generation stops with 9 squares. This is the D=2 case of the formula K = 10^(D/2) − 1.
-
-### What is proven and what is conjectured
-
-Everything above is elementary and proven in the text; no conjecture is involved. The monotonicity of squares is standard (see Hardy and Wright in [References](#references)), and the sequence of squares is OEIS A000290.
-
-## Algorithm
-
-Both implementations walk k = 1, 2, 3, ... and emit `k² | k` while k² < L, which is the stopping rule above. Time is Θ(K) = Θ(10^(D/2)) multiplications and line writes, and for N=1 this is 99,999 iterations. Python holds the whole output text in memory before it writes the file, about 1.8 MB for N=1; Rust writes each line to the file through a small buffer.
-
-Why they differ: Python integers have arbitrary precision, so `10**max_digits` and `k * k` never overflow, and the program is a generator that yields `(square, root)` pairs. Rust uses `u64`, so it computes `limit = 10u64.pow(max_digits)` and uses `checked_mul` to detect overflow of `k * k`; it writes straight into a `Write` sink instead of yielding values.
-
-### From math to code
-
-| Step                             | Mathematics                         | Python                   | Rust                                |
-| -------------------------------- | ----------------------------------- | ------------------------ | ----------------------------------- |
-| Digit limit D = 10^N             | D from the input N                  | `sq.py:main`             | `sq-rs/src/main.rs:try_run` |
-| Exclusive bound L = 10^D         | m has at most D digits iff m < L    | `sq.py:generate_squares` | `sq-rs/src/lib.rs:generate_squares` |
-| Iterate roots and stop at k² ≥ L | S increasing, stop at first failure | `sq.py:generate_squares` | `sq-rs/src/lib.rs:generate_squares` |
-| Write each line `k² \| k`        | output of S(1), ..., S(K)           | `sq.py:main`             | `sq-rs/src/lib.rs:generate_squares` |
-| Count the squares                | count equals K                      | `sq.py:main`             | `sq-rs/src/lib.rs:generate_squares` |
-| Format the count with commas     | none, presentation only             | `sq.py:main`             | `sq-rs/src/lib.rs:fmt_int` |
-| Accept only N = 1 (argument)     | practical limit                     | `sq.py:get_exponent`     | `sq-rs/src/main.rs:try_run` |
-| Accept only N = 1 (prompt)       | practical limit                     | `sq.py:get_exponent`     | `sq-rs/src/main.rs:try_run` |
-| Largest root (analysis, no code) | k² < 10^D iff k < 10^(D/2); K = 10^(D/2) − 1 for even D | — | — |
-
-Departures from the textbook form:
-
-- The program takes the number of digits as 10^N rather than N, so the formula is applied to D = 10^N.
-- The stopping test is the comparison k² < L, not a digit count, so no string conversion happens per iteration.
-- Rust detects overflow of k² with `checked_mul`; with N=1 the largest value, 9,999,800,001, is far below `u64::MAX`, so the check never triggers in practice.
-- Both programs always write the file, and print the list only with `--show`.
-
-## Usage
-
-### Python (`python3 sq.py [N] [--show] [--yes] [--smoke]`)
-
-| Argument  | Meaning                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------ |
-| `N`       | Optional. Must be 1. Without it, a terminal run prompts for N; a non-terminal run exits 2. |
-| `--show`  | Also print each `square \| root` line to stdout.                                           |
-| `--yes`   | Accepted and ignored (this program has no large-run confirmation).                         |
-| `--smoke` | Quick check at N=1 without printing the list; takes no `N` (combined with one, exits 2).   |
-| `-h`      | Print help.                                                                                |
-
-Exit codes: 0 success; 1 for an N other than 1 (`Error: N must be 1.`), EOF at the prompt, a file write permission error or an interrupt; 2 for an argparse error (non-integer N, `--smoke` with N) or a bare run with stdin not a terminal.
-
-### Rust
-
-```text
-sq [--show] [--yes] [--smoke] [SIZE]
-```
-
-| Argument          | Meaning                 |
-| ----------------- | ----------------------- |
-| `SIZE`            | N, which must be 1. Optional at a terminal. |
-| `--show`          | Also print the list to standard output. Off with `--smoke`. |
-| `--yes`           | Accepted and ignored: the only size is not a large run. |
-| `--smoke`         | Run at N = 1 (the `SMOKE_SIZE`); takes no `SIZE`. |
-| `-h`, `--help`    | Print usage and exit 0. |
-| `-V`, `--version` | Print the version and exit 0. |
-
-With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (all perfect squares with up to 10^SIZE digits, only 1): `; unlike the Python program it does not ask again after a bad answer. `--show` copies the finished file to standard output, before the summary.
-
-Exit codes: 0 success; 1 for an N other than 1, negative included (`Error: N must be 1.`), an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
-
-### Output file
-
-Both write `sq_1e1.txt` in the current directory, overwriting any existing file: one `square | root` line per square, 99,999 lines, 1,842,635 bytes.
-
-### Why N=1 is the only size
-
-D = 10^N means N=2 asks for squares of up to 100 digits, so k runs to 10^50 and the output would hold 10^50 lines. That is not finishable by any machine, and the Rust `u64` limit (10^100 does not fit) would overflow before then. The programs refuse any other N, so N=1 is a practical limit rather than a mathematical one. The performance ladder therefore has a single size.
-
-## Performance
-
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores/48 threads), 2026-12-03 08:01 UTC, 1-minute load average at start 2.60. Each row is the median-run time of three runs of `python3 sq/sq.py 1` and `sq/sq-rs/target/release/sq 1` from the repository root. Memory is shown as a dash because a run under one second records only a single early sample (tick 0), not a peak, so no peak figure is reported.
-
-| Implementation | N   | Time     | Memory        | Output file |
-| -------------- | --- | -------- | ------------- | ----------- |
-| Python         | 1   | 0.10 s   | — (run < 1 s) | 1,842,635 B |
-| Rust           | 1   | < 0.01 s | — (run < 1 s) | 1,842,635 B |
-
-The Python runs measured 0.11 s, 0.10 s and 0.10 s; the Rust runs all rounded to 0.00 s. The practical limit is the program's own: N=1 is the only accepted input (see [Usage](#why-n1-is-the-only-size)).
-
-## Correctness
-
-- Known value: the program's roots and squares are the sequence of squares, [A000290](https://oeis.org/A000290) (a(n) = n²). The first squares printed, 1, 4, 9, 16, 25, match its terms.
-- Closed form checked in the tests and by hand: the count is 99,999 and the last square is 99,999² = 9,999,800,001.
-- The Python tests (`test_sq.py`) check boundaries (no digits, 1-digit, 2-digit and 10-digit limits), that every printed value is a perfect square and strictly increasing, the exact count and last value, rejection of any N other than 1, file write errors, end of input and interrupt handling, and property tests over the whole output.
-- The Rust tests check the same properties in `src/lib.rs`, the command line in `src/main.rs`, and drive the binary through `tests/cli.rs`.
-- Coverage and mutation results: see the root README sections [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
-
-## Build and test
-
-Dependencies: `sq/install_deps.sh` for Python and `sq/sq-rs/install_deps.sh` for Rust. Standard targets (`make run`, `make lint`, `make test`, `make coverage`, `make sq`, `make install`) are in the root [Quick Reference](../README.md#quick-reference). Beyond those:
-
-- Python `make test` also runs `../scripts/cli_contract.py sq.py`, which checks the shared command-line contract.
-- Python `make coverage` fails under 90%.
-- Rust `make clean` removes the build output.
-
-## References
-
-- OEIS A000290, "The squares: a(n) = n^2." <https://oeis.org/A000290>
-- G. H. Hardy and E. M. Wright, _An Introduction to the Theory of Numbers_, 6th ed., Oxford University Press, 2008. ISBN 978-0-19-921986-5.
+Every option, the exit codes, the tests and the measurements are in the [reference](REFERENCE.md). Back to the [project index](../README.md).

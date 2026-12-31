@@ -1,0 +1,88 @@
+Ways to find amicable pairs
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 1.93
+The ways are plain Python, so their times compare with each other and
+not with the times of the programs of the project.
+
+Thabit's rule, n up to 20: 19 choices of exponents,
+  1,139 divisions, 3 pairs:
+  220 = 2^2 · 5 · 11
+  284 = 2^2 · 71   (3 digits)
+  17296 = 2^4 · 23 · 47
+  18416 = 2^4 · 1151   (5 digits)
+  9363584 = 2^7 · 191 · 383
+  9437056 = 2^7 · 73727   (7 digits)
+Euler's rule, n up to 20: 190 choices of exponents,
+  148,874 divisions, 4 pairs:
+  220 = 2^2 · 5 · 11
+  284 = 2^2 · 71   (3 digits)
+  17296 = 2^4 · 23 · 47
+  18416 = 2^4 · 1151   (5 digits)
+  9363584 = 2^7 · 191 · 383
+  9437056 = 2^7 · 73727   (7 digits)
+  2172649216 = 2^8 · 257 · 33023
+  2181168896 = 2^8 · 8520191   (10 digits)
+
+1184 = 2^5 · 37
+1210 = 2 · 5 · 11^2
+Both rules make 2^n·p·q and 2^n·r: the same power of two in both,
+and p, q, r different odd primes. Here the powers of two are 2^5 and
+2^1, and 1210 has the square 11^2. No m and n give this pair.
+The numbers of the rules at n = 5:
+  m        p     q       r   not prime
+  1       33   543   18495   33 = 3 · 11, 543 = 3 · 181, 18495 = 3^3 · 5 · 137
+  2       35   287   10367   35 = 5 · 7, 287 = 7 · 41, 10367 = 7 · 1481
+  3       39   159    6399   39 = 3 · 13, 159 = 3 · 53, 6399 = 3^4 · 79
+  4       47    95    4607   95 = 5 · 19, 4607 = 17 · 271
+
+Pairs up to 1000000: 40. The two rules, with n up to
+20, give 2 of them and miss 38:
+  (1184, 1210)  (2620, 2924)  (5020, 5564)
+  (6232, 6368)  (10744, 10856)  (12285, 14595)
+  (63020, 76084)  (66928, 66992)  (67095, 71145)
+  (69615, 87633)  (79750, 88730)  (100485, 124155)
+  (122265, 139815)  (122368, 123152)  (141664, 153176)
+  (142310, 168730)  (171856, 176336)  (176272, 180848)
+  (185368, 203432)  (196724, 202444)  (280540, 365084)
+  (308620, 389924)  (319550, 430402)  (356408, 399592)
+  (437456, 455344)  (469028, 486178)  (503056, 514736)
+  (522405, 525915)  (600392, 669688)  (609928, 686072)
+  (624184, 691256)  (635624, 712216)  (643336, 652664)
+  (667964, 783556)  (726104, 796696)  (802725, 863835)
+  (879712, 901424)  (898216, 980984)
+Pairs of the shape (2^n·p·q, 2^n·r), p, q, r odd primes: 2
+  (220, 284)  (17296, 18416)
+
+up to           divisors tried (way 1)     additions (way 2)
+1000                            23,226                 6,069
+10000                          774,858                83,668
+100000                      24,821,722             1,066,750
+1000000                    788,504,492            12,970,034
+10000000                       not run           152,725,364
+
+Peak memory of a run that computes nothing: 20.1 MiB
+No timed run writes a file.
+way                 size            pairs   seconds of each run                     median s  peak MiB
+divisors of each    b <= 1000           1   0.001133 0.001174 0.001149              0.001149      20.1
+divisors of each    b <= 10000          5   0.030160 0.029064 0.029878              0.029878      20.1
+divisors of each    b <= 100000        13   0.790073 0.790337 0.797846              0.790337      20.1
+divisors of each    b <= 1000000       40   36.310701 36.848668 36.344839          36.344839      20.1
+one table of sums   b <= 1000           1   0.000446 0.000453 0.000452              0.000452      20.1
+one table of sums   b <= 10000          5   0.006152 0.006195 0.006258              0.006195      20.4
+one table of sums   b <= 100000        13   0.077467 0.077891 0.076615              0.077467      22.7
+one table of sums   b <= 1000000       40   1.384398 1.407922 1.393747              1.393747      54.9
+one table of sums   b <= 10000000     100   27.341671 27.237145 27.441073          27.341671     379.3
+Thabit's rule       n <= 20             3   0.000098 0.000096 0.000098              0.000098      20.1
+Euler's rule        n <= 20             4   0.013050 0.013237 0.013141              0.013141      20.1
+
+The file of amicable/amicable.py 5 has the same lines.
+The file of amicable-rs 5 has the same lines.
+Checked: both ways give the same s(n) for every n up to 10000.
+The two searches give the same pairs, with the known first pairs and the
+known counts 1, 5, 13, 40, 100.
+The pairs of the rules are the known ones, and each is amicable
+by the divisors of each number.
+All checks passed.

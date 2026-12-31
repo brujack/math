@@ -1,0 +1,50 @@
+Ways to find the Collatz record-setters
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+The ways are plain Python: their times compare with each other, not with those of the programs of the project.
+Files are written to: /var/tmp
+Load at the start: 1.74
+
+Both ways give the 20 published records up to 1000 (OEIS A006877, A006878).
+The 35 lines up to 10^5 are the same as those in the file of collatz.py.
+The 35 lines up to 10^5 are the same as those in the file of collatz-rs.
+
+The walk of 27: 111 steps, peak 9,232 after step 77, below 27 for the first time after step 96 (at 23).
+27 82 41 124 62 31 94 47 142 71 214 107 322 161 484 242 121 364 182 91 274 137
+412 206 103 310 155 466 233 700 350 175 526 263 790 395 1186 593 1780 890 445
+1336 668 334 167 502 251 754 377 1132 566 283 850 425 1276 638 319 958 479
+1438 719 2158 1079 3238 1619 4858 2429 7288 3644 1822 911 2734 1367 4102 2051
+6154 3077 9232 4616 2308 1154 577 1732 866 433 1300 650 325 976 488 244 122 61
+184 92 46 23 70 35 106 53 160 80 40 20 10 5 16 8 4 2 1
+
+Longest walk up to 10^6: 837,799, 524 steps, peak 2,974,984,576.
+Highest walk up to 10^6: 704,511, peak 56,991,483,520, 242 steps.
+
+Peak memory of a run that computes nothing: 24.5 MiB
+Times are for the records in memory. Steps: the walk steps made.
+
+way                 up to   seconds of each run              median s  peak MiB    steps walked  a number
+walk every number   10^3    0.004303 0.004302 0.004341       0.004303      24.5          59,542     59.54
+walk every number   10^4    0.063266 0.063900 0.062897       0.063266      24.5         849,666     84.97
+walk every number   10^5    0.795310 0.809372 0.808227       0.808227      24.5      10,753,840    107.54
+walk every number   10^6    9.992952 9.899440 9.889472       9.899440      24.5     131,434,424    131.43
+table of lengths    10^3    0.000748 0.000765 0.000772       0.000765      24.5           2,372      2.37
+table of lengths    10^4    0.007474 0.007539 0.007543       0.007539      24.5          23,296      2.33
+table of lengths    10^5    0.076766 0.075126 0.074704       0.075126      24.8         235,450      2.35
+table of lengths    10^6    0.757606 0.759212 0.763714       0.759212      28.2       2,355,035      2.36
+table of lengths    10^7    7.875297 7.810036 7.837287       7.837287      61.9      23,625,961      2.36
+
+Up to 10^3: 20 records, last 871 with 178 steps. The table is 4,004 bytes.
+Up to 10^4: 26 records, last 6,171 with 261 steps. The table is 40,004 bytes.
+Up to 10^5: 35 records, last 77,031 with 350 steps. The table is 400,004 bytes.
+Up to 10^6: 44 records, last 837,799 with 524 steps. The table is 4,000,004 bytes.
+Up to 10^7: 54 records, last 8,400,511 with 685 steps. The table is 40,000,004 bytes.
+At each size every way and run gave the same records, and the last record is the published one.
+
+Walks that stop as soon as they are below their start (no lengths):
+  up to 10^3: 5,379 steps, 5.38 a number
+  up to 10^4: 51,838 steps, 5.18 a number
+  up to 10^5: 520,911 steps, 5.21 a number
+  up to 10^6: 5,226,260 steps, 5.23 a number
+  up to 10^7: 52,359,351 steps, 5.24 a number

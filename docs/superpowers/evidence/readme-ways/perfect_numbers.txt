@@ -1,0 +1,81 @@
+Ways to find perfect numbers
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 1.42
+The ways are plain Python: their times compare with each other and not with the programs of the project.
+Checked: division and Lucas-Lehmer agree with the known exponents for all 14 prime p up to 43.
+Checked: both ways give the same sum of divisors for n = 2 to 2000.
+Checked: the formulas for the divisors tried, up to n = 2000.
+Checked: at N = 8, perfect_numbers.py writes the same lines of numbers as the ways.
+Checked: at N = 8, the Rust program writes the same lines of numbers as the ways.
+
+All perfect numbers up to 10^X.
+count: divisors tried, divisions of 2^p - 1, or squarings.
+way                   limit              count found  seconds of each run                 median s  peak MiB
+all divisors          10^4            49995000     4  2.845528 2.894221 2.877219          2.877219      20.0
+divisor pairs         10^4              651750     4  0.021919 0.021140 0.021741          0.021741      20.0
+divisor pairs         10^5            20932170     4  0.602615 0.601168 0.605559          0.602615      20.0
+divisor pairs         10^6           665167500     4  30.161341 30.248119 30.035602      30.161341      20.0
+Euclid, division      10^4                   7     4  0.000022 0.000022 0.000021          0.000022      20.0
+Euclid, division      10^5                   7     4  0.000021 0.000022 0.000022          0.000022      20.0
+Euclid, division      10^6                   7     4  0.000022 0.000021 0.000022          0.000022      20.0
+Euclid, division      10^8                  62     5  0.000030 0.000030 0.000030          0.000030      20.0
+Euclid, division      10^12                603     7  0.000059 0.000057 0.000059          0.000059      20.0
+Euclid, division      10^18                742     7  0.000070 0.000071 0.000082          0.000071      20.0
+Euclid, division      10^36             125250     8  0.008095 0.009186 0.008222          0.008222      20.0
+Euclid, Lucas-Lehmer  10^4                   9     4  0.000021 0.000020 0.000020          0.000020      20.0
+Euclid, Lucas-Lehmer  10^5                   9     4  0.000021 0.000028 0.000021          0.000021      19.9
+Euclid, Lucas-Lehmer  10^6                   9     4  0.000021 0.000021 0.000021          0.000021      20.0
+Euclid, Lucas-Lehmer  10^8                  29     5  0.000029 0.000030 0.000029          0.000029      20.0
+Euclid, Lucas-Lehmer  10^12                 61     7  0.000040 0.000039 0.000039          0.000039      19.9
+Euclid, Lucas-Lehmer  10^18                109     7  0.000053 0.000060 0.000052          0.000053      20.0
+Euclid, Lucas-Lehmer  10^36                406     8  0.000165 0.000166 0.000165          0.000165      20.0
+Euclid, Lucas-Lehmer  10^37                465     9  0.000188 0.000192 0.000194          0.000192      20.0
+Euclid, Lucas-Lehmer  10^54                915    10  0.000377 0.000388 0.000389          0.000388      20.0
+Checked: every list above is the list of known perfect numbers.
+
+How far each way comes in 10.0 s (one run each).
+all divisors: every number up to 18301; all up to 10^4; 4 found; largest 8128, 4 digits.
+divisor pairs: every number up to 520001; all up to 10^5; 4 found; largest 8128, 4 digits.
+Euclid, Lucas-Lehmer: every prime p up to 3491; all up to 10^2106; 18 found; largest the one of p = 3217, 1937 digits.
+Euclid, division: see the one test of p = 61 below. Within that time it has all up to 10^36 and no more.
+
+One test of 2^p - 1. count: divisions or squarings.
+way                        p digits M digits N       count  seconds of each run                 median s  peak MiB
+Euclid, division           2        1        1           0  0.000003 0.000003 0.000003          0.000003      20.0
+Euclid, division           3        1        2           0  0.000003 0.000003 0.000003          0.000003      20.0
+Euclid, division           5        2        3           2  0.000004 0.000004 0.000004          0.000004      20.0
+Euclid, division           7        3        4           5  0.000004 0.000004 0.000004          0.000004      20.0
+Euclid, division          13        4        8          44  0.000005 0.000005 0.000005          0.000005      20.0
+Euclid, division          17        6       10         180  0.000010 0.000010 0.000010          0.000010      20.0
+Euclid, division          19        6       12         361  0.000020 0.000020 0.000021          0.000020      19.9
+Euclid, division          31       10       19       23169  0.001513 0.001514 0.001482          0.001513      20.0
+Euclid, division          61       19       37   759250124  77.112782                          77.112782      20.0
+Euclid, Lucas-Lehmer       2        1        1           0  0.000001 0.000001 0.000001          0.000001      20.0
+Euclid, Lucas-Lehmer       3        1        2           1  0.000002 0.000002 0.000002          0.000002      20.0
+Euclid, Lucas-Lehmer       5        2        3           3  0.000003 0.000003 0.000003          0.000003      20.0
+Euclid, Lucas-Lehmer       7        3        4           5  0.000003 0.000003 0.000003          0.000003      20.0
+Euclid, Lucas-Lehmer      13        4        8          11  0.000004 0.000004 0.000004          0.000004      20.0
+Euclid, Lucas-Lehmer      17        6       10          15  0.000005 0.000005 0.000005          0.000005      20.0
+Euclid, Lucas-Lehmer      19        6       12          17  0.000005 0.000005 0.000005          0.000005      20.0
+Euclid, Lucas-Lehmer      31       10       19          29  0.000011 0.000011 0.000013          0.000011      19.9
+Euclid, Lucas-Lehmer      61       19       37          59  0.000024 0.000024 0.000024          0.000024      20.0
+Euclid, Lucas-Lehmer      89       27       54          87  0.000033 0.000033 0.000033          0.000033      20.0
+Euclid, Lucas-Lehmer     107       33       65         105  0.000045 0.000045 0.000044          0.000045      20.0
+Euclid, Lucas-Lehmer     127       39       77         125  0.000057 0.000060 0.000057          0.000057      20.0
+Euclid, Lucas-Lehmer     521      157      314         519  0.000658 0.000663 0.000696          0.000663      20.0
+Euclid, Lucas-Lehmer     607      183      366         605  0.000936 0.000914 0.000921          0.000921      20.0
+Euclid, Lucas-Lehmer    1279      386      770        1277  0.005380 0.005445 0.005359          0.005380      20.0
+Euclid, Lucas-Lehmer    2203      664     1327        2201  0.023476 0.022652 0.023289          0.023289      20.0
+Euclid, Lucas-Lehmer    2281      687     1373        2279  0.025802 0.025796 0.025857          0.025802      20.0
+Euclid, Lucas-Lehmer    3217      969     1937        3215  0.070837 0.070302 0.068300          0.070302      20.0
+Euclid, Lucas-Lehmer    4253     1281     2561        4251  0.151744 0.151113 0.152249          0.151744      20.0
+Euclid, Lucas-Lehmer    4423     1332     2663        4421  0.170548 0.171509 0.170566          0.170566      20.0
+Euclid, Lucas-Lehmer    9689     2917     5834        9687  1.516410 1.513266 1.513060          1.513266      20.0
+Euclid, Lucas-Lehmer    9941     2993     5985        9939  1.632658 1.639098 1.639443          1.639098      19.9
+Euclid, Lucas-Lehmer   11213     3376     6751       11211  2.284271 2.309689 2.289142          2.289142      20.0
+Checked: each test above says prime.
+Division is not run from p = 89 on: 2^89 - 1 needs about 1.24e+13 divisions.
+All checks passed.
