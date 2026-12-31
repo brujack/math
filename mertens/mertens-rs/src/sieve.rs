@@ -172,6 +172,15 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_may_end_at_a_square() {
+        // The last number decides which primes the piece is sieved with.
+        for p in [2, 3, 5, 7, 11, 97] {
+            let (lo, hi) = (p * p - 1, p * p);
+            assert_eq!(mobius(lo, hi), scores_by_trial_division(lo, hi), "{hi}");
+        }
+    }
+
+    #[test]
     fn a_piece_near_10_to_the_13() {
         let lo = 10_000_000_000_000;
         assert_eq!(mobius(lo, lo + 199), scores_by_trial_division(lo, lo + 199));
