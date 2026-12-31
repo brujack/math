@@ -100,9 +100,9 @@ class SumTest(unittest.TestCase):
         self.assertEqual(terms, [(30, 1), (15, -1), (10, -1)])
 
     def test_large_terms_leave_out_a_score_of_0_and_stop_above_u(self):
-        # The score of 4 is 0. 100 // 5 = 20 is not above u, though 5 has a score.
-        terms = mertens.large_terms(100, 21, mertens.mobius(21))
-        self.assertEqual(terms, [(100, 1), (50, -1), (33, -1)])
+        # The score of 4 is 0. 105 // 5 = 21 is u and not above it.
+        terms = mertens.large_terms(105, 21, mertens.mobius(21))
+        self.assertEqual(terms, [(105, 1), (52, -1), (35, -1)])
 
 
 class MertensTest(unittest.TestCase):

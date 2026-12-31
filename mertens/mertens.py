@@ -80,7 +80,7 @@ def small_ranges(y: int, u: int) -> tuple[int, int, int]:
 
 
 def _rest(y: int, u: int, totals: array[int]) -> int:
-    """S(y): what the large terms of the sum over k must add up to."""
+    """S(y) = 1 minus the M(y // k) that totals holds, those with y // k up to u."""
     first_k, last_k, last_q = small_ranges(y, u)
     by_k = sum([totals[y // k] for k in range(first_k, last_k + 1)])
     # Many k give the same q = y // k. So each q is taken once, times that many.
@@ -95,6 +95,9 @@ def mertens(x: int) -> int:
     u = sieve_limit(x)
     scores = mobius(u)
     totals = array("i", accumulate(scores))
+    # The M(y // k) for k = 1 to y add up to 1, so S(y) is the sum of those above
+    # u. Turned around, M(x) is the sum of score(i) * S(x // i) over the i with
+    # x // i above u.
     return sum(mu * _rest(y, u, totals) for y, mu in large_terms(x, u, scores))
 
 
