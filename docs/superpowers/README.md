@@ -95,6 +95,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-30 | [primepi, LMO](plans/2026-12-30-primepi-lmo.md) | [primepi LMO](specs/2026-12-30-primepi-lmo-design.md) | Done (math#398) |
 | 2026-12-30 | [Teaching READMEs, trial with fib](plans/2026-12-30-teaching-readmes-fib.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#399); the other READMEs follow in plans of their own |
 | 2026-12-31 | [Teaching README of primepi](plans/2026-12-31-teaching-readme-primepi.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#400) |
+| 2026-12-31 | [Teaching READMEs of pi, e and factorial](plans/2026-12-31-teaching-readmes-pi-e-factorial.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | In progress |
 
 ---
 
