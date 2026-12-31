@@ -3,9 +3,9 @@
 [![mertens-py](https://github.com/brujack/math/actions/workflows/mertens-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/mertens-py.yml)
 ![python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/python.json)
 
-In 1897 Franz Mertens published a table 50 pages long [[2](#references)]. It follows a walk of 10,000 steps along a straight line. Each number tells the walker what to do: one step forward, one step back, or stand still. On both sides of the start stands a fence, and the fences move outwards as the walk goes on. In the whole table, after the first step, the walker never touches a fence. Mertens judged it "very probable" that this never happens.
+In 1897 Franz Mertens published a table 50 pages long [[2](#references)]. It follows a walk of 10,000 steps along a straight line. Each number tells the walker what to do: one step forward, one step back, or stand still. On both sides of the start stands a fence, and the fences move outwards as the walk goes on. In the whole table, from the second step on, the walker never touches a fence. Mertens judged it "very probable" that this never happens.
 
-Computers have since followed the walk for ten thousand million million steps, one after the other [[3](#references)]. After that first step, the walker has not touched a fence once.
+Computers have since followed the walk for ten thousand million million steps, one after the other [[3](#references)]. The walker has still not touched a fence.
 
 And yet it will. Two mathematicians proved it in 1985. They could not say where [[1](#references)].
 
@@ -46,7 +46,7 @@ Where the walker stands after step x is written M(x): the sum of the scores of 1
 
 The fences stand at √n and −√n after step n. After 100 steps they are 10 away from the start, and after 10,000 steps 100 away. The claim that carries the name of Mertens is that |M(n)| is below √n for every n above 1. (|M(n)| is M(n) without its sign: how far away the walker is.)
 
-The program answers two things. It prints M(x) for x = 10, 100, 1,000 and so on. And it can follow the walk step by step and report where the walker came closest to each fence.
+The program answers two things. It prints M(x) for x = 10, 100, 1,000 and so on. And it can follow the walk step by step and report, for one stretch after another, where the walker came closest to each fence.
 
 ## How it works
 
@@ -54,7 +54,7 @@ The program answers two things. It prints M(x) for x = 10, 100, 1,000 and so on.
 
 How close does it get? Divide the walker's place by the distance of the fence: M(n)/√n. At 1 or −1 the walker is at a fence.
 
-The closest call comes at once. After 5 steps the walker is at −2, and the fence is at −√5, about −2.236. That is 0.894 of the way. So one record for the whole walk tells you nothing, because step 5 holds it on every walk that this program can take. Look at one stretch after another instead:
+The closest call comes at once. After 5 steps the walker is at −2, and the fence is at −√5, about −2.236. That is 0.894 of the way. So one record for the whole walk tells you nothing, because on every walk that this program can take, step 5 holds it. Look at one stretch after another instead:
 
 | Steps | Nearest to the upper fence | Nearest to the lower fence |
 | --- | --- | --- |
@@ -75,9 +75,11 @@ Robert von Sterneck went on with the tables, and by 1913 he dared to say more: a
 
 Look at the table again. At step 199, and at step 200, the walker still got further than half. After that, every row agrees with von Sterneck.
 
-In 1979 Henri Cohen and François Dress reported on a small computer that had walked for a week, through every step up to 7.8 thousand million [[2](#references)]. At step 7,725,038,629 the walker stands at 43,947. Half the way to the fence is 43,946.1.
+In 1960 Wolfgang Jurkat proved that this law must break. His proof did not say where [[1](#references)]. Three years later Gerhard Neubauer had places: near step 7.77 thousand million the walker was beyond half of the way [[1](#references)].
 
-The law had held for more than seven thousand million steps, and then it broke. You can check the place yourself. Finding it took a week, but looking at it takes two seconds:
+Which step is the first? In 1979 Henri Cohen and François Dress reported on a small computer that had walked for a week, through every step up to 7.8 thousand million [[2](#references)]. At step 7,725,038,629 the walker stands at 43,947. Half the way to the fence is 43,946.1. No step after 200 and before this one gets so far.
+
+So the law holds for more than seven thousand million steps, and then it breaks. You can check the place yourself. Finding it took a week, but looking at it takes two seconds:
 
 ```console
 $ python3 -c "import mertens; print(mertens.mertens(7_725_038_629))"
@@ -103,7 +105,7 @@ Yes. A year has at most 366 days. If all the birthdays were different, there cou
 
 Their reason is far deeper than counting days, but its outline can be told. The number M(n)/√n moves like the water in a harbour that many waves reach at once. Each wave swings up and down in its own rhythm and has its own fixed height. (The waves belong to the zeros of the [zeta function](../zeta/README.md), and they swing in the logarithm of n, not in n itself.) Most of the time some go up while others go down, and the water stays low. No single wave reaches the fence.
 
-But the rhythms are all different. So there are moments when many of the large waves are near their top together. It had been proved before that what the largest waves do together at one moment, M(n)/√n must do too, almost exactly, for some n. So the two did not search for a number. They searched for a moment. With 2,000 waves worked out to 100 digits and a new way to line up rhythms, they found one at which the water stands at 1.06, and another at −1.009. Both fences fall [[1](#references)].
+But the rhythms are all different. So there are moments when many of the large waves are near their top together. It had been proved before that whatever height the largest waves reach together at one moment, M(n)/√n comes as near to it as you like, or goes beyond it, for some n. So the two did not search for a number. They searched for a moment. With 2,000 waves worked out to 100 digits and a new way to line up rhythms, they found one at which the water stands at 1.06, and another at −1.009. Both fences fall [[1](#references)].
 
 Where? Nobody knows. In 2025 Seungki Kim and Phong Nguyen showed that it happens before a number with about 8,500,000,000,000,000,000 digits [[4](#references)]. That is not the number of steps. It is how many digits you would need to write the number of steps down.
 
