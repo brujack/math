@@ -2,7 +2,7 @@
 """Check every project README against the README standard.
 
 The standard is docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
-(R1 to R5). A project in OLD_LAYOUT is not rewritten yet and is checked against
+(R1 to R5, and the rule of its component 4 that a heading holds no formula). A project in OLD_LAYOUT is not rewritten yet and is checked against
 the sections of the 2026-12-02 spec; anchors are checked for both.
 
 Usage: check_project_readmes.py [project ...]
@@ -22,6 +22,7 @@ import re
 import sys
 import unicodedata
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 from itertools import groupby
 from pathlib import Path
@@ -82,8 +83,10 @@ SUBSECTIONS: tuple[tuple[str, str], ...] = (  # (## section, ### it must hold)
 OUTSIDE_WORK = ("References", "Other programs")
 ONE_WAY_START = "One sensible way:"
 
-# Projects not rewritten yet. Rewriting a README takes its project out; when
-# this is empty, it and the old headings go.
+# Projects not rewritten yet. Rewriting a README takes its project out. When
+# this is empty, delete it with all that serves only the old layout: HEADINGS,
+# _check_old_sections, _check_precision (PRECISION_PROJECTS stays), and the
+# branches on this set in _check_headings and check_project.
 OLD_LAYOUT: frozenset[str] = frozenset(PROJECTS)
 # Projects with one sensible way to solve their problem: a paragraph, no table.
 ONE_WAY: frozenset[str] = frozenset()
@@ -129,6 +132,8 @@ MOD_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+")
 SEPARATOR_CELL_RE = re.compile(r":?-+:?")
 ATX_HEADING_RE = re.compile(r" {0,3}#{1,6}(?:\s+|$)(.*?)(?:\s+#+)?\s*$")
 CODE_SPAN_RE = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
+# A code span or the start of a comment, whichever comes first on a line.
+SPAN_OR_COMMENT_RE = re.compile(rf"{CODE_SPAN_RE.pattern}|<!--")
 # What GitHub does not render as heading text, with what stays of it.
 UNRENDERED = (
     (re.compile(r"!\[[^\]]*\]\([^)]*\)"), ""),
@@ -188,10 +193,46 @@ def _headings(lines: list[str], prefix: str = "## ") -> list[tuple[int, str]]:
     ]
 
 
+def _comment_free(line: str) -> tuple[str, bool]:
+    """`line` without its comments, and whether one stays open at its end."""
+    kept = ""
+    pos = 0
+    while found := SPAN_OR_COMMENT_RE.search(line, pos):
+        if found.group() != "<!--":
+            kept += line[pos : found.end()]
+            pos = found.end()
+            continue
+        kept += line[pos : found.start()]
+        close = line.find("-->", found.end())
+        if close == -1:
+            return kept, True
+        pos = close + 3
+    return kept + line[pos:], False
+
+
+def _uncommented(lines: list[str]) -> list[str]:
+    """`lines` with the text of HTML comments removed and every line kept in its
+    place; a comment marker in fenced code or in a code span is text."""
+    out: list[str] = []
+    fence = ""
+    open_comment = False
+    for line in lines:
+        if open_comment:
+            _, closed, rest = line.partition("-->")
+            kept, open_comment = _comment_free(rest) if closed else ("", True)
+        elif fence or line.lstrip()[:3] in ("```", "~~~"):
+            marker = line.lstrip()[:3]
+            fence = "" if marker == fence else fence or marker
+            kept = line
+        else:
+            kept, open_comment = _comment_free(line)
+        out.append(kept)
+    return out
+
+
 def _visible(lines: list[str]) -> list[str]:
     """Lines outside fenced code, with HTML comments removed."""
-    text = "\n".join(line for _, line in _prose(lines))
-    return re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.DOTALL).split("\n")
+    return [line for _, line in _prose(_uncommented(lines))]
 
 
 # --- anchors ---------------------------------------------------------------
@@ -281,14 +322,14 @@ def _link_failure(root: Path, readme: Path, raw: str, skip_github: bool) -> str 
 
 
 def _anchor_failure(root: Path, readme: Path, raw: str) -> str | None:
-    """A dead anchor into a Markdown file; a missing file is the link check's job."""
+    """A dead anchor into a Markdown file, for a link that `_link_failure` passed,
+    so a local target is inside the repository and exists."""
     if SCHEME_RE.match(raw) or "#" not in raw:
         return None
     path, _, fragment = raw.partition("#")
     name = unquote(path.split("?")[0])
     target = (readme.parent / name).resolve() if name else readme.resolve()
-    inside = target.is_relative_to(root.resolve())
-    if not (inside and target.suffix.lower() == ".md" and target.is_file()):
+    if target.suffix.lower() != ".md":
         return None
     if unquote(fragment) in _anchors(_lines(target)) | {"top"}:
         return None
@@ -322,6 +363,12 @@ def _check_headings(project: str, lines: list[str]) -> list[str]:
     found = [name for _, name in _headings(lines)]
     if found == expected:
         return []
+    if project in OLD_LAYOUT and found == list(NEW_HEADINGS):
+        message = (
+            f"{project}/README.md: has the new ## headings: remove {project} from "
+            "OLD_LAYOUT in scripts/check_project_readmes.py"
+        )
+        return [message]
     return [
         f"{project}/README.md: ## headings differ: expected {expected}, found {found}"
     ]
@@ -465,7 +512,10 @@ def _check_subsections(project: str, lines: list[str]) -> list[str]:
     if project in PRECISION_PROJECTS:
         required.append(("How it works", "Precision"))
     failures = []
+    everywhere = Counter(name for _, name in _headings(lines, "### "))
     for parent, title in required:
+        if everywhere[title] > 1:
+            failures.append(f"{project}/README.md: ### {title} stands more than once")
         found = [name for _, name in _headings(_section(lines, parent), "### ")]
         if title not in found:
             failures.append(
@@ -481,13 +531,20 @@ def _check_run_link(project: str, lines: list[str]) -> list[str]:
 
 
 def _data_rows(body: list[str]) -> int:
-    """Rows below the header of the longest table in `body`."""
+    """Rows below the header of the longest table in `body` that hold anything."""
     most = 0
     for is_table, group in groupby(body, lambda line: line.lstrip().startswith("|")):
         block = list(group)
         if is_table and len(block) > 1 and _is_separator_row(block[1]):
-            most = max(most, len(block) - 2)
+            rows = [r for r in block[2:] if not _is_separator_row(r)]
+            most = max(most, sum(any(_split_row(r)) for r in rows))
     return most
+
+
+def _has_table(body: list[str]) -> bool:
+    return any(
+        line.lstrip().startswith("|") and _is_separator_row(line) for line in body
+    )
 
 
 def _has_one_way_paragraph(body: list[str]) -> bool:
@@ -498,24 +555,37 @@ def _has_one_way_paragraph(body: list[str]) -> bool:
     )
 
 
+def _check_one_way(project: str, body: list[str]) -> list[str]:
+    where = (
+        f"{project}/README.md: {project} is in ONE_WAY in "
+        "scripts/check_project_readmes.py, so ## Ways to solve it"
+    )
+    failures = []
+    if not _has_one_way_paragraph(body):
+        failures.append(
+            f'{where} needs a paragraph beginning "{ONE_WAY_START}"; '
+            f"or take {project} out of ONE_WAY and write a table"
+        )
+    if _has_table(body):
+        failures.append(f"{where} takes no table")
+    return failures
+
+
 def _check_ways(project: str, lines: list[str]) -> list[str]:
     body = _visible(_section(lines, "Ways to solve it"))
-    said = _has_one_way_paragraph(body)
-    where = f"{project}/README.md:"
     if project in ONE_WAY:
-        if said:
-            return []
-        return [
-            f'{where} ## Ways to solve it has no paragraph beginning "{ONE_WAY_START}"'
-        ]
+        return _check_one_way(project, body)
     failures = []
-    if said:
+    if _has_one_way_paragraph(body):
         failures.append(
-            f'{where} "{ONE_WAY_START}" but the project is not listed as one'
+            f'{project}/README.md: "{ONE_WAY_START}" but {project} is not in ONE_WAY '
+            "in scripts/check_project_readmes.py: add it there, or write a table "
+            "instead"
         )
     if _data_rows(body) < 2:
         failures.append(
-            f"{where} ## Ways to solve it has no table with two rows below its header"
+            f"{project}/README.md: ## Ways to solve it has no table with two rows "
+            "below its header"
         )
     return failures
 
@@ -1046,6 +1116,8 @@ def check_project(root: Path, project: str) -> list[str]:
     if not readme.is_file():
         return [f"{project}/README.md missing"]
     lines = _lines(readme)
+    if project not in OLD_LAYOUT:
+        lines = _uncommented(lines)  # what a comment holds is not there
     failures = _check_headings(project, lines)
     failures += _check_links(root, readme)
     failures += _check_root_link(project, lines)

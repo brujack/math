@@ -300,6 +300,18 @@ class TestHeadingAnchors(unittest.TestCase):
         lines = ["```", "# fenced", "```", "<!--", "# hidden", "-->", "#nospace"]
         self.assertEqual(cpr._anchors(lines), set())
 
+    def test_comment_marker_in_a_code_span_starts_no_comment(self) -> None:
+        lines = ["Use `<!--` here", "# Seen", "`a` <!-- x --> `b`", "# Also"]
+        self.assertEqual(cpr._anchors(lines), {"seen", "also"})
+
+    def test_blanking_comments_keeps_the_line_numbers(self) -> None:
+        lines = ["a <!-- b", "```", "c --> d <!-- e --> f", "<!--", "```"]
+        self.assertEqual(cpr._uncommented(lines), ["a ", "", " d  f", "", ""])
+
+    def test_comment_marker_in_a_fence_starts_no_comment(self) -> None:
+        lines = ["```", "<!--", "```", "# Seen"]
+        self.assertEqual(cpr._uncommented(lines), lines)
+
     def test_empty_file_has_no_anchor(self) -> None:
         self.assertEqual(cpr._anchors([]), set())
 
@@ -346,13 +358,16 @@ class TestAnchorLinks(RepoCase):
         link = "[a](x.py#L1) [b](https://example.org/#gone)"
         self.assertEqual(self.linked(link), [])
 
+    def test_url_of_a_markdown_file_is_not_judged(self) -> None:
+        self.assertEqual(self.linked("[a](https://example.org/README.md#gone)"), [])
+
     def test_missing_markdown_target_gives_one_failure(self) -> None:
         self.assertEqual(
             self.linked("[a](no.md#gone)"),
             ["x/README.md: link no.md#gone does not exist"],
         )
 
-    def test_target_outside_the_repository_is_not_read(self) -> None:
+    def test_target_outside_the_repository_gives_one_failure(self) -> None:
         (self.base / "out.md").write_text("# Here\n", encoding="utf-8")
         self.assertEqual(
             self.linked("[a](../../out.md#gone)"),
@@ -399,12 +414,18 @@ class TestNewLayout(NewCase):
 
     def test_new_headings_fail_inside_the_set(self) -> None:
         self.project(readme=new_readme("x"))
-        self.assertTrue(
-            self.failures()[0].startswith("x/README.md: ## headings differ")
+        self.assertEqual(
+            self.failures()[0],
+            "x/README.md: has the new ## headings: remove x from OLD_LAYOUT in "
+            "scripts/check_project_readmes.py",
         )
 
     def test_headings_out_of_order_fail(self) -> None:
-        out = self.check(("## How it works", "## What it computes"))
+        out = self.check(
+            ("## How it works", "## SWAP"),
+            ("## Ways to solve it", "## How it works"),
+            ("## SWAP", "## Ways to solve it"),
+        )
         self.assertTrue(out[0].startswith("y/README.md: ## headings differ"))
 
     def test_each_missing_subsection_fails(self) -> None:
@@ -435,6 +456,39 @@ class TestNewLayout(NewCase):
     def test_subsection_in_a_fence_does_not_count(self) -> None:
         out = self.check(("### Usage", "```\n### Usage\n```"))
         self.assertEqual(out, ["y/README.md: ### Usage missing under ## How to run it"])
+
+    def test_commented_subsection_is_missing(self) -> None:
+        out = self.check(("### Usage", "<!--\n### Usage\n-->"))
+        self.assertEqual(out, ["y/README.md: ### Usage missing under ## How to run it"])
+
+    def test_commented_section_is_missing(self) -> None:
+        out = self.check(("## Our results", "<!--\n## Our results\n-->"))
+        self.assertTrue(out[0].startswith("y/README.md: ## headings differ"))
+        self.assertIn("y/README.md: ### Performance missing under ## Our results", out)
+
+    def test_commented_host_name_does_not_count(self) -> None:
+        out = self.check(("Measured on claude.", "Measured. <!-- claude -->"))
+        self.assertEqual(
+            out, ["y/README.md: ### Performance has no line naming `claude`"]
+        )
+
+    def test_code_span_with_a_comment_marker_hides_nothing(self) -> None:
+        self.assertEqual(self.check(("Maths.", "Use `<!--` here.")), [])
+
+    def test_repeated_required_subsection_fails(self) -> None:
+        cases = {
+            "References": ("- OEIS A000045", "- OEIS A000045\n\n### References"),
+            "Usage": ("Maths.", "### Usage"),
+        }
+        for title, edit in cases.items():
+            with self.subTest(title=title):
+                self.assertIn(
+                    f"y/README.md: ### {title} stands more than once", self.check(edit)
+                )
+
+    def test_subsection_ends_at_a_section_that_follows_directly(self) -> None:
+        lines = ["### A", "x", "## B", "y"]
+        self.assertEqual(cpr._section(lines, "A", level=3), ["x"])
 
     def test_precision_is_required_under_how_it_works(self) -> None:
         missing = ["fib/README.md: ### Precision missing under ## How it works"]
@@ -514,6 +568,10 @@ class TestHowToRunLink(NewCase):
             self.check((", [run it](#how-to-run-it)", "")), list(self.MISSING)
         )
 
+    def test_commented_link_does_not_count(self) -> None:
+        edit = ("[run it](#how-to-run-it)", "<!-- [run it](#how-to-run-it) -->")
+        self.assertEqual(self.check(edit), list(self.MISSING))
+
     def test_link_after_the_first_section_does_not_count(self) -> None:
         out = self.check(
             (", [run it](#how-to-run-it)", ""),
@@ -526,12 +584,22 @@ class TestWays(NewCase):
     NO_TABLE = (
         "y/README.md: ## Ways to solve it has no table with two rows below its header",
     )
-    FOREIGN = ('y/README.md: "One sensible way:" but the project is not listed as one',)
+    FOREIGN = (
+        (
+            'y/README.md: "One sensible way:" but y is not in ONE_WAY in '
+            "scripts/check_project_readmes.py: add it there, or write a table instead"
+        ),
+    )
     ABSENT = (
         (
-            "y/README.md: ## Ways to solve it has no paragraph beginning "
-            '"One sensible way:"'
+            "y/README.md: y is in ONE_WAY in scripts/check_project_readmes.py, so "
+            '## Ways to solve it needs a paragraph beginning "One sensible way:"; '
+            "or take y out of ONE_WAY and write a table"
         ),
+    )
+    BOTH = (
+        "y/README.md: y is in ONE_WAY in scripts/check_project_readmes.py, so "
+        "## Ways to solve it takes no table"
     )
 
     def one_way(self, body: str) -> list[str]:
@@ -561,8 +629,23 @@ class TestWays(NewCase):
         self.assertEqual(self.one_way("Text.\n\nOne sensible way: sieve."), [])
 
     def test_one_way_project_without_the_paragraph_fails(self) -> None:
-        self.assertEqual(self.one_way(WAYS_TABLE), list(self.ABSENT))
+        self.assertEqual(self.one_way("Text."), list(self.ABSENT))
         self.assertEqual(self.one_way("Text\nOne sensible way: no."), list(self.ABSENT))
+
+    def test_one_way_project_with_a_table_fails(self) -> None:
+        for table in (WAYS_TABLE, "| Way |\n|---|"):
+            with self.subTest(table=table):
+                out = self.one_way(f"One sensible way: sieve.\n\n{table}")
+                self.assertEqual(out, [self.BOTH])
+
+    def test_one_way_paragraph_directly_below_a_subheading(self) -> None:
+        self.assertEqual(self.one_way("### All\nOne sensible way: sieve."), [])
+
+    def test_empty_and_separator_rows_are_no_data(self) -> None:
+        for row in ("|  |  |", "|---|---|"):
+            with self.subTest(row=row):
+                out = self.check(("| two | 2 s |", row))
+                self.assertEqual(out, list(self.NO_TABLE))
 
     def test_paragraph_outside_the_set_fails(self) -> None:
         edit = (WAYS_TABLE, f"{WAYS_TABLE}\n\nOne sensible way: sieve.")
