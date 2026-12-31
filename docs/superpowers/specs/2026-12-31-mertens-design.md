@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-31
 - **Design approved:** 2026-12-31, operator: "yes"
+- **Approved:** 2026-12-31
 - **Scope:** new project `mertens/`, Python first and Rust second, one pull request each
 
 ## Purpose
@@ -285,21 +286,21 @@ All three lenses implemented the formulas from the text and found no wrong numbe
 Finding: The largest size could ship without ever being run. The expected `--yes` limit for Python left out that a run computes every row. The text undersold the check inside the walk, which had one blind spot: scores that are all 0.
 Assumption: The time keeps growing 5 to 6.5 times per digit above 10^16. To settle: a run at 17, then one at 19.
 Changed: only sizes that were run are offered; limits are timed on the whole command; the walk starts from the literal 1. The run at 17 took 229 s and gave the published value, 5.3 times the run at 16.
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 #### Ergonomics
 
 Finding: The same two points about limits. The Python library functions could not be built as described. Some cases at the command line had no message. The first row of the walk file left out n = 1 without saying so.
 Assumption: 18 and 19 are usable and correct in Rust. To settle: run them.
 Changed: the functions have stated ranges and signatures; each message is given; the title of the walk file says "from n = 2".
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 #### Risk
 
 Finding: One size of piece makes the work for each i grow ten times per digit, so 10^19 would take about 15 hours by a model, not 4. Finished pieces pile up in memory. In a trial build 15 mutants survived, because choices that change only the speed cannot be seen in a result; the limit u could even be 0. One count passes signed 64 bits only at 10^19.
 Assumption: A run at 19 is practical. To settle: runs at 17 and 18.
 Changed: windows of 2^20 numbers sieved in pieces of 2^17, joined in batches. The reviewer's own remedy, larger pieces, was measured and is five times slower. Choices of speed are functions with pinned values, and the walk skips whole blocks. A test at y = 10^19 was added.
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 ### Round 2 (reviewed at `b9a2117f`)
 
@@ -310,21 +311,21 @@ All three lenses again found no wrong number. The rule that skips blocks gave no
 Finding: The two sizes, window and piece, treat a symptom. Going through the pairs (i, k) above √x removes the cause and needs one size. The machinery for 10^19 has no user if nobody approves the run at 19. Skipping blocks saves no time in Python.
 Assumption: The operator approves a run at 19, and it finishes in an acceptable time. To settle: ask, then run it.
 Changed: the pairs replace the windows, after I measured them (42 s and 64 MiB at 10^16, and the right values from 10^13 to 10^17). V2 and V3 now make the runs at 19 and at 13 with `--walk` part of the build, so approving the spec approves them. The text says that skipping blocks is there for the tests and not for speed.
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 #### Ergonomics
 
 Finding: R10 and Errors disagreed about a very large N in Rust. The form of the scores, Ctrl-C, the names of the fixtures and two places to register were not given. The figures for Python at 12 used half of the limit u that R6 asks for.
 Assumption: `mertens 12` in Python takes more than 60 s. To settle: time the finished program (V1).
 Changed: all of them are now in the requirements, and Python was measured again with u = x^(2/3).
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 #### Risk
 
 Finding: The list of choices that change only the speed was incomplete. A trial build left 9 mutants alive in Rust, and none after the rest of the list was pinned. In Python 8 survived.
 Assumption: The Python module can be written with no surviving mutant and no declared equivalent. To settle: `make mutants` on the finished module.
 Changed: the list is complete and in R6. The text says what the parallel pieces of the walk compare with.
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 ### Round 3, one lens on the pairs (i, k) only (reviewed at `810f1954`)
 
@@ -335,7 +336,7 @@ Built from the text alone and compared with the plain sum in 1,676,880 runs: no 
 Finding: A piece that holds √x must not use the pairs, or small sizes become slow: 31 s instead of 0.02 s at 10^9. The test at 10^19 could be read in two ways, and a piece far above √x may have nothing to add up.
 Assumption: The run at 10^19 takes about two and a half hours. To settle: a run at 18 first.
 Changed: both texts are now exact, and V2 has the run at 18.
-Disposition:
+Disposition: Addressed (operator, 2026-12-31: "Yes to all").
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -351,13 +352,13 @@ Report: [round1.md](2026-12-31-mertens-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | u is x^(2/3) in both languages (R6). Python was measured again at 10, 11 and 12 with that limit. | unjudged | |
-| F1.2 | Fixed | V2 runs 19 as part of the build. If that fails, the largest N and the range in R4 both come down (R9). | unjudged | |
-| F1.3 | Fixed | Structure says that B is 0 there, so the wrong count harms only a debug build. The test stays, because it compares the count itself. | unjudged | |
-| F1.4 | Fixed | ADR-0060 is named in Structure and R17. | unjudged | |
-| F1.5 | Fixed | R10 has the exception for Rust. | unjudged | |
-| F1.6 | Fixed | The length of a piece or block and the number of pieces in a batch are in the list of pinned values (R6). | unjudged | |
-| F1.7 | Fixed | R19 keeps the limit of 30,000 bytes. The plan names the text to shorten for each pull request. | unjudged | |
-| F1.8 | Fixed | The windows are gone. The time at 10^17 is that of the design as it now stands. | unjudged | |
+| F1.1 | Fixed | u is x^(2/3) in both languages (R6). Python was measured again at 10, 11 and 12 with that limit. | unjudged | Addressed ("Yes to all") |
+| F1.2 | Fixed | V2 runs 19 as part of the build. If that fails, the largest N and the range in R4 both come down (R9). | unjudged | Addressed ("Yes to all") |
+| F1.3 | Fixed | Structure says that B is 0 there, so the wrong count harms only a debug build. The test stays, because it compares the count itself. | unjudged | Addressed ("Yes to all") |
+| F1.4 | Fixed | ADR-0060 is named in Structure and R17. | unjudged | Addressed ("Yes to all") |
+| F1.5 | Fixed | R10 has the exception for Rust. | unjudged | Addressed ("Yes to all") |
+| F1.6 | Fixed | The length of a piece or block and the number of pieces in a batch are in the list of pinned values (R6). | unjudged | Addressed ("Yes to all") |
+| F1.7 | Fixed | R19 keeps the limit of 30,000 bytes. The plan names the text to shorten for each pull request. | unjudged | Addressed ("Yes to all") |
+| F1.8 | Fixed | The windows are gone. The time at 10^17 is that of the design as it now stands. | unjudged | Addressed ("Yes to all") |
 
 Stopped: reviewer recommended stopping in round 1
