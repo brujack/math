@@ -76,7 +76,7 @@ Six numbers (1, 1, 2, 3, 5, 8) are written; F(7) = 13 has two digits and is not.
 
 ### Precision
 
-The programs work with whole numbers of any length. They add them, compare them, and turn them into decimal digits, and all three are exact. So nothing is ever rounded: every digit in the file is right, up to the last of the 100,000. The formula with φ and √5 is different, because the digits of √5 never end. What that does to it, you see [below](#closed-formula-calculate-it-directly).
+The programs work with whole numbers of any length. They add them, compare them, and turn them into decimal digits, and all three are exact. So nothing is ever rounded: every digit in the file is right, up to the last of the 100,000. One of the four ways below, a formula with √5, is different, because the digits of √5 never end. What that does to it, you see [below](#closed-formula-calculate-it-directly).
 
 ## Ways to solve it
 
@@ -85,7 +85,7 @@ There are two questions here, and they have different answers.
 - **One number:** what is F(n), for one n?
 - **All of them:** what are all Fibonacci numbers with at most D digits? This is the question that this program answers.
 
-**Try it first:** we will look at four ways. Follow the definition backwards from F(n); add up from the start; jump with the doubling rule; or use the formula. Which one do you expect to be best for one number, say F(1,000,000)? And which one for the whole list? Write your guess down.
+**Try it first:** we will look at four ways. Follow the definition backwards from F(n); add up from the start; jump from the k-th number straight to the 2k-th; or use a formula that gives F(n) directly. Which one do you expect to be best for one number, say F(1,000,000)? And which one for the whole list? Write your guess down.
 
 ### Recursion: follow the definition
 
@@ -160,7 +160,6 @@ The first number of the last pair is the answer. There is one row for each binar
 
 #### What it is good for
 
-
 - _What it gains:_ very few steps. F(1,000,000) takes 20 instead of a million. It keeps only two numbers.
 - _What it pays:_ each step multiplies, and multiplying two long numbers costs far more than adding them. On paper, adding goes through the digits once, and multiplying goes through all digits of one number for every digit of the other. Computers have better ways: in the table below, going from n = 1,000,000 to n = 10,000,000 costs about 40 times the work, not 100. But the gap to adding stays large. The last step has the longest numbers and takes most of the time.
 - _For the whole list:_ the jumps pass only a few Fibonacci numbers. To get them all, you must do one doubling step for each number. A step for F(n) starts from the two numbers near n/2, so you must also keep many earlier numbers in memory.
@@ -189,6 +188,8 @@ _Proof._ Call the right side G(n) = (φ^n − ψ^n)/√5. We show that G follows
 - _What it gains:_ on paper it is the shortest way of all. It also says at once how long F(n) is, and we use it for that [below](#how-big-is-fn). It needs almost no work or memory.
 - _What it pays:_ the formula is exact, but √5 has endless digits, and a computer keeps only some of them. The usual 64-bit floating-point numbers (called `float` or `double`), which computers use for fractions, keep about 16. So φ is a little wrong from the start, and every multiplication by φ adds to the error, while the number itself gets longer too. At n = 60 the result is off by 0.003, at n = 65 by 0.04, at n = 70 by 0.44. Rounding to the nearest whole number still repairs that. At n = 71 it is off by 0.69, more than one half, and rounding goes to the wrong number. You can also see it in the digits. The computer keeps about 16, and the result has 15 before the decimal point at n = 71. So hardly one is left for the part behind the point, and that is where the rounding is decided.
 - _How far it gets:_ up to n = 70. For n = 71 it gives 308,061,521,170,130, and F(71) is 308,061,521,170,129. To go further, √5 is needed to about as many digits as the answer has, and every multiplication must then work with numbers of that length. That is the work of fast doubling again, plus the work for √5.
+
+Our program does not use this formula: it adds whole numbers.
 
 ### Side by side
 
@@ -338,7 +339,7 @@ The whole job, with the file written, on the machine `claude` (AMD Threadripper 
 | 4   | 47,851  | 239 MB    | 15.41 s  | 1.63 s  |
 | 5   | 478,498 | 23.9 GB   | > 10 min | 7.9 min |
 
-At X = 5 we stopped the Python program after 10 minutes. Memory is no problem at any size: both programs need less than 30 MiB for their numbers and text (the memory for Python itself is not in this figure). What limits you is the time, and the space on your disk.
+At X = 5 we stopped the Python program after 10 minutes. Memory is no problem at any size: both programs use less than 30 MiB of working memory. (Program files that the system loads, such as Python's own, are not counted here.) What limits you is the time, and the space on your disk.
 
 How do we know that the numbers are right? Python and Rust are two separate programs, and they find the same count and write a file of the same size at X = 1 to 4. The counts are those that the formula predicts. The tests compare with the known list of Fibonacci numbers in the [OEIS](#references). [How we measured](REFERENCE.md#how-we-measured) and [what the tests check](REFERENCE.md#correctness) stand in the reference.
 

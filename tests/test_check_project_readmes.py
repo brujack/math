@@ -806,7 +806,8 @@ class TestTryItFirst(NewCase):
                 self.assertEqual(self.check((TRY, f"{before}\n{TRY}")), [])
 
     def test_pipe_line_that_is_no_table_may_stand_before_it(self) -> None:
-        for text in ("|x| is the size.", "```\n| a |\n|---|\n```"):
+        two_lines = "|x| is the size,\n|y| the other."
+        for text in ("|x| is the size.", two_lines, "```\n| a |\n|---|\n```"):
             with self.subTest(text=text):
                 self.assertEqual(self.check((TRY, f"{text}\n\n{TRY}")), [])
 

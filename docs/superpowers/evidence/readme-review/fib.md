@@ -27,12 +27,12 @@ Every statement of the README before the teaching layout, from top to bottom. Wh
 | Closed form | Identity F(n) = (φ^n - ψ^n)/√5 | kept | named statement | Closed form (Binet's formula) |
 | Closed form | Proof by the shared recurrence and start values | kept | "by induction" and the end mark are written out | Closed form |
 | Closed form | Consequence (rounding): F(n) is the integer nearest to φ^n/√5 | kept | named statement; the bars are explained | Closed form |
-| Closed form | The program never computes this; the formula is used only to predict sizes | corrected | the README also measures it as a way to solve; the program still does not use it | Closed form |
+| Closed form | The program never computes this; the formula is used only to predict sizes | corrected | the README also measures it as a way to solve; the program still does not use it | Closed formula |
 | Size | log10 F(n) = nλ - σ + error, error below 10^-20 for n >= 49, about nλ - σ + 1 digits, factor φ per step | kept | - | How big is F(n)? |
 | Size | Count of numbers written: n* = floor((D + σ)/λ) | kept | named statement; floor is explained | How big is F(n)? |
 | Size | The five quantities, floors 49 to 478,498, a proof for these five only, agreeing with counts and the X = 5 byte size | kept | - | How big is F(n)? |
 | Size | Output size: about 2.39·D² bytes, 2.4e10 for D = 10^5 | kept | named statement; the sum sign is explained | How big is F(n)? |
-| Worked example | F(10) = 55 by adding and by Binet, with the figures | kept | - | Worked example |
+| Worked example | F(10) = 55 by adding and by Binet, with the figures | kept | - | Worked example; Closed form (Binet's formula) |
 | Worked example | Loop trace for limit 10; only D = 10^X from the command line; six numbers written | kept | - | Worked example |
 | Worked example | X = 1 writes 49 numbers, last F(49); F(50) has 11 digits | kept | - | Worked example |
 | Precision | No rounding; exact integers; only addition, comparison and conversion to decimal | kept | - | Precision |
@@ -234,7 +234,7 @@ A third reviewer checked the split version, and a fifth reader read it as a grad
 | Why the error grows, why each step costs 1.6 times, what division has to do with digits, where 4.8 comes from | reasons and small examples |
 | "Less than half of that tiny difference" without a reason | replaced by a trial on the calculator |
 | Answers stood directly under the questions | behind a click |
-| 32 MiB in one place and 30 MiB in another | said what each figure holds |
+| 32 MiB in one place and 30 MiB in another | they are different programs, and the second figure leaves out program files; both are said |
 | "They only add and compare" left out the conversion to digits | corrected |
 
 ## Links
