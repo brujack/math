@@ -1,6 +1,7 @@
 # Teaching READMEs: the new standard for every project
 
 - **Date:** 2026-12-30
+- **Approved:** 2026-12-30
 - **Scope:** the README of each of the 17 projects, and the checker that holds their shape. No program changes. Replaces the section list of `2026-12-02-project-readme-standard-design.md` (ADR-0054); its other rules stay in force except where a requirement below changes them.
 
 ## Purpose
@@ -154,30 +155,30 @@ Reviewed at commit: `17be4c45514b9d74e9a0668e72e4983d6d828622`
 
 Finding: Worth building. (1) Measured time does not separate the ways everywhere: `triangle` differs in accuracy, and `sq` has no second sensible way. (2) 13 links inside READMEs would break, and the checker cannot see it.
 Assumption: every project has at least two natural ways that differ enough to teach a tradeoff. The survey in component 2 answers it: all but `sq`, to be confirmed for each when it is written.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "Approved").
 
 ### Ergonomics
 
 Finding: (1) The broken links, as above. (2) Subsections must move down a level, or the checks see cut-off text, and `tests/test_primepi_readme.py` depends on the levels. (3) The `math-new-cli` skill and a memory entry in ai-config teach the old order. (4) "Nothing useful is lost" had no check.
 Assumption: one shape fits all 17 projects. As above, with an exit for a project with one sensible way.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "Approved").
 
 ### Risk
 
 Finding: (1) The listing was timed without writing the digits, which is what the program does: 147 times faster became 1.8 times. (2) A wrong table could pass every check: swapped figures, or a rival written badly. (3) The moved checks could pass on nothing. (4) The reference check would silently stop. (5) R8 said nothing for `fib`, which has no numbered theorem.
 Assumption: as in Goal-Fit.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "Approved").
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
 Done inside the Risk lens: bias towards our own way, and differences that are missed or invented. Its findings are (1) and (2) there.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "Approved").
 
 ### Risk, round 2 (reviewed at `6a9174ea079d61c09040ed1b16fc1c34cfd39127`, scoped to the changes)
 
 Finding: (1) The simple way listed for `descartes` answers another question: up to curvature 100 it gives 66 curvatures that are not in the packing. (2) The rows of `zeta` and `pfactor` leave out the program's own way. (3) An existing test needs `#top` to pass, and no rule said how a heading becomes an anchor. (4) The reference check can still pass on nothing. (5) The listing is timed at a size that `fib` cannot run.
 Assumption: every listed way answers the same question as the program. The rule of the same output at one small size settles it for each project.
-Disposition:
+Disposition: Addressed (operator, 2026-12-30: "Approved").
 
 Changes made: the rules for a fair comparison, the survey, the exit for one sensible way, the anchor check (R5), the section levels (R2), R6 to R9, V1, V2, V4, V6 and V7.
 
@@ -191,14 +192,14 @@ Report: [round1.md](2026-12-30-teaching-readmes-design.external-review/round1.md
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | Component 5 and V2 say that the readers are AI models and count the places where they stopped, not the solved task. | unjudged | |
-| F1.2 | Fixed | R7, R8 and Measurements use X = 3 and X = 4, written to a file, with 4,786 and 47,851 numbers. | unjudged | |
-| F1.3 | Fixed | V3 and component 6: the pull request of the trial stays a draft until the operator approves the README. | unjudged | |
-| F1.4 | Fixed | The report goes into `evidence/readme-review/<project>.md` with the blob sha. This spec's V items replace the old ones, the measuring procedure stays. | unjudged | |
-| F1.5 | Fixed | R8: the program finds and prints the first wrong n. | unjudged | |
-| F1.6 | Fixed | V5 refers to the old procedure and its bound. | unjudged | |
-| F1.7 | Fixed | Component 4, R5 and R6 give GitHub's rule and tests for it; the sentence on broken links is gone. | unjudged | |
-| F1.8 | Fixed | V6 and R9; R9 lists the five names of `fib`. | unjudged | |
-| F1.9 | Fixed | Component 1 says six and names them. | unjudged | |
+| F1.1 | Fixed | Component 5 and V2 say that the readers are AI models and count the places where they stopped, not the solved task. | unjudged | Addressed ("Approved") |
+| F1.2 | Fixed | R7, R8 and Measurements use X = 3 and X = 4, written to a file, with 4,786 and 47,851 numbers. | unjudged | Addressed ("Approved") |
+| F1.3 | Fixed | V3 and component 6: the pull request of the trial stays a draft until the operator approves the README. | unjudged | Addressed ("Approved") |
+| F1.4 | Fixed | The report goes into `evidence/readme-review/<project>.md` with the blob sha. This spec's V items replace the old ones, the measuring procedure stays. | unjudged | Addressed ("Approved") |
+| F1.5 | Fixed | R8: the program finds and prints the first wrong n. | unjudged | Addressed ("Approved") |
+| F1.6 | Fixed | V5 refers to the old procedure and its bound. | unjudged | Addressed ("Approved") |
+| F1.7 | Fixed | Component 4, R5 and R6 give GitHub's rule and tests for it; the sentence on broken links is gone. | unjudged | Addressed ("Approved") |
+| F1.8 | Fixed | V6 and R9; R9 lists the five names of `fib`. | unjudged | Addressed ("Approved") |
+| F1.9 | Fixed | Component 1 says six and names them. | unjudged | Addressed ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
