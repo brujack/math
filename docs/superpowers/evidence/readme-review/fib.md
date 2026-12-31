@@ -1,3 +1,88 @@
+# Review of the teaching README: fib
+
+## Old statements
+
+Every statement of the README before the teaching layout, from top to bottom.
+
+| Old section | Statement | Mark | Reason | Stands now |
+| --- | --- | --- | --- | --- |
+| Head | Four badges: two CI, two coverage | kept | unchanged | above the first `##` |
+| Head | Writes every Fibonacci number with at most 10^X digits, one per line, X from 1 to 5 | kept | - | summary |
+| Head | Adds exact integers, no rounding error at any size | kept | "integers" is "whole numbers" | summary |
+| Head | The largest run writes about 478,498 numbers of up to 100,000 digits | corrected | 478,498 is exact, so "about" is gone | summary |
+| Head | Two implementations, Python built-in integers and Rust `rug`/GMP; part of the math repository | kept | - | summary |
+| What it computes | 1, 1, 2, 3, 5, 8, 13; each is the sum of the two before | kept | - | What it computes |
+| What it computes | Every number with at most D = 10^X digits, increasing, one per line, to `fib_1eX.txt` | kept | - | What it computes |
+| What it computes | Starts at F(1) = 1; F(0) not written; 1 appears twice | kept | F(n) is now introduced first | What it computes |
+| What it computes | Table: X, D, numbers written, last number, file size (five rows) | kept | - | What it computes |
+| What it computes | Counts and sizes come from runs; X = 1 to 4 counted, X = 5 from the byte size of the Rust run, matching the derived count | corrected | link now goes to How big is F(n)? | What it computes |
+| What it computes | Output size grows with D squared and limits X = 5 | kept | - | What it computes |
+| Quick start | Python commands `fib.py 2` and `fib.py --smoke`, run from the project directory | kept | one block for each command | How to run it, Quick start |
+| Quick start | Sample output, with `...` between the two runs and `...s` as the Rust time | corrected | replaced by the output of new runs; Rust time 0.01s | Quick start |
+| Quick start | Rust: `make fib`, then `./target/release/fib 3` | kept | - | Quick start |
+| Definitions | Recurrence F(0) = 0, F(1) = 1, F(n) = F(n-1) + F(n-2) | kept | the word recurrence is explained | How it works, Definitions |
+| Definitions | φ and ψ, their values, the two roots of x² = x + 1, φ + ψ = 1, φψ = -1, ψ = -1/φ | kept | "conjugate" is "partner", "roots" is "solutions" | Definitions |
+| Definitions | X, D = 10^X; writes F(n), n >= 1, with F(n) < 10^D; at most D digits exactly when below 10^D | kept | - | Definitions |
+| Definitions | λ = log10 φ and σ = log10 √5 with values | kept | moved to where first used; log10 is explained | How big is F(n)? |
+| Closed form | Identity F(n) = (φ^n - ψ^n)/√5 | kept | named statement | Closed form (Binet's formula) |
+| Closed form | Proof by the shared recurrence and start values | kept | "by induction" and the end mark are written out | Closed form |
+| Closed form | Consequence (rounding): F(n) is the integer nearest to φ^n/√5 | kept | named statement; the bars are explained | Closed form |
+| Closed form | The program never computes this; the formula is used only to predict sizes | corrected | the README also measures it as a way to solve; the program still does not use it | Closed form |
+| Size | log10 F(n) = nλ - σ + error, error below 10^-20 for n >= 49, about nλ - σ + 1 digits, factor φ per step | kept | - | How big is F(n)? |
+| Size | Count of numbers written: n* = floor((D + σ)/λ) | kept | named statement; floor is explained | How big is F(n)? |
+| Size | The five quantities, floors 49 to 478,498, a proof for these five only, agreeing with counts and the X = 5 byte size | kept | - | How big is F(n)? |
+| Size | Output size: about 2.39·D² bytes, 2.4e10 for D = 10^5 | kept | named statement; the sum sign is explained | How big is F(n)? |
+| Worked example | F(10) = 55 by adding and by Binet, with the figures | kept | - | Worked example |
+| Worked example | Loop trace for limit 10; only D = 10^X from the command line; six numbers written | kept | - | Worked example |
+| Worked example | X = 1 writes 49 numbers, last F(49); F(50) has 11 digits | kept | - | Worked example |
+| Precision | No rounding; exact integers; only addition, comparison and conversion to decimal | kept | - | Precision |
+| Precision | Binet appears only in the README to predict sizes and is not used by the code | corrected | the README also measures it; now says only that the code does not use it | Precision |
+| Precision | The only limit is memory and time; up to 100,000 digits at X = 5 | kept | - | Precision |
+| Precision | Python 3.11 refuses text of over 4,300 digits by default; `main` lifts the limit | kept | - | Precision |
+| Proven | Recurrence, formula, rounding and size estimates are proven; nothing computed depends on an unproven statement | kept | the doubling rule is added to the list | What is proven and what is conjectured |
+| Proven | The floor formula for every D is not proven and not needed | kept | - | same |
+| Proven | Standard references: Concrete Mathematics chapter 6, OEIS A000045 | kept | - | same |
+| Algorithm | The method is the textbook one | dropped | it says nothing now that Ways to solve it names the method and compares it with others | How this program does it |
+| Algorithm | Keep (a, b), write b, step, stop when b >= 10^D; limit computed once; single comparison | kept | - | How this program does it |
+| Algorithm | Time: n* about 4.785·D numbers, 0.694·k bits, O(D²) adding, output at least Θ(D²) | kept | O and Θ are written in words | same |
+| Algorithm | Memory O(D), 3.32·D bits, 8 MiB buffer; Python buffers small output | kept | O is written in words | same |
+| Algorithm | Python uses `str()` and an 8 MiB buffer or `StringIO`; Rust `rug`, `writeln!`, `BufWriter`; about 9 times faster at X = 4; cause not profiled | kept | `StringIO` is explained | same |
+| From math to code | Paths are relative; a symbol in two rows does both steps | kept | - | From math to code |
+| From math to code | The table, eleven rows | kept | unchanged | From math to code |
+| From math to code | Departures: F(0) not written; integer stopping test; Binet not implemented; large-run guard | kept | four statements, unchanged | From math to code |
+| Usage | Python command line, argument table, seven behaviour points | kept | headings one level down | Usage, Python |
+| Usage | Rust command line, argument table, prompt, `--show`, `Total time` | kept | - | Usage, Rust |
+| Usage | Rust refuses X = 5 without `--yes`, warns with it; Python asks already at X = 4 | kept | - | Usage, Rust |
+| Usage | Exit codes 0, 1, 2 | kept | - | Usage, Rust |
+| Performance | Host, date, load, Python and gmpy2 versions, release build, median of three, X = 5 once, source file | kept | - | Our results, Performance |
+| Performance | Commands `fib.py X [--yes]` and `fib X` | corrected | the Rust command takes `[--yes]`, which X = 5 needs | Performance |
+| Performance | Memory is the peak of the run's cgroup; runs under 1 s show a dash | corrected | cgroup is explained; a stray "; A" is mended | Performance |
+| Performance | The Rust X = 4 and 5 runs were given `y` at a prompt that no longer exists; X = 5 now needs `--yes` | dropped | it tells how the program changed; `--yes` for X = 5 is in Usage, and the raw file keeps the run record | - |
+| Performance | Table of five rows: size, times, memory | kept | - | Performance |
+| Performance | Python X = 5 stopped at 10 minutes after 4,672,741,201 B; 0.00 s is under 5 ms | kept | - | Performance |
+| Performance | Output size is the same for both programs | corrected | Python never finished X = 5, so it says the same bytes at X = 1 to 4 | Performance |
+| Performance | Memory is not the constraint, time and disk are; 2.4·D²; Rust about 8 minutes at X = 5 | kept | - | Performance |
+| Correctness | Tests against known values and properties in both languages; X = 1 ends with F(49) | kept | - | Our results, Correctness |
+| Correctness | Both languages agree on the four counts, equal to the derived values; same output size | corrected | link now goes to How big is F(n)? | Correctness |
+| Correctness | What the Python and Rust tests and the contract harness cover | kept | - | Correctness |
+| Correctness | Coverage and mutation results are in the root README | kept | - | Correctness |
+| Build and test | Common targets in the root; install scripts, `make run`, `test`, `fib`, `bench`, `clean`, `mutants`; output files not committed | kept | - | How to run it, Build and test |
+| References | OEIS A000045, OEIS A001622, Concrete Mathematics, each with its use | kept | unchanged | Outside work, References |
+
+## Statements checked
+
+To be filled by the reviewers.
+
+## Readers
+
+To be filled by the reviewers.
+
+## Links
+
+To be filled by the reviewers.
+
+## Review of 2026-12-03 (the README before the teaching layout)
+
 # V5 README review: fib
 
 - Project: `fib` (Python `fib/fib.py`, Rust `fib/fib-rs/`)

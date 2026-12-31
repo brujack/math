@@ -87,7 +87,7 @@ ONE_WAY_START = "One sensible way:"
 # this is empty, delete it with all that serves only the old layout: HEADINGS,
 # _check_old_sections, _check_precision (PRECISION_PROJECTS stays), and the
 # branches on this set in _check_headings and check_project.
-OLD_LAYOUT: frozenset[str] = frozenset(PROJECTS)
+OLD_LAYOUT: frozenset[str] = frozenset(PROJECTS) - {"fib"}
 # Projects with one sensible way to solve their problem: a paragraph, no table.
 ONE_WAY: frozenset[str] = frozenset()
 
