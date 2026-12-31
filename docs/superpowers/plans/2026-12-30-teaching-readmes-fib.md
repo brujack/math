@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
 scope: trial
 
+> **Status: DONE** (math#399, merged 2026-12-30). The standard changed during the work: see R13 to R18 in the spec.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development to implement this plan task-by-task.
 
 **Goal:** the checker knows the new README standard, and `fib/README.md` is the first README that follows it.
