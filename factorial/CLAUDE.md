@@ -114,7 +114,7 @@ Entry point:
 **Update this file whenever you change the code.** Future Claude sessions rely on it -- stale docs are worse than none. Specifically:
 
 - New or renamed function / constant -> update Code Layout
-- Makefile target added or removed -> update the Makefile bullet list here and in `README.md`
+- Makefile target added or removed -> update the Makefile bullet list here and in `REFERENCE.md`
 - Dependency added -> update Environment section and `scripts/crate_templates/python/install_deps.sh`, then `python3 scripts/render_crate_files.py --write`
 - Test class added or coverage % changes -> update the Testing coverage table
 - Behaviour or algorithm change -> update Important Behavior
