@@ -11,6 +11,22 @@ primepi [-h] [-V] [--method {legendre,table,meissel,lmo} | --compare] [--show] [
 
 The first line is Python, the second Rust. The two programs give the same counts, the same steps and the same files; they differ in speed and in how far they count. `lmo` is the default: if you only want the count, use it, in the Rust program if you can. `make install` in `primepi-rs/` puts `primepi` into `~/.local/bin`, or into `$XDG_BIN_HOME`. `python3 primepi.py 6 --method meissel` writes `primepi_1e6_meissel.txt` and ends with `pi(10^6) = 78,498 (2,362 steps)`. Without N at a terminal the program asks once: `Enter SIZE (N, counts the primes up to 10^N, 1-13):` (the number is the largest N of the mode). `RAYON_NUM_THREADS` sets how many [threads](#what-threads-change) the Rust program uses.
 
+The Rust program prints the same lines as the Python one:
+
+```console
+$ ./target/release/primepi 6 --show
+method: lmo
+x                        pi(x)                   x/ln x      error        sieved to                    steps
+10^1                         4                        4     +8.57%                5                        3
+10^2                        25                       22    -13.14%               25                        6
+10^3                       168                      145    -13.83%               50                       35
+10^4                     1,229                    1,086    -11.66%              238                       94
+10^5                     9,592                    8,686     -9.45%              724                      406
+10^6                    78,498                   72,382     -7.79%            3,333                    1,331
+Saved primepi_1e6_lmo.txt
+pi(10^6) = 78,498 (1,331 steps)
+```
+
 | Argument          | Meaning                                                                                          |
 | ----------------- | ------------------------------------------------------------------------------------------------ |
 | `N`               | Count up to 10^1, 10^2, …, 10^N. Asked for at a terminal; needed when standard input is not one. |
@@ -84,7 +100,7 @@ In this file `sieved to` is the one of `meissel`, the largest of the four.
 
 ### Which method to choose
 
-Why there are four methods is told under [Ways to solve it](README.md#ways-to-solve-it). A _cell_ is a counter of `table`: a place in memory for one number y, which holds the count for y as it stands after the primes used so far. What each method is good for:
+Why there are four methods is told under [Ways to solve it](README.md#ways-to-solve-it). A _cell_ is a counter of `table`: a place in memory for one number v, which holds the count for v as it stands after the primes used so far. What each method is good for:
 
 - **`legendre`** is short and needs little memory. It forgets its answers, and it goes on asking when a question is settled. Use it to understand the other three. From N = 2 to N = 5 it even takes fewer steps than `table`.
 - **`table`** takes one prime after the other and updates every cell that is not settled yet, so each answer is there when it is needed. It asks no question twice and never touches a settled cell. From N = 5 on its steps grow more slowly than those of `legendre` and `meissel`. It takes more steps than `legendre` from N = 2 to N = 5, and more than `meissel` from N = 2 to N = 12. Use it to check `lmo` by a method that works in another way. It has no sieve and does not cut the recursion off, so a mistake in those parts of `lmo` cannot be in it. It is also much shorter to read than `lmo`. In the Python program at N = 12 it needs less memory, 96 MiB against 128, but it takes 18 times as long.
@@ -127,7 +143,7 @@ Between `table` and `meissel` the sieve makes most of the difference. Take N = 1
 
 ### Steps
 
-A step is one φ(y, b) worked out or looked up, or one update of a cell in `table`. In `lmo` it is one leaf or one term of P2 that is worked out or looked up on its own. The first question, φ(x, π(√x)), counts too in `legendre` and `meissel`. For x = 100 the 12 steps of `legendre` are listed [below](#the-steps-at-x--100), and the README shows the 6 of `meissel`, every update of `table` and the 6 of `lmo`. Counting steps does not depend on the machine, the language or the number of threads.
+A step is one φ(z, b) worked out or looked up, or one update of a cell in `table`. In `lmo` it is one leaf or one term of P2 that is worked out or looked up on its own. The first question, φ(x, π(√x)), counts too in `legendre` and `meissel`. For x = 100 the 12 steps of `legendre` are listed [below](#the-steps-at-x--100), and the README shows the 6 of `meissel`, every update of `table` and the 6 of `lmo`. Counting steps does not depend on the machine, the language or the number of threads.
 
 | N  | `legendre`        | `table`         | `meissel`       | `lmo`      |
 | -- | ----------------- | --------------- | --------------- | ---------- |
@@ -192,7 +208,7 @@ These are the 12 steps of `legendre` at x = 100: φ(100, 4), φ(50, 0), φ(33, 1
 
 ### Meissel's form with P2
 
-Books often give Meissel's formula [3](README.md#references) in another form. It uses the rule only at the top of the recursion, where the terms divide x itself. Such a term has z = ⌊x/p_i⌋, and z is below p_i² exactly when p_i is above ∛x. So let a now be π(∛x): the terms after the first a are looked up. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
+Books often give Meissel's formula [3](README.md#references) in another form. It uses the [lookup rule of `meissel`](README.md#meissel-look-settled-answers-up) only at the top of the recursion, where the terms divide x itself. Such a term has z = ⌊x/p_i⌋, and z is below p_i² exactly when p_i is above ∛x. So let a now be π(∛x): the terms after the first a are looked up. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
 
     π(x) = φ(x, a) + a − 1 − P2
 
@@ -208,9 +224,23 @@ P2 has a meaning. It counts the numbers up to x that are the product of two prim
 | at the top only (the form with P2) | 598,435   |
 | at every level (`meissel`)         | 108,184   |
 
+### A lookup further down
+
+In the [example of `meissel`](README.md#meissel-look-settled-answers-up), at x = 100, all lookups are at the top. At x = 125 there is one further down. The term for 5 is φ(25, 2), and 25 is not below 5², so it is worked out: φ(25, 2) = 25 − φ(12, 0) − φ(8, 1). The last of these is looked up, because 8 < 3²: φ(8, 1) = π(8) − 1 + 1 = 4 − 1 + 1 = 4. So φ(25, 2) = 25 − 12 − 4 = 9.
+
+### The counters as φ
+
+The counters S(v) of `table` are Legendre's φ in another form. After the first i primes, for every v ≥ p_i,
+
+    S(v) = φ(v, i) + i − 1
+
+because S does not count the 1 and keeps the i primes themselves. Put this into the update, with p = p_i and S(p − 1) = i − 1. It becomes φ(v, i) = φ(v, i − 1) − φ(⌊v/p_i⌋, i − 1), which takes away exactly the numbers whose smallest prime factor is p_i.
+
+In the example of `table`, S(100) goes 99, 50, 34, 28, 25.
+
 ### The leaves of lmo at 10^8
 
-How many leaves of each kind does `lmo` have? At x = 10^8, y is 1,856 and these are the numbers:
+The words and letters are explained under [lmo](README.md#lmo-stop-the-recursion-early-and-answer-the-rest-in-one-pass). How many leaves of each kind does `lmo` have? At x = 10^8, y is 1,856 and these are the numbers:
 
 | Question                          | How many | Steps  |
 | --------------------------------- | -------- | ------ |
@@ -247,11 +277,11 @@ Any y from ⌊∛x⌋ to √x gives the right count. Only the steps and the time
 |                        | `legendre`                             | `table`                                 | `meissel`                                      | `lmo`                                                  |
 | ---------------------- | -------------------------------------- | --------------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
 | Idea                   | count what survives crossing out       | fill in every value from the bottom     | recurse, and look settled answers up           | cut the recursion off, and answer the rest in one pass |
-| Works by               | recursion on φ(y, b)                   | updating every cell that is not settled | recursion on φ(y, b)                           | a sum of leaves, and one sieve                         |
+| Works by               | recursion on φ(z, b)                   | updating every cell that is not settled | recursion on φ(z, b)                           | a sum of leaves, and one sieve                         |
 | Finds the primes with  | a sieve up to √x                       | its own cells, no sieve                 | a sieve up to about x^(2/3)                    | a sieve up to x/y                                      |
 | Keeps in memory        | the sieve and π(n) for each n up to √x | about 2√x counts                        | the sieve and π(n) for each n up to about x^(2/3) | Python: the sieve and π(n) for each n up to x/y. Rust: pieces of the sieve, lists up to about y, and two numbers for each small prime and [chunk](#inner-workings) |
 | Memory per extra digit | about 3.2 times                        | about 3.2 times                         | about 4.6 times                                | about 2 times (Rust), 3.5 times (Python)               |
-| One step is            | working out one φ(y, b)                | updating one cell                       | working out or looking up one φ(y, b)          | one leaf or one term of P2, worked out or looked up    |
+| One step is            | working out one φ(z, b)                | updating one cell                       | working out or looking up one φ(z, b)          | one leaf or one term of P2, worked out or looked up    |
 | Steps per extra digit  | about 9 times                          | about 5 times                           | about 8 times                                  | about 4 times                                          |
 | Good for               | understanding the other three          | checking `lmo` without a sieve          | seeing what one rule saves                     | getting the count: the default                         |
 | Largest N, Python      | 10                                     | 12                                      | 11                                             | 13                                                     |
@@ -311,7 +341,7 @@ What the figures show:
 
 ### Repeated questions
 
-For the methods `legendre` and `meissel` the figures below count the different questions (y, b), and how often each one is asked on average. For the method `table` they count the cells, and how often each one is updated on average. `lmo` is not listed. Two of its leaves may ask the same question, but each is answered by a lookup or by the sieve, so a repeat never opens the recursion again.
+For the methods `legendre` and `meissel` the figures below count the different questions (z, b), and how often each one is asked on average. For the method `table` they count the cells, and how often each one is updated on average. `lmo` is not listed. Two of its leaves may ask the same question, but each is answered by a lookup or by the sieve, so a repeat never opens the recursion again.
 
 At x = 100 `legendre` asks no question twice. At x = 1000 it does: 1000/11, then /5, then /2 leads to φ(9, 0), and so does 1000/17, then /3, then /2. The table below shows how fast the repeats grow.
 
@@ -389,7 +419,7 @@ The Python program needs only Python. `primepi/install_deps.sh` installs what it
 Both programs count π(10^k) for each k from 1 to N, each one from the beginning.
 
 - **`legendre` and `meissel`** share one recursive function. A switch says whether it may look answers up. The sieve holds one byte for each number. Beside it stands a list with π(n) for each n, four bytes each, and a list of the primes up to √x.
-- **`lmo` in Python** sieves up to x/y in one piece and keeps π(n) for each n, four bytes each. It also lists μ(n) and the smallest prime factor of each n up to y. Then it takes the primes one after the other. The leaves of each prime come in order of rising u, so the program goes through the sieve once for each prime that has counted leaves.
+- **`lmo` in Python** sieves up to x/y in one piece and keeps π(n) for each n, four bytes each. It also lists μ(n) and the smallest prime factor of each n up to y. Then it takes the primes one after the other. The leaves of each prime come in order of rising u, so the program goes through the sieve once for each prime that has counted leaves. The words and letters are explained under [lmo](README.md#lmo-stop-the-recursion-early-and-answer-the-rest-in-one-pass). For each p the m of the leaves that are 1 are primes. The reason: m has no prime factor up to p. Suppose it were a product of two or more primes. Then m > p². But u < p means that m · p · p > x, so m > x/p². As m is at most y, p² < y, and then x/p² > x/y ≥ y (y is never above √x). So m would be above y, which it is not. So m is a prime.
 - **`lmo` in Rust** cuts the sieve into _segments_: pieces that are sieved one after the other. A segment has one bit for each odd number and covers 524,288 numbers in 32 KiB. Beside the sieve it keeps the primes, π and μ up to about y, not up to x/y. The leaves that are known to be 1, those with u ≤ y that can be looked up, and all leaves of the prime 2 need no sieve. They are added separately, from these lists.
 - **`table`** keeps two lists. One has the cells for v = 1, 2, …, ⌊√x⌋, the other the cells for v = ⌊x/k⌋ with k = 1, 2, …, ⌊√x⌋. So each cell is found directly by its number. When ⌊x/⌊√x⌋⌋ equals ⌊√x⌋, as at 10^8, that one value has a cell in both lists. Both are updated, and each update is a step. At x = 100 this makes 35 steps instead of 33.
 
@@ -404,6 +434,6 @@ The counts and the steps do not depend on the number of threads.
 
 `meissel` and `lmo` look a settled answer up in a list of primes. They do so for the smaller questions only: the first one, about x itself, is always worked out.
 
-In the recursion, the terms that are 1 are taken away together. (Those primes are at most y: at the start all b primes are at most √x, and further down φ(z, i − 1) is only worked out when z ≥ p_i.)
+In the recursion, the terms that are 1 are taken away together. (Those primes are at most z: at the start all b primes are at most √x, and further down φ(w, i − 1) is only worked out when w ≥ p_i.)
 
 This is a plain form of the method. Deléglise and Rivat [5](README.md#references) describe a refined form. [primecount](https://github.com/kimwalisch/primecount), by K. Walisch, is a program built for speed, with LMO and later refinements.

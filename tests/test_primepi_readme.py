@@ -54,6 +54,8 @@ WHERE = "### Where lmo cuts"
 COMPARED = "### The four methods compared"
 TIMES = "### Time and memory"
 REPEATS = "### Repeated questions"
+FURTHER = "### A lookup further down"
+AS_PHI = "### The counters as φ"
 CORRECTNESS = "## Correctness"
 # The ### headings of each file that holds mathematics, in order.
 HOW_IT_WORKS = [COUNT_LEFT, TO_PRIMES]
@@ -66,6 +68,8 @@ MANUAL_HEADINGS = [
     STEPS,
     TWELVE,
     WITH_P2,
+    FURTHER,
+    AS_PHI,
     LEAVES,
     WHERE,
     COMPARED,
@@ -382,7 +386,7 @@ def lmo_example_statements() -> list[Statement]:
     count = phi + a - 1 - sum(pairs.values())
     texts = [
         f"y = ⌊∛{x}⌋ = {y}",
-        f"so a = {a}.",
+        f"so c = {a}.",
         f"{terms} = {ordinary}.",
         f"only p = {p} with m = {m}, because {m} ≤ {y} < {m} · {p}",
         f"u = ⌊{x}/{m * p}⌋ = {u}",
@@ -465,12 +469,13 @@ def example_statements() -> list[Statement]:
         f"{left} + {len(primes)} − 1 = {counted}",
         f"33 − {survivors(16, [])} = {survivors(33, [2])}",
     ]
+    goes = ", ".join(map(str, crossed_out))
     table = [
-        ", ".join(map(str, crossed_out)),
         f"S(33) = {left_after(33, [2])} is",
         "| Counter v | " + " | ".join(map(str, cells(x))) + " |",
     ]
-    meissel = [
+    meissel = []
+    further = [
         f"{len(primes_to(8))} − 1 + 1 = {survivors(8, [2])}",
         f"25 − {survivors(12, [])} − {survivors(8, [2])} = {survivors(25, [2, 3])}",
     ]
@@ -492,13 +497,15 @@ def example_statements() -> list[Statement]:
         )
         if p <= z < p * p:
             known = len(primes_to(z))
-            meissel.append(f"z = {z} < {p * p}")
+            meissel.append(f"w = {z} < {p * p}")
             meissel.append(f"π({z}) − {i} + 1 = {known} − {i} + 1 = {terms[i]}")
     return [
         *[Statement(LEGENDRE, text) for text in [*legendre, takes]],
         *[Statement(TABLE, text) for text in table],
         *[Statement(MEISSEL, text) for text in meissel],
         Statement(TWELVE, twelve, MANUAL),
+        Statement(AS_PHI, f"S(100) goes {goes}.", MANUAL),
+        *[Statement(FURTHER, text, MANUAL) for text in further],
     ]
 
 
@@ -523,7 +530,7 @@ def worked_out_statements() -> list[Statement]:
     return [
         Statement(COUNT_LEFT, f"φ(20, 2) = {survivors(20, [2, 3])}"),
         Statement(TABLE, f"for x = 10^8 only {len(cells(10**8)):,}"),
-        Statement(SIDE_BY_SIDE, f"only {questions:,} of them"),
+        Statement(TABLE, f"only {questions:,} of them"),
         Statement(
             REPEATS,
             f"of the {updates[8]:,} updates at 10^8, "
@@ -586,7 +593,7 @@ def lesson_statements(program: ModuleType) -> list[Statement]:
         (MEISSEL, f"Left are {left}:"),
         (MEISSEL, f"7 · 7 = {7 * 7}"),
         (MEISSEL, f"{sheet['meissel']:,} numbers for 10^9"),
-        (LMO, f"cut at y = 10. (The program would cut at {cut(1000)}.)"),
+        (LMO, "cut at y = 10."),
         (LMO, f"φ(⌊1000/35⌋, 2) = φ({1000 // 35}, 2)"),
         (
             LMO,
@@ -601,6 +608,85 @@ def lesson_statements(program: ModuleType) -> list[Statement]:
         (KNOW, f"so {short} primes were missing"),
     ]
     return [Statement(heading, text) for heading, text in pairs]
+
+
+def trade_statements(program: ModuleType) -> list[Statement]:
+    """The sheet and the work of each method at 10^9, and the newer puzzles."""
+    big = 10**9
+    steps = dict(zip(("legendre", "meissel", "lmo"), PINNED_STEPS[9], strict=True))
+    steps["table"] = updates_by_the_rule(big)
+    sheet = {name: program.sieved_to(name, big) for name in METHODS}
+    found = [
+        Statement(heading, f"{steps[name]:,} steps for 10^9")
+        for name, heading in zip(METHODS, (LEGENDRE, TABLE, MEISSEL, LMO), strict=True)
+    ]
+    for name in METHODS:
+        size = f"{sheet[name]:,}" if sheet[name] else "none"
+        row = f"| `{name}` | {size} | {steps[name]:,} |"
+        found.append(Statement(SIDE_BY_SIDE, row))
+
+    x = 100
+    lengths = sorted({x // k for k in range(1, x + 1)}, reverse=True)
+    primes = primes_to(10)
+    updates = sum(v >= p * p for p in primes for v in cells(x))
+    # The counter for 10 is in both lists of the program.
+    r = math.isqrt(x)
+    twice = x // r
+    assert twice == r
+    assert updates_by_the_rule(x) - updates == sum(r >= p * p for p in primes)
+
+    y = 10
+    special = {(p, m): 1000 // (p * m) for p, m in special_leaves(1000, y)}
+    values = {
+        (u, len(primes_to(p - 1))): survivors(u, primes_to(p - 1))
+        for (p, _), u in special.items()
+    }
+    assert all(u >= p * p for (p, _), u in special.items())
+    four = [f"φ({u}, {b}) = {n}" for (u, b), n in sorted(values.items())]
+
+    u = 1000 // (3 * 5)
+    first = survivors(50, [2])
+    second = survivors(u, [2]) - first
+
+    small = primes_to(math.isqrt(60))
+    terms = [survivors(60 // p, small[:i]) for i, p in enumerate(small)]
+    phi = survivors(60, small)
+    count = len(primes_to(60))
+    assert phi + len(small) - 1 == count
+    after = [left_after(60, small[:i]) for i in range(len(small) + 1)]
+
+    lmo_cut = program.cut(big)
+    words = {4: "four"}
+    pairs = [
+        (LEGENDRE, f"φ(6, 1) = 6 − {6 // 2} = {survivors(6, [2])}."),
+        (
+            TABLE,
+            f"only {len(lengths)} different numbers: {in_words(lengths)}.",
+        ),
+        (TABLE, f"are updated {updates} times"),
+        (TABLE, f"takes {updates_by_the_rule(x)} steps"),
+        (TABLE, f"the counter for {twice} twice"),
+        (LMO, "The recursion divides by 7 and by 3."),
+        (LMO, f"n = 7 · 3 = {7 * 3} is above {y}"),
+        (LMO, f"φ(⌊1000/21⌋, 1) = φ({1000 // 21}, 1)."),
+        (LMO, f"There are {survivors(1000 // 21, [2])}."),
+        (
+            LMO,
+            f"there are {words[len(special)]} special leaves, and all {words[len(special)]}",
+        ),
+        (LMO, f"{', '.join(four[:-1])} and {four[-1]}."),
+        (LMO, f"Take the leaf φ({u}, 1) = {survivors(u, [2])}, where p = 3"),
+        (LMO, f"{first} odd numbers stand. Keep the {first},"),
+        (LMO, f"from 51 to {u}, {second} odd numbers stand."),
+        (LMO, f"φ({u}, 1) = {first} + {second} = {first + second}"),
+        (KNOW, f"φ(60, {len(small)}) = 60 − {' − '.join(map(str, terms))} = {phi}"),
+        (KNOW, f"π(60) = {phi} + {len(small)} − 1 = {count}."),
+        (KNOW, f"starts at {after[0]} and goes"),
+        (KNOW, f"to {in_words(after[1:])}. So π(60) = {after[-1]}."),
+        (KNOW, f"He cut at ∛x = {cube_root(big):,}"),
+        (KNOW, f"would cut 10^9 at {lmo_cut:,}."),
+    ]
+    return found + [Statement(heading, text) for heading, text in pairs]
 
 
 class RustLimits(NamedTuple):
@@ -743,6 +829,7 @@ class TestPrimepiReadme(unittest.TestCase):
             *large_step_statements(program),
             *both_language_statements(program),
             *lesson_statements(program),
+            *trade_statements(program),
         ]
 
     def test_the_computed_numbers_are_stated(self) -> None:
@@ -828,19 +915,17 @@ class TestPrimepiReadme(unittest.TestCase):
                     self.assertEqual(run.stdout, expected)
 
     def test_the_rust_example_prints_what_the_python_one_does(self) -> None:
-        body = section(self.pages[LESSON], QUICK_START)
-        outputs = dict(
-            re.findall(
-                r"^\$ (python3 primepi\.py|\./target/release/primepi) 6 --show\n"
-                r"([^`]*)^```$",
-                body,
-                re.MULTILINE,
-            )
+        command = "./target/release/primepi"
+        self.assertIn(
+            f"`{command} 6 --show` prints the same lines",
+            section(self.pages[LESSON], QUICK_START),
         )
-        self.assertEqual(
-            outputs.get("./target/release/primepi"),
-            outputs["python3 primepi.py"],
-        )
+        pattern = r"^\$ (python3 primepi\.py|\./target/release/primepi) 6 --show\n([^`]*)^```$"
+        outputs = {}
+        for name, heading in ((LESSON, QUICK_START), (MANUAL, USAGE)):
+            body = section(self.pages[name], heading)
+            outputs |= dict(re.findall(pattern, body, re.MULTILINE))
+        self.assertEqual(outputs.get(command), outputs["python3 primepi.py"])
 
 
 class TestRustLimits(unittest.TestCase):
