@@ -33,7 +33,7 @@ Every product divides n or is 0, so 64 bits are enough. A usual shortcut adds ro
 
 The sum M(⌊y/1⌋) + M(⌊y/2⌋) + … + M(⌊y/y⌋) is 1 for every y ≥ 1. It counts each m ≤ y once for every one of its divisors d, with weight μ(d), and the scores of the divisors of m add up to 0 unless m = 1.
 
-Choose a limit u with √x ≤ u ≤ x, and sieve the scores up to u. Call a value ⌊y/k⌋ small when it is at most u. For y > u put all the small terms into
+Choose a limit u with ⌊√x⌋ ≤ u ≤ x, and sieve the scores up to u. Call a value ⌊y/k⌋ small when it is at most u. For y > u put all the small terms into
 
     S(y) = 1 − Σ_{k ≤ y, ⌊y/k⌋ ≤ u} M(⌊y/k⌋)
 
@@ -49,33 +49,36 @@ Worked by hand for x = 30 with u = 9, from M(1..9) = 1, 0, −1, −1, −2, −
 
 ### Without a table (Rust)
 
-Python keeps M(1..u) in a table. Rust does not, so its memory stays small. It sieves the pieces in parallel. Inside a piece, M(q) = B + (the scores of this piece up to q), where B is M just before the piece. A thread does not know B yet. So for each piece it returns three numbers: the sum of the piece's scores, the weighted sum of the inside parts, and how often B is asked for. At the end the pieces are put in order, and each B is filled in.
+Python keeps M(1..u) in a table. For x = 10^16 that table would have 46 billion entries, so Rust keeps none. It goes through 1..u in windows. In a window, M(q) = B + (the scores of this window up to q), where B is M just before the window. A thread does not know B yet. So for each window it returns three numbers: the sum of the window's scores, the weighted sum of the inside parts, and how often B is asked for. When the windows are put in order, each B is known and is filled in. This is done batch by batch, so the finished windows do not pile up in memory.
 
-The first pieces hold most of the work, because every S asks for the small q. In the throwaway program the pieces below √x were each split into 64 tasks by i. That took 10^14 from 15 s to 1.9 s.
+The size of a window matters. Every i asks every window, so this work is about x divided by the window: ten times more for each digit. At 2^17 numbers it is small up to 10^16 and would rule from 10^18 on. A larger window alone is no cure. The products need 8 bytes for each number, and above 2^19 they no longer fit in the cache that the threads share. So a window of 2^20 numbers is sieved in pieces of 2^17, and only its running totals, 4 bytes each, are kept for the whole window.
+
+The first windows hold most of the other work, because every S asks for the small q. So the windows below √x are each split into tasks by i.
 
 ### The walk
 
-The walk adds up all scores and compares ratios without rounding. a/√m > b/√n is decided by the signs of a and b and by a²·n against b²·m, in 128-bit whole numbers in Rust. When the highest ratio b/√m so far is not negative, a later n can beat it only with M(n) > b, so most n need one comparison. The lowest is the mirror image.
+The walk adds up all scores and compares ratios without rounding. a/√m > b/√n is decided by the signs of a and b and by a²·n against b²·m, in 128-bit whole numbers in Rust. Most n need no such comparison. The walk takes the numbers in blocks and first finds the largest total in the block. Let b be the total at the highest ratio so far. If b ≥ 0, a later n can beat it only with M(n) > b, so a block whose largest total is not above b is skipped. If b < 0, no block is skipped. The lowest ratio is the mirror image. At 10^8 in Python, 237 of about 3,000 looks at a block went through its numbers.
 
 ## What was measured
 
 Throwaway programs on `claude` (Threadripper 3960X, 24 cores, 48 threads), 2026-12-31, one run at a time, one run per figure. Rust 24 threads unless stated; Python 3.14, one thread.
 
-The fast way in Rust, u = x^(2/3):
+The fast way in Rust, u = x^(2/3). The first program had one size for piece and window, 2^17. The second has the window of 2^20, except at 17, where it was 2^21:
 
-| N   | M(10^N)    | Time                        | Peak memory |
-| --- | ---------- | --------------------------- | ----------- |
-| 12  | 62,366     | 0.09 s; 1.8 s on 1 thread   | not noted   |
-| 13  | 599,582    | 0.39 s; 8.6 s on 1 thread   | not noted   |
-| 14  | −875,575   | 1.9 s                       | not noted   |
-| 15  | −3,216,373 | 10.2 s; 9.5 s on 48 threads | 44 MiB      |
-| 16  | −3,195,437 | 66 s                        | 61 MiB      |
+| N  | M(10^N)     | First program                | Second program | Peak memory, second |
+| -- | ----------- | ---------------------------- | -------------- | ------------------- |
+| 12 | 62,366      | 0.09 s; 1.8 s on 1 thread    |                |                     |
+| 13 | 599,582     | 0.39 s; 8.6 s on 1 thread    |                |                     |
+| 14 | −875,575    | 1.9 s                        |                |                     |
+| 15 | −3,216,373  | 10.2 s; 9.5 s on 48 threads  | 8.4 s          |                     |
+| 16 | −3,195,437  | 66 s                         | 43 s           | 127 MiB             |
+| 17 | −21,830,254 |                              | 229 s         | 232 MiB             |
 
-All values equal OEIS A084237. The time grows 5 to 6.5 times per digit. If that continues, 17 takes about 6 minutes, 18 about 40 minutes and 19 about 4 hours. These three are projections.
+All values equal OEIS A084237. At 10^15, pieces and windows of 2^20 and 2^21 in one size took 28 s and 55 s, against 10 to 11 s for 2^17 to 2^19. With pieces of 2^17, every window from 2^17 to 2^23 took 8.4 to 9.4 s. Nothing above 10^17 was run.
 
-The fast way in Python, M(1..u) in an `array`, u = x^(2/3) (N = 12: half of that): 0.4 s at N = 9, 2.1 s at 10, 10.3 s at 11 (157 MiB), 54 s at 12 (335 MiB).
+The fast way in Python, M(1..u) in an `array`, u = x^(2/3) (N = 12: half of that): 0.4 s at N = 9, 2.1 s at 10, 10.3 s at 11 (157 MiB), 54 s at 12 (335 MiB). These are single values. `mertens 12` computes every row from 1 to 12, about 67 s together.
 
-The walk in Rust with the extremes: 0.45 s at N = 9 (6.9 s on 1 thread), 4.3 s at 10, 46 s at 11 (49 MiB). In Python: 2.6 s at 7, 23 s at 8 (296 MiB).
+The walk in Rust with the extremes: 0.45 s at N = 9 (6.9 s on 1 thread), 4.3 s at 10, 46 s at 11 (49 MiB). In Python with the skipped blocks: 13 s at 7 as part of the run to 8, and 28 s at 8 (297 MiB), of which the sieve takes 10 s.
 
 The slower ways in Python, for the lesson: trial division takes 10.4 s for 10^6. Sieving every number up to 10^7 and adding takes 2.0 s with a list. The fast way takes 0.02 s for 10^7.
 
@@ -111,7 +114,7 @@ The shared CLI contract applies (ADR-0030, ADR-0058). `--smoke` runs the default
 | default  | 1 to 19   | 1 to 12     |
 | `--walk` | 1 to 13   | 1 to 8      |
 
-10^19 is the largest power of ten that fits in 64 bits without a sign. The walk has its own `--yes` limit; `LARGE_RUN_THRESHOLD` is the limit of the default mode.
+10^19 is the largest power of ten that fits in 64 bits without a sign. These are the largest sizes the program is built for. It offers only sizes that were run once and gave the right value (V2, V3), so the ranges in Rust may end lower. The walk has its own `--yes` limit; `LARGE_RUN_THRESHOLD` is the limit of the default mode.
 
 ### The files
 
@@ -130,7 +133,7 @@ x                 M(x)   M(x)/sqrt(x)
 `mertens 6 --walk` writes `mertens_1e6_walk.txt`:
 
 ```text
-walk: highest and lowest M(n)/sqrt(n) among the n after the previous row, up to x
+walk: highest and lowest M(n)/sqrt(n) for n after the previous row up to x, from n = 2
 x                 M(x)        highest                 at n           M(n)         lowest                 at n           M(n)
 10^1                -1       0.000000                    2              0      -0.894427                    5             -2
 10^2                 1       0.205196                   95              2      -0.832050                   13             -3
@@ -169,7 +172,7 @@ On stderr each finished row gives its time, as `10^14: 1.9 s`, and the last line
 
 ### The check inside the walk
 
-After each stretch the walk has M(10^k) from adding every score. It computes the same number the fast way, which costs almost nothing beside the walk. If the two differ, the program exits 3 with `internal error: the two ways disagree at 10^<k>: walk <a>, fast <b>` and writes no file. The two share the sieve, so this checks the formula and the adding up, not the scores. The tests check the scores.
+After each stretch the walk has M(10^k) from adding every score. It computes the same number the fast way, which costs almost nothing beside the walk. If the two differ, the program exits 3 with `internal error: the two ways disagree at 10^<k>: walk <a>, fast <b>` and writes no file. The two share the sieve but use the scores in different ways, so a wrong score is nearly always seen as well: with one random score changed, the two ways differed at 10^4 in 295 of 300 trials. The walk starts from the literal M(1) = 1, so that scores that are all 0 are seen too. The check does not look at the highest and lowest points. The tests and V3 do.
 
 The program does not contain published values. A published value in the program would make a match worthless as evidence.
 
@@ -177,20 +180,23 @@ The program does not contain published values. A published value in the program 
 
 The calculation is separate from the command line. The library functions take any x, not only powers of ten:
 
-- `mobius(lo, hi)`: the scores of lo..hi, for 1 ≤ lo ≤ hi.
-- `mertens(x)`: M(x) the fast way, for x ≥ 0, with M(0) = 0.
-- `walk(lo, hi, before)`: for 2 ≤ lo ≤ hi and before = M(lo − 1), the total M(hi) and the highest and the lowest point, each as n and M(n).
+- `mertens(x)`: M(x) the fast way, for 0 ≤ x ≤ 10^19 in Rust and 0 ≤ x ≤ 10^12 in Python, with M(0) = 0.
+- `walk(lo, hi, before)`: for 2 ≤ lo ≤ hi and before = M(lo − 1), the total M(hi) and the highest and the lowest point, each as n and M(n). hi ≤ 10^13 in Rust and 10^8 in Python. It makes its own sieve.
+- The scores: `mobius(limit)` in Python gives the scores of 0..limit, with 0 for n = 0. `mobius(lo, hi)` in Rust gives those of lo..hi.
 
-Sums that carry the weights ⌊y/q⌋ − ⌊y/(q+1)⌋ use 128 bits in Rust: near y = 10^19 a single weight is already 5·10^18.
+Choices that change only the speed are small functions of their own: the limit u for x, the point where S(y) changes from k to q, the bounds of windows and tasks, and whether a block can hold a new highest or lowest point. A wrong choice there gives the right answer, slowly, so no test of results can see it. Each of these functions has tests that pin its values.
 
-**Python.** One thread, no new dependency. The scores are bytes, and a slice is negated with `bytes.translate`, which is what makes a pure Python sieve quick. The walk goes stretch by stretch over one sieve.
+Sums that carry the weights ⌊y/q⌋ − ⌊y/(q+1)⌋ use 128 bits in Rust: near y = 10^19 a single weight is already 5·10^18, and in the first window B is asked for more often than a signed 64-bit number can say.
 
-**Rust.** `rayon`, as in `primepi`. The walk takes pieces in batches: the scores of a batch are sieved in parallel, the totals before each piece are added up in order, and then the pieces are scanned in parallel. A batch has a fixed number of pieces, a named constant, so its size does not depend on the machine. `RAYON_NUM_THREADS` sets the number of threads. No unsafe code.
+**Python.** One thread, no new dependency. The scores are bytes. For every prime p up to the limit the slice of its multiples is negated with `bytes.translate`, and the slice of the multiples of p² is set to 0. No products are needed, and one byte for each number is enough. The walk goes through each stretch in blocks of a fixed length, a named constant.
+
+**Rust.** `rayon`, as in `primepi`. The walk takes pieces in batches: the scores of a batch are sieved in parallel, the totals before each piece are added up in order, and then the pieces are scanned in parallel, each as one block. The highest and lowest points of the pieces are joined in order of n, so that the smaller n wins a tie. The number of pieces or windows in a batch is a named constant, so it does not depend on the machine. `RAYON_NUM_THREADS` sets the number of threads. No unsafe code.
 
 ### Errors
 
-- N that is not a whole number, or `--smoke` with N or `--walk`: exit 2, from the argument parser.
-- N outside the range: exit 1, `Error: N must be between 1 and <max>.`, and with `--walk` `Error: N must be between 1 and <max> with --walk.` A negative N gets this message too. No file is written.
+- On the command line, N that is not a whole number, or `--smoke` with N or `--walk`: exit 2, from the argument parser. At the prompt, text that is not a whole number: exit 1, with the message that `primepi` gives in the same language.
+- N outside the range: exit 1, `Error: N must be between 1 and <max>.`, and with `--walk` `Error: N must be between 1 and <max> with --walk.` A negative N gets this message too. No file is written. In Rust a number too large for a signed 64-bit number is refused by the argument parser with exit 2, as in every crate here.
+- A size at or above the `--yes` limit without `--yes`: exit 1, `Error: <N> is a large run; pass --yes to proceed.`
 - A file or stdout that cannot be written, a lost progress line, and end of input at the prompt behave as the contract says.
 
 ### The README and the manual
@@ -199,12 +205,14 @@ The project gets a lesson (`README.md`) and a manual (`REFERENCE.md`) after ADR-
 
 ## Testing
 
-- **Scores:** `mobius` equals factoring by trial division, written in the test, for every n up to 10,000, in one piece and in pieces of unequal length, and around p² and p² · 2 for primes p near the end of a piece.
+- **Scores:** `mobius` equals factoring by trial division, written in the test, for every n up to 10,000, and in Rust also in pieces of unequal length.
 - **Fast way:** `mertens(x)` equals adding up the scores for every x from 0 to 10,000, at squares and cubes ± 1, and for random x up to 10^6 (Hypothesis, proptest).
 - **Published values:** OEIS A084237 up to 10^8 in Python and 10^10 in Rust, in the tests only.
 - **Walk:** `walk` equals a slow walk in the test that uses exact fractions of squares, for every stretch up to 10^5 and for random lo and hi, so that a stretch may start with a positive, a zero or a negative total. A test has a tie.
 - **Pieces:** the walk and the fast way give the same results with small pieces, so that the joins between pieces are tested at small x.
 - **Threads (Rust):** the same results with a pool of 1 and of 4.
+- **The largest size (Rust):** one window's three numbers at y = 10^19, for the first window and for one near √y, equal values computed with Python's whole numbers. This is the only size at which a signed 64-bit number is too small, so no smaller run would show the fault.
+- **Choices of speed:** the functions named under Structure have tests that pin their values, among them ⌊√x⌋ ≤ u ≤ x and u within 1 of x^(2/3) for large x.
 - **The disagreement check** is tested with a wrong fast value.
 - **Refusals:** each mode is refused without `--yes` at its own limit, if it has one.
 - **Across languages:** the two files for N = 6 are held as text in `mertens/test_mertens.py` and as fixtures in `mertens/mertens-rs/tests/fixtures/`. A root test fails when the copies differ, as for `primepi`.
@@ -216,38 +224,66 @@ The project gets a lesson (`README.md`) and a manual (`REFERENCE.md`) after ADR-
 - **The method of Helfgott and Thompson.** It is faster in theory for very large x, but far longer. The sizes here do not need it.
 - **A choice of methods on the command line.** The other ways are slower at every size that takes noticeable time. The lesson shows them with small evidence programs.
 - **One record over all n.** See above: it is always n = 5.
+- **One size for pieces and windows.** See the times above: small ones cost too much from 10^18 on, large ones do not fit in the cache.
 - **Any x on the command line.** The library takes any x, so an option can be added later.
 - **Progress inside a row.** The time of the finished rows and the growth per digit tell the reader enough, as in `primepi`.
 
 ## Requirements
 
 - **R1.** `mertens N` writes `mertens_1eN.txt` and `mertens N --walk` writes `mertens_1eN_walk.txt`, and both exit 0.
-- **R2.** The default file is a header with the columns `x`, `M(x)`, `M(x)/sqrt(x)` and one row for each k from 1 to N. The walk file is the line `walk: highest and lowest M(n)/sqrt(n) among the n after the previous row, up to x`, a header with the columns `x`, `M(x)`, `highest`, `at n`, `M(n)`, `lowest`, `at n`, `M(n)`, and one row for each k from 1 to N. Columns are separated by two spaces; `x` is left-aligned in 5 characters, the others are right-aligned: `M(x)` in 15, a ratio in 13, `at n` in 19, `M(n)` in 13. Whole numbers have commas between thousands, ratios six decimals. No line ends in a space. The file holds no time, date or machine.
+- **R2.** The default file is a header with the columns `x`, `M(x)`, `M(x)/sqrt(x)` and one row for each k from 1 to N. The walk file is the line `walk: highest and lowest M(n)/sqrt(n) for n after the previous row up to x, from n = 2`, a header with the columns `x`, `M(x)`, `highest`, `at n`, `M(n)`, `lowest`, `at n`, `M(n)`, and one row for each k from 1 to N. Columns are separated by two spaces; `x` is left-aligned in 5 characters, the others are right-aligned: `M(x)` in 15, a ratio in 13, `at n` in 19, `M(n)` in 13. Whole numbers have commas between thousands, here and in every line on the screen; ratios have six decimals. No line ends in a space. The file holds no time, date or machine.
 - **R3.** Row k of the walk covers the n with 10^(k−1) < n ≤ 10^k. The highest and lowest ratios are found by comparing whole numbers only. Of equal ratios the smaller n is reported.
-- **R4.** `mobius(lo, hi)`, `mertens(x)` and `walk(lo, hi, before)` exist as library functions in both languages and take any numbers in their range. `mertens(0)` is 0.
-- **R5.** The scores come from signed products compared with n, or in Python from flipping signs for every prime up to the limit. No logarithm and no rounding decides a score.
-- **R6.** `mertens(x)` uses M(x) = Σ_{i: ⌊x/i⌋ > u} μ(i) · S(⌊x/i⌋) with the scores sieved up to u ≥ √x.
-- **R7.** After each stretch the walk compares its M(10^k) with `mertens(10^k)`. If they differ it exits 3 with `internal error: the two ways disagree at 10^<k>: walk <a>, fast <b>` on stderr and writes no file. A test shows it with a wrong value.
+- **R4.** Both languages have the library functions `mertens(x)`, for any x from 0 to 10^19 in Rust and to 10^12 in Python with `mertens(0)` = 0, and `walk(lo, hi, before)`, for any 2 ≤ lo ≤ hi up to 10^13 in Rust and 10^8 in Python. Python has `mobius(limit)` for the scores of 0..limit, Rust `mobius(lo, hi)` for those of lo..hi.
+- **R5.** The scores come from signed products compared with n in Rust, and from flipping signs for every prime up to the limit in Python. No logarithm and no rounding decides a score.
+- **R6.** `mertens(x)` uses M(x) = Σ_{i: ⌊x/i⌋ > u} μ(i) · S(⌊x/i⌋) with the scores sieved up to u, where ⌊√x⌋ ≤ u ≤ x and u is about x^(2/3). The choice of u, the point where S(y) changes from k to q, the bounds of windows and tasks, and the rule that skips a block are functions of their own with tests that pin their values.
+- **R7.** The walk starts from the literal M(1) = 1. After each stretch it compares its M(10^k) with `mertens(10^k)`. If they differ it exits 3 with `internal error: the two ways disagree at 10^<k>: walk <a>, fast <b>` on stderr and writes no file. A test shows it with a wrong value.
 - **R8.** `[PR1]` In Python the largest N is 12, and 8 with `--walk`.
-- **R9.** `[PR2]` In Rust the largest N is 19, and 13 with `--walk`.
-- **R10.** N outside the range exits 1 with `Error: N must be between 1 and <max>.` or `Error: N must be between 1 and <max> with --walk.` and writes no file; a negative N gets this message. An N that is not a whole number, and `--smoke` with N or `--walk`, exit 2.
+- **R9.** `[PR2]` In Rust the largest N is at most 19, and at most 13 with `--walk`. It is the largest N that was run once and gave the right value (V2, V3).
+- **R10.** N outside the range exits 1 with `Error: N must be between 1 and <max>.` or `Error: N must be between 1 and <max> with --walk.` and writes no file; a negative N gets this message. Text at the prompt that is not a whole number exits 1 with the message that `primepi` gives in the same language. On the command line an N that is not a whole number, and `--smoke` with N or `--walk`, exit 2. A run at or above the `--yes` limit without `--yes` exits 1 with `Error: <N> is a large run; pass --yes to proceed.`
 - **R11.** After the save, stdout gets the file's lines if `--show` is given, then `Saved <file>`, then `M(10^N) = <value>`, and with `--walk` then `For 10^<N−1> < n <= 10^<N>, M(n)/sqrt(n) goes from <lowest> (n = <n>) to <highest> (n = <n>)`. Stderr gets `10^<k>: <seconds> s` after each row and `Elapsed: <seconds> s` at the end, seconds with one decimal.
 - **R12.** The program follows the shared CLI contract, and `scripts/cli_contract.py` passes on it. `SMOKE_SIZE` is 6 in both languages. `--smoke` runs the default mode and ignores `--show`. The prompt is `Enter SIZE (N, adds up mu(n) to 10^N, 1-<max>): ` with the largest N of the mode. `LARGE_RUN_THRESHOLD` is the `--yes` limit of the default mode; `--walk` has its own. Each limit that exists has a test that the run is refused at it without `--yes`.
 - **R13.** The program compares nothing with published values. They appear in tests and documentation only.
-- **R14.** Tests compare `mobius` with trial division for every n up to 10,000, `mertens` with the added scores for every x from 0 to 10,000 and for random x up to 10^6, and `walk` with a slow exact walk for each stretch up to 10^5 and for random ranges. A test covers a tie, and tests with small pieces cover the joins.
+- **R14.** Tests compare `mobius` with trial division for every n up to 10,000, `mertens` with the added scores for every x from 0 to 10,000 and for random x up to 10^6, and `walk` with a slow exact walk for each stretch up to 10^5 and for random ranges. A test covers a tie, and tests with small pieces cover the joins. `[PR2]` A test compares the three numbers of the first window and of one near √y at y = 10^19 with values computed in Python.
 - **R15.** `[PR1]` `mertens/test_mertens.py` holds the two expected files for N = 6 as text and compares the program's files with them byte for byte. The Python tests read no other file of the repository.
 - **R16.** `[PR2]` `mertens/mertens-rs/tests/fixtures/` holds the same two files, and the Rust tests compare the program's files with them byte for byte. A root test fails when a Rust fixture and the Python text differ.
-- **R17.** `[PR2]` In Rust both modes use the rayon pool, and a test requires the same results with 1 and with 4 threads. The fast way keeps no table of M up to u. Sums that carry weights use 128 bits. No unsafe code.
+- **R17.** `[PR2]` In Rust both modes use the rayon pool, and a test requires the same results with 1 and with 4 threads. The fast way keeps no table of M up to u, sieves windows of 2^20 numbers in pieces of 2^17, and joins finished windows batch by batch. Sums that carry weights use 128 bits. No unsafe code.
 - **R18.** `mertens/README.md` and `mertens/REFERENCE.md` follow ADR-0066, and `scripts/check_project_readmes.py mertens` passes. The lesson compares factoring each number, sieving them all and the fast way with measured times, and shows the ratios by stretch.
 - **R19.** The project is registered wherever the repository lists its projects, and the root test suites pass. `CLAUDE.md` stays within 30,000 bytes without losing a rule.
 - **R20.** An ADR records the choice of the fast way and of the sieve in pieces.
-- **V1.** Time both modes in both languages as the contract prescribes, on `claude` or `workstation`, one run at a time, and set each `--yes` limit to the smallest N that takes more than 60 s or 8 GiB, or none. Expected: Rust 16 and 12 with `--walk`; Python none.
-- **V2.** Compare the default mode with OEIS A084237 for every row up to N = 17 in Rust and N = 12 in Python. Ask the operator before a run at 18 or 19.
-- **V3.** Run the walk once at N = 12 in Rust. Its row 10 must show 0.570591 at n = 7,766,842,813 with M(n) = 50,286, the published record.
-- **V4.** Coverage is at least 90% in both languages, and no mutant is missed.
+- **V1.** Time both modes in both languages as the contract prescribes, on `claude` or `workstation`, one run at a time. A limit is timed on the whole command, all rows together. Set each `--yes` limit to the smallest N that takes more than 60 s or 8 GiB, or none. Expected: Rust 16 or 17, and 12 with `--walk`; Python 12, and none with `--walk`.
+- **V2.** Compare the default mode with OEIS A084237 for every row, up to N = 12 in Python and up to the largest N that Rust offers. Up to 17 this is part of the build. Ask the operator before a run at 18 and at 19; without it the largest N is the last one that was run.
+- **V3.** Run the walk once at the largest N that Rust offers with `--walk`, at least 12. Its row 10 must show 0.570591 at n = 7,766,842,813 with M(n) = 50,286, the published record, and each total must equal OEIS A084237. Ask the operator before a run at 13.
+- **V4.** Coverage is at least 90% in both languages, and no mutant is missed. An exclusion of a true equivalent needs the operator to merge the pull request, so the code is written to need none.
 - **V5.** Compare the Python and Rust files byte for byte for every N that both languages allow without `--yes`.
 - **V6.** Check every historical statement of the lesson against its source.
 - **N1.** No attempt to disprove the conjecture, and no zeros of the zeta function.
 - **N2.** No option that chooses a method, and no option for a single x.
 - **N3.** No change to `primepi`.
 - **N4.** No new dependency. No threads or processes in Python.
+
+## Multi-Lens Review
+
+### Round 1 (reviewed at `243b0e95`)
+
+All three lenses implemented the formulas from the text and found no wrong number.
+
+#### Goal-Fit
+
+Finding: The largest size could ship without ever being run. The expected `--yes` limit for Python left out that a run computes every row. The text undersold the check inside the walk, which had one blind spot: scores that are all 0.
+Assumption: The time keeps growing 5 to 6.5 times per digit above 10^16. To settle: a run at 17, then one at 19.
+Changed: only sizes that were run are offered; limits are timed on the whole command; the walk starts from the literal 1. The run at 17 took 229 s and gave the published value, 5.3 times the run at 16.
+Disposition:
+
+#### Ergonomics
+
+Finding: The same two points about limits. The Python library functions could not be built as described. Some cases at the command line had no message. The first row of the walk file left out n = 1 without saying so.
+Assumption: 18 and 19 are usable and correct in Rust. To settle: run them.
+Changed: the functions have stated ranges and signatures; each message is given; the title of the walk file says "from n = 2".
+Disposition:
+
+#### Risk
+
+Finding: One size of piece makes the work for each i grow ten times per digit, so 10^19 would take about 15 hours by a model, not 4. Finished pieces pile up in memory. In a trial build 15 mutants survived, because choices that change only the speed cannot be seen in a result; the limit u could even be 0. One count passes signed 64 bits only at 10^19.
+Assumption: A run at 19 is practical. To settle: runs at 17 and 18.
+Changed: windows of 2^20 numbers sieved in pieces of 2^17, joined in batches. The reviewer's own remedy, larger pieces, was measured and is five times slower. Choices of speed are functions with pinned values, and the walk skips whole blocks. A test at y = 10^19 was added.
+Disposition:
