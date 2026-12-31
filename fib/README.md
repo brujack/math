@@ -161,7 +161,7 @@ To find F(n), find F(n − 1) and F(n − 2) in the same way, and add.
 
 - _What it gains:_ it is the definition, word for word. It is the shortest program.
 - _What it pays:_ it forgets. F(5) asks for F(4) and F(3), and F(4) asks for F(3) again. No answer is kept, so all the work under F(3) is done twice, and this happens at every level. Only F(0) and F(1) are answered at once. Let Q(n) be the number of questions for F(n). Then Q(0) = Q(1) = 1 and Q(n) = 1 + Q(n − 1) + Q(n − 2). Add 1 on both sides, and Q(n) + 1 follows the rule of Fibonacci, but starts with 2 and 2 in place of 1 and 1. So Q(n) + 1 = 2 · F(n + 1), and Q(n) = 2 · F(n + 1) − 1. For F(5) these are 15 questions. That grows like the Fibonacci numbers themselves, about 1.6 times for each step of n. Memory is no problem: at any moment only one chain of open questions waits, from n down to 1.
-- _How far it gets:_ F(35) already takes 29,860,703 questions and 1.0 seconds. F(45), ten steps further, would take φ^10 times as long, about 123 times.
+- _How far it gets:_ F(35) already takes 29,860,703 questions and 1.1 seconds. F(45), ten steps further, would take φ^10 times as long, about 123 times.
 
 ### Adding up: remember the last two
 
@@ -195,11 +195,11 @@ Each way is a few lines of Python in [fib.py](../docs/superpowers/evidence/readm
 
 | n          | Digits    | Recursion | Adding up  | Fast doubling | Closed formula |
 | ---------- | --------- | --------- | ---------- | ------------- | -------------- |
-| 35         | 7         | 1.0 s     | 0.000002 s | 0.000003 s    | 0.000005 s     |
+| 35         | 7         | 1.1 s     | 0.000003 s | 0.000004 s    | 0.000005 s     |
 | 1,000      | 209       | —         | 0.00006 s  | 0.00001 s     | wrong          |
 | 10,000     | 2,090     | —         | 0.0015 s   | 0.00005 s     | no answer      |
-| 100,000    | 20,899    | —         | 0.078 s    | 0.0016 s      | no answer      |
-| 1,000,000  | 208,988   | —         | 7.1 s      | 0.061 s       | no answer      |
+| 100,000    | 20,899    | —         | 0.079 s    | 0.0016 s      | no answer      |
+| 1,000,000  | 208,988   | —         | 7.1 s      | 0.060 s       | no answer      |
 | 10,000,000 | 2,089,877 | —         | —          | 2.4 s         | no answer      |
 
 The closed formula is wrong from n = 71 to n = 1,474. From n = 1,475 on, φ^n is larger than about 1.8 × 10^308. That is the largest number in the 64-bit format, which keeps 16 digits and the place of the decimal point, but the place has a limit too. Python then stops with an error. A dash means that we did not run it. At n = 1,000 Python stops the recursion, because the chain of open questions gets too long; without that limit it would not end in a lifetime. At n = 10,000,000 adding up would take about 100 times as long as in the row above.
@@ -208,9 +208,9 @@ The closed formula is wrong from n = 71 to n = 1,474. From n = 1,475 on, φ^n is
 
 | What is done                                           | Adding up, X = 3 | Fast doubling, X = 3 | Adding up, X = 4 | Fast doubling, X = 4 |
 | ------------------------------------------------------ | ---------------- | -------------------- | ---------------- | -------------------- |
-| Find the numbers, nothing else                         | 0.0007 s         | 0.0093 s             | 0.022 s          | 3.0 s                |
-| Find them and turn them into decimal digits            | 0.022 s          | —                    | 15.1 s           | —                    |
-| Find them, turn them into digits, and write the file   | 0.026 s          | 0.034 s              | 15.3 s           | 18.3 s               |
+| Find the numbers, nothing else                         | 0.0007 s         | 0.0092 s             | 0.022 s          | 3.0 s                |
+| Find them and turn them into decimal digits            | 0.022 s          | —                    | 15.2 s           | —                    |
+| Find them, turn them into digits, and write the file   | 0.025 s          | 0.034 s              | 15.4 s           | 18.3 s               |
 
 The last row is the whole job of this program: 4,786 numbers at X = 3, and 47,851 at X = 4. Both ways write the same file, and at X = 3 it is byte for byte the file that `fib.py` writes. The times leave out the start of Python itself. The times under [Performance](#performance) include it.
 
@@ -218,15 +218,15 @@ The last row is the whole job of this program: 4,786 numbers at X = 3, and 47,85
 
 **For one number, use fast doubling.** At n = 1,000,000 it finds the number more than 100 times as fast as adding up, and the lead grows with n. Below about n = 1,000 both are too fast to matter, and adding up is easier to get right.
 
-**For all of them, add up.** Every number is needed anyway, and each costs only one addition. Fast doubling needs multiplications for each one. At X = 4 it takes 3.0 s to find the numbers, and adding up takes 0.022 s. It also has to keep the earlier numbers: 138 MiB of memory at the peak (1 MiB is about a million bytes), and adding up needs 32 MiB. Python alone takes 22 MiB of each.
+**For all of them, add up.** Every number is needed anyway, and each costs only one addition. Fast doubling needs multiplications for each one. At X = 4 it takes 3.0 s to find the numbers, and adding up takes 0.022 s. It also has to keep the earlier numbers: 139 MiB of memory at the peak (1 MiB is about a million bytes), and adding up needs 32 MiB. Python alone takes 22 MiB of each.
 
 **For a part of the list, use both.** Suppose you want only the last 1,000 numbers with at most 10,000 digits. The formula for the count says that the last one is F(47,851), so the first one is F(46,852). Jump to the pair F(46,852), F(46,853) by fast doubling, and add up from there.
 
-**But most of the time goes elsewhere.** Look at the column for adding up at X = 4. Finding all the numbers takes 0.022 s. Turning them into decimal digits takes 15.1 s. Writing the file adds 0.2 s. So no better way to find the numbers can make this Python program noticeably faster.
+**But most of the time goes elsewhere.** Look at the column for adding up at X = 4. Finding all the numbers takes 0.022 s. Turning them into decimal digits takes 15.2 s. Writing the file adds 0.2 s. So no better way to find the numbers can make this Python program noticeably faster.
 
 Why are the digits so slow? A computer holds whole numbers in binary. To get decimal digits, the simple way is to divide again and again by a power of ten, and each division goes through the whole number. A number with ten times the digits needs ten times as many divisions, and each one takes ten times as long: about 100 times the work. X = 4 also has ten times as many numbers as X = 3. Together that is about 1,000 times the work, and we measure about 700 for the digits alone. One reason for the difference is that Python uses a faster method above about 9,000 digits.
 
-So the way to a faster program is to avoid this step. Python's `decimal` module holds numbers as decimal digits from the start. The same loop of additions with such numbers writes the same file at X = 4 in 0.57 s, about 27 times as fast. `fib.py` holds its numbers in binary, as Python does by itself; the change is an idea for later.
+So the way to a faster program is to avoid this step. Python's `decimal` module holds numbers as decimal digits from the start. The same loop of additions with such numbers writes the same file at X = 4 in 0.62 s, about 25 times as fast. `fib.py` holds its numbers in binary, as Python does by itself; the change is an idea for later.
 
 The lesson: the best way depends on the question. And before you improve a program, find out where its time goes.
 

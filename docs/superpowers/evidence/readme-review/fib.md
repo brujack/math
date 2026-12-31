@@ -181,6 +181,10 @@ Tasks, none of them solved in the text: explain the ways and their tradeoffs; F(
 | "Not profiled" | reworded |
 | Words of the trade under Performance and Correctness (median, control group, property tests, mutation testing) | kept: these parts are the record of the measurements and tests, and a learner can skip them |
 
+### The final reviews
+
+The reviewers of the whole branch found that the measuring program wrote its files to `/tmp`, which is memory on this machine. The figures of the README come from a new run with the files on disk.
+
 ### The second round
 
 A second reviewer checked everything that had changed since the first version, and a third reader saw only the corrected README.

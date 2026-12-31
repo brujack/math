@@ -31,6 +31,8 @@ FIRST_OVERFLOW = 1_475
 # How many numbers have at most 10^X digits.
 COUNTS = {3: 4_786, 4: 47_851}
 MODULUS = 10**9 + 7
+# On many machines /tmp is memory, and a file must be timed on a real disk.
+ON_DISK = Path("/var/tmp")
 
 
 # The ways to get one number F(n).
@@ -220,7 +222,7 @@ def check_overflow() -> None:
 
 
 def check_against_adding_mod(n: int) -> None:
-    """For a size too large to time adding up: compare the last part of F(n)."""
+    """For a size too large to time adding up: compare the remainders of F(n)."""
     a, b = 0, 1
     for _ in range(n):
         a, b = b, (a + b) % MODULUS
@@ -365,6 +367,7 @@ def print_header(load: float, quick: bool) -> None:
     print(f"Machine: {socket.gethostname()}, {cpu_name()}")
     print(f"Date: {datetime.date.today().isoformat()}")
     print(f"Python: {platform.python_version()}")
+    print(f"Files are written to: {ON_DISK}")
     print(f"Load at the start: {load:.2f}")
 
 
@@ -388,7 +391,7 @@ def main() -> int:
         check_f35()
         check_closed_formula()
         check_overflow()
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory(dir=ON_DISK) as folder:
             measure(plan(args.quick), Path(folder))
     except CheckFailed as failure:
         print(f"CHECK FAILED: {failure}", file=sys.stderr)
