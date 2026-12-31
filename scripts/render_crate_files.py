@@ -29,6 +29,7 @@ CRATES = [
     "factorial",
     "fib",
     "goldbach",
+    "mertens",
     "perfect-numbers",
     "pfactor",
     "pi",
