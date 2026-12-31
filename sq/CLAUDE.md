@@ -93,6 +93,6 @@ make coverage  # pytest --cov, fails under 90%
 Update this file whenever you:
 
 - Rename or add a function → update Code Layout
-- Add or remove a Makefile target → update Running section and `README.md`
+- Add or remove a Makefile target → update Running section, `README.md` and `REFERENCE.md`
 - Change the valid exponent range → update Important Behavior
 - Add test classes or change coverage → update Testing table
