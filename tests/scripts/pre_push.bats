@@ -633,7 +633,7 @@ teardown() {
 # on PATH; MOCK_PYTHON_EXIT makes one invocation fail. The stub is created in
 # the per-test tmpdir, so nothing real is executed and nothing outside it is
 # touched.
-HARNESS_PROJECTS="amicable collatz descartes e factorial fib perfect-numbers pfactor pi primepi sq triangle"
+HARNESS_PROJECTS="amicable collatz descartes e factorial fib mertens perfect-numbers pfactor pi primepi sq triangle"
 
 setup_harness_stub() {
     local d
@@ -662,7 +662,7 @@ STUB
 # The python3 stub accepts any module name, so a typo in the entry table
 # (collatz:collatzz) passes every stubbed case. Check the table against the
 # tracked set instead, with a clean PATH so the git mock is not consulted.
-@test "every harness entry names a tracked <dir>/<module>.py and there are 11" {
+@test "every harness entry names a tracked <dir>/<module>.py and there are 13" {
     local line entries entry dir module count=0 clean_path
     clean_path="$(printf '%s' "${PATH}" | tr ':' '\n' | grep -v 'tests/mocks' | tr '\n' ':' | sed 's/:$//')"
     line="$(command grep -m1 'for _entry in ' "${REPO_ROOT}/scripts/pre-push")"
@@ -675,16 +675,16 @@ STUB
         PATH="${clean_path}" git -C "${REPO_ROOT}" ls-files --error-unmatch -- "${dir}/${module}.py" >/dev/null
         count=$((count + 1))
     done
-    [ "${count}" -eq 12 ]
+    [ "${count}" -eq 13 ]
 }
 
-@test "harness-only push runs the harness over all 12 CLIs and no project suite" {
+@test "harness-only push runs the harness over all 13 CLIs and no project suite" {
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="scripts/cli_contract.py"
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
-    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 12 ]
+    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 13 ]
     grep -qxF "python3 cwd=amicable args=../scripts/cli_contract.py amicable.py" "${MOCK_CALLS_FILE}"
     grep -qxF "python3 cwd=perfect-numbers args=../scripts/cli_contract.py perfect_numbers.py" "${MOCK_CALLS_FILE}"
     grep -qxF "python3 cwd=pi args=../scripts/cli_contract.py pi.py" "${MOCK_CALLS_FILE}"
@@ -714,7 +714,7 @@ STUB
     [ "$status" -eq 0 ]
     [[ "${output}" != *"skipping local tests"* ]]
     # The module changes also run the equivalents check, exactly once.
-    [ "$(grep -c '^python3 .*cli_contract' "${MOCK_CALLS_FILE}")" -eq 12 ]
+    [ "$(grep -c '^python3 .*cli_contract' "${MOCK_CALLS_FILE}")" -eq 13 ]
     [ "$(grep -c 'tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
     # 14 sub-project suites (7 Python + 7 crates) plus the root target that scripts/cli_contract.py triggers.
     [ "$(grep -c '^make' "${MOCK_CALLS_FILE}")" -eq 15 ]
@@ -761,7 +761,7 @@ STUB
     run bash "${PG_HOOK}" \
         <<< "refs/heads/feat ${LOCAL_SHA} refs/heads/feat ${REMOTE_SHA}"
     [ "$status" -eq 0 ]
-    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 12 ]
+    [ "$(grep -c '^python3 ' "${MOCK_CALLS_FILE}")" -eq 13 ]
 }
 
 @test "paths merely resembling the harness do not trigger it" {
@@ -1101,10 +1101,10 @@ assert_readme_check_runs() { # <changed path>
     assert_readme_check_runs "pi/pi.py"
 }
 
-@test "each of the 12 module paths alone runs the project README check once" {
+@test "each of the 13 module paths alone runs the project README check once" {
     setup_harness_stub
     local entry dir module count=0
-    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pfactor:pfactor pi:pi primepi:primepi sq:sq triangle:triangle; do
+    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib mertens:mertens perfect-numbers:perfect_numbers pfactor:pfactor pi:pi primepi:primepi sq:sq triangle:triangle; do
         dir="${entry%%:*}"
         module="${entry##*:}"
         : > "${MOCK_CALLS_FILE}"
@@ -1115,7 +1115,7 @@ assert_readme_check_runs() { # <changed path>
         [ "$(grep -c 'args=-m unittest tests.test_project_readmes' "${MOCK_CALLS_FILE}")" -eq 1 ]
         count=$((count + 1))
     done
-    [ "${count}" -eq 12 ]
+    [ "${count}" -eq 13 ]
 }
 
 @test "crate src push runs the project README check" {
@@ -1198,13 +1198,13 @@ assert_primepi_readme_check_runs() { # <changed path>
     [[ "${output}" == *"primepi README check failed"* ]]
 }
 
-# Each of the 12 Python module paths must trigger the equivalents check on its
+# Each of the 13 Python module paths must trigger the equivalents check on its
 # own: a typo or a dropped alternative in the trigger regex survives any single
 # example.
-@test "each of the 12 module paths alone runs the equivalents check once" {
+@test "each of the 13 module paths alone runs the equivalents check once" {
     setup_harness_stub
     local entry dir module count=0
-    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib perfect-numbers:perfect_numbers pfactor:pfactor pi:pi primepi:primepi sq:sq triangle:triangle; do
+    for entry in amicable:amicable collatz:collatz descartes:descartes e:e factorial:factorial fib:fib mertens:mertens perfect-numbers:perfect_numbers pfactor:pfactor pi:pi primepi:primepi sq:sq triangle:triangle; do
         dir="${entry%%:*}"
         module="${entry##*:}"
         : > "${MOCK_CALLS_FILE}"
@@ -1215,7 +1215,7 @@ assert_primepi_readme_check_runs() { # <changed path>
         [ "$(grep -c 'args=-m unittest tests.test_mutants_equivalent' "${MOCK_CALLS_FILE}")" -eq 1 ]
         count=$((count + 1))
     done
-    [ "${count}" -eq 12 ]
+    [ "${count}" -eq 13 ]
 }
 
 # The trigger regex's module list must equal the projects that carry a
@@ -1234,7 +1234,7 @@ assert_primepi_readme_check_runs() { # <changed path>
         expected+="${dir}/${module}"$'\n'
     done < <(PATH="${clean_path}" git -C "${REPO_ROOT}" ls-files '*/cosmic-ray.toml' | command grep -E '^[^/]+/cosmic-ray\.toml$' | command grep -vE '^(scripts|tests)/')
     [ "$(printf '%s' "${alternation}" | tr '|' '\n' | sort)" = "$(printf '%s' "${expected}" | sort)" ]
-    [ "$(printf '%s' "${expected}" | grep -c .)" -eq 12 ]
+    [ "$(printf '%s' "${expected}" | grep -c .)" -eq 13 ]
 }
 
 # --- Push-time gates stub (ADR-0099 2A, spec R7/R8/R16) ----------------------

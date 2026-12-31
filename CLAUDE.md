@@ -1,17 +1,13 @@
 # CLAUDE.md
 
-Guidance for Claude in this repository.
-
 One line per rule; detail behind pointers to `ai-config/docs/knowledge/math-*.md`. `CLAUDE.md` is capped at 30,000 bytes by `scripts/claude_md_budget.py` (ADR-0028).
 
 A trailing pointer on a rule means: before acting on that rule's subject, read the named heading for the procedure, history and measurements.
 
 ## Repository Overview
 
-Mathematical tools.
-
 Each sub-project's `CLAUDE.md` is the source of truth for its detail (a crate's is `<crate>/<crate>-rs/CLAUDE.md`); keep this file and those in sync. → ai-config/docs/knowledge/math-overview.md § Sub-project table
-Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `primepi/` Python+Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust. → ai-config/docs/knowledge/math-overview.md § Sub-project table
+Sub-projects (dir: language): `pi/` Python+Rust, `prime/` Rust, `primepi/` Python+Rust, `fib/` Python+Rust, `sq/` Python+Rust, `twin-primes/` Rust, `e/` Python+Rust, `factorial/` Python+Rust, `perfect-numbers/` Python+Rust, `pfactor/` Python+Rust, `collatz/` Python+Rust, `goldbach/` Rust, `clique/` Rust, `amicable/` Python+Rust, `triangle/` Python, `descartes/` Python+Rust, `zeta/` Rust, `mertens/` Python. → ai-config/docs/knowledge/math-overview.md § Sub-project table
 Rust crates live at `<project>/<project>-rs/` (e.g. `pi/pi-rs`); the Python sub-projects sit at `<project>/` (those marked Python above).
 
 ## Architectural Decision Records
@@ -47,7 +43,7 @@ make install-deps    # Python deps + actionlint
 
 ### Python (`<project>/`)
 
-Run from `<project>/`; `<name>` is the module and test file stem: pi, fib, sq, e, factorial, `perfect_numbers` (dir `perfect-numbers`), pfactor, collatz, amicable, triangle, descartes, primepi.
+Run from `<project>/`; `<name>` is the module and test file stem: pi, fib, sq, e, factorial, `perfect_numbers` (dir `perfect-numbers`), pfactor, collatz, amicable, triangle, descartes, primepi, mertens.
 
 ```bash
 cd <project>
@@ -249,7 +245,7 @@ Sub-project `CLAUDE.md` files hold implementation detail; this file is the entry
 
 Verify rust-check wrapper changes with `bats tests/scripts/rust_check.bats` and a full online+offline crate matrix before merge. → ai-config/docs/knowledge/math-quick-reference.md § rust-offline-wrapper learnings
 
-- Generated output files (`pi_*_digits.txt`, `e_*_digits.txt`, `factorial_*.txt`, `<name>_1e*.txt` from primes, twin-primes, fib, sq, amicable, collatz, perfect-numbers, descartes, primepi) are artifacts covered by `.gitignore`; never commit them.
+- Generated output files (`pi_*_digits.txt`, `e_*_digits.txt`, `factorial_*.txt`, `<name>_1e*.txt` from primes, twin-primes, fib, sq, amicable, collatz, perfect-numbers, descartes, primepi, mertens) are artifacts covered by `.gitignore`; never commit them.
 
 ## Definition of Done
 

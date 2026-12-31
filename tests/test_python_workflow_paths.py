@@ -20,6 +20,7 @@ PROJECTS = (
     "e",
     "factorial",
     "fib",
+    "mertens",
     "perfect-numbers",
     "pfactor",
     "pi",
