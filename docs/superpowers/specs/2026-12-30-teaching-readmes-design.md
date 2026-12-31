@@ -25,17 +25,19 @@ A throwaway Python program on `claude`, one run, 2026-12-30:
 | F(10^5) | | 0.079 s | 0.0076 s | 0.0016 s |
 | F(10^6) | | 7.0 s | 0.27 s | 0.060 s |
 | all 14,356 numbers F(n) with up to 3,000 digits, as integers | | 0.003 s | | 0.42 s (each number from the start) |
-| the same, written in decimal, as `fib` does | | 0.50 s | | 0.92 s |
+| the same, in decimal | | 0.50 s | | 0.92 s |
+| the 4,786 numbers of `fib 3`, written to a file | | 0.026 s | | 0.067 s |
+| the 47,851 numbers of `fib 4`, written to a file | | 15.6 s | | 24.3 s |
 
-The last row is from a reviewer's program, which confirmed the others. The closed formula in 64-bit floating point, rounded to the nearest whole number, is first wrong at n = 71.
+The last three rows are from reviewers' programs, which confirmed the others. The closed formula in 64-bit floating point, rounded to the nearest whole number, is first wrong at n = 71.
 
-So the best way depends on the question, which is what the section has to teach. The last two rows teach something else too: the row without decimals is true, but as a statement about `fib` it would mislead, because the program spends nearly all its time on writing the digits.
+So the best way depends on the question, which is what the section has to teach. The listing teaches something else too: as integers, adding up is 140 times faster. That is true, but as a statement about `fib` it would mislead, because the program spends nearly all its time on writing the digits, and there the lead is 1.6 to 2.6 times.
 
 ## Design
 
 ### 1. The sections
 
-Seven `##` headings, in this order. Seven old sections live on as `###` headings, so links to them, such as `fib/README.md#usage`, keep working. `#the-mathematics` and `#algorithm` do not: 13 links inside 8 READMEs point there and have to change with their README. Everything below a moved heading moves down one level too, so `###` becomes `####`.
+Seven `##` headings, in this order. Six old sections live on as `###` headings (Quick start, Usage, Performance, Correctness, Build and test, References), so links to them, such as `fib/README.md#usage`, keep working. `#the-mathematics` and `#algorithm` do not: 13 links inside 8 READMEs point there and have to change with their README. Everything below a moved heading moves down one level too, so `###` becomes `####`.
 
 | Heading | Content | Old sections inside it |
 |---|---|---|
@@ -57,11 +59,12 @@ Two to four natural ways to answer the question, the program's own among them. F
 
 **The comparison must be fair.** Our program's way is not to win by the choice of the question.
 - Each table says exactly what was timed: for example, with or without writing the numbers in decimal.
-- One question in the table is the program's own job, done completely.
+- One question in the table is the program's own job, done completely, at a size that the program accepts and with its output written.
+- All ways answer the same question. At one small size every exact way must give the same output as the program. A way that is not exact states its error.
 - Each way is written as well as a short program allows. A rival that starts again for each number says so.
 - Sizes are chosen where each way is still usable, and one size where the weakest is not.
 
-**A project may have only one sensible way.** Then the section says so in a sentence that begins with "One sensible way:", with the reason, and has no table. The checker names these projects in a set, so that nobody takes this exit unnoticed. Only `sq` is expected in it.
+**A project may have only one sensible way.** Then the section says so in a paragraph that begins with "One sensible way:", with the reason why no other way makes a difference worth showing, and has no table. The checker names these projects in a set, so that nobody takes this exit unnoticed. Only `sq` is expected in it.
 
 The ways are timed in one small Python program for each project, so that the table compares ideas and not languages. It uses the standard library, checks that the exact ways give the same known results, and prints the table's raw numbers. It is kept with its output in `docs/superpowers/evidence/readme-ways/` and says in its first lines that it is not part of the program and has no tests of its own. A project whose program already offers its ways as methods, as `primepi` does, measures those instead.
 
@@ -72,20 +75,20 @@ What each project is expected to compare, to be confirmed when its README is wri
 | amicable | divisor sums number by number; divisor sums by a sieve | time |
 | clique | every subset; Bron-Kerbosch; branch and bound with colouring | time, reach |
 | collatz | walk every number to 1; remember lengths in a table | time, memory |
-| descartes | try all curvatures in the theorem; walk the tree of reflections | time, reach |
+| descartes | solve the theorem for every three touching circles and remove the doubles; walk the tree of reflections | time, memory |
 | e | add the series term by term; binary splitting; (1 + 1/n)^n | time, digits reached |
 | factorial | multiply in order; balanced products; prime swing | time |
 | fib | recursion; adding up; fast doubling; closed formula | time, exactness |
 | goldbach | test each pair by division; look both numbers up in a sieve | time |
 | perfect-numbers | add up divisors; Euclid and Euler with Lucas-Lehmer | reach |
-| pfactor | trial division; Pollard's rho; elliptic curves | time by size of the factor |
+| pfactor | trial division; Pollard's rho; elliptic curves; all three in turn, as the program does | time by size of the factor |
 | pi | Leibniz's series; Machin's formula; Chudnovsky's series | digits per term, time |
 | prime | trial division; the sieve; the sieve in segments | time, memory |
 | primepi | its four methods | time, memory, reach |
-| sq | one sensible way: square the numbers in order | none |
+| sq | one sensible way: square the numbers in order (adding odd numbers gives the same output in the same time) | none |
 | triangle | law of cosines; half-angle formulas as in the program | error for thin triangles |
 | twin-primes | test each pair by division; sieve and scan | time |
-| zeta | Euler-Maclaurin; Riemann-Siegel | time by height |
+| zeta | Euler-Maclaurin; Riemann-Siegel; the first below a height and the second above it, as the program does | time and error by height |
 
 ### 3. Outside work
 
@@ -95,7 +98,7 @@ What each project is expected to compare, to be confirmed when its README is wri
 
 `scripts/check_project_readmes.py` checks the new headings, and the `###` headings that must stand under them. A project that is not rewritten yet is listed in a set of its own and is checked against the old order, as strictly as today. Rewriting a README takes the project out of that set in the same commit. When the set is empty, the set and the old order are deleted.
 
-The checker also starts to look at anchors. Today it accepts a link to any `#heading`, also one that does not exist. From now on a link to an anchor in the same README, or in another Markdown file of the repository, must lead to a heading.
+The checker also starts to look at anchors. Today it accepts a link to any `#heading`, also one that does not exist. From now on a link to an anchor in the same README, or in another Markdown file of the repository, must lead to a heading, or to `#top`. The anchor of a heading follows GitHub's rule: lower case, punctuation dropped, spaces to hyphens, and `-1`, `-2` for a repeated heading. A heading holds no `$...$` formula. None of the 118 anchor links of today is dead.
 
 The checks that read a `##` section today must find the same text one level lower. A `###` section ends at the next heading of its own level or above. If a check finds no such section, that is a failure and not an empty pass.
 
@@ -105,36 +108,38 @@ The checks that read a `##` section today must find the same text one level lowe
 2. The statements of the old README are listed. Afterwards each one is marked as kept, corrected, or dropped with a reason.
 3. The text is written.
 4. Someone who did not write it checks every statement against a derivation, a computation, the code or the raw numbers, and compares the table with the raw numbers cell by cell.
-5. Readers who see only the README explain it back, solve a task that is not in the text, and list where they had to stop.
+5. Two readers who see only the README explain it back, work through a task that is not in the text, and list every place where they had to stop, guess, or use something that the text does not say.
 
-What they find is corrected. The pull request says how many statements and links were checked, how many readers solved their task, and which old statements were dropped and why.
+What they find is corrected. The readers are AI models. They know most of these methods already, so a solved task proves little. The places where they stopped are what counts.
+
+The report of steps 2, 4 and 5 goes into `docs/superpowers/evidence/readme-review/<project>.md`, where the reports of the present standard are, with the blob sha of the README that was reviewed. This spec's V items take the place of those of the 2026-12-02 spec. Its measuring procedure stays: one run at a time, a load below 4.0 at the start, and no builds or tests of another session.
 
 Named statements, such as "Theorem 2 (truncation error)" in `e` or an identity in `fib`, keep their names and numbers. The math-proofs session asked for this on 2026-12-30, because its Lean proofs will refer to them.
 
 ### 6. Order of work
 
-First the checker, the ADR and `fib`. After the operator has approved the `fib` README: `primepi` (its content is there, but the order and the heading levels change, and with them `tests/test_primepi_readme.py`), then the other 15 in groups of three or four, each group one pull request.
+First the checker, the ADR and `fib`. Their pull request stays a draft until the operator has approved the `fib` README. After its merge: `primepi` (its content is there, but the order and the heading levels change, and with them `tests/test_primepi_readme.py`), then the other 15 in groups of three or four, each group one pull request.
 
 ## Requirements
 
 - **R1.** `[trial]` `scripts/check_project_readmes.py` requires of a rewritten project exactly these `##` headings in this order: What it computes, How it works, Ways to solve it, How this program does it, Outside work, Our results, How to run it.
-- **R2.** `[trial]` For a rewritten project the checker requires `### From math to code` under `## How this program does it`, `### References` under `## Outside work`, `### Performance` and `### Correctness` under `## Our results`, `### Quick start`, `### Usage` and `### Build and test` under `## How to run it`, and `### Precision` under `## How it works` for the projects that need it today. A `###` section ends at the next `##` or `###` heading. The checks of today on badges, links, references, the math-to-code table and the host name in Performance apply to these subsections, and a missing subsection is a failure.
+- **R2.** `[trial]` For a rewritten project the checker requires `### From math to code` under `## How this program does it`, `### References` under `## Outside work`, `### Performance` and `### Correctness` under `## Our results`, `### Quick start`, `### Usage` and `### Build and test` under `## How to run it`, and `### Precision` under `## How it works` for the projects that need it today. A `###` section ends at the next `##` or `###` heading. The checks of today on badges, links, references, the math-to-code table and the host name in Performance apply to these subsections, and a missing subsection is a failure. `### References` has at least one entry. Under `## Outside work` only `### References` and `### Other programs` are allowed.
 - **R3.** `[trial]` For a rewritten project the checker requires a link to `#how-to-run-it` before the first `##`, and under `## Ways to solve it` a table with at least two rows below its header. A set in the checker names the projects with one sensible way; for them it requires a paragraph under that heading that begins with "One sensible way:" instead of the table, and it is an error if a project outside the set has such a paragraph.
 - **R4.** `[trial]` A set in the checker names the projects that are not rewritten. They are checked against the old headings as before. A project in the set with the new headings fails, and so does one outside it with the old ones. After the trial the set holds the 16 projects other than `fib`.
-- **R5.** `[trial]` The checker fails on a link to an anchor that is no heading of its target, in the same file or in another Markdown file of the repository, for every project README and the root README. Links that are broken today are corrected.
-- **R6.** `[trial]` Tests show each new rule failing on a README that breaks only that rule, among them: a reference without an identifier under `### References`, a missing subsection, and a dead anchor.
-- **R7.** `[trial]` `fib/README.md` follows the new order. `## Ways to solve it` covers plain recursion, adding up, fast doubling and the closed formula, for two questions: one Fibonacci number F(n), and all of them up to a number of digits, the second one also with writing them in decimal. It says which way is best for each question and why, and that the closed formula in 64-bit floating point, rounded to the nearest whole number, is first wrong at n = 71.
-- **R8.** `[trial]` `docs/superpowers/evidence/readme-ways/fib.py` measures these ways with the standard library only. It stops with an error unless recursion, adding up and fast doubling give F(35) = 9,227,465, unless the last two agree at every size timed, and unless the listing has 14,356 numbers at 3,000 digits. It says in its first lines that it is not part of the program. Its output is committed as `fib.txt` with the machine, the date and the Python version, and every figure in the README's table is in that file.
-- **R9.** `[trial]` No named statement of `fib/README.md` is renamed or renumbered.
+- **R5.** `[trial]` The checker fails on a link to an anchor that is no heading of its target, in the same file or in another Markdown file of the repository, for every project README and the root README. `#top` is allowed. Anchors are made from headings by GitHub's rule as described in component 4.
+- **R6.** `[trial]` Tests show each new rule failing on a README that breaks only that rule, among them: a reference without an identifier under `### References`, a `### References` with no entry, a missing subsection, a `###` heading under `## Outside work` other than References and Other programs, and a dead anchor. Other tests show that right anchors pass: a heading with punctuation (`How big is F(n)?`), with backticks, with letters outside ASCII, and one that stands twice.
+- **R7.** `[trial]` `fib/README.md` follows the new order. `## Ways to solve it` covers plain recursion, adding up, fast doubling and the closed formula, for two questions: one Fibonacci number F(n), and all of them up to a number of digits, the second one at the program's sizes X = 3 and X = 4 with the output written to a file, and once as integers only to show where the time goes. It says which way is best for each question and why, and that the closed formula in 64-bit floating point, rounded to the nearest whole number, is first wrong at n = 71.
+- **R8.** `[trial]` `docs/superpowers/evidence/readme-ways/fib.py` measures these ways with the standard library only. It stops with an error unless recursion, adding up and fast doubling give F(35) = 9,227,465, unless the last two agree at every size timed, unless their listings have 4,786 numbers at X = 3 and 47,851 at X = 4 and at X = 3 are the same file as that of `fib.py`, and unless the closed formula is first wrong at n = 71. It prints that n. It says in its first lines that it is not part of the program. Its output is committed as `fib.txt` with the machine, the date and the Python version, and every figure in the README's table is in that file.
+- **R9.** `[trial]` The named statements of `fib/README.md` keep their names: Closed form (Binet's formula), Identity, Consequence (rounding), Count of numbers written.
 - **R10.** `[trial]` ADR-0066 records the new standard, and ADR-0054 names it as the successor of its section list.
-- **R11.** `[rest]` Each further README meets R1 to R3 and R5, has its ways measured as in R8 with known results of its own or by the program's own methods, and keeps its named statements as in R9.
+- **R11.** `[rest]` Each further README meets R1 to R3 and R5, has its ways measured as in R8 or by the program's own methods, with known results of its own and with the output of the program at one small size as the test that all ways answer the same question, and keeps its named statements as in R9.
 - **R12.** `[rest]` When the last project is rewritten, the set of R4 and the old headings are deleted from the checker.
-- **V1.** For each README: someone who did not write it checks every statement and every cell of the table, and reviews the measuring program for fairness. The pull request gives the number of statements checked and the number corrected.
-- **V2.** For each README: two readers who see nothing else explain the ways and their tradeoffs, and both solve one task that the text does not solve. If one fails, the text is corrected and a new reader tries.
-- **V3.** The operator approves the finished `fib` README before another README is rewritten.
-- **V4.** Every outside link was opened, and the page says what the README claims. The pull request gives the number of links opened and the number in the README.
-- **V5.** Each way is timed on a quiet machine, the median of three runs, or one run where it takes over a minute.
-- **V6.** Every statement of the old README is marked as kept, corrected, or dropped with a reason. The dropped ones are listed in the pull request.
+- **V1.** For each README: someone who did not write it checks every statement and every cell of the table, and reviews the measuring program for fairness. The report lists the statements and what was corrected.
+- **V2.** For each README: two readers who see nothing else explain the ways and their tradeoffs and work through a task that the text does not solve. Every place where one of them stopped, guessed, or used something that the text does not say is a finding, and is corrected or answered in the report.
+- **V3.** The pull request of the trial stays a draft until the operator approves the finished `fib` README. No other README is rewritten before its merge.
+- **V4.** Every outside link was opened, and the page says what the README claims. The report lists the links.
+- **V5.** Each way is timed by the measuring procedure of the 2026-12-02 spec (load below 4.0 at the start, one run at a time), the median of three runs, or one run where it takes over a minute.
+- **V6.** The report lists every statement of the old README and marks it as kept, corrected, or dropped with a reason. Every named statement stands in the new README with the same name and number. The pull request names the dropped ones and links to the report.
 - **V7.** The ai-config session is told before the merge of the trial, because its `math-new-cli` skill and the memory entry `math-readmes-explain-math-to-code` describe the old sections.
 - **N1.** No change to what a program does.
 - **N2.** No new dependency.
@@ -168,4 +173,32 @@ Disposition:
 Done inside the Risk lens: bias towards our own way, and differences that are missed or invented. Its findings are (1) and (2) there.
 Disposition:
 
+### Risk, round 2 (reviewed at `6a9174ea079d61c09040ed1b16fc1c34cfd39127`, scoped to the changes)
+
+Finding: (1) The simple way listed for `descartes` answers another question: up to curvature 100 it gives 66 curvatures that are not in the packing. (2) The rows of `zeta` and `pfactor` leave out the program's own way. (3) An existing test needs `#top` to pass, and no rule said how a heading becomes an anchor. (4) The reference check can still pass on nothing. (5) The listing is timed at a size that `fib` cannot run.
+Assumption: every listed way answers the same question as the program. The rule of the same output at one small size settles it for each project.
+Disposition:
+
 Changes made: the rules for a fair comparison, the survey, the exit for one sensible way, the anchor check (R5), the section levels (R2), R6 to R9, V1, V2, V4, V6 and V7.
+
+## External Review
+
+### Round 1 (reviewed at `6a9174ea079d61c09040ed1b16fc1c34cfd39127`)
+
+Report: [round1.md](2026-12-30-teaching-readmes-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | Component 5 and V2 say that the readers are AI models and count the places where they stopped, not the solved task. | unjudged | |
+| F1.2 | Fixed | R7, R8 and Measurements use X = 3 and X = 4, written to a file, with 4,786 and 47,851 numbers. | unjudged | |
+| F1.3 | Fixed | V3 and component 6: the pull request of the trial stays a draft until the operator approves the README. | unjudged | |
+| F1.4 | Fixed | The report goes into `evidence/readme-review/<project>.md` with the blob sha. This spec's V items replace the old ones, the measuring procedure stays. | unjudged | |
+| F1.5 | Fixed | R8: the program finds and prints the first wrong n. | unjudged | |
+| F1.6 | Fixed | V5 refers to the old procedure and its bound. | unjudged | |
+| F1.7 | Fixed | Component 4, R5 and R6 give GitHub's rule and tests for it; the sentence on broken links is gone. | unjudged | |
+| F1.8 | Fixed | V6 and R9; R9 lists the four names of `fib`. | unjudged | |
+| F1.9 | Fixed | Component 1 says six and names them. | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
