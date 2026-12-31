@@ -6,7 +6,7 @@
 # (init, exec or report failure), a red line is written in its place so the
 # merge job always has a verdict for every cell.
 
-readonly PYTHON_DIRS="amicable collatz descartes e factorial fib perfect-numbers pfactor pi primepi sq triangle"
+readonly PYTHON_DIRS="amicable collatz descartes e factorial fib mertens perfect-numbers pfactor pi primepi sq triangle"
 
 usage_error() {
     printf 'mutation-python-cell: %s\n' "$1" >&2

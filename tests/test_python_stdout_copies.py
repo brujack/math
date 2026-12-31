@@ -12,6 +12,7 @@ COPIES = [
     "e/e.py",
     "factorial/factorial.py",
     "fib/fib.py",
+    "mertens/mertens.py",
     "perfect-numbers/perfect_numbers.py",
     "pi/pi.py",
     "primepi/primepi.py",

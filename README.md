@@ -14,6 +14,7 @@
 [![fib.py](https://github.com/brujack/math/actions/workflows/fib-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/fib-py.yml)
 [![fib-rs](https://github.com/brujack/math/actions/workflows/fib-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/fib-rs.yml)
 [![goldbach-rs](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml)
+[![mertens-py](https://github.com/brujack/math/actions/workflows/mertens-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/mertens-py.yml)
 [![perfect-numbers-py](https://github.com/brujack/math/actions/workflows/perfect-numbers-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/perfect-numbers-py.yml)
 [![perfect-numbers-rs](https://github.com/brujack/math/actions/workflows/perfect-numbers-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/perfect-numbers-rs.yml)
 [![pfactor-py](https://github.com/brujack/math/actions/workflows/pfactor-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-py.yml)
@@ -30,7 +31,7 @@
 [![zeta-rs](https://github.com/brujack/math/actions/workflows/zeta-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/zeta-rs.yml)
 [![scripts](https://github.com/brujack/math/actions/workflows/scripts.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/scripts.yml)
 
-High-performance mathematical computation tools: seventeen command-line programs, each in Python, Rust or both. Every project has its own README with usage, algorithm notes and benchmarks; this page is the index.
+High-performance mathematical computation tools: eighteen command-line programs, each in Python, Rust or both. Every project has its own README with usage, algorithm notes and benchmarks; this page is the index.
 
 [Projects](#projects) · [Coverage](#coverage) · [Mutation](#mutation) · [Quick Reference](#quick-reference) · [Development Setup](#development-setup) · [Verifying releases](#verifying-releases)
 
@@ -44,6 +45,7 @@ High-performance mathematical computation tools: seventeen command-line programs
 | [`factorial/`](factorial/README.md)             | Compute N! to arbitrary precision (prime swing algorithm)              | Python + Rust  | [![factorial-py](https://github.com/brujack/math/actions/workflows/factorial-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/factorial-py.yml) [![factorial-rs](https://github.com/brujack/math/actions/workflows/factorial-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/factorial-rs.yml)                                     |
 | [`fib/`](fib/README.md)                         | Generate all Fibonacci numbers with up to 10^X digits                  | Python + Rust  | [![fib.py](https://github.com/brujack/math/actions/workflows/fib-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/fib-py.yml) [![fib-rs](https://github.com/brujack/math/actions/workflows/fib-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/fib-rs.yml)                                                                         |
 | [`goldbach/`](goldbach/README.md)               | Find all Goldbach pairs for even numbers up to 10^N                    | Rust           | [![goldbach-rs](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml)                                                                                                                                                                                                                               |
+| [`mertens/`](mertens/README.md)                 | Add up the Möbius function to 10^N, and find how far the sum strays                  | Python         | [![mertens-py](https://github.com/brujack/math/actions/workflows/mertens-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/mertens-py.yml)                                                                                                                                                                                                                                  |
 | [`perfect-numbers/`](perfect-numbers/README.md) | Find every even perfect number up to 10^N (Euclid's rule + Lucas-Lehmer)             | Python + Rust  | [![perfect-numbers-py](https://github.com/brujack/math/actions/workflows/perfect-numbers-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/perfect-numbers-py.yml) [![perfect-numbers-rs](https://github.com/brujack/math/actions/workflows/perfect-numbers-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/perfect-numbers-rs.yml) |
 | [`pfactor/`](pfactor/README.md)         | Factor positive integers into primes (trial division, BPSW, rho, ECM)| Python + Rust  | [![pfactor-py](https://github.com/brujack/math/actions/workflows/pfactor-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-py.yml) [![pfactor-rs](https://github.com/brujack/math/actions/workflows/pfactor-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pfactor-rs.yml) |
 | [`pi/`](pi/README.md)                           | Calculate π to N decimal places                                        | Python + Rust  | [![pi.py](https://github.com/brujack/math/actions/workflows/pi-py.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-py.yml) [![pi-rs](https://github.com/brujack/math/actions/workflows/pi-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/pi-rs.yml)                                                                               |
@@ -134,6 +136,14 @@ Finds all Goldbach pairs for even numbers up to 10^N.
 - Rust implementation (`goldbach/goldbach-rs/`) — packed bitset sieve, BufWriter streaming, practical up to N=6 (32 GiB of output); run as `goldbach N [--show] [--yes]` or `goldbach --smoke`
 
 See [`goldbach/README.md`](goldbach/README.md) for full details.
+
+### mertens
+
+Adds up the Möbius function μ(n) to each power of ten up to 10^N, the Mertens function M(x). With `--walk` it also finds the highest and lowest M(n)/√n of each stretch.
+
+- Python implementation (`mertens/mertens.py`) — stdlib only; N = 12 needs `--yes`; a Rust program follows
+
+See [`mertens/README.md`](mertens/README.md) for full details.
 
 ### perfect-numbers
 
@@ -232,6 +242,7 @@ See [`zeta/README.md`](zeta/README.md) for full details.
 | factorial       | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/python.json)       | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/rust.json)       |
 | fib             | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/python.json)             | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/rust.json)             |
 | goldbach        | —                                                                                                                                       | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/goldbach/rust.json)        |
+| mertens         | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/python.json)         | —                                                                                                                                   |
 | perfect-numbers | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/python.json) | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/rust.json) |
 | pfactor | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/python.json) | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/rust.json) |
 | pi              | ![python](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/python.json)              | ![rust](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/rust.json)              |
@@ -258,6 +269,7 @@ See [`zeta/README.md`](zeta/README.md) for full details.
 | e               | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/mutation-python.json)               | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)               | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/timeouts-python.json)               | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/e/equivalents-python.json)](e/mutants-equivalent.toml)                             |
 | factorial       | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/mutation-python.json)       | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)       | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/timeouts-python.json)       | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/factorial/equivalents-python.json)](factorial/mutants-equivalent.toml)             |
 | fib             | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/mutation-python.json)             | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)             | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/timeouts-python.json)             | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/equivalents-python.json)](fib/mutants-equivalent.toml)                         |
+| mertens         | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/mutation-python.json) | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python) | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/timeouts-python.json) | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/mertens/equivalents-python.json)](mertens/mutants-equivalent.toml) |
 | perfect-numbers | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/mutation-python.json) | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python) | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/timeouts-python.json) | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/perfect-numbers/equivalents-python.json)](perfect-numbers/mutants-equivalent.toml) |
 | pfactor | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/mutation-python.json) | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python) | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/timeouts-python.json) | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/equivalents-python.json)](pfactor/mutants-equivalent.toml) |
 | pi              | ![score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/mutation-python.json)              | [![survivors](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/survivors-python.json)](../../issues?q=is%3Aopen+label%3Amutation-failure-python)              | ![timeouts](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/timeouts-python.json)              | [![equivalent entries](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/equivalents-python.json)](pi/mutants-equivalent.toml)                           |
@@ -300,7 +312,7 @@ One exclusion pattern can exclude several mutants, and timeouts count as caught 
 
 The Python programs need Python 3.10.7 or later: they use `int | None` annotations (3.10), and `fib` and `factorial` call `sys.set_int_max_str_digits` (3.10.7). CI tests 3.14 only.
 
-The size-N Python programs share one command line (`<module>` is pi, fib, sq, e, factorial, perfect_numbers, collatz, amicable or primepi); triangle and descartes have their own flags (see their sections):
+The size-N Python programs share one command line (`<module>` is pi, fib, sq, e, factorial, perfect_numbers, collatz, amicable, primepi or mertens); triangle and descartes have their own flags (see their sections):
 
 ```bash
 python3 <module>.py SIZE [--show] [--yes]   # never reads stdin; always writes the output file, --show also prints
@@ -308,7 +320,7 @@ python3 <module>.py --smoke                 # quick check at the program's SMOKE
 python3 <module>.py                         # interactive prompts at a terminal; exit 2 with usage if stdin is not one
 ```
 
-Large runs need `--yes`: pi and e above 1,000,000 digits, fib X >= 4 (otherwise exit 1 naming `--yes`). The other programs accept and ignore it.
+Large runs need `--yes`: pi and e above 1,000,000 digits, fib X >= 4, mertens N = 12 without `--walk` (otherwise exit 1 naming `--yes`). The other programs accept and ignore it.
 
 ### Rust CLI contract
 
@@ -341,7 +353,7 @@ amicable, descartes, perfect-numbers and sq have no limit and ignore `--yes`. cl
 
 ### Python sub-projects (`<project>/`)
 
-`<module>` is the project name with `-` as `_` (`perfect-numbers/perfect_numbers.py`); the twelve are amicable, collatz, descartes, e, factorial, fib, perfect-numbers, pfactor, pi, primepi, sq and triangle.
+`<module>` is the project name with `-` as `_` (`perfect-numbers/perfect_numbers.py`); the thirteen are amicable, collatz, descartes, e, factorial, fib, mertens, perfect-numbers, pfactor, pi, primepi, sq and triangle.
 
 ```bash
 cd <project>

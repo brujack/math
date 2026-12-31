@@ -40,6 +40,7 @@ PROJECTS: tuple[str, ...] = (
     "factorial",
     "fib",
     "goldbach",
+    "mertens",
     "perfect-numbers",
     "pfactor",
     "pi",

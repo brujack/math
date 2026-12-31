@@ -32,6 +32,7 @@ DIRS = [
     "e",
     "factorial",
     "fib",
+    "mertens",
     "perfect-numbers",
     "pfactor",
     "pi",
@@ -122,8 +123,8 @@ class SetupJobTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         lines = dict(line.split("=", 1) for line in out.splitlines())
         units = lines["units"].split()
-        self.assertEqual(len(units), 120)
-        self.assertEqual(len(set(units)), 120)
+        self.assertEqual(len(units), 130)
+        self.assertEqual(len(set(units)), 130)
         import json
 
         matrix = json.loads(lines["matrix"])
