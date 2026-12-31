@@ -101,7 +101,7 @@ In order, a long number is worked through at every one of the 100,000 steps. In 
 
 The balanced way still multiplies all the numbers up to 100,000. But many of them share factors: 6, 12, 18 and 24 all hold a 2 and a 3. Can we collect the primes first?
 
-In the balanced way we cut the row in two halves. Now we look for a cut in which both halves are equal, because a square is one multiplication for two.
+In the balanced way we cut the row in two halves. Now we look for a cut in which both halves are equal, because then we work out only one of them and square it.
 
 **Try it first:** 10! = 3,628,800 and 5! = 120. Divide 10! by 5!, and then by 5! once more. What do you get, and which primes are in it?
 
@@ -243,7 +243,7 @@ The whole run of each program, on the machine `claude` (AMD Ryzen Threadripper 3
 
 A dash with `(run < 1 s)` means that the run was too short to measure its memory.
 
-For 100,000! the program takes 0.58 s, and the small program above 0.21 s. Most of the difference is that the program starts 48 worker processes for the large swings, which costs about 0.3 s here; the time of the small program also leaves out the start of Python.
+For 100,000! the program takes 0.58 s, and the small program above 0.21 s. Most of the difference is that the program starts 48 worker processes for each of the four large swings, which costs about 0.3 s here in all; the time of the small program also leaves out the start of Python.
 
 The Python column is older than the use of GMP in the Python program. On 2026-12-29, n = 10⁷ took 284 s before that change and 34 s after it. How all this was measured is in [How we measured](REFERENCE.md#how-we-measured).
 

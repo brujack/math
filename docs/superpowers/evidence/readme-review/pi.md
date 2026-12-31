@@ -19,9 +19,9 @@ The statements of `pi/README.md` on `origin/master`, from top to bottom, grouped
 | Binary splitting | Ratio, its proof, P, Q, T, leaf, merge, proof of the T rule | corrected | simpler words; u_k; the bars of an absolute value and Π explained | README, Adding in pairs, folded |
 | Binary splitting | P(0,N) is never used at the top | kept | stands under Departures | REFERENCE, Departures from the textbook form |
 | Worked example | N = 2 | corrected | two error figures in e-notation left out; the decimal places say the same | README, Adding in pairs, folded |
-| Precision | Three things bound the error; term count; truncation bound | corrected | the lesson keeps the count, the simple reason and abs(S − S_N) ≤ abs(u_N) | REFERENCE, The error bound in full; README, How this program does it links it |
+| Precision | Three things bound the error; term count; truncation bound | corrected | the lesson keeps the count and links to the rest | REFERENCE, The error bound in full; README, How this program does it links it |
 | Precision | Working precision, bit level; conversion; fallback backend | corrected | p bits is now w bits, because p(k) is the ratio | REFERENCE, The error bound in full |
-| Precision | Rounding carries at the Feynman point; the bug until 2026-12-23 | kept | also in the lesson | REFERENCE, The error bound in full; README, What it computes links it |
+| Precision | Rounding carries at the Feynman point; the bug until 2026-12-23 | kept | the lesson only links to it | REFERENCE, The error bound in full; README, What it computes links it |
 | Proven and conjectured | Three bullets | corrected | links follow the new places | REFERENCE, Proven and conjectured |
 | Algorithm | N, Q and T, integer fixed point, history of the MPFR limit | corrected | the lesson says it in short | README, How this program does it; REFERENCE, How the two programs share the work |
 | Algorithm | Time and memory in theory; measured peak | kept | moved | REFERENCE, Time and memory in theory |
@@ -49,12 +49,14 @@ The statements of `pi/README.md` on `origin/master`, from top to bottom, grouped
 | Shanks: school at Houghton-le-Spring, 707 places 1873, Ferguson, desk calculator, 528th | Wikipedia, William Shanks |
 | Machin 1706, the boarding school, 707 places in 1873, wrong from the 528th, Ferguson's desk calculator, the omitted 0 (position 530 in term 248, probably while copying) and later slips | the article of Hayes itself, in the web archive, read by the orchestrator and by the claim checker; the builder had only search excerpts | supports the text |
 | Hayes: volume 102, pages 342-345, DOI | Crossref (volume, first page, DOI); the pages from a published review, found by the claim checker | right |
-| Shanks had no second way | says more than known: now 'compared his sum with no second one' |
+| Shanks had no second way | says more than known: the lesson now says 'For Shanks's last digits there was no second sum to compare with.' |
 | Quick start output | run on `claude`, 2026-12-31 |
 
 ## Readers
 
 ### Student and editor
+
+The opening made the student read on ("after 'It just had not calculated π yet'"). The story of the opening is the first commit of this repository; the lesson links it.
 
 | Finding | Answer |
 | --- | --- |
@@ -91,7 +93,7 @@ The statements of `pi/README.md` on `origin/master`, from top to bottom, grouped
 
 ## Version reviewed
 
-`git hash-object pi/README.md`: `6b25a6fba7941943080481ab909c1cb89adee91d`
+`git hash-object pi/README.md`: `5cab5dbe0d06d3cebf2d12611a84861b8bdb2ba1`
 
 ## Review of 2026-12-03 (the README before the teaching layout)
 

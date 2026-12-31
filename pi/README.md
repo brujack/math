@@ -5,7 +5,7 @@
 ![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/python.json)
 ![Rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pi/rust.json)
 
-On 18 January 2026 Bruce Jackson added a file to this repository: `pi.py`. It was the first program here, and everything else grew from it. It was also the start of his work with AI agents. You asked it for a number of digits, a million if you liked, and it answered:
+On 18 January 2026 Bruce Jackson added a file to this repository: [`pi.py`](https://github.com/brujack/math/commit/0ad9767). It was the first program here, and everything else grew from it. It was also the start of his work with AI agents. You asked it for a number of digits, a million if you liked, and it answered:
 
     Calculation completed in 0.00 seconds
 
@@ -65,7 +65,7 @@ One digit is wrong, the sixth after the point, and the digits shown behind it ar
 
 </details>
 
-So for one more right decimal you need ten times as many pieces. Ten right decimals take about 10^10 pieces, and our small Python program would need 38 minutes for them. Twenty decimals would take it more than 700,000 years. Simple pieces are not enough. They must shrink faster.
+After N pieces the error is about 1/N. So for one more right decimal you need ten times as many pieces. Ten right decimals take about 10^10 pieces, and our small Python program would need 38 minutes for them. Twenty decimals would take it more than 700,000 years. Simple pieces are not enough. They must shrink faster.
 
 ### Machin: pieces that shrink 25 times
 

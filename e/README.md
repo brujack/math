@@ -143,6 +143,7 @@ It gets better, then worse, and at last your dollar has not grown at all. The re
 ### The series: one piece after the other
 
 The pieces of the series shrink faster and faster, because each one is divided by the next number: by 2, by 3, by 4, …
+The right digits count the 2 before the point, here and in the tables below.
 
 | Pieces | Sum                       | Right digits |
 | ------ | ------------------------- | ------------ |

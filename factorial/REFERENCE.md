@@ -74,7 +74,7 @@ The times and counts under [Side by side](README.md#side-by-side) come from [a m
 
 The times for 52! are not in that output. Each is the best of 5 series of 10,000 calls in one process (Python 3.14.8, `claude`, 2026-12-31): `math.factorial` 0.6 µs, in order 5 µs, balanced 6 µs, prime swing 21 µs.
 
-The cost of the worker processes was measured the same day: `calculate_factorial(100000)` with gmpy2 took 0.31 s with 48 workers and 0.02 s on one core.
+The cost of the worker processes was measured the same day: `calculate_factorial(100000)` with gmpy2 took 0.31 s with 48 workers, started again for each of the four large swings, and 0.02 s on one core.
 
 ### Cost of the algorithm
 

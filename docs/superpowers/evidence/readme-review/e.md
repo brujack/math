@@ -52,6 +52,8 @@ One round: a student, an editor and a claim checker. Their findings reached the 
 
 ### Student and editor
 
+The opening made the student read on ("from 'A third bank does it every day, and a fourth every second'"). Its source is a web page without a DOI, linked where the story is told.
+
 | Finding | Answer |
 | --- | --- |
 | The calculus definition stands before the reader needs it | it follows the bank and the sum, as The e of calculus |
@@ -74,7 +76,7 @@ One round: a student, an editor and a claim checker. Their findings reached the 
 | A book was cited that nobody had read | removed; the web source is a link in the text |
 | "As many digits in N! as in 10^D" is not enough by hand | the rule asks for more; 9 and 10 pieces for 5 places |
 | "About 14 pieces" for ten digits, in the list of findings | 13 pieces give ten digits, 12 give nine |
-| "The wall for 100 % is the wall for every bank", in the list of findings | said for 50 % only: at another rate the wall is another number |
+| "The wall for 100 % is the wall for every bank", in the list of findings | said for 50 % and 10 %: every rate has its wall, and each wall is a power of e |
 | Q/P of a range in the middle is not the sum of its pieces | it is a! times the sum, shown for [2, 4) and [4, 6) |
 | The reference says N where it means D | D |
 
@@ -86,4 +88,4 @@ One round: a student, an editor and a claim checker. Their findings reached the 
 | OEIS A001113, A000142 | the HTTP status | 200 for both; the sequences are those of today's README |
 | Brent and Zimmermann, ISBN 978-0-521-19469-3 | not looked at again | unchanged |
 
-`git hash-object e/README.md`: `f9c0385b56d3dae757d490bad6d31094ab3948cd`
+`git hash-object e/README.md`: `83eeb57fe55fff4dc307159493ee3d1b97a088fc`

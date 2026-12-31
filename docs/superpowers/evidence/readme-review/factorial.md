@@ -54,6 +54,8 @@ Every statement of `factorial/README.md` at `HEAD` before the split, from top to
 
 ### The first round
 
+The opening made the student read on ("the order in which you multiply decides whether you wait 50 seconds or 2").
+
 A student and an editor:
 
 | Finding | Answer |
@@ -90,4 +92,4 @@ A claim checker:
 | Borwein 1985, DOI 10.1016/0196-6774(85)90006-9 | Crossref | title, volume and pages match |
 | OEIS A000142, A056040, A000984, A034886 | not fetched again | unchanged from today's README |
 
-`git hash-object factorial/README.md`: `ed2bce262497cd571297d355b47052976937b1ff`
+`git hash-object factorial/README.md`: `ab45757d4a447f4f3c25ec1b9e67f6d8af0a7de6`
