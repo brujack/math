@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
 scope: primepi
 
+> **Status: DONE** (math#400, merged 2026-12-31).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development to implement this plan task-by-task.
 
 **Goal:** `primepi/README.md` becomes a lesson that opens with a true story, and its manual moves to `primepi/REFERENCE.md`, with every computed figure still checked by a test.

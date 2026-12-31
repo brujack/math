@@ -93,8 +93,8 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-29 | [primepi, Python](plans/2026-12-29-primepi-python.md) | [primepi](specs/2026-12-29-primepi-design.md) | Done |
 | 2026-12-30 | [primepi, Rust](plans/2026-12-30-primepi-rust.md) | [primepi](specs/2026-12-29-primepi-design.md) | Done (math#397) |
 | 2026-12-30 | [primepi, LMO](plans/2026-12-30-primepi-lmo.md) | [primepi LMO](specs/2026-12-30-primepi-lmo-design.md) | Done (math#398) |
-| 2026-12-30 | [Teaching READMEs, trial with fib](plans/2026-12-30-teaching-readmes-fib.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#399); the other 16 READMEs follow in plans of their own |
-| 2026-12-31 | [Teaching README of primepi](plans/2026-12-31-teaching-readme-primepi.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | In progress |
+| 2026-12-30 | [Teaching READMEs, trial with fib](plans/2026-12-30-teaching-readmes-fib.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#399); the other READMEs follow in plans of their own |
+| 2026-12-31 | [Teaching README of primepi](plans/2026-12-31-teaching-readme-primepi.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#400) |
 
 ---
 
