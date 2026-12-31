@@ -124,11 +124,11 @@ files_touched:
 depends_on: [2]
 ```
 
-**Interfaces — produces** (`walk.rs`): `pub struct Point { pub n: u64, pub total: i64 }`; `pub fn higher(a: Point, b: Point) -> bool` in `i128`; `may_be_higher(total: i64, best: i64) -> bool`; `pub fn walk(lo: u64, hi: u64, before: i64) -> (i64, Point, Point)`.
+**Interfaces — produces** (`walk.rs`): `pub struct Point { pub n: u64, pub total: i64 }`; `pub fn higher(a: Point, b: Point) -> bool` in `i128`; `may_hold_higher`, the bound below; `pub fn walk(lo: u64, hi: u64, before: i64) -> (i64, Point, Point)`.
 
 - [ ] In a batch each piece is sieved on its own and gives its sum and the highest and lowest of its running totals, all without B. The B of each piece follows in order. Only a piece that can hold a record is gone through number by number. The bound is exact: with T the highest total of the piece, every ratio in it is at most T/√lo for T ≥ 0 and at most T/√hi for T < 0. The same holds mirrored for the lowest. (Changed on 2026-12-31: comparing the totals alone sent 8 to 16% of the pieces to the second look.) It starts from the best points known before the batch. Join in order of n with `higher`, so that the smaller n wins a tie.
 - [ ] `higher` needs total² · n below 2^127: |total| ≤ 10^12 and n ≤ 10^13 are inside. State it in the doc comment.
-- [ ] Tests: as in `mertens/test_mertens.py` for `higher` (with the pair that rounding hides), `may_be_higher`, the stretches to 10^6, random ranges and random `before` against a slow walk with `i128` cross products written apart, ties, lo = hi, pieces of 1, 2 and 7 and batches of 1 and 3, pools of 1 and 4, more than one thread used.
+- [ ] Tests: as in `mertens/test_mertens.py` for `higher` (with the pair that rounding hides), `may_hold_higher`, the stretches to 10^6, random ranges and random `before` against a slow walk with `i128` cross products written apart, ties, lo = hi, pieces of 1, 2 and 7 and batches of 1 and 3, pools of 1 and 4, more than one thread used.
 - [ ] Commit `feat(mertens-rs): walk between the fences on all cores`.
 
 ---
