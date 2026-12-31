@@ -92,3 +92,7 @@ requirements: [R20]
 - [ ] Give each method its mathematics in its own section, after a question to the reader.
 - [ ] Write the review report with the table of old statements, in the form of `readme-review/fib.md`.
 - [ ] Add the rule of R19 to ADR-0066.
+
+## Non-goal check
+
+N1 to N4: CLEAR (a fresh reviewer, 2026-12-31). No change to the plan was needed.
