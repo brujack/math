@@ -24,12 +24,12 @@ pub fn sieving_primes(primes: &[u64], hi: u64) -> &[u64] {
     &primes[..primes.partition_point(|&p| p <= root)]
 }
 
-/// The scores of lo to hi, both included. lo is at least 1. hi is below 2^63,
-/// so that every product fits.
+/// The scores of lo to hi, both included, and none when hi is lo - 1. lo is at
+/// least 1. hi is below 2^63, so that every product fits.
 pub fn mobius(lo: u64, hi: u64) -> Vec<i8> {
     let primes = primes_up_to(hi.isqrt());
     let (mut products, mut scores) = (Vec::new(), Vec::new());
-    scores_into(lo, (hi - lo + 1) as usize, &primes, &mut products, &mut scores);
+    scores_into(lo, (hi + 1 - lo) as usize, &primes, &mut products, &mut scores);
     scores
 }
 
@@ -132,6 +132,11 @@ mod tests {
         assert_eq!(last_of_piece(1, 1), 1);
         assert_eq!(last_of_piece(1, 0), 0);
         assert_eq!(last_of_piece(100, 30), 129);
+    }
+
+    #[test]
+    fn mobius_of_an_empty_piece() {
+        assert!(mobius(1, 0).is_empty());
     }
 
     #[test]
