@@ -51,8 +51,8 @@ RUN_EQUIVALENTS_CHECK=0
 # LICENSE changed:
 # each can break the project README contract that tests.test_project_readmes pins.
 RUN_README_CHECK=0
-# Set when primepi/README.md, primepi.py or primepi-rs/src/lib.rs changed:
-# tests.test_primepi_readme computes the README's figures from the program and reads
+# Set when primepi/README.md, REFERENCE.md, primepi.py or primepi-rs/src/lib.rs changed:
+# tests.test_primepi_readme computes their figures from the program and reads
 # the Rust limits from lib.rs.
 RUN_PRIMEPI_README_CHECK=0
 # SHAs refused by the CLAUDE.md byte-ceiling check; acted on after the ref loop
@@ -800,7 +800,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
         RUN_README_CHECK=1
     fi
 
-    if git diff --no-renames --name-only "${range}" | grep -qE '^primepi/(README\.md|primepi\.py|primepi-rs/src/lib\.rs)$'; then
+    if git diff --no-renames --name-only "${range}" | grep -qE '^primepi/(README\.md|REFERENCE\.md|primepi\.py|primepi-rs/src/lib\.rs)$'; then
         RUN_PRIMEPI_README_CHECK=1
     fi
 done <<< "${_pcg_refs}"

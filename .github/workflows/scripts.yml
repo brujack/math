@@ -50,8 +50,9 @@ on:
       # the fixtures of primepi-rs.
       - "primepi/primepi-rs/tests/fixtures/**"
       - "primepi/test_primepi.py"
-      # tests/test_primepi_readme.py checks the numbers in primepi/README.md.
+      # tests/test_primepi_readme.py checks the numbers in primepi/README.md and REFERENCE.md.
       - "primepi/README.md"
+      - "primepi/REFERENCE.md"
       # Subjects of root unittest suites: test_automerge_bot_hold.py runs the
       # hold step extracted from auto-merge.yml, test_renovate_automerge_policy.py
       # asserts renovate.json, test_gmpy2_stub.py guards typings/gmpy2 (pyright accepts

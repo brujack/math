@@ -1151,7 +1151,7 @@ assert_readme_check_runs() { # <changed path>
 }
 
 # --- primepi README figures ----------------------------------------------------
-# tests.test_primepi_readme computes the figures of primepi/README.md from the program.
+# tests.test_primepi_readme computes the figures of primepi/README.md and REFERENCE.md from the program.
 assert_primepi_readme_check_runs() { # <changed path>
     setup_harness_stub
     export MOCK_GIT_DIFF_NAMES="$1"
@@ -1163,6 +1163,10 @@ assert_primepi_readme_check_runs() { # <changed path>
 
 @test "primepi/README.md push runs the primepi README check" {
     assert_primepi_readme_check_runs "primepi/README.md"
+}
+
+@test "primepi/REFERENCE.md push runs the primepi README check" {
+    assert_primepi_readme_check_runs "primepi/REFERENCE.md"
 }
 
 @test "primepi/primepi.py push runs the primepi README check" {

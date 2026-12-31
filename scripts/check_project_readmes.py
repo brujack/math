@@ -105,7 +105,6 @@ OLD_LAYOUT: frozenset[str] = frozenset(
         "pfactor",
         "pi",
         "prime",
-        "primepi",
         "sq",
         "triangle",
         "twin-primes",

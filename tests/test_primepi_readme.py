@@ -1,7 +1,7 @@
-"""The numbers that primepi/README.md explains the four methods with must be true.
+"""The numbers that primepi's README.md and REFERENCE.md state must be true.
 
-Each number is computed here and then looked for in the section of the README that
-states it. The questions of the recursions are counted by code of this file, because
+Each number is computed here and then looked for in the file and section that
+state it. The questions of the recursions are counted by code of this file, because
 the program counts steps and not how often a question repeats. The leaves of lmo are
 also found by code of this file, from their definition. The steps of legendre, meissel
 and lmo from N = 9 on take too long to compute, so they are pinned here, as are the
@@ -25,11 +25,13 @@ from types import ModuleType
 from typing import NamedTuple
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-README = REPO_ROOT / "primepi" / "README.md"
+LESSON = "README.md"
+MANUAL = "REFERENCE.md"
+PAGES = {name: REPO_ROOT / "primepi" / name for name in (LESSON, MANUAL)}
 PROGRAM = REPO_ROOT / "primepi" / "primepi.py"
 RUST_LIBRARY = REPO_ROOT / "primepi" / "primepi-rs" / "src" / "lib.rs"
 
-WHY = "### Why there are four methods"
+LEGENDRE = "### legendre: count what survives crossing out"
 MEISSEL = "### meissel: look settled answers up"
 LMO = "### lmo: stop the recursion early and answer the rest in one pass"
 EXAMPLE = "### One example by hand"
@@ -42,16 +44,23 @@ REPEATS = "### Repeated questions"
 FASTEST = "### Which is fastest in each language"
 SIDE_BY_SIDE = "### The four methods side by side"
 USAGE = "## Usage"
-MATHEMATICS = [
+CORRECTNESS = "## Correctness"
+QUICK_START = "### Quick start"
+# The ### headings of the two sections that hold the mathematics, in order.
+HOW_IT_WORKS = [
     DEFINITIONS,
-    WHY,
-    "### legendre: count what survives crossing out",
     "### The fact that the three faster methods use",
+    "### Precision",
+]
+WAYS = [
+    LEGENDRE,
     TABLE,
     MEISSEL,
     LMO,
     EXAMPLE,
-    "### Precision",
+    SIDE_BY_SIDE,
+    FASTEST,
+    CHOICE,
 ]
 METHODS = ("legendre", "table", "meissel", "lmo")
 # The methods whose repeated questions the README counts.
@@ -113,10 +122,11 @@ PINNED_TABLE_STEPS_16 = 306_402_798_264
 
 
 class Statement(NamedTuple):
-    """A text that the section under heading holds exactly once."""
+    """A text that the section under heading of one file holds exactly once."""
 
     heading: str
     text: str
+    file: str = LESSON
 
 
 def load_program() -> ModuleType:
@@ -141,10 +151,12 @@ def section(readme: str, heading: str) -> str:
     return re.split(rf"^#{{1,{level}}} ", rest, maxsplit=1, flags=re.MULTILINE)[0]
 
 
-def missing(readme: str, statements: list[Statement]) -> list[Statement]:
+def missing(pages: dict[str, str], statements: list[Statement]) -> list[Statement]:
     """The statements that their section does not hold exactly once."""
-    text = flat(readme)
-    return [s for s in statements if section(text, s.heading).count(s.text) != 1]
+    texts = {name: flat(text) for name, text in pages.items()}
+    return [
+        s for s in statements if section(texts[s.file], s.heading).count(s.text) != 1
+    ]
 
 
 def primes_to(limit: int) -> list[int]:
@@ -474,19 +486,21 @@ def worked_out_statements() -> list[Statement]:
     return [
         Statement(DEFINITIONS, f"φ(20, 2) = {survivors(20, [2, 3])}"),
         Statement(TABLE, f"for x = 10^8 only {len(cells(10**8)):,}"),
-        Statement(WHY, f"only {questions:,} of them"),
+        Statement(SIDE_BY_SIDE, f"only {questions:,} of them"),
         Statement(
             REPEATS,
             f"of the {updates[8]:,} updates at 10^8, "
             f"the count depends on only {needed_updates(10**8):,}",
         ),
-        Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
-        Statement(STEPS, f"At x = 100 this gives {updates_by_the_rule(100)} steps"),
+        Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}", MANUAL),
+        Statement(
+            STEPS, f"At x = 100 this gives {updates_by_the_rule(100)} steps", MANUAL
+        ),
         Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
-        Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
+        Statement(CORRECTNESS, f"| π(10^k) | {' | '.join(counts)} |", MANUAL),
         Statement(FASTEST, f"takes {share:.0%} of the steps of `table`"),
-        Statement(TIMES, f"it takes {factor:.0f} times the steps of `table`"),
-        *[Statement(STEPS, row) for row in rows],
+        Statement(TIMES, f"it takes {factor:.0f} times the steps of `table`", MANUAL),
+        *[Statement(STEPS, row, MANUAL) for row in rows],
     ]
 
 
@@ -499,7 +513,7 @@ def large_step_statements(program: ModuleType) -> list[Statement]:
             f"{n:,}" + (" *" if k > program.LIMITS[name][0] else "")
             for name, n in zip(METHODS, steps, strict=True)
         )
-        found.append(Statement(STEPS, f"| {k} | {row} |"))
+        found.append(Statement(STEPS, f"| {k} | {row} |", MANUAL))
     return found
 
 
@@ -559,7 +573,7 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
     largest = " | ".join(f"{count:,}" for count in LARGEST_PUBLISHED_COUNTS)
     lmo = PINNED_LMO_STEPS
     return [
-        *[Statement(USAGE, row) for row in limits],
+        *[Statement(USAGE, row, MANUAL) for row in limits],
         *[
             Statement(
                 SIDE_BY_SIDE,
@@ -569,18 +583,18 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
             )
             for language, numbers in (("Python", python), ("Rust", in_rust))
         ],
-        Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB"),
+        Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB", MANUAL),
         Statement(CHOICE, f"about {sieve_gib[15]:.0f} GiB"),
         *[
-            Statement(STEPS, f"| {k} | {table[k]:,} | {lmo[k]:,} |")
+            Statement(STEPS, f"| {k} | {table[k]:,} | {lmo[k]:,} |", MANUAL)
             for k in table
             if k > 13
         ],
-        *[Statement(STEPS, f"| {k} | — | {lmo[k]:,} |") for k in (17, 18, 19)],
-        Statement("## Correctness", f"| π(10^k) | {largest} |"),
+        *[Statement(STEPS, f"| {k} | — | {lmo[k]:,} |", MANUAL) for k in (17, 18, 19)],
+        Statement(CORRECTNESS, f"| π(10^k) | {largest} |", MANUAL),
         Statement(FASTEST, f"{table[11] / 1e6:.1f} million"),
         Statement(FASTEST, f"{PINNED_STEPS[11][1] / 1e6:.1f} million"),
-        Statement("## Correctness", f"| π(10^k) | {larger} |"),
+        Statement(CORRECTNESS, f"| π(10^k) | {larger} |", MANUAL),
     ]
 
 
@@ -594,7 +608,7 @@ def measured_statements(program: ModuleType) -> list[Statement]:
     for k, steps in steps_at.items():
         x = 10**k
         row = " | ".join(f"{steps[name]:,}" for name in METHODS)
-        found.append(Statement(STEPS, f"| {k} | {row} |"))
+        found.append(Statement(STEPS, f"| {k} | {row} |", MANUAL))
         if k < 6:
             continue
         different = {
@@ -609,7 +623,8 @@ def measured_statements(program: ModuleType) -> list[Statement]:
             )
             found.append(Statement(REPEATS, row))
             if k == 8:
-                found.append(Statement(WHY, f"{average} times"))
+                heading = {"legendre": LEGENDRE, "table": TABLE, "meissel": MEISSEL}
+                found.append(Statement(heading[name], f"{average} times"))
     levels = (
         ("at no level (`legendre`)", steps_at[8]["legendre"]),
         ("at the top only (the form with P2)", steps_with_lookup_at_the_top(10**8)),
@@ -619,12 +634,14 @@ def measured_statements(program: ModuleType) -> list[Statement]:
 
 
 class TestPrimepiReadme(unittest.TestCase):
-    readme: str
+    pages: dict[str, str]
     statements: list[Statement]
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.readme = README.read_text(encoding="utf-8")
+        cls.pages = {
+            name: path.read_text(encoding="utf-8") for name, path in PAGES.items()
+        }
         program = load_program()
         cls.statements = [
             *example_statements(),
@@ -637,11 +654,12 @@ class TestPrimepiReadme(unittest.TestCase):
         ]
 
     def test_the_computed_numbers_are_stated(self) -> None:
-        self.assertEqual(missing(self.readme, self.statements), [])
+        self.assertEqual(missing(self.pages, self.statements), [])
 
     def test_a_change_of_any_one_number_is_found(self) -> None:
-        text = flat(self.readme)
+        texts = {name: flat(text) for name, text in self.pages.items()}
         for statement in self.statements:
+            text = texts[statement.file]
             body = section(text, statement.heading)
             for number in re.finditer(r"\d(?:[\d,.]*\d)?", statement.text):
                 last = number.end() - 1
@@ -650,12 +668,17 @@ class TestPrimepiReadme(unittest.TestCase):
                 copy = text.replace(body, body.replace(statement.text, changed))
                 with self.subTest(statement=statement.text, changed=changed):
                     self.assertNotEqual(copy, text)
-                    self.assertIn(statement, missing(copy, self.statements))
+                    changed_pages = {**texts, statement.file: copy}
+                    self.assertIn(statement, missing(changed_pages, self.statements))
 
     def test_each_row_of_a_table_has_as_many_cells_as_the_first(self) -> None:
         # A | inside a cell cuts it in two. If another cell is missing, the number
         # is right again, but a cut formula has only one of its brackets.
-        rows = re.findall(r"(?:^\|.*\n)+", self.readme, re.MULTILINE)
+        rows = [
+            table
+            for text in self.pages.values()
+            for table in re.findall(r"(?:^\|.*\n)+", text, re.MULTILINE)
+        ]
         self.assertGreater(len(rows), 10)
         for table in rows:
             cells = [line.count("|") for line in table.splitlines()]
@@ -665,11 +688,16 @@ class TestPrimepiReadme(unittest.TestCase):
                     self.assertEqual(cell.count("("), cell.count(")"), cell)
 
     def test_the_mathematics_comes_in_order(self) -> None:
-        body = section(self.readme, "## The mathematics")
-        self.assertEqual(re.findall(r"^### .*$", body, re.MULTILINE), MATHEMATICS)
+        for parent, headings in (
+            ("## How it works", HOW_IT_WORKS),
+            ("## Ways to solve it", WAYS),
+        ):
+            body = section(self.pages[LESSON], parent)
+            with self.subTest(parent=parent):
+                self.assertEqual(re.findall(r"^### .*$", body, re.MULTILINE), headings)
 
     def test_the_examples_are_real_output(self) -> None:
-        body = section(self.readme, "## Quick start")
+        body = section(self.pages[LESSON], QUICK_START)
         blocks = re.findall(
             r"^```console\n\$ python3 primepi\.py (.*)\n([^`]*)^```$",
             body,
@@ -691,7 +719,7 @@ class TestPrimepiReadme(unittest.TestCase):
                 self.assertEqual(run.stdout, expected)
 
     def test_the_rust_example_prints_what_the_python_one_does(self) -> None:
-        body = section(self.readme, "## Quick start")
+        body = section(self.pages[LESSON], QUICK_START)
         outputs = dict(
             re.findall(
                 r"^\$ (python3 primepi\.py|\./target/release/primepi) 6 --show\n"
@@ -744,7 +772,18 @@ class TestSection(unittest.TestCase):
             with self.subTest(heading=heading, text=text):
                 statement = Statement(heading, text)
                 expected = [] if found else [statement]
-                self.assertEqual(missing(self.TEXT, [statement]), expected)
+                self.assertEqual(missing({LESSON: self.TEXT}, [statement]), expected)
+
+    def test_a_statement_is_looked_for_in_its_own_file(self) -> None:
+        pages = {LESSON: self.TEXT, MANUAL: "# r\n\n## C\n\nfour\n"}
+        for statement, found in (
+            (Statement("## C", "four", MANUAL), True),
+            (Statement("## C", "four"), False),
+            (Statement("## C", "three", MANUAL), False),
+        ):
+            with self.subTest(statement=statement):
+                expected = [] if found else [statement]
+                self.assertEqual(missing(pages, [statement]), expected)
 
 
 if __name__ == "__main__":
