@@ -1,0 +1,90 @@
+Ways to get Hardy's Z(t)
+Plain Python with 64-bit floats: the times compare with each other,
+not with the program of the project.
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Load at the start: 2.97
+
+One value of Z(t)
+t        way                   terms                      median s  peak MiB                 Z(t)      error
+100      Euler-Maclaurin       29 + 21 corr.             2.942e-05      20.1       2.692697056665    2.2e-13
+100      Riemann-Siegel C0     3 + 1 corr.               3.028e-06      20.1       2.689407120338    3.3e-03
+100      Riemann-Siegel C0,C1  3 + 2 corr.               2.893e-05      20.1       2.692658204943    3.9e-05
+200      Euler-Maclaurin       49 + 29 corr.             4.118e-05      20.1       5.589783623150    3.0e-13
+200      Riemann-Siegel C0     5 + 1 corr.               3.639e-06      20.1       5.590255324878    4.7e-04
+200      Riemann-Siegel C0,C1  5 + 2 corr.               3.027e-05      20.1       5.589716156561    6.7e-05
+1000     Euler-Maclaurin       209 + 44 corr.            1.101e-04      20.1       0.997794637523    1.1e-12
+1000     Riemann-Siegel C0     12 + 1 corr.              5.485e-06      20.1       0.997669656881    1.2e-04
+1000     Riemann-Siegel C0,C1  12 + 2 corr.              3.206e-05      20.1       0.997803756057    9.1e-06
+10000    Euler-Maclaurin       2009 + 50 corr.           7.987e-04      20.0      -0.341394724220    1.1e-11
+10000    Riemann-Siegel C0     39 + 1 corr.              1.294e-05      20.2      -0.341389829962    4.9e-06
+10000    Riemann-Siegel C0,C1  39 + 2 corr.              4.016e-05      20.1      -0.341394954000    2.3e-07
+100000   Euler-Maclaurin       20009 + 48 corr.          7.564e-03      20.1       5.879592468694    1.2e-11
+100000   Riemann-Siegel C0     126 + 1 corr.             3.627e-05      20.1       5.879597781877    5.3e-06
+100000   Riemann-Siegel C0,C1  126 + 2 corr.             6.327e-05      20.2       5.879592487186    1.9e-08
+1000000  Euler-Maclaurin       200009 + 46 corr.         7.508e-02      20.1      -2.806133878718    2.9e-10
+1000000  Riemann-Siegel C0     398 + 1 corr.             1.106e-04      20.0      -2.806132703195    1.2e-06
+1000000  Riemann-Siegel C0,C1  398 + 2 corr.             1.397e-04      20.2      -2.806133879062    6.3e-10
+
+Euler-Maclaurin at t = 100000 with other numbers of terms (one run each):
+  t/5     20009 terms, 48 corrections, 8.254e-03 s, Z = 5.8795924687
+  t/4     25009 terms, 25 corrections, 1.032e-02 s, Z = 5.8795924687
+  t/pi    31840 terms, 16 corrections, 1.305e-02 s, Z = 5.8795924687
+  t/2     50009 terms, 10 corrections, 2.056e-02 s, Z = 5.8795924687
+The tables use t/5 + 10 terms. Fewer than about t/6 needs far more corrections.
+
+Zeros counted by sign changes at Gram points, cut finer where needed
+  T = 100, Riemann-Siegel C0,C1: 29 zeros, 93 values of Z, 0.003 s, Gram's law fails at 0 points
+  T = 1000, Riemann-Siegel C0,C1: 649 zeros, 2110 values of Z, 0.071 s, Gram's law fails at 22 points, first at g_126 = 282.455
+  T = 100, Euler-Maclaurin: 29 zeros, 93 values of Z, 0.003 s, Gram's law fails at 0 points
+
+The first ten zeros, by bisection
+  n     Euler-Maclaurin    R-S C0,C1  halvings
+  1           14.134725    14.137196        33
+  2           21.022040    21.021345        33
+  3           25.010858    25.011030        33
+  4           30.424876    30.425317        32
+  5           32.935062    32.934597        32
+  6           37.586178    37.586472        32
+  7           40.918719    40.918383        32
+  8           43.327073    43.327323        32
+  9           48.005151    48.004929        32
+  10          49.773832    49.774033        32
+
+Z(t) from t = 10 to 40, by Euler-Maclaurin
+   10    -1.5492
+   11    -1.5011
+   12    -1.2599
+   13    -0.7911
+   14    -0.1056
+   15     0.7199
+   16     1.5365
+   17     2.1427
+   18     2.3368
+   19     1.9946
+   20     1.1478
+   21     0.0251
+   22    -0.9839
+   23    -1.4546
+   24    -1.1151
+   25    -0.0149
+   26     1.4262
+   27     2.5585
+   28     2.8089
+   29     2.0167
+   30     0.5960
+   31    -0.6256
+   32    -0.8668
+   33     0.0913
+   34     1.6789
+   35     2.8265
+   36     2.6592
+   37     1.1542
+   38    -0.7522
+   39    -1.7870
+   40    -1.3089
+
+zeta 2 --refine lists 29 zeros; its first 10 agree with these to 1e-6.
+Checked: every value against the other way (within Gabcke's bounds) and against mpmath; counts 29 and 649; the first ten zeros against known values.
+All checks passed.
