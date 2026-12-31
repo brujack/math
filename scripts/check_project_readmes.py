@@ -4,8 +4,9 @@
 The standard is docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
 (R1 to R5, R13 to R15 and its amendments, and the rule of its component 4 that a
 heading holds no formula). A rewritten project has a lesson, README.md, and a
-manual for the person who maintains the program, REFERENCE.md. A project in OLD_LAYOUT is not rewritten yet and is checked against
-the sections of the 2026-12-02 spec; anchors are checked for both.
+manual for the person who maintains the program, REFERENCE.md. A project in
+OLD_LAYOUT is not rewritten yet and is checked against the sections of the
+2026-12-02 spec; anchors are checked for both.
 
 Usage: check_project_readmes.py [project ...]
 
@@ -26,7 +27,7 @@ import unicodedata
 from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
-from itertools import groupby
+from itertools import groupby, pairwise
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -153,6 +154,7 @@ RUST_KINDS = r"(?:fn|struct|enum|trait|type|const|static)"
 IMPL_RE = re.compile(r"^\s*(?:unsafe\s+)?impl\b(.*)$")
 MOD_RE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+")
 SEPARATOR_CELL_RE = re.compile(r":?-+:?")
+THEMATIC_BREAK_RE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 ATX_HEADING_RE = re.compile(r" {0,3}#{1,6}(?:\s+|$)(.*?)(?:\s+#+)?\s*$")
 CODE_SPAN_RE = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
 # A code span or the start of a comment, whichever comes first on a line.
@@ -254,8 +256,24 @@ def _uncommented(lines: list[str]) -> list[str]:
 
 
 def _visible(lines: list[str]) -> list[str]:
-    """Lines outside fenced code, with HTML comments removed."""
-    return [line for _, line in _prose(_uncommented(lines))]
+    """`lines` with fenced code and HTML comments left blank."""
+    text = _uncommented(lines)
+    return [
+        "" if fenced else line
+        for line, fenced in zip(text, _fence_flags(text), strict=True)
+    ]
+
+
+def _atx_headings(lines: list[str], level: int) -> list[tuple[int, str]]:
+    """(index, name) of every heading of `level` in any ATX spelling: indented,
+    with closing `#`s or with a tab."""
+    found = []
+    for index, line in _prose(lines):
+        match = ATX_HEADING_RE.match(line)
+        rest = line.lstrip()
+        if match and len(rest) - len(rest.lstrip("#")) == level:
+            found.append((index, match.group(1).strip()))
+    return found
 
 
 # --- anchors ---------------------------------------------------------------
@@ -570,19 +588,37 @@ def _has_table(body: list[str]) -> bool:
     )
 
 
+def _ends_a_block(line: str) -> bool:
+    """True when the line after this one cannot continue a paragraph."""
+    return (
+        not line.strip()
+        or line.startswith("#")
+        or THEMATIC_BREAK_RE.match(line) is not None
+    )
+
+
 def _paragraphs(body: list[str], start: str) -> list[int]:
     """Indices of the lines that begin a paragraph with `start`: at the start of
-    the line, after a blank line, a heading or nothing."""
+    the line, after a blank line, a heading, a `---` rule or nothing."""
     return [
         index
         for index, (before, line) in enumerate(zip(["", *body], body, strict=False))
-        if line.startswith(start) and (not before.strip() or before[0] == "#")
+        if line.startswith(start) and _ends_a_block(before)
     ]
 
 
 def _says(body: list[str], start: str) -> bool:
     """True when a paragraph begins with `start` and has text behind it."""
     return any(body[i][len(start) :].strip() for i in _paragraphs(body, start))
+
+
+def _table_start(body: list[str]) -> int:
+    """Index of the header row of the first table, or the length of `body`."""
+    for index, (header, below) in enumerate(pairwise(body)):
+        piped = header.lstrip().startswith("|") and below.lstrip().startswith("|")
+        if piped and _is_separator_row(below):
+            return index
+    return len(body)
 
 
 def _check_one_way(project: str, body: list[str]) -> list[str]:
@@ -656,8 +692,7 @@ def _check_try(project: str, lines: list[str]) -> list[str]:
             return []
         return [f"{project}/README.md: {missing}"]
     body = _visible(_section(lines, "Ways to solve it"))
-    table = (i for i, line in enumerate(body) if line.lstrip().startswith("|"))
-    if _says(body[: next(table, len(body))], TRY_START):
+    if _says(body[: _table_start(body)], TRY_START):
         return []
     message = f"## Ways to solve it has {missing} before its first table"
     return [f"{project}/README.md: {message}"]
@@ -666,10 +701,17 @@ def _check_try(project: str, lines: list[str]) -> list[str]:
 def _check_manual_stays_out(project: str, lines: list[str]) -> list[str]:
     return [
         f"{project}/README.md: {mark} {name} belongs into REFERENCE.md"
-        for mark in ("##", "###")
-        for _, name in _headings(lines, mark + " ")
+        for level, mark in ((2, "##"), (3, "###"))
+        for _, name in _atx_headings(lines, level)
         if name in REFERENCE_HEADINGS
     ]
+
+
+def _links_to(lines: list[str], name: str) -> bool:
+    """True when a link leads to the file `name` beside this one; a link written
+    in a code span is text."""
+    text = [CODE_SPAN_RE.sub("", line) for _, line in _prose(lines)]
+    return any(raw.split("#")[0].removeprefix("./") == name for raw in _raw_links(text))
 
 
 def _check_reference_file(project: str, path: Path, lines: list[str]) -> list[str]:
@@ -681,21 +723,21 @@ def _check_reference_file(project: str, path: Path, lines: list[str]) -> list[st
     else:
         failures = []
         manual = _uncommented(_lines(path))
-    run_links = _raw_links(_section(lines, "How to run it"))
-    if not any(raw.split("#")[0] == "REFERENCE.md" for raw in run_links):
+    if not _links_to(_section(lines, "How to run it"), "REFERENCE.md"):
         failures.append(
             f"{project}/README.md: no link to REFERENCE.md under ## How to run it"
         )
     if manual is None:
         return failures
-    found = [name for _, name in _headings(manual)]
+    sections = _atx_headings(manual, 2)
+    found = [name for _, name in sections]
     if found != list(REFERENCE_HEADINGS):
         failures.append(
             f"{where}: ## headings differ: expected {list(REFERENCE_HEADINGS)}, "
             f"found {found}"
         )
-    back = _raw_links(_head(manual))
-    if not any(raw.split("#")[0] == "README.md" for raw in back):
+    head = manual[: sections[0][0]] if sections else manual
+    if not _links_to(head, "README.md"):
         failures.append(f"{where}: no link to README.md before the first ##")
     return failures
 

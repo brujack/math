@@ -8,6 +8,8 @@ import unittest
 from dataclasses import dataclass
 from unittest import mock
 
+import yaml
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -599,6 +601,15 @@ class TestManualStaysOut(NewCase):
                         f"y/README.md: {mark} {name} belongs into REFERENCE.md", out
                     )
 
+    def test_other_spellings_of_a_heading_fail_too(self) -> None:
+        for line in (" ### Usage", "### Usage ###", "###\tUsage", "   ## Usage"):
+            with self.subTest(line=line):
+                out = self.check(("Run.", f"Run.\n\n{line}"))
+                mark = line.split()[0]
+                self.assertIn(
+                    f"y/README.md: {mark} Usage belongs into REFERENCE.md", out
+                )
+
     def test_deeper_commented_or_fenced_heading_passes(self) -> None:
         for body in ("#### Usage", "<!--\n### Usage\n-->", "```\n## Usage\n```"):
             with self.subTest(body=body):
@@ -638,6 +649,24 @@ class TestReferenceFile(NewCase):
         self.write("y/REFERENCE.md", swapped.replace("## TMP", "## Correctness"))
         self.differs(self.failures("y"))
 
+    def test_extra_heading_in_another_spelling_fails(self) -> None:
+        for line in (" ## More", "##\tMore", "## More ##"):
+            with self.subTest(line=line):
+                self.differs(self.manual("Timed.", line))
+
+    def test_closing_hashes_do_not_change_a_heading(self) -> None:
+        self.assertEqual(self.manual("## Usage", " ## Usage ##"), [])
+
+    def test_link_after_an_indented_first_section_does_not_count(self) -> None:
+        late = REFERENCE.replace("[The lesson](README.md)", "")
+        late = late.replace("## Usage", " ## Usage").replace("Use.", "[l](README.md)")
+        self.check()
+        self.write("y/REFERENCE.md", late)
+        self.assertEqual(
+            self.failures("y"),
+            ["y/REFERENCE.md: no link to README.md before the first ##"],
+        )
+
     def test_heading_in_a_comment_does_not_count(self) -> None:
         self.differs(self.manual("## Usage", "<!--\n## Usage\n-->"))
 
@@ -651,6 +680,23 @@ class TestReferenceFile(NewCase):
         self.assertEqual(moved, missing)
         commented = self.check((REFERENCE_LINK, f"<!-- {REFERENCE_LINK} -->"))
         self.assertEqual(commented, missing)
+
+    def test_link_in_a_code_span_does_not_count(self) -> None:
+        self.assertEqual(
+            self.check((REFERENCE_LINK, f"`{REFERENCE_LINK}`")),
+            ["y/README.md: no link to REFERENCE.md under ## How to run it"],
+        )
+        self.assertEqual(
+            self.manual("[The lesson](README.md)", "`[The lesson](README.md)`"),
+            ["y/REFERENCE.md: no link to README.md before the first ##"],
+        )
+
+    def test_link_with_code_as_its_text_counts(self) -> None:
+        self.assertEqual(self.check(("[Reference]", "[`REFERENCE.md`]")), [])
+
+    def test_links_with_a_leading_dot_count(self) -> None:
+        self.assertEqual(self.check(("(REFERENCE.md)", "(./REFERENCE.md)")), [])
+        self.assertEqual(self.manual("(README.md)", "(./README.md)"), [])
 
     def test_link_with_an_anchor_counts(self) -> None:
         self.assertEqual(self.check(("(REFERENCE.md)", "(REFERENCE.md#usage)")), [])
@@ -704,6 +750,15 @@ class TestIntroduction(NewCase):
             with self.subTest(text=text):
                 self.assertEqual(self.check((NEED, text)), [self.NO_NEED])
 
+    def test_paragraph_after_a_fence_or_a_rule_counts(self) -> None:
+        for before in ("```\nx\n```", "~~~\nx\n~~~", "---", "Title\n---"):
+            with self.subTest(before=before):
+                self.assertEqual(self.check((NEED, f"{before}\n{NEED}")), [])
+
+    def test_paragraph_inside_a_fence_with_blank_lines_does_not_count(self) -> None:
+        out = self.check((NEED, f"```\n\n{NEED}\n\n```"))
+        self.assertEqual(out, [self.NO_NEED])
+
     def test_paragraph_after_the_first_section_does_not_count(self) -> None:
         out = self.check((NEED, ""), ("Computes things.", NEED))
         self.assertEqual(out, [self.NO_NEED])
@@ -737,6 +792,23 @@ class TestTryItFirst(NewCase):
 
     def test_question_elsewhere_does_not_serve_a_table(self) -> None:
         self.assertEqual(self.check((TRY, ""), ("Maths.", TRY)), [self.NO_QUESTION])
+
+    def test_question_inside_a_fence_does_not_count(self) -> None:
+        fenced = f"```\n\n{TRY}\n\n```"
+        self.assertEqual(self.check((TRY, fenced)), [self.NO_QUESTION])
+        table = (f"{TRY}\n\n{WAYS_TABLE}", "One sensible way: sieve.")
+        out = self.one_way(table, ("Maths.", fenced))
+        self.assertEqual(out, [self.NONE_AT_ALL])
+
+    def test_question_after_a_fence_or_a_rule_counts(self) -> None:
+        for before in ("```\nx\n```", "---"):
+            with self.subTest(before=before):
+                self.assertEqual(self.check((TRY, f"{before}\n{TRY}")), [])
+
+    def test_pipe_line_that_is_no_table_may_stand_before_it(self) -> None:
+        for text in ("|x| is the size.", "```\n| a |\n|---|\n```"):
+            with self.subTest(text=text):
+                self.assertEqual(self.check((TRY, f"{text}\n\n{TRY}")), [])
 
     def test_one_way_project_needs_one_anywhere(self) -> None:
         table = (f"{TRY}\n\n{WAYS_TABLE}", "One sensible way: sieve.")
@@ -1883,7 +1955,9 @@ class TestRustInnerAttributes(RustCase):
 class TestWorkflowTrigger(unittest.TestCase):
     def test_a_manual_alone_triggers_scripts_yml(self) -> None:
         workflow = REPO_ROOT / ".github" / "workflows" / "scripts.yml"
-        self.assertIn('- "*/REFERENCE.md"\n', workflow.read_text(encoding="utf-8"))
+        parsed = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+        # YAML 1.1 reads the key `on` as true.
+        self.assertIn("*/REFERENCE.md", parsed[True]["pull_request"]["paths"])
 
 
 class TestCli(RepoCase):
