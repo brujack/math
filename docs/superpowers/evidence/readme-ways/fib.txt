@@ -1,0 +1,37 @@
+Ways to get Fibonacci numbers
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-30
+Python: 3.15.3
+Load at the start: 1.74
+Closed formula is first wrong at n = 71: it gives 308061521170130, F(71) is 308061521170129.
+Peak memory of a run that computes nothing: 21.7 MiB
+
+question            way             size          seconds of each run                 median s    peak MiB
+one F(n)            recursion       n = 20        0.000798 0.000770 0.000852          0.000798        21.7
+one F(n)            recursion       n = 25        0.008704 0.008694 0.008689          0.008694        21.7
+one F(n)            recursion       n = 30        0.094333 0.095826 0.095522          0.095522        21.7
+one F(n)            recursion       n = 35        1.074804 1.063091 1.046216          1.063091        21.7
+one F(n)            adding up       n = 35        0.000002 0.000003 0.000003          0.000003        21.7
+one F(n)            adding up       n = 1000      0.000061 0.000065 0.000063          0.000063        21.7
+one F(n)            adding up       n = 10000     0.001497 0.001484 0.001511          0.001497        21.7
+one F(n)            adding up       n = 100000    0.080083 0.080183 0.080726          0.080183        21.7
+one F(n)            adding up       n = 1000000   7.153351 7.114278 7.137986          7.137986        21.9
+one F(n)            fast doubling   n = 35        0.000004 0.000004 0.000004          0.000004        21.7
+one F(n)            fast doubling   n = 1000      0.000011 0.000011 0.000012          0.000011        21.7
+one F(n)            fast doubling   n = 10000     0.000053 0.000045 0.000045          0.000045        21.7
+one F(n)            fast doubling   n = 100000    0.001574 0.001558 0.001570          0.001570        21.7
+one F(n)            fast doubling   n = 1000000   0.059999 0.059911 0.059912          0.059912        22.1
+one F(n)            fast doubling   n = 10000000  2.331757 2.333230 2.325043          2.331757        26.4
+one F(n)            closed formula  n = 35        0.000005 0.000005 0.000005          0.000005        21.7
+one F(n)            closed formula  n = 70        0.000005 0.000004 0.000005          0.000005        21.7
+all, to a file      adding up       X = 3         0.025543 0.025136 0.025778          0.025543        24.2
+all, to a file      fast doubling   X = 3         0.062211 0.062577 0.062536          0.062536        24.3
+all, to a file      adding up       X = 4         15.387655 15.307102 15.522013      15.387655        31.3
+all, to a file      fast doubling   X = 4         23.990466 24.347164 24.370583      24.347164        31.4
+all, integers only  adding up       X = 3         0.000671 0.000674 0.000677          0.000674        21.7
+all, integers only  fast doubling   X = 3         0.036641 0.036869 0.036823          0.036823        21.7
+
+adding-up-3.txt is byte for byte the file that fib/fib.py 3 writes.
+fast-doubling-3.txt is byte for byte the file that fib/fib.py 3 writes.
+n = 10000000: fast doubling agrees with adding up modulo 1000000007.
+All checks passed.
