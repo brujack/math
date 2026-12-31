@@ -103,4 +103,4 @@ On 2026-12-31 the operator asked for better storytelling. The text of the ways w
 | The five DOI links | Crossref records | exist |
 | Links and anchors inside the repository | `scripts/check_project_readmes.py pfactor` | exit 0 |
 
-`git hash-object pfactor/README.md`: `42f7164983a0df712437197696a75a135a695158`
+`git hash-object pfactor/README.md`: `d5bb131810099f5a185c0a75e3943fcca1e2c5af`
