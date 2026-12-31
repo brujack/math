@@ -36,6 +36,7 @@ import time
 from collections.abc import Callable
 from itertools import combinations
 from pathlib import Path
+from typing import NamedTuple
 
 PROGRAM = (
     Path(__file__).resolve().parents[4]
@@ -362,33 +363,34 @@ class Answers:
 # The measurement.
 
 
-def fresh_run(
-    way: str, order: str, kind: str, n: int, density: int, seed: int, limit: int
-) -> dict:
+class Wanted(NamedTuple):
+    """Which graph `make_graph` makes. The last two matter for random graphs only."""
+
+    kind: str
+    n: int
+    density: int = 0
+    seed: int = 0
+
+
+def fresh_run(way: str, order: str, wanted: Wanted, limit: int) -> dict:
     program = str(Path(__file__).resolve())
-    command = [sys.executable, program, "--run", way, order, kind]
-    command += [str(n), str(density), str(seed), str(limit)]
+    command = [sys.executable, program, "--run", way, order]
+    command += [str(value) for value in (*wanted, limit)]
     child = subprocess.run(command, check=False, capture_output=True, text=True)
-    check(child.returncode == 0, f"run {way} {kind} {n} failed:\n{child.stderr}")
+    check(child.returncode == 0, f"run {way} {wanted} failed:\n{child.stderr}")
     return json.loads(child.stdout)
 
 
 def timed_runs(
-    way: str,
-    order: str,
-    kind: str,
-    n: int,
-    density: int,
-    seed: int,
-    limit: int,
-    answers: Answers,
+    way: str, order: str, wanted: Wanted, limit: int, answers: Answers
 ) -> dict:
     """Three runs, but only one if it is stopped or slow. Gives the median."""
+    kind, n, density, seed = wanted
     name = f"keller {n}" if kind == "keller" else f"random {n} {density} {seed}"
-    graph = make_graph(kind, n, density, seed)
-    runs = [fresh_run(way, order, kind, n, density, seed, limit)]
+    graph = make_graph(*wanted)
+    runs = [fresh_run(way, order, wanted, limit)]
     if not runs[0]["stopped"] and runs[0]["seconds"] <= ONCE_ABOVE:
-        runs += [fresh_run(way, order, kind, n, density, seed, limit) for _ in range(2)]
+        runs += [fresh_run(way, order, wanted, limit) for _ in range(2)]
     for run in runs:
         answers.take(name, graph, run["clique"], run["stopped"])
     return {
@@ -408,7 +410,9 @@ def random_row(
 ) -> tuple[float, bool]:
     """Print the median over the seeds. Say how long it took."""
     results = [
-        timed_runs(way, ORDER_OF[way], "random", n, density, seed, limit, answers)
+        timed_runs(
+            way, ORDER_OF[way], Wanted("random", n, density, seed), limit, answers
+        )
         for seed in SEEDS
     ]
     seconds = statistics.median(r["seconds"] for r in results)
@@ -486,7 +490,8 @@ def measure_setting(quick: bool, answers: Answers) -> None:
         # The slower way is compared on the two small graphs only.
         for way in ["B-K with a bound", "colours"] if index < 2 else ["colours"]:
             for order in ORDERS:
-                r = timed_runs(way, order, "random", n, density, 1, limit, answers)
+                wanted = Wanted("random", n, density, seed=1)
+                r = timed_runs(way, order, wanted, limit, answers)
                 print(
                     row.format(
                         density,
@@ -523,7 +528,7 @@ def measure_keller(quick: bool, answers: Answers) -> None:
         for way in WAYS:
             if way == "every group" and 4**n > MOST_FOR_EVERY_GROUP:
                 continue
-            r = timed_runs(way, ORDER_OF[way], "keller", n, 0, 0, limit, answers)
+            r = timed_runs(way, ORDER_OF[way], Wanted("keller", n), limit, answers)
             print(
                 row.format(
                     n,
