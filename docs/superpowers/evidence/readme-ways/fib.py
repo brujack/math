@@ -33,6 +33,8 @@ COUNTS = {3: 4_786, 4: 47_851}
 MODULUS = 10**9 + 7
 # On many machines /tmp is memory, and a file must be timed on a real disk.
 ON_DISK = Path("/var/tmp")
+# What a timed run writes, in the folder that it starts in.
+LISTING = Path("listing.txt")
 
 
 # The ways to get one number F(n).
@@ -118,10 +120,10 @@ LISTINGS = {
 }
 
 
-def write_listing(numbers: Iterator[int | decimal.Decimal], path: Path) -> int:
+def write_listing(numbers: Iterator[int | decimal.Decimal]) -> int:
     """Write one number a line, as fib.py does, and return how many."""
     count = 0
-    with open(path, "w", buffering=8 * 1024 * 1024) as file:
+    with open(LISTING, "w", buffering=8 * 1024 * 1024) as file:
         for number in numbers:
             file.write(str(number))
             file.write("\n")
@@ -151,13 +153,13 @@ def digest(numbers: Iterator[int | decimal.Decimal]) -> str:
     return hasher.hexdigest()
 
 
-def one_run(question: str, way: str, size: int, path: Path) -> dict:
+def one_run(question: str, way: str, size: int) -> dict:
     """Time the work, then, outside the timing, sum up what it gave."""
     start = time.perf_counter()
     if question == "one":
         result = ONE_NUMBER[way](size)
     elif question == "file":
-        result = write_listing(LISTINGS[way](10**size), path)
+        result = write_listing(LISTINGS[way](10**size))
     elif question == "text":
         result = sum(1 for number in LISTINGS[way](10**size) if str(number))
     else:
@@ -169,7 +171,7 @@ def one_run(question: str, way: str, size: int, path: Path) -> dict:
     else:
         run["count"] = result
         if question == "file":
-            run["answer"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            run["answer"] = hashlib.sha256(LISTING.read_bytes()).hexdigest()
         else:
             run["answer"] = digest(LISTINGS[way](10**size))
     return run
@@ -272,18 +274,21 @@ def plan(quick: bool) -> list[tuple[str, str, int]]:
     return rows
 
 
-def fresh_run(question: str, way: str, size: int, path: Path) -> dict:
-    command = [sys.executable, __file__, "--run", question, way, str(size), str(path)]
-    child = subprocess.run(command, check=False, capture_output=True, text=True)
+def fresh_run(question: str, way: str, size: int, folder: Path) -> dict:
+    program = str(Path(__file__).resolve())
+    command = [sys.executable, program, "--run", question, way, str(size)]
+    child = subprocess.run(
+        command, check=False, capture_output=True, text=True, cwd=folder
+    )
     check(child.returncode == 0, f"run {way} {size} failed:\n{child.stderr}")
     return json.loads(child.stdout)
 
 
-def timed_runs(question: str, way: str, size: int, path: Path) -> list[dict]:
+def timed_runs(question: str, way: str, size: int, folder: Path) -> list[dict]:
     """Three runs, but only one if it takes over a minute."""
-    runs = [fresh_run(question, way, size, path)]
+    runs = [fresh_run(question, way, size, folder)]
     if runs[0]["seconds"] <= 60:
-        runs += [fresh_run(question, way, size, path) for _ in range(2)]
+        runs += [fresh_run(question, way, size, folder) for _ in range(2)]
     return runs
 
 
@@ -329,7 +334,7 @@ def check_runs(
 
 def measure(rows: list[tuple[str, str, int]], folder: Path) -> None:
     answers: dict = {}
-    baseline = fresh_run("one", "adding up", 0, folder / "unused")
+    baseline = fresh_run("one", "adding up", 0, folder)
     print(f"Peak memory of a run that computes nothing: {baseline['peak']:.1f} MiB")
     print()
     print(
@@ -338,8 +343,10 @@ def measure(rows: list[tuple[str, str, int]], folder: Path) -> None:
         )
     )
     for question, way, size in rows:
-        path = folder / f"{way.replace(' ', '-')}-{size}.txt"
-        runs = timed_runs(question, way, size, path)
+        runs = timed_runs(question, way, size, folder)
+        if question == "file":
+            kept = folder / f"{way.replace(' ', '-')}-{size}.txt"
+            (folder / LISTING).rename(kept)
         report(question, way, size, runs)
         check_runs(question, way, size, runs, answers)
     print()
@@ -374,13 +381,13 @@ def print_header(load: float, quick: bool) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Time the ways to get Fibonacci.")
     parser.add_argument("--quick", action="store_true", help="checks and small sizes")
-    parser.add_argument("--run", nargs=4, help=argparse.SUPPRESS)
+    parser.add_argument("--run", nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
     # X = 4 writes numbers of 10,000 digits, over Python's limit of 4,300.
     sys.set_int_max_str_digits(0)
     if args.run:
-        question, way, size, path = args.run
-        print(json.dumps(one_run(question, way, int(size), Path(path))))
+        question, way, size = args.run
+        print(json.dumps(one_run(question, way, int(size))))
         return 0
     load = os.getloadavg()[0]
     if load > MAX_LOAD and not args.quick:
