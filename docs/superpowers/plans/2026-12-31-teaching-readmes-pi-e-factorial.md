@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
 scope: pi-e-factorial
 
+> **Status: DONE** (math#401, merged 2026-12-31).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development to implement this plan task-by-task.
 
 **Goal:** three lessons with their references, each with its own story and its own measured comparison.

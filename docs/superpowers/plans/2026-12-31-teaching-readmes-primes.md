@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
 scope: primes
 
+> **Status: DONE** (math#402, merged 2026-12-31).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development to implement this plan task-by-task.
 
 **Goal:** four lessons with their references, each with its own story and its own measured comparison.
