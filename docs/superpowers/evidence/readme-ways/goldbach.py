@@ -11,6 +11,7 @@ import datetime
 import hashlib
 import itertools
 import json
+import math
 import os
 import platform
 import resource
@@ -40,6 +41,13 @@ OF_100 = [(3, 97), (11, 89), (17, 83), (29, 71), (41, 59), (47, 53)]
 HARDEST = (503_222, 523)
 # The odd composite numbers that are not a prime plus twice a square.
 STERN_COMPOSITES = [5_777, 5_993]
+# How many pairs these numbers have.
+PAIR_COUNTS = {100: 6, 10**4: 127, 10**6: 5_402}
+# The fewest pairs from 5,000 to 10,000, and the number that has them.
+POOREST = (51, 5_078)
+# Each a with n - 2*a*a prime, for the numbers of the puzzle and of Euler's letter.
+WAYS_OF = {45: [1, 2, 4], 1_703: [21]}
+SEVEN_TESTED = 4_997
 
 Pair = tuple[int, int, int]
 
@@ -402,6 +410,54 @@ def first_guess(prime: bytearray) -> None:
     print(f"The largest smallest p is {worst}: {at} = {worst} + {at - worst}.")
 
 
+# Other figures that the lesson states. None of this is timed.
+
+
+def pairs_of(prime: bytearray, n: int) -> list[int]:
+    """The smaller prime of each Goldbach pair of n."""
+    return [p for p in candidates(n) if prime[p] and prime[n - p]]
+
+
+def ways_of(prime: bytearray, n: int) -> list[int]:
+    """Each a >= 0 for which n - 2*a*a is a prime."""
+    return [a for a in range(math.isqrt((n - 1) // 2) + 1) if prime[n - 2 * a * a]]
+
+
+def times_tested(limit: int, number: int) -> int:
+    """How often the division way asks whether this number is prime."""
+    prime = sieve(limit)
+    times = 0
+    for n in range(4, limit + 1, 2):
+        for p in candidates(n):
+            times += p == number
+            times += bool(prime[p]) and n - p == number
+    return times
+
+
+def pair_figures(prime: bytearray) -> None:
+    counts = {n: len(pairs_of(prime, n)) for n in PAIR_COUNTS}
+    check(counts == PAIR_COUNTS, f"pairs: {counts}, not {PAIR_COUNTS}")
+    poorest = min((len(pairs_of(prime, n)), n) for n in range(5_000, 10_001, 2))
+    check(poorest == POOREST, f"fewest pairs {poorest}, not {POOREST}")
+    print()
+    for n, count in counts.items():
+        print(f"g({n}) = {count}")
+    print(f"Fewest pairs from 5000 to 10000: {poorest[0]}, at {poorest[1]}.")
+
+
+def way_figures(prime: bytearray) -> None:
+    ways = {n: ways_of(prime, n) for n in WAYS_OF}
+    check(ways == WAYS_OF, f"ways: {ways}, not {WAYS_OF}")
+    none = [n for n in range(5_001, 10_000, 2) if not ways_of(prime, n)]
+    check(none == STERN_COMPOSITES, f"odd numbers with no way: {none}")
+    sevens = times_tested(10**4, 7)
+    check(sevens == SEVEN_TESTED, f"7 is tested {sevens} times, not {SEVEN_TESTED}")
+    for n, values in ways.items():
+        print(f"{n} = p + 2*a*a with a = {', '.join(map(str, values))}")
+    print(f"Odd numbers from 5000 to 10000 with no way: {', '.join(map(str, none))}.")
+    print(f"The division way asks about 7 up to 10^4: {sevens} times.")
+
+
 def cpu_name() -> str:
     info = Path("/proc/cpuinfo")
     if info.exists():
@@ -445,6 +501,8 @@ def main() -> int:
         prime = sieve(STORY_LIMIT)
         first_guess(prime)
         second_guess(prime)
+        pair_figures(prime)
+        way_figures(prime)
     except CheckFailed as failure:
         print(f"CHECK FAILED: {failure}", file=sys.stderr)
         return 1

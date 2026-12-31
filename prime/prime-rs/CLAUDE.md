@@ -21,14 +21,14 @@ Two-phase segmented Sieve of Eratosthenes:
 **Phase 1** — simple sieve of `[2, √(10^N)]`
 
 - Runs once; produces `small_primes` used to cross off composites in phase 2.
-- For N=9: √(10^9) ≈ 31 623 → trivial (168 primes, ~4 KB).
+- For N=9: `sqrt_limit` is 31,623 → trivial (3,401 primes, about 27 KB as `u64`).
 
 **Phase 2** — segmented sieve of `(√(10^N), 10^N]`
 
 - Range split into `SEG_SIZE`-number segments (2^19 = 524 288 numbers each).
 - Each segment represented as a **packed bitset** (1 bit per odd number = 32 KB) — fits in L2 cache.
 - Segments grouped into `BLOCK_SIZE`-number blocks (100 M numbers); each block is processed with `rayon::par_iter` across its segments.
-- Primes are **streamed to file block-by-block** — peak RAM stays ≤ ~50 MB regardless of N.
+- Primes are **streamed to file block-by-block**: measured peak memory is about 50 MiB through N = 11. The phase-1 array (√(10^N) bytes) and the small primes grow with N and dominate from about N = 14 (about 1.4 GB at N = 18).
 
 ### Build
 
@@ -159,7 +159,7 @@ Run with `make test`, which also checks the shared CLI contract. No test compute
 **Update this file whenever you change the code.** Future Claude sessions rely on it — stale docs are worse than none. Specifically:
 
 - New or renamed function / constant → update Code Layout
-- Makefile target added or removed → update the Makefile bullet list here and the `README.md` "Build and test" table
+- Makefile target added or removed → update the Makefile bullet list here and the `REFERENCE.md` "Build and test" table
 - Dependency added → update `prime/prime-rs/install_deps.sh` and note it here
 - Test location added or moved → update the Testing section here (coverage figures live in the root README only)
 - Behaviour or algorithm change → update Important Implementation Details

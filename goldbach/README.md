@@ -3,25 +3,193 @@
 [![goldbach-rs](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml/badge.svg?event=pull_request)](https://github.com/brujack/math/actions/workflows/goldbach-rs.yml)
 ![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/goldbach/rust.json)
 
-Writes every Goldbach pair for every even number from 4 to 10^N: each line `n p q` has `p + q = n`, `p ≤ q`, and both `p` and `q` prime. Rust only; a Python version was never written because the output volume (tens of gigabytes at N=6) makes it impractical. Part of the [math](../README.md) collection.
+Christian Goldbach liked to guess. In letters to his friend Leonhard Euler he made two guesses about prime numbers, ten years apart. A prime is a whole number greater than 1 that only 1 and itself divide: 2, 3, 5, 7, 11, …
+
+The first, from 1742, became this: **every even number from 4 on is the sum of two primes.** 10 = 3 + 7. 28 = 5 + 23. Euler [answered](http://eulerarchive.maa.org/correspondence/letters/OO0766.pdf) that he held it to be "a quite certain theorem, though I cannot prove it".
+
+The second, from [1752](http://eulerarchive.maa.org/correspondence/letters/OO0878.pdf): **every odd number from 3 on is a prime plus twice a square.** (Goldbach wrote "every odd number"; in 1742 he had counted 1 as a prime, and we do not.) 21 = 3 + 2 · 3². 27 = 19 + 2 · 2². (The square may be 0², so a prime is always fine.) Euler tried it on every odd number below 1,000. It held each time. "I believe this theorem", he wrote, "though I would not swear to it" ([letter of 16 December 1752](http://eulerarchive.maa.org/correspondence/letters/OO0879.pdf)).
+
+One of the two guesses is false. Which one?
+
+**What you need:** adding, multiplying and prime numbers, about grade 7. One formula near the end uses logarithms; you can skip it.
+
+This is one of four lessons that belong together: goldbach, [prime](../prime/README.md), [twin-primes](../twin-primes/README.md) and [pfactor](../pfactor/README.md), best in this order. Each can also be read alone.
+
+The program here is written in Rust and is part of the [math repository](../README.md). If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-Goldbach's conjecture says every even integer n ≥ 4 is the sum of two primes. This program does not prove anything: it lists, for every even n up to 10^N, all the ways (p, q) to write n as such a sum, so you can see the counts, inspect the "comet" of how many pairs each n has, or check that no n is missing. It writes `goldbach_1eN.txt` in the current directory; N is 1 to 8, but N=6 already produces about 32 GiB.
+The program follows the first guess. You choose N, and it writes down every way to split every even number from 4 to 10^N into two primes. For N = 1 there are five: 4 = 2 + 2, 6 = 3 + 3, 8 = 3 + 5, 10 = 3 + 7 and 10 = 5 + 5. It proves nothing. It shows what there is.
 
-## Quick start
+## How it works
 
-From `goldbach/goldbach-rs`. The first command builds the release binary; the second finds all pairs for even n up to 10^1 = 10; the third shows them.
+### One number by hand
 
-```bash
-make goldbach
-./target/release/goldbach 1
-cat goldbach_1e1.txt
-```
+**Try it first:** find all the ways to write 30 as a sum of two primes.
 
-```text
+<details>
+<summary>The answer</summary>
+
+7 + 23, 11 + 19 and 13 + 17. How far did you have to look? Only to 15. You try the smaller number p = 2, 3, 5, 7, 11, 13, and each time you ask whether 30 − p is a prime too.
+
+</details>
+
+Such a split is called a **Goldbach pair**. We write it n = p + q, where n is the even number, p and q are primes, and p is not larger than q. The number of pairs of n is called g(n). So g(10) = 2 and g(30) = 3. The first guess says that g(n) is at least 1 for every even n from 4 on.
+
+Two facts make the search shorter.
+
+**Fact 1: the prime 2 is used only for 4.** If p = 2, then q = n − 2 is even, because n is even. The only even prime is 2. So q = 2 and n = 4. Every other pair is made of two odd primes.
+
+**Fact 2: half the range is enough.** 7 + 23 and 23 + 7 are the same pair. With p not larger than q, p is at most n/2. So the search stops at n/2.
+
+## Ways to solve it
+
+One of the two guesses is false. So somewhere there is a number that breaks it, an even one or an odd one, and it may be small or enormous. Nobody can tell you where it stands. You have to go and look.
+
+### On foot
+
+Begin with the even numbers. Take 4, then 6, then 8, and for each of them try every p up to the half: is p a prime? If it is, is n − p a prime too? To find out whether a number is a prime, divide it by 2 and then by the odd numbers up to its square root, and stop when a division leaves no remainder.
+
+Our small program does it that way. After 4.7 seconds and 74 million divisions it has reached 10,000. Every even number had its pair. That is honest work, but it is not a hunt. With every step to a limit ten times as large it gets more than a hundred times slower, and you do not know whether your number stands at 5,000 or beyond a million.
+
+So listen to what the program asks all that time. Is 7 a prime? It asks for the sake of 10, because 10 − 3 is 7. It asks again for 12, because 12 − 5 is 7. Again for 14, and for 16. Before it reaches 10,000 it has asked about the 7 alone 4,997 times.
+
+**Try it first:** how can you get by with asking once?
+
+<details>
+<summary>The answer</summary>
+
+7 will be a prime tomorrow as well. Ask about each number once, before you set out, and take the answers with you on a list.
+
+</details>
+
+### With a list in your pocket
+
+The list costs almost nothing. Let the 3 cross out 9, 15, 21, 27, let the 5 cross out 25, 35, 45, and so on; what nobody crosses out is a prime. ([prime](../prime/README.md) tells the story of that idea, and of a man who spent his life on it.) For all the numbers up to a million the list of our program is 61 KiB long, less than a small photograph. (Why each prime may begin at its own square is [Fact 3](REFERENCE.md#fact-3) in the reference.)
+
+Now you set out again. Is 7 a prime? One look. There is no division any more, and up to 10,000 the hunt takes half a second instead of 4.7.
+
+| Way                          | count to 1,000 | count to 10,000 | file to 1,000 | file to 10,000 | file to 100,000 |
+| ---------------------------- | -------------- | --------------- | ------------- | -------------- | --------------- |
+| test each pair by division   | 0.026 s        | 4.7 s           | 0.032 s       | 5.0 s          | —               |
+| look it up                   | 0.0056 s       | 0.53 s          | 0.011 s       | 0.80 s         | 65 s            |
+
+(Median of three runs of small Python programs, the 65 s of one run; "file" means that all pairs are written down as well. More under [Our results](#how-these-times-were-measured).)
+
+Look at the last column. Even with the list, 100,000 takes more than a minute, and the file has 443 million bytes. The questions have become cheap, but there are 625 million of them. For a million, `goldbach` itself, a fast program in Rust, writes for four and a half minutes and fills 32 GiB. Every even number is in it, and every one has its pair.
+
+So the even numbers hold, as far as you can walk. What about the odd ones?
+
+### The number that breaks it
+
+**Try it first:** write 45 as a prime plus twice a square.
+
+<details>
+<summary>The answer</summary>
+
+There are three ways: 43 + 2 · 1², 37 + 2 · 2² and 13 + 2 · 4².
+
+</details>
+
+Three ways for 45. That looks safe, and up to 1,000 Euler had found nothing that was not. But he had also seen a warning. He had hoped to show that larger numbers have more ways, he says in [the same letter](http://eulerarchive.maa.org/correspondence/letters/OO0879.pdf). Instead he met large numbers with only one. 1,703 is such a number: 821 + 2 · 21², and nothing else. He went on to other and larger numbers, just where he expected few ways, and still he found no exception. So he believed it, and would not swear to it.
+
+In 1856 Moritz Stern sat down with some of his students, and they went on to 9,000 [[2](#references)]. And there they stood, two of them: **5,777** and **5,993**.
+
+Try it with 5,777. You may take away 2 · 0², 2 · 1², 2 · 2², and so on up to 2 · 53², because 2 · 54² is already too much. That makes 54 tries. The first leaves 5,777 itself, and that is 53 · 109. The second leaves 5,775, which ends in 5. The last leaves 159 = 3 · 53. Not one of the 54 is a prime. For 5,993 = 13 · 461 there are 55 tries, and it is the same story.
+
+Goldbach's second guess had lived for 104 years. Euler had stopped at 1,000. He had not been careless. The number that breaks it stands almost six times as far away.
+
+(Is there a third? We looked at every odd number up to a million and found none ([output](../docs/superpowers/evidence/readme-ways/goldbach.txt)). Benjamin Chaffin looked up to 2 · 10^13 and found none [[5](#references)]. Nobody has proved that there is none.)
+
+### And the other one?
+
+Now you know which guess was false. So is the first one true?
+
+It has been checked for every even number up to 4 · 10^18, a 4 with 18 zeros [[1](#references)]. That is a very long walk. But Euler's thousand looked long too.
+
+There is a better reason to believe it. Look at the poorest numbers, not at the rich ones. Among the odd numbers between 5,000 and 10,000 there was one, 5,777, that had no way at all. Among the even numbers there, the poorest has 51 pairs. And it gets better as you go on: 10,000 has 127 pairs, a million has 5,402. The second guess was always close to the edge. The first one walks away from it.
+
+That is a reason to believe. It is not a proof. Nobody has one, to this day. **Four million million million is only a much longer thousand.**
+
+Was it foolish, then, to write the second guess down? Goldbach had answered that before anybody could ask. On [7 June 1742](http://eulerarchive.maa.org/correspondence/letters/OO0765.pdf) he wrote to Euler that it is useful to note statements that are very probable but not proven. Even if they are later found to be false, "so können sie doch zu Entdeckung einer neuen Wahrheit Gelegenheit geben": they can still lead to the discovery of a new truth.
+
+## How this program does it
+
+The program looks it up. It builds the sieve once, with one bit for each odd number. Then it takes each even n from 4 to 10^N. It tries p = 2, and then the odd p from 3 to n/2. Each pair goes into the file at once, so the pairs never pile up in memory.
+
+If some n had no pair, the first guess would be false. That n would be missing from the file. Nothing in the program reports it. The program lists pairs; it does not watch for a gap.
+
+There is no Python version of this program. The files are too large, and the small Python programs above are only for comparing the ideas.
+
+### From math to code
+
+The table shows where each step stands in the Rust program, with paths relative to this directory.
+
+<details>
+<summary>The table, for readers of code</summary>
+
+| Step                   | Mathematics                                                         | Rust                                     |
+| ---------------------- | ------------------------------------------------------------------- | ---------------------------------------- |
+| Sieve                  | cross out p², p² + 2p, … (Fact 3)                                   | `goldbach-rs/src/lib.rs:build_sieve`     |
+| Is it prime?           | 2 is prime, other even numbers are not, odd numbers are looked up   | `goldbach-rs/src/lib.rs:is_prime`        |
+| The pair 2 + (n − 2)   | succeeds only for n = 4 (Fact 1)                                    | `goldbach-rs/src/lib.rs:goldbach_pairs`  |
+| Pair search            | odd p from 3 to n/2 with p and n − p prime (Fact 2)                 | `goldbach-rs/src/lib.rs:goldbach_pairs`  |
+| Limit                  | L = 10^N, N from 1 to 8                                             | `goldbach-rs/src/main.rs:try_run`        |
+| Choosing N             | N asked for once, at a terminal, when not given                     | `goldbach-rs/src/main.rs:prompt_size`    |
+
+</details>
+
+## Outside work
+
+The second guess is settled: it is false. The first is still open. A weaker statement is proved: every odd number greater than 5 is a sum of three primes. Harald Helfgott showed this in 2013 [[3](#references)]. It does not give the first guess. The wording of the first guess that we use today is Euler's; he wrote that Goldbach had told him the idea. P. H. Fuss printed their letters in _Correspondance mathématique et physique_, vol. 1, St. Petersburg 1843, and the links in the story above lead to scans.
+
+How fast does g(n) grow? In 1923 G. H. Hardy and J. E. Littlewood conjectured, and nobody has proved, that for large even n
+
+g(n) is about C₂ · Π (p − 1)/(p − 2) · n / (ln n)²
+
+[[4](#references)]. Here ln is the natural logarithm. The sign Π means "multiply together": take (p − 1)/(p − 2) for each odd prime p that divides n, and multiply these numbers. C₂ is a fixed number, about 0.66016. In plain words: g(n) grows nearly as fast as n, and it is larger when n has small odd prime divisors, such as 3.
+
+### References
+
+1. T. Oliveira e Silva, S. Herzog, S. Pardi, "Empirical verification of the even Goldbach conjecture and computation of prime gaps up to 4·10^18", Mathematics of Computation 83 (2014), 2033-2060. DOI 10.1090/S0025-5718-2013-02787-1. Read it for how far the first guess has been checked.
+2. L. Hodges, "A lesser-known Goldbach conjecture", Mathematics Magazine 66 (1993), 45-47. DOI 10.2307/2690477. The story of the second guess and of Stern.
+3. H. A. Helfgott, "The ternary Goldbach conjecture is true", arXiv:1312.7748. The proof for three primes.
+4. G. H. Hardy, J. E. Littlewood, "Some problems of 'Partitio numerorum'; III: On the expression of a number as a sum of primes", Acta Mathematica 44 (1923), 1-70. DOI 10.1007/BF02403921. The growth estimate.
+5. OEIS [A060003](https://oeis.org/A060003): the odd numbers that are not a prime plus twice a square with the square at least 1. Its comments say how far the search has gone.
+6. OEIS [A045917](https://oeis.org/A045917): the number of Goldbach pairs of 2, 4, 6, 8, …
+7. OEIS [A002375](https://oeis.org/A002375): the same count with odd primes only, so without 4 = 2 + 2.
+
+## Our results
+
+### How these times were measured
+
+The times under [Ways to solve it](#ways-to-solve-it) are from small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X). They are kept as [evidence](../docs/superpowers/evidence/readme-ways/goldbach.py) with their [output](../docs/superpowers/evidence/readme-ways/goldbach.txt), and they are not part of `goldbach`. Their list has one byte for each number; the list of `goldbach` has one bit for each odd number, so 8 of them fit into a byte. "Count" means count the pairs, "file" means write them all to a file, which is the whole job of the program. A dash was not run. Memory does not separate the ways: every run stayed between 24 and 32 MiB. With the list, 8,050,032 looks take the place of the 74,178,911 divisions. Both ways try the same values of p: 6,252,499 up to 10,000 and about 625 million up to 100,000. Both write the same file as `goldbach`, byte for byte, where both were run.
+
+### Performance
+
+Whole runs of the Rust program on `claude` (AMD Threadripper 3960X). Do not compare these times with the Python table above: that is another language, and those are small programs made only to compare ideas. A dash means that the run was too short to measure its memory. [How we measured](REFERENCE.md#how-we-measured) has the details and the other sizes.
+
+| Limit     | Output file | Time (s) | Memory        |
+| --------- | ----------- | -------- | ------------- |
+| 10,000    | 5.86 MiB    | 0.04     | — (run < 1 s) |
+| 100,000   | 422.5 MiB   | 3.49     | 1.5 MiB       |
+| 1,000,000 | 31.9 GiB    | 271.81   | 1.6 MiB       |
+
+Memory is not the limit. Disk space and time are. The last step, from 100,000 to 1,000,000, took 78 times the time and gave 77 times the output.
+
+## How to run it
+
+The [reference](REFERENCE.md#usage) has all options, exit codes and the output file.
+
+### Quick start
+
+From `goldbach/goldbach-rs`. The first command builds the program, the second finds all pairs up to 10^1 = 10, and the third shows them.
+
+```console
+$ make goldbach
 cargo build --release
     Finished `release` profile [optimized] target(s) in ...s
+$ ./target/release/goldbach 1
 Goldbach Pair Finder (Rust)
 ========================================
 Finding all Goldbach pairs for even n in 4..10^1 = 10
@@ -30,148 +198,10 @@ Building sieve...
 Writing pairs to goldbach_1e1.txt...
 
 Found 5 pairs. Saved to goldbach_1e1.txt
+$ cat goldbach_1e1.txt
 4 2 2
 6 3 3
 8 3 5
 10 3 7
 10 5 5
 ```
-
-## The mathematics
-
-### Definitions
-
-- A **prime** is an integer greater than 1 whose only positive divisors are 1 and itself. 2 is the only even prime.
-- Fix an even integer n ≥ 4. A **Goldbach pair** of n is an unordered pair {p, q} of primes with p + q = n. Write p ≤ q to name each pair once.
-- g(n) is the number of Goldbach pairs of n. The program writes exactly g(n) lines for n, ordered by p.
-- 10^N is the limit L: the program handles every even n with 4 ≤ n ≤ L.
-
-### The conjecture, and what is proven
-
-**Goldbach's conjecture** (Goldbach to Euler, 1742): g(n) ≥ 1 for every even n ≥ 4. This is **conjectured, not proven**. It has been checked by computer for every even n up to 4 × 10^18 (Oliveira e Silva, Herzog and Pardi, DOI 10.1090/S0025-5718-2013-02787-1), far beyond anything this program reaches (10^8 at most). The sequence g(2k) is OEIS [A045917](https://oeis.org/A045917) (A002375 is the same sequence without the 2 + 2 pair for n = 4).
-
-**Proven, and related:** the _ternary_ (weak) Goldbach conjecture, that every odd integer greater than 5 is a sum of three primes, is a theorem (Helfgott, arXiv:1312.7748). It does not imply the even statement above.
-
-**Conjectured, quantitative:** Hardy and Littlewood (DOI 10.1007/BF02403921) conjectured that g(n) grows like
-
-g(n) ~ C₂ · Π (p − 1)/(p − 2) · n / (ln n)²  (unordered pairs; 2 C₂ for ordered ones),
-
-where the product runs over the odd primes p dividing n and C₂ = Π over odd primes p of (1 − 1/(p − 1)²) ≈ 0.66016. This is unproven too. It predicts the shape of the comet in the output. The output file holds Σ g(n) lines, which by this estimate grows a little slower than L², consistent with the measured 77-fold growth in file size per step in N (below).
-
-### Facts the program relies on (proven)
-
-1. **Only p = 2 for n = 4 uses the prime 2.** If p = 2 then q = n − 2 is even, and the only even prime is 2, so q = 2 and n = 4. Every other pair is two odd primes. The code therefore tests 2 + (n − 2) once per n, and it succeeds only for n = 4, and then scans odd p from 3.
-2. **Half the range is enough.** The pairs {p, q} and {q, p} are the same unordered pair. With p ≤ q we get p ≤ n/2, so the scan stops at n/2.
-3. **The sieve of Eratosthenes is correct when it crosses off from p² in steps of 2p.** A composite m ≤ L has a prime factor p with p² ≤ m (its smallest prime factor p satisfies p² ≤ m, since otherwise m would be a product of two numbers both larger than √m). So crossing off the multiples of every prime p with p² ≤ L, beginning at p², marks every composite. Even multiples need no marking because even numbers are not stored, and the odd multiples of p beyond p² are p² + 2p, p² + 4p, ...: step 2p.
-
-### Worked example: n = 10
-
-The odd p with 3 ≤ p ≤ 10/2 = 5 are 3 and 5.
-
-| p   | q = 10 − p | p prime? | q prime? | pair  |
-| --- | ---------- | -------- | -------- | ----- |
-| 3   | 7          | yes      | yes      | 3 + 7 |
-| 5   | 5          | yes      | yes      | 5 + 5 |
-
-So g(10) = 2, matching OEIS A045917 (a(5) = 2). The pair 2 + 8 is excluded because 8 is not prime, as fact 1 says. Likewise g(4) = 1 (2 + 2), g(6) = 1 (3 + 3), g(8) = 1 (3 + 5), so the program prints 1 + 1 + 1 + 2 = 5 pairs for N=1, as in the Quick start.
-
-Sieve example for L = 30: the odd numbers 3, 5, ..., 29 are tracked; p = 3 marks 9, 15, 21, 27; p = 5 marks 25; p = 7 stops (49 > 30). The unmarked ones are 3, 5, 7, 11, 13, 17, 19, 23, 29, the odd primes up to 30.
-
-## Algorithm
-
-1. Build one sieve of Eratosthenes up to L = 10^N. It is a packed bitset over the odd numbers only: bit i stands for 2i + 3, a set bit means composite. The bitset needs about L / 16 bytes (L / 2 bits).
-2. For each even n from 4 to L, write `n 2 (n−2)` if n − 2 is prime (true only for n = 4), then for each odd p from 3 to n/2 write `n p (n−p)` when both p and n − p are prime, by bit lookup.
-3. Stream every line through a `BufWriter` to the file; nothing is held in memory.
-
-**Complexity.** The sieve costs O(L log log L) time and L / 16 bytes. The pair loop runs about n/4 iterations for each n, so about L² / 16 iterations in total: **O(L²) time**, with O(1) extra memory because lines are written as they are found. The pair loop dominates by far, and it is the program's real limit. Measured time grew 78-fold from N=5 to N=6 against the 100-fold the iteration count predicts; this README does not measure why it falls short.
-
-**Why there is no Python version.** The pair loop is about 6 × 10^10 cheap bit tests at N=6 and the output is tens of gigabytes; interpreted Python is not a sensible tool for that, so the project is Rust only.
-
-### From math to code
-
-| Step                                                                                 | Mathematics      | Rust                                    |
-| ------------------------------------------------------------------------------------ | ---------------- | --------------------------------------- |
-| Sieve | composite m has a prime factor p with p² ≤ m; cross off p², p²+2p, ... (fact 3); bit i is 2i + 3 | `goldbach-rs/src/lib.rs:build_sieve` |
-| Primality test | 2 prime, other evens composite, odd n prime iff bit (n − 3)/2 is clear | `goldbach-rs/src/lib.rs:is_prime` |
-| The pair 2 + (n − 2) | p = 2 forces q = 2, so n = 4 only (fact 1) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
-| Pair scan | odd p from 3 to n/2 with p and n − p prime (fact 2) | `goldbach-rs/src/lib.rs:goldbach_pairs` |
-| Limit | L = 10^N, N in 1..8 | `goldbach-rs/src/main.rs:try_run` |
-| Choosing N | N asked for once, at a terminal, when not given | `goldbach-rs/src/main.rs:prompt_size` |
-| Goldbach's conjecture (a conjecture, no code) | g(n) ≥ 1 for every even n ≥ 4, checked to 4 × 10^18 | — |
-| Ternary Goldbach (a theorem, no code) | every odd integer greater than 5 is a sum of three primes | — |
-| Hardy–Littlewood estimate (a conjecture, no code) | g(n) ~ C₂ · Π (p − 1)/(p − 2) · n / (ln n)² | — |
-
-**Departures from the textbook form.**
-
-- The sieve stores odd numbers only, so the index of n is (n − 3)/2 and 2 is handled separately in `is_prime`. This halves memory and sieve time.
-- The sieve is a bitset of `u64` words (64 odd numbers per word), not a byte array.
-- `is_prime` does no bounds check: it is correct only for n ≤ L, which `goldbach_pairs` guarantees (n − p < n ≤ L). Its doc comment says an out-of-range n panics.
-- Textbooks give g(n) as a count. This program writes the pairs themselves, so the count is the number of lines.
-- Nothing flags an n with g(n) = 0; a counterexample would show up as a missing n in the file, not as a message. The program is a lister, not a verifier.
-
-## Usage
-
-```text
-goldbach [--show] [--yes] [--smoke] [SIZE]
-```
-
-| Argument          | Meaning |
-| ----------------- | ------- |
-| `SIZE`            | N, 1 to 8: list the pairs for every even n from 4 to 10^N. Optional at a terminal. |
-| `--show`          | Also print every line of the output file to standard output. Off with `--smoke`. |
-| `--yes`           | Confirm a large run. Needed from N = 6, ignored below that. |
-| `--smoke`         | Run at N = 3 (the `SMOKE_SIZE`); takes no `SIZE`. |
-| `-h`, `--help`    | Print usage and exit 0. |
-| `-V`, `--version` | Print the version and exit 0. |
-
-With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (N, finds all Goldbach pairs up to 10^N, 1-8): `. With `--show` the pairs are printed before the `Found` line.
-
-From N = 6 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error: 6 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: N=6 writes more than 30 GB, and each step up in N writes about 80 times more.` to standard error and proceeds.
-
-Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 8.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
-
-Output file: `goldbach_1e<N>.txt` in the current directory, overwritten if it exists: one line per pair, `n p q`, ordered by n then p, with p ≤ q and p + q = n. It is written during the run, so a run that fails, for example on a full disk, can leave it incomplete.
-
-## Performance
-
-Host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 247 GiB), measured 2026-12-03 with 1-minute load at the start of each run between 1.06 and 1.07 for N ≤ 5 and 1.21 for N=6. Command template: `goldbach-rs/target/release/goldbach N` (N = 6 now also needs `--yes`), run alone, under `systemd-run --user --scope -p MemoryMax=64G -p MemorySwapMax=0 timeout 600`, output to local disk. Time is the wall clock: the median of three runs when the first run took under a threshold, otherwise one run. Memory is the peak anonymous memory of the run, sampled once a second. The sampler takes its first sample at the start of the run, so a run under 1 s records at most one early sample, not a peak; those cells show `— (run < 1 s)`.
-
-| N   | Limit      | Output file            | Time (s)               | Memory (anon peak)     |
-| --- | ---------- | ---------------------- | ---------------------- | ---------------------- |
-| 1   | 10         | 32 B                   | 0.00                   | — (run < 1 s) |
-| 2   | 100        | 1.58 KiB               | 0.00                   | — (run < 1 s) |
-| 3   | 1,000      | 91.9 KiB               | 0.00                   | — (run < 1 s) |
-| 4   | 10,000     | 5.86 MiB               | 0.04                   | — (run < 1 s)                |
-| 5   | 100,000    | 422.5 MiB              | 3.49                   | 1.5 MiB                |
-| 6   | 1,000,000  | 31.9 GiB               | 271.81                 | 1.6 MiB                |
-| 7   | 10,000,000 | skipped: projected N=7 | skipped: projected N=7 | skipped: projected N=7 |
-
-The N=7 row is the measurement ladder's own stop: it projects the next output size from the last two (34,252,264,777² / 443,039,349, about 2.6 TB), which exceeds its 50 GB cap, so N=7 and N=8 were not run.
-
-**Practical limits.** Memory is never the limit: the sieve is L / 16 bytes (62,500 B = 61.0 KiB at N=6, 6,250,000 B = 5.96 MiB at N=8) and the measured peak for N ≥ 5 stays near 1.5 MiB. Disk and time are. N=5 takes seconds and 422 MiB; N=6 takes about 4.5 minutes and 32 GiB; the last step in N cost 78 times the time and 77 times the output, so N=7 means terabytes and hours to days, and N=8 more again. Make sure the working directory has room before running N ≥ 6.
-
-## Correctness
-
-- **Known values.** The count g(2k) for 2k = 4, 6, 8, 10 is 1, 1, 1, 2, the first terms of OEIS [A045917](https://oeis.org/A045917); `cargo test` asserts the exact output for limit 10 (`4 2 2`, `6 3 3`, `8 3 5`, `10 3 7`, `10 5 5`) and for limit 4. Over all even n up to 10^N the totals measured in this README are 5, 188 and 8222 pairs for N=1, 2, 3.
-- **Sieve.** Tests check the prime count in [3, 100] (24 odd primes, 25 with 2), `is_prime` on 0, 1, 2 and small values, and 97 prime / 91 composite.
-- **Properties.** one `proptest` property, `prop_even_composites_not_prime`, checks that even composites are not reported prime; no property test covers the pair output, which is checked by the fixed-limit examples above.
-- **CLI.** Integration tests in `goldbach-rs/tests/cli.rs` cover an invalid argument (nonzero exit), out-of-range N (exit 1), creating the output file, overwriting it on a second run (idempotent), `--show`, `--smoke`, and the refusal of a large run without `--yes`; unit tests in `goldbach-rs/src/main.rs` cover the prompt.
-- **Not checked.** No test or run verifies the conjecture itself; see The mathematics for what is established.
-
-Coverage and mutation-testing results are kept in the root README: [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation).
-
-## Build and test
-
-- Install dependencies with `goldbach-rs/install_deps.sh`.
-- The common targets (`make goldbach`, `make install`, `make lint`, `make test`) are in the root [Quick Reference](../README.md#quick-reference). Targets beyond them, run from `goldbach-rs`:
-  - `make bench`: Criterion benchmarks of `build_sieve` (10^4 to 10^6) and `goldbach_pairs` (10^4) in `goldbach-rs/benches/goldbach.rs`.
-  - `make mutants`: cargo-mutants with a memory and file-size cap; `make mutants-diff DIFF=<diff file>` limits it to a diff.
-  - `make clean`: `cargo clean`.
-
-## References
-
-- OEIS A045917, "Number of decompositions of 2n into unordered sums of two primes" (Goldbach comet): https://oeis.org/A045917
-- OEIS A002375, "Number of decompositions of 2n into an unordered sum of two odd primes": https://oeis.org/A002375
-- T. Oliveira e Silva, S. Herzog, S. Pardi, "Empirical verification of the even Goldbach conjecture and computation of prime gaps up to 4·10^18", Mathematics of Computation 83 (2014), 2033-2060. DOI 10.1090/S0025-5718-2013-02787-1
-- H. A. Helfgott, "The ternary Goldbach conjecture is true", arXiv:1312.7748
-- G. H. Hardy and J. E. Littlewood, "Some problems of 'Partitio numerorum'; III: On the expression of a number as a sum of primes", Acta Mathematica 44 (1923), 1-70. DOI 10.1007/BF02403921

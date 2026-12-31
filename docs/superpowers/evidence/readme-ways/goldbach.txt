@@ -5,21 +5,21 @@ Python: 3.14.8
 Both ways are plain Python: compare them with each other,
 not with the Rust program.
 Files are written to: /var/tmp
-Load at the start: 1.23
+Load at the start: 1.70
 Both ways give the pairs worked by hand: 4 = 2 + 2, 6 = 3 + 3, 8 = 3 + 5, 10 = 3 + 7, 10 = 5 + 5;
 and the 6 pairs of 100.
-Peak memory of a run that has no work: 24.3 MiB
+Peak memory of a run that has no work: 24.6 MiB
 
 question              way       up to        pairs  seconds of each run                median s  peak MiB
-count the pairs       division  10^3          8222  0.026086 0.026464 0.027129         0.026464      24.4
-count the pairs       division  10^4        425751  4.602294 4.605616 4.575645         4.602294      24.4
-count the pairs       sieve     10^3          8222  0.005437 0.005612 0.005539         0.005539      24.4
-count the pairs       sieve     10^4        425751  0.519706 0.508000 0.503315         0.508000      24.4
-write them to a file  division  10^3          8222  0.031506 0.031631 0.032416         0.031631      24.4
-write them to a file  division  10^4        425751  4.964910 4.960396 4.906792         4.960396      29.2
-write them to a file  sieve     10^3          8222  0.010769 0.010548 0.010864         0.010769      24.4
-write them to a file  sieve     10^4        425751  0.787562 0.791187 0.784628         0.787562      29.6
-write them to a file  sieve     10^5      25366983  64.980139                         64.980139      31.5
+count the pairs       division  10^3          8222  0.025933 0.026418 0.026271         0.026271      24.7
+count the pairs       division  10^4        425751  4.650182 4.654602 4.639283         4.650182      24.6
+count the pairs       sieve     10^3          8222  0.005413 0.005589 0.005576         0.005576      24.6
+count the pairs       sieve     10^4        425751  0.527106 0.522218 0.530439         0.527106      24.7
+write them to a file  division  10^3          8222  0.031642 0.031866 0.031899         0.031866      24.6
+write them to a file  division  10^4        425751  4.990096 4.958556 4.969382         4.969382      29.6
+write them to a file  sieve     10^3          8222  0.011054 0.011005 0.011036         0.011036      24.7
+write them to a file  sieve     10^4        425751  0.791550 0.805939 0.800785         0.800785      29.6
+write them to a file  sieve     10^5      25366983  65.158815                         65.158815      32.6
 
 Each size gave one count and one file, whatever the way.
 The file up to 10^3 has 94120 bytes.
@@ -44,5 +44,14 @@ Second guess: odd n = p + 2*a*a. The odd n up to 1000000 that fail:
   p a prime or 1, a >= 1: 1, 17, 137, 227, 977, 1187, 1493, 5777, 5993
   p a prime, a >= 0: 1, 5777, 5993
   p a prime or 1, a >= 0: 5777, 5993
+
+g(100) = 6
+g(10000) = 127
+g(1000000) = 5402
+Fewest pairs from 5000 to 10000: 51, at 5078.
+45 = p + 2*a*a with a = 1, 2, 4
+1703 = p + 2*a*a with a = 21
+Odd numbers from 5000 to 10000 with no way: 5777, 5993.
+The division way asks about 7 up to 10^4: 4997 times.
 
 All checks passed.

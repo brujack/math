@@ -5,106 +5,204 @@
 ![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/python.json)
 ![Rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/pfactor/rust.json)
 
-Factors positive integers into primes and prints each one as `N = p1^e1 × p2^e2 × …`, with the list of all its factors. The design is in `docs/superpowers/specs/2026-12-21-factor-design.md`. Back to the [repository README](../README.md).
+147,573,952,589,676,412,927.
+
+For 27 years this number, which is 2^67 − 1, was a puzzle. In 1876 Édouard Lucas announced that [it is not prime](https://en.wikipedia.org/wiki/Mersenne_prime): it is a product of smaller numbers. But he did not say which ones, and nobody had found them.
+
+In October 1903 Frank Nelson Cole gave a talk to the American Mathematical Society. The writer E. T. Bell tells it like this. Cole walked to the blackboard and said nothing. He worked out 2^67 − 1 by hand. On a clear part of the board he multiplied out, digit by digit,
+
+    193,707,721 × 761,838,257,287
+
+The two results were the same. He sat down, still without a word, and the audience clapped. Years later Bell asked him how long it had taken to find the two factors. "Three years of Sundays" (E. T. Bell, _Mathematics, Queen and Servant of Science_, 1951, p. 228).
+
+(The talk and the factors are certain. For the silence, the applause and the Sundays, Bell is the only witness we know; [Leo Corry](https://museum.cs.auckland.ac.nz/rutherfordjournal/article030105.html) quotes him and weighs the story.)
+
+Checking takes a few minutes with paper and pencil. Finding took Cole, so the story says, three years of Sundays. Why is it so much harder to take a number apart than to put it together? And how long does your computer need?
+
+**What you need:** dividing and square roots for the first way, about grade 9. The second way needs remainders and a little probability, about grade 11. The third way rests on university mathematics; we tell its idea.
+
+This is one of four lessons that belong together: [goldbach](../goldbach/README.md), [prime](../prime/README.md), [twin-primes](../twin-primes/README.md) and pfactor, best in this order. Each can also be read alone.
+
+It is part of the [math repository](../README.md). If you only want to run the program, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-For every positive integer argument the program prints a line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`, and under it a line with every factor of the number, for example `  factors: 1, 97`. A number it cannot finish within its work budget prints its proven primes followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3; the note `  factors omitted: factorization incomplete` then takes the place of its list. Five flags add what follows from the factorization: `--tree` draws it as a factor tree, `--trace` says which method found each prime, `--facts` prints the number's arithmetic functions, and `--gcd` and `--lcm` combine several numbers. The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus.
+You give the program a number, and it does what Cole did: it takes the number apart into primes. `360 = 2^3 × 3^2 × 5` is such an answer, and `2^3` means 2 · 2 · 2. When a number is too hard for it, it says so and shows how far it came. There is one program in Python and one in Rust, and both print the same lines.
 
-## Quick start
+## How it works
 
-Python (run from this directory):
+### Only one answer
 
-```bash
-python3 pfactor.py 360
-```
+360 = 2 · 180 = 2 · 2 · 90, and so on down to 2 · 2 · 2 · 3 · 3 · 5. Start with 360 = 8 · 45 or with 10 · 36 instead: at the end you have the same primes.
 
-```text
-360 = 2^3 × 3^2 × 5
-  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
-```
+Every whole number above 1 is a product of primes in exactly one way, apart from the order. This is the fundamental theorem of arithmetic. So whoever finds primes that multiply to the number, by whatever luck, has found **the** factors, and anybody can check them by multiplying. A method is therefore allowed to guess.
 
-Rust (after `make pfactor` in `pfactor-rs/`):
+### Is it prime already?
 
-```bash
-cd pfactor-rs
-./target/release/pfactor 97 1 360 18446744073709551615
-```
+Before you search for factors, ask whether there are any. But how can anybody know that a number is not prime without having a factor?
 
-```text
-97 = 97 (prime)
-  factors: 1, 97
-1 = 1 (unit)
-  factors: 1
-360 = 2^3 × 3^2 × 5
-  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
-18446744073709551615 = 3 × 5 × 17 × 257 × 641 × 65537 × 6700417
-  factors: 1, 3, 5, 15, 17, 51, 85, 255, 257, 641, 771, 1285, 1923, 3205, 3855, 4369, 9615, 10897, 13107, 21845, 32691, 54485, 65535, 65537, 163455, 164737, 196611, 327685, 494211, 823685, 983055, 1114129, 2471055, 2800529, 3342387, 5570645, 6700417, 8401587, 14002645, 16711935, 16843009, 20101251, 33502085, 42007935, 42009217, 50529027, 84215045, 100506255, 113907089, 126027651, 210046085, 252645135, 286331153, 341721267, 569535445, 630138255, 714156689, 858993459, 1431655765, 1708606335, 1722007169, 2142470067, 3570783445, 4294967295, 4294967297, 5166021507, 8610035845, 10712350335, 10796368769, 12884901891, 21474836485, 25830107535, 29274121873, 32389106307, 53981843845, 64424509455, 73014444049, 87822365619, 146370609365, 161945531535, 183538269073, 219043332147, 365072220245, 439111828095, 439125228929, 550614807219, 917691345365, 1095216660735, 1103806595329, 1317375686787, 2195626144645, 2753074036095, 3311419785987, 5519032976645, 6586878433935, 7465128891793, 16557098929935, 18764712120593, 22395386675379, 37325644458965, 56294136361779, 93823560602965, 111976933376895, 112855183834753, 281470681808895, 281479271743489, 338565551504259, 564275919173765, 844437815230467, 1407396358717445, 1692827757521295, 1918538125190801, 4222189076152335, 4785147619639313, 5755614375572403, 9592690625954005, 14355442858917939, 23925738098196565, 28778071877862015, 71777214294589695, 72340172838076673, 217020518514230019, 361700864190383365, 1085102592571150095, 1229782938247303441, 3689348814741910323, 6148914691236517205, 18446744073709551615
-```
+Fermat found a rule in 1640: if n is a prime greater than 2, then 2^(n−1) leaves the remainder 1 when you divide it by n. Try 13: 2^12 = 4,096 = 315 · 13 + 1. Now 15: 2^14 = 16,384 = 1,092 · 15 + 4. The remainder is not 1, so 15 is not a prime, and we have not found a factor.
 
-## The mathematics
+**Try it first:** what does the rule say about 21?
 
-Every integer above 1 is a product of primes in exactly one way up to order (the fundamental theorem of arithmetic). The program finds that product by splitting a composite into smaller factors until every piece is proven or accepted prime. Four tools do the splitting.
+<details>
+<summary>The answer</summary>
 
-### Trial division and the square-root bound
+2^20 = 1,048,576 = 49,932 · 21 + 4. The remainder is 4, not 1, so 21 is not a prime.
 
-If n = a·b with 1 < a ≤ b, then a² ≤ a·b = n, so a ≤ √n: a composite number has a prime factor no larger than its square root. Hence if no prime up to p divides m, and m < p², then m has no factor in [2, √m] and m is prime or 1. The program divides out every prime up to B0 = 100000 in order. After dividing out a prime p it tests the remaining cofactor m against p²: that test is placed after the division, because only then is p known not to divide m, and m = p² is therefore impossible, so the strict comparison m < p² is exact. If m > 1 and m < p², m is a prime and the search stops early. If the loop finishes with a cofactor above 1, the cofactor has no prime factor up to 100000, and the next prime is 100003. So any such cofactor below 100003² is prime with no further test.
+</details>
 
-### Strong Baillie-PSW primality test
+The rule works in one direction only. 341 = 11 · 31 is not a prime, and yet 2^340 leaves the remainder 1. So a remainder of 1 proves nothing. 2^67 − 1 is such a case: with the 2 the rule says nothing, but with 3 in place of 2 the remainder is not 1, and that settles it. (The rule holds for 3 too, for every prime above 3.) Lucas had a sharper test, made for numbers of the form 2^p − 1, an early form of the [Lucas-Lehmer test](../perfect-numbers/README.md#theorem-3-lucas-lehmer-the-mersenne-primality-test).
 
-Above that bound primality comes from the strong Baillie-PSW test (a strong probable-prime test to base 2 combined with a strong Lucas test). A prime always passes. A composite that passes is a Baillie-PSW pseudoprime; none is known, but none is proven impossible, so for cofactors of 100003² or more a "prime" verdict is a very strong probabilistic claim and the output labels it `bpsw` rather than proven. Below 100003² the verdict comes from trial division alone and is exact.
+The programs use a sharper test as well, the strong Baillie-PSW test. Every prime passes it. No number that is not prime is known to pass it, but nobody has proved that there is none. So for a large number, "prime" from this program is very strong evidence and not a proof. Small numbers are proven by division. The [reference](REFERENCE.md#how-a-prime-is-accepted) has the details.
 
-### Pollard-Brent rho
+## Ways to solve it
 
-Take f(x) = x² + c and iterate x → f(x) mod m. Let p be an unknown prime factor of m. The sequence taken mod p lives in a set of p values, so by the birthday argument two terms collide mod p after about √p steps, while the sequence mod m has not collided. A collision x_i ≡ x_j (mod p) means p divides x_i − x_j, so gcd(|x_i − x_j|, m) is a proper divisor with high probability. Since the sequence is eventually periodic, a cycle-finding rule detects the collision without storing terms: Floyd compares x_i with x_2i; Brent's variant saves x at powers of two (the register r doubles from 1) and compares every later term against the saved one, which costs fewer evaluations of f. A gcd per step is expensive, so Brent multiplies the differences |x − y| mod m into one accumulator and takes one gcd per batch of up to 100 steps. If a batch's gcd is m itself (several factors collided at once, or the cycle closed mod m), the program backs up to the batch's saved start and re-runs it one step at a time, taking a gcd after each step; the first non-trivial gcd is the divisor. If even that gives m, the program tries the next c (1, 2, 3 in turn). Each c is limited to 2^20 evaluations of f. Rho finds p in about √p steps, so its cost grows with the square root of the smallest factor: cheap for small factors, hopeless for large ones, which is why ECM follows it.
+### Divide, and divide, and divide
 
-### Elliptic-curve method
+Put Cole's number on the table: 147,573,952,589,676,412,927. The sure way to take it apart is to divide it by one number after the other. Divide by 2 and then by every odd number, or only by the primes if you have a list of them.
 
-Pollard's p − 1 method succeeds when p − 1 is smooth, but p − 1 is fixed. Lenstra's idea is to replace the group (ℤ/p)* of order p − 1 with the group of points E(𝔽_p) of an elliptic curve E over 𝔽_p. Hasse's theorem puts its order in [p + 1 − 2√p, p + 1 + 2√p], near p, and varying the curve changes the order essentially at random inside that interval. So among enough curves one has a group order in which every prime power is at most B1. (That is more than B1-smooth, which limits only the primes: 29² divides no lcm(1 … 30).) Work modulo m without knowing p: on such a curve, multiplying a point P by k = lcm(1 … B1) (the product of every prime power up to B1) sends P to the identity mod p. In projective coordinates the identity mod p means Z ≡ 0 (mod p), so gcd(Z, m) is divisible by p. If it is also divisible by the other factors the curve fails (g = m). A modular inverse that does not exist reveals a factor directly.
+**Try it first:** which divisions do you need to factor 91? And to see that 97 is a prime?
 
-Stage 1 is that multiplication by k. It is enough that this holds for the order of P, which divides the group order. Stage 2 allows one larger prime q with B1 < q ≤ B2 = 100·B1: if the order of P divides k·q, then q·Q is the identity mod p, where Q = k·P is the point after stage 1. Write each prime as q = kD ± j with D = 2310 = 2·3·5·7·11, the baby step j ranging over the 240 values at most D/2 that are coprime to D, and k the giant step. Then q·Q = identity mod p is equivalent to kD·Q = ±j·Q mod p, which in x-coordinates reads x(kD·Q)·z(j·Q) − x(j·Q)·z(kD·Q) ≡ 0 (mod p). The program multiplies these terms over every baby step with kD ± j prime and takes one gcd per giant step. The baby steps j·Q are computed once; each giant step costs one point addition.
+<details>
+<summary>The answer</summary>
 
-Curves are in Montgomery form with the Suyama parametrization, so a single integer σ determines the curve and a starting point with a rational parameter and no square root. The success probability for one curve at a given B1 depends on the factor size, so the program runs a schedule of levels, each aimed at a factor of about that many digits, with B1 and a curve count chosen for it; the measured success rates are under Performance.
+For 91: divide by 2, 3, 5 and 7, and 91 = 7 · 13. For 97: divide by 2, 3, 5 and 7, and none of them works. You may stop: the next one would be 9 or 11, and 11 · 11 = 121 is already more than 97.
 
-### Counting and summing divisors
+</details>
 
-Write n = p1^e1 × … × pk^ek. A divisor of n cannot contain a prime that n lacks, or contain one more often than n does, so every divisor is p1^a1 × … × pk^ak with 0 ≤ ai ≤ ei. Unique factorization makes different choices of exponents different numbers. So counting divisors is counting choices: each prime offers e + 1 exponents, independently of the others, and τ(n) = ∏(e + 1).
+If 97 were a · b with a the smaller one, then a · a would be at most 97, so a would be at most √97, which is below 10. In general: a number that is not prime has a prime factor no larger than its square root.
 
-To add the divisors, multiply out the product (1 + p1 + … + p1^e1) × … × (1 + pk + … + pk^ek). Each term of the expansion takes one power from each bracket, so every divisor appears exactly once, and the product is σ(n). Each bracket is a geometric series: if S = 1 + p + … + p^e then p·S − S = p^(e+1) − 1, so S = (p^(e+1) − 1)/(p − 1).
+Now let the computer loose on Cole's number. Nothing divides it for a long time. The program passes a million, ten million, a hundred million. Then, after 96,853,861 divisions, 193,707,721 divides it. That took 6.4 seconds.
 
-For 360 = 2^3 × 3^2 × 5: τ = 4 · 3 · 2 = 24, and σ = (1 + 2 + 4 + 8)(1 + 3 + 9)(1 + 5) = 15 · 13 · 6 = 1170.
+Three years of Sundays, and 6.4 seconds. But do not laugh too soon. If the smaller factor had two digits more, the same program would need ten minutes. Two more, and it is most of a day. Two more, and it is more than two months. The sure way is a fine way, as long as you may choose the number.
 
-The program lists the divisors themselves when there are at most 1000 of them, which τ(n) says before any is built. It builds the list one prime at a time: every divisor found so far, times each of p^0 to p^e.
+### A birthday
 
-### Euler's totient
+**Try it first:** how many people must be in a room before two of them probably have the same birthday?
 
-φ(n) counts the integers from 1 to n that share no factor with n. Take a prime power p^e first. A number shares a factor with p^e only if p divides it, and there are p^(e−1) multiples of p from 1 to p^e. The rest are coprime, so φ(p^e) = p^e − p^(e−1) = p^(e−1)(p − 1).
+<details>
+<summary>The answer</summary>
 
-Different primes combine by multiplication. When a and b share no factor, the Chinese remainder theorem says that each residue modulo ab corresponds to exactly one pair (residue modulo a, residue modulo b). A residue is coprime to ab exactly when the first is coprime to a and the second to b, so φ(ab) = φ(a)·φ(b). Applying this to the prime powers gives φ(n) = ∏p^(e−1)(p − 1).
+23, not 183 (half of 365). It is not one fixed person who must find a partner: every person can match every other, and 23 people make 253 pairs. Each pair has the same birthday with the chance 1/365. 253 such chances are enough to make it a little more likely than not: 50.7 %.
 
-For 360: φ = (4 · 1)(3 · 2)(1 · 4) = 96.
+</details>
 
-### Perfect, abundant and deficient numbers
+What have birthdays to do with factors? Suppose that p is the factor that you are looking for. You do not know it. But every number leaves some remainder when you divide it by p, and there are only p different remainders, as there are only 365 birthdays. Let numbers come into a room, one after the other. Soon two of them have the same remainder. Not after p numbers, but after about √p of them. And then p divides their difference.
 
-A number is perfect when its proper divisors (all but n itself) add up to n, abundant when they add up to more and deficient when to less. σ(n) includes n, so the proper divisors add up to σ(n) − n, and the three cases are σ(n) equal to, above and below 2n. 6 is perfect (σ = 12), 8 is deficient (σ = 15, below 16) and 360 is abundant (σ = 1170, above 720). A prime p has σ = p + 1, which is below 2p, so every prime is deficient; the program labels it `prime`, which says more, and labels 1 `unit`.
+You cannot see the remainders, because you do not know p. You need not see them. John Pollard found out in 1975 [[1](#references)] how to notice the moment all the same.
 
-### Greatest common divisor and least common multiple
+Take n = 8,051. It is 83 · 97, but suppose that you do not know this. Start with x = 2 and compute x² + 1 again and again, each time keeping only the remainder after dividing by 8,051.
 
-d divides n exactly when no prime has a larger exponent in d than in n. A common divisor of several numbers can therefore use each prime at most as often as the number that has it least, so the greatest one takes the smallest exponent of each prime (0, and so left out, if any number lacks the prime). A common multiple must use each prime at least as often as the number that has it most, so the least one takes the largest exponent.
+We do not know p, the unknown prime. So we compare each new number with one that we keep, and ask Euclid each time for the greatest common divisor (gcd) of their difference and n. Brent's rule says which one to keep: the start, and then the number after 1, 2, 4, 8, … steps. The last column shows what we cannot see: the remainder of each x by 97.
 
-For 360 = 2^3 × 3^2 × 5 and 84 = 2^2 × 3 × 7: the gcd is 2^2 × 3 = 12 and the lcm is 2^3 × 3^2 × 5 × 7 = 2520. For two numbers gcd(a, b) · lcm(a, b) = a · b, because for each prime the two exponents x and y satisfy min(x, y) + max(x, y) = x + y: here 12 · 2520 = 360 · 84 = 30240. The identity does not carry over to three or more numbers.
+| Step | x     | Compared with  | Difference | gcd with 8,051 | x by 97 |
+| ---- | ----- | -------------- | ---------- | -------------- | ------- |
+| 0    | 2     | —              | —          | —              | 2       |
+| 1    | 5     | 2 (step 0)     | 3          | 1              | 5       |
+| 2    | 26    | 5 (step 1)     | 21         | 1              | 26      |
+| 3    | 677   | 26 (step 2)    | 651        | 1              | 95      |
+| 4    | 7,474 | 26 (step 2)    | 7,448      | 1              | 5       |
+| 5    | 2,839 | 7,474 (step 4) | 4,635      | 1              | 26      |
+| 6    | 871   | 7,474 (step 4) | 6,603      | 1              | 95      |
+| 7    | 1,848 | 7,474 (step 4) | 5,626      | **97**         | 5       |
 
-Euclid's algorithm reaches the gcd without any factorization: gcd(a, b) = gcd(b, a mod b), because a and a mod b differ by a multiple of b, and gcd(a, 0) = a. For 360 and 84 the remainders are 24, 12 and 0. The program uses it as a check: it computes the gcd this way (and the lcm as a / gcd(a, b) · b, one number at a time) and refuses to print a line read off the factorizations that disagrees.
+Step 7 wins. Euclid finds the gcd without knowing any factor, with remainders again: 8,051 = 1 · 5,626 + 2,425, then 5,626 = 2 · 2,425 + 776, then 2,425 = 3 · 776 + 97, and 776 = 8 · 97 leaves nothing. The gcd is 97.
 
-## Algorithm
+Why did it work? Two numbers with the same remainder by 97 differ by a multiple of 97. In the last column the walk runs into a circle: 5, 26, 95, and again 5, 26, 95. The 2 before the circle is a tail. Drawn on paper it looks like the Greek letter ρ, "rho", and that gave the method its name. (If the gcd is n itself, this walk has failed. Then you start another one, with x² + 2.)
 
-The pipeline is trial division by every prime up to 100000, a strong Baillie-PSW primality test for what remains, Pollard-Brent rho for small factors, and parallel elliptic-curve factoring at increasing levels (15, 20, 25, 30 and 35 digits) for larger ones. A composite part that is a perfect power (for example the square of a 40-digit prime) is first replaced by its root, found with an integer k-th root for the exponents k up to (bits - 1) / 16, because every prime left after trial division exceeds 2^16. Rho and ECM split such a power only by finding its prime, which is out of reach for a large one. The root goes back through the primality test and, if composite, the stages below. A composite found is split in two and each part goes back through the primality test; the smaller part is processed first. A prime found as a divisor is divided out of every other pending part with full multiplicity. A part ECM gives up on is parked, and after all work is done every proven prime is divided out of the parked parts once more, so a part that reduces to a prime or one is not reported as unfactored.
+**Try it first:** split 1,517 in the same way.
 
-ECM runs σ = 6, 7, … in batches, one curve per worker, with the batch width equal to the worker count and cut at level boundaries. Within a batch the lowest σ that succeeds wins, so the output does not depend on timing or on the number of workers. A progress line `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)` goes to stderr as each level starts.
+<details>
+<summary>The answer</summary>
 
-The teaching flags read the finished factorization and do no further factoring. Each proven prime carries the method that found it, which is what `--trace` prints. A divisor found by rho or ECM keeps that method even when a later primality test is what accepts it; a prime left over by trial division or a primality test is described by its proof.
+The walk is 2, 5, 26, 677, 196, 492, each time the remainder by 1,517. The differences 3, 21 and 651 (with the kept numbers 2, 5 and 26) and 170 (196 with 26) share nothing with 1,517. At step 5 compare 492 with the kept 196: the difference is 296, and gcd(296, 1,517) = 37. So 1,517 = 37 · 41, after 5 steps. Trial division needs 19 divisions: by 2 and by the odd numbers from 3 to 37.
+
+</details>
+
+Do the numbers of such a walk really turn up as birthdays do, one as likely as another? Nobody has proved it. In practice they do. (The thrifty rule for what to compare is Richard Brent's [[2](#references)]; our programs use an even thriftier one.)
+
+Now let it loose on Cole's number. The square root of 193,707,721 is about 13,900. After 13,786 steps the program has the factor. That takes 0.004 seconds.
+
+And two digits more no longer cost a hundred times as much, but about ten times. Good. But ten times, and ten times again, is still a wall. It only stands further out. For a factor of 15 digits this walk took 7 seconds, for one of 20 digits it would take more than half an hour, if it goes on like that.
+
+### Buy a ticket
+
+So do not take one long walk. Hendrik Lenstra had the idea in the 1980s to take many short ones, each in a different world [[3](#references)]. His worlds are elliptic curves. The programs call this way ECM, for elliptic-curve method.
+
+Every curve has a clock on it: start at a point, step on, and after a certain number of steps you are back at zero. When we look only at remainders by p, the length of this round is a number that nobody knows. It divides the number of points of the curve, which is close to p, and it differs from curve to curve. We walk k steps, where k is a product of very many small primes. If the length of the round has small prime factors only, none of them too often, it divides k, and we are back at zero. This happens only when we look at remainders by p, and Euclid's gcd sees it, as in rho. So the curve gives us p.
+
+One curve is a ticket in a lottery. If it does not win, take another. The larger p is, the rarer the winning tickets. The [reference](REFERENCE.md#the-elliptic-curve-method) has the method in full, for readers with university mathematics.
+
+In our measurements the median was one or two curves for a factor of 6 to 12 digits, and 85 curves and 4.6 s for 20 digits. From 10 digits on the median time of the curves alone was below that of rho alone.
+
+### The thing that nobody can tell you
+
+Three ways. Which one is the right one for your number?
+
+That depends on how large its smallest factor is. And this is just what you do not know.
+
+So the programs begin with what costs least. They divide by every prime up to 100,000 and are rid of the small factors. They ask whether the rest is a prime. If not, rho may walk for a while, but not for ever. If it has not met its birthday by then, they buy tickets: first cheap ones for small factors, then dearer ones. All this is guessing, and they may guess: one multiplication tells whether they were right.
+
+Read this table from top to bottom, one column at a time, and watch where each way gives up. The times are seconds, for numbers made of two primes of the same length; the worst of ten numbers stands in brackets.
+
+| Digits of each prime | Trial division    | Rho alone         | Curves alone      | All in turn       |
+| -------------------- | ----------------- | ----------------- | ----------------- | ----------------- |
+| 4                    | 0.00009 (0.0003)  | 0.00005 (0.0001)  | split none of 10  | 0.00004 (0.006)   |
+| 6                    | 0.008 (0.026)     | 0.0002 (0.0004)   | 0.006 (0.033)     | 0.001 (0.007)     |
+| 8                    | 0.98 (2.2)        | 0.003 (0.004)     | 0.008 (0.021)     | 0.004 (0.010)     |
+| 10                   | —                 | 0.029 (0.059)     | 0.014 (0.045)     | 0.030 (0.065)     |
+| 12                   | —                 | 0.19 (0.53)       | 0.010 (0.043)     | 0.19 (0.83)       |
+| 15                   | —                 | 6.9 (18)          | 0.10 (0.38)       | 1.0 (1.3)         |
+| 18                   | —                 | —                 | 0.46 (1.7)        | 1.4 (2.6)         |
+| 20                   | —                 | —                 | 4.6 (16)          | 5.7 (18)          |
+
+(How this was measured stands under [Our results](#how-the-ways-were-measured).)
+
+Nobody wins everywhere. At 4 digits the curves fail every time: they catch both primes in the same moment and learn nothing. At 15 digits our own order is not the best one, because rho walks for almost a second before the first ticket is bought.
+
+### Three years of Sundays
+
+Here is Cole's number again, with each way:
+
+| Way                    | What it needed          | Time    |
+| ---------------------- | ----------------------- | ------- |
+| trial division         | 96,853,861 divisions    | 6.4 s   |
+| rho                    | 13,786 steps            | 0.004 s |
+| curves                 | the first curve         | 0.016 s |
+| all in turn            | rho finds it            | 0.011 s |
+
+Cole had only paper. He did not divide by everything either. In his paper [[4](#references)] he tells how he used the remainders that squares leave to strike out most candidates; [Corry](https://museum.cs.auckland.ac.nz/rutherfordjournal/article030105.html) says that he then tried the few that were left one by one.
+
+And still: your computer multiplies the two factors in about 80 billionths of a second (measured in Python on `claude`), and even the fastest way here, rho with its 0.004 s, takes about 50,000 times as long to find them. With the ways known today, this gap grows as the numbers grow. With the 99-digit number of [Performance](#performance) the Rust program works for 353 s and gives up.
+
+So why is it so much harder to take a number apart than to put it together? Nobody knows that it must be: nobody has proved that there is no fast way. We only have none for today's computers.
+
+Choose two primes of several hundred digits each, multiply them and tell the world the result. Everybody can see it, and with the ways known today nobody else can take it apart in a lifetime. For decades people have locked their secrets with exactly this, in the RSA method of 1978 [[5](#references)]. What cost Cole his Sundays is a lock today.
+
+## How this program does it
+
+The programs run [all three ways in turn](#the-thing-that-nobody-can-tell-you). The curves run on all cores at once: the cores try one batch of curves, and if several win, the first curve of the batch counts, so the answer is the same on every machine. The [reference](REFERENCE.md#inner-workings) has the rest.
+
+### What the factors tell you
+
+With the primes in hand you can count the divisors of a number, add them and more, without trying a single one: the [reference](REFERENCE.md#what-the-factors-tell-you) shows how.
+
+**Try it first:** how many divisors has 72?
+
+<details>
+<summary>The answer</summary>
+
+72 = 2^3 × 3^2. A divisor takes the 2 zero to three times and the 3 zero to two times, so there are 4 · 3 = 12 divisors: 1, 2, 3, 4, 6, 8, 9, 12, 18, 24, 36 and 72.
+
+</details>
 
 ### From math to code
+
+The table shows where each step of the mathematics stands in the two programs, with paths relative to this directory.
+
+<details>
+<summary>The table, for readers of code</summary>
 
 | Step                                   | Mathematics                                                                                                    | Python                       | Rust                                     |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------- |
@@ -138,192 +236,64 @@ The teaching flags read the finished factorization and do no further factoring. 
 | Equivalent form (an identity, no code) | Hasse: \|#E(𝔽_p) − (p + 1)\| ≤ 2√p                                                                             | —                            | —                                        |
 | Equivalent form (an identity, no code) | gcd(a, b) · lcm(a, b) = a · b                                                                                  | —                            | —                                        |
 
-## Usage
+</details>
 
-```bash
-pfactor [--max-level D] [--tree] [--trace] [--facts] [--gcd] [--lcm] N [N ...]
-```
+## Outside work
 
-`N` is a positive integer written as ASCII digits; `--max-level` and the flags below may appear anywhere, and the last `--max-level` wins. Every argument is checked before any is factored. For each argument, in order, its factorization line and its factors go to stdout, followed by what the flags add; ECM progress and errors go to stderr. `--max-level` is one of 15, 20, 25, 30, 35 and defaults to 25 in the Python program and 35 in the Rust program (stage 1 alone is far slower in Python). `-h` or `--help` prints the help and exits 0. Both programs also accept `--smoke` alone, which factors 360, the `CONTRACT_ARGS` that `scripts/cli_contract.py` checks; beside any other argument it has no special meaning.
+### References
 
-| Flag      | Adds                                                                             |
-| --------- | -------------------------------------------------------------------------------- |
-| `--tree`  | under each factorization, the factor tree                                        |
-| `--trace` | under each factorization, one line per prime naming the method that found it     |
-| `--facts` | under each factorization, τ, σ, φ and the class                                  |
-| `--gcd`   | after all the numbers, their greatest common divisor in factored form and value  |
-| `--lcm`   | after all the numbers, their least common multiple in factored form and value    |
+1. J. M. Pollard (1975). A Monte Carlo method for factorization. _BIT Numerical Mathematics_ 15, 331-334. doi [10.1007/BF01933667](https://doi.org/10.1007/BF01933667)
+2. R. P. Brent (1980). An improved Monte Carlo factorization algorithm. _BIT Numerical Mathematics_ 20, 176-184. doi [10.1007/BF01933190](https://doi.org/10.1007/BF01933190)
+3. H. W. Lenstra (1987). Factoring integers with elliptic curves. _Annals of Mathematics_ 126, 649-673. doi [10.2307/1971363](https://doi.org/10.2307/1971363)
+4. F. N. Cole (1903). On the factoring of large numbers. _Bulletin of the American Mathematical Society_ 10, 134-137. doi [10.1090/S0002-9904-1903-01079-9](https://doi.org/10.1090/S0002-9904-1903-01079-9)
+5. R. L. Rivest, A. Shamir and L. Adleman (1978). A method for obtaining digital signatures and public-key cryptosystems. _Communications of the ACM_ 21, 120-126. doi [10.1145/359340.359342](https://doi.org/10.1145/359340.359342)
 
-The flags take no value and a repeated flag means the same as one. The order of the output is fixed, whatever order the flags are typed in: for each number the factorization line, then the factors, tree, trace and facts; after the last number the gcd line, then the lcm line. `--gcd` and `--lcm` need at least two numbers, otherwise the program exits 2 and prints nothing on stdout.
+## Our results
 
-The factors are listed in ascending order on one line. A number with more than 1000 of them gets their exact count instead, because some numbers have far too many to print: 100! has 39001250856960000. The limit is on how many there are, not on how long the line is, so a list can still run to many screens: 30^9 has 1000 factors and takes 115 rows at 80 columns. A long list piped into a program that stops reading, such as `head -1`, can end with a `Broken pipe` error and exit 1.
+### How the ways were measured
 
-A tree splits each composite into its smallest prime and the rest. A prime or 1 is just its value, and a number with more than 64 prime factors, counted with multiplicity, gets a one-line omission note instead. A trace line for 1 does not exist, since 1 has no primes. In `no divisor up to √p`, p is the prime itself: it is what was left when the square-root bound was reached.
+Small programs in Python on one core, on the machine `claude` (AMD Threadripper 3960X), kept as [evidence](../docs/superpowers/evidence/readme-ways/pfactor.py) with their [output](../docs/superpowers/evidence/readme-ways/pfactor.txt). Trial division uses Python's own numbers. Rho and the curves are the functions of `pfactor.py`, which compute with the fast library gmpy2, so a time says something about the arithmetic too and not only about the way. Each time is the median of three runs (one run for the slowest rows). It is the split alone, without the test whether the parts are prime and without the start of the program. Ten numbers for each size; a cell gives the median and, in brackets, the worst. A dash means that the way was not tried at that size. The times of the Rust program are not comparable with these: it is compiled and uses all cores.
 
-When a factorization is incomplete (exit 3), its factors, tree and facts are replaced by omission notes (the tree note says incomplete even if there are also more than 64 factors), its trace lists only the proven primes, and if any number is incomplete the gcd and lcm lines are replaced by a single note.
+### Performance
 
-Exit status:
+Whole runs of the two programs on `claude` (AMD Threadripper 3960X, 48 threads), 2026-12-23. The input is the 99-digit product of two primes of 50 digits, which no level of curves can split, so all of them run and the program gives up. "Level 25" means the curves that aim at a factor of about 25 digits.
 
-| Code | Meaning                                                                        |
-| ---- | ------------------------------------------------------------------------------ |
-| 0    | every argument fully factored                                                  |
-| 1    | internal error: a failed write, or a gcd or lcm that disagrees with Euclid     |
-| 2    | usage error                                                                    |
-| 3    | at least one argument left with a composite part unfactored                    |
-| 130  | interrupted (SIGINT); the Python program terminates its worker processes first, and pressing Ctrl-C again changes nothing |
+| Stage                  | Curves | Rust     | Python   |
+| ---------------------- | ------ | -------- | -------- |
+| trial division and rho | -      | 0.63 s   | 1.42 s   |
+| ECM level 25           | 300    | 2.87 s   | 6.43 s   |
+| ECM level 35           | 1800   | 318.85 s | 571.91 s |
+| all levels, total      | 2915   | 352.94 s | 640.55 s |
 
-A progress or status line that cannot be written is dropped: it changes neither the output nor the exit code.
+A number that is split at a lower level stops there, so most numbers finish long before this. [How we measured](REFERENCE.md#how-we-measured) has all the levels.
 
-Examples, with real output from both programs (the Python lines are identical to the Rust ones):
+## How to run it
 
-```bash
-$ python3 pfactor.py 100000000000031000000000700000000000217
-pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
-100000000000031000000000700000000000217 = 100000000000031 × 1000000000000000000000007
-  factors: 1, 100000000000031, 1000000000000000000000007, 100000000000031000000000700000000000217
-$ echo $?
-0
-$ python3 pfactor.py --max-level 15 10000000000000000000000083000000000000000000000091
-pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
-10000000000000000000000083000000000000000000000091 = c50 (composite, unfactored)
-  factors omitted: factorization incomplete
-$ echo $?
-3
-$ pfactor 12abc
-Error: N must be a positive integer, got '12abc'
-$ echo $?
-2
-$ pfactor --max-level 7 5
-Error: --max-level '7' is not one of 15, 20, 25, 30, 35
-$ echo $?
-2
-```
+The [reference](REFERENCE.md#usage) has all options, exit codes and examples.
 
-The factor list and the flags, again with identical output from both programs:
+### Quick start
 
-```bash
-$ pfactor 97 1000000016000000063 735134400
-97 = 97 (prime)
-  factors: 1, 97
-1000000016000000063 = 1000000007 × 1000000009
-  factors: 1, 1000000007, 1000000009, 1000000016000000063
-735134400 = 2^6 × 3^3 × 5^2 × 7 × 11 × 13 × 17
-  factors: 1344 in all, too many to list
-$ pfactor --tree 360
+Python, from `pfactor/` (needs gmpy2, installed by `bash install_deps.sh`):
+
+```console
+$ python3 pfactor.py 360
 360 = 2^3 × 3^2 × 5
   factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
-360
-├── 2
-└── 180
-    ├── 2
-    └── 90
-        ├── 2
-        └── 45
-            ├── 3
-            └── 15
-                ├── 3
-                └── 5
-$ pfactor --tree 36893488147419103232
-36893488147419103232 = 2^65
-  factors: 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608, 16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648, 4294967296, 8589934592, 17179869184, 34359738368, 68719476736, 137438953472, 274877906944, 549755813888, 1099511627776, 2199023255552, 4398046511104, 8796093022208, 17592186044416, 35184372088832, 70368744177664, 140737488355328, 281474976710656, 562949953421312, 1125899906842624, 2251799813685248, 4503599627370496, 9007199254740992, 18014398509481984, 36028797018963968, 72057594037927936, 144115188075855872, 288230376151711744, 576460752303423488, 1152921504606846976, 2305843009213693952, 4611686018427387904, 9223372036854775808, 18446744073709551616, 36893488147419103232
-(tree omitted: more than 64 prime factors)
-$ pfactor --trace 360 18446744073709551617
-360 = 2^3 × 3^2 × 5
-  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
-  2: found by trial division
-  3: found by trial division
-  5: found by trial division (no divisor up to √5)
-18446744073709551617 = 274177 × 67280421310721
-  factors: 1, 274177, 67280421310721, 18446744073709551617
-  274177: found by Pollard rho (c = 1)
-  67280421310721: found by Pollard rho (c = 1)
-$ pfactor --facts 360
-360 = 2^3 × 3^2 × 5
-  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
-  τ(n) = 24
-  σ(n) = 1170
-  φ(n) = 96
-  class: abundant
-$ pfactor --gcd --lcm 360 84
-360 = 2^3 × 3^2 × 5
-  factors: 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36, 40, 45, 60, 72, 90, 120, 180, 360
-84 = 2^2 × 3 × 7
-  factors: 1, 2, 3, 4, 6, 7, 12, 14, 21, 28, 42, 84
-gcd = 2^2 × 3 = 12
-lcm = 2^3 × 3^2 × 5 × 7 = 2520
-$ pfactor --gcd 8 9
-8 = 2^3
-  factors: 1, 2, 4, 8
-9 = 3^2
-  factors: 1, 3, 9
-gcd = 1 = 1
-$ pfactor --gcd 360
-Error: --gcd and --lcm need at least two numbers
-$ echo $?
-2
-$ pfactor --max-level 15 --tree --facts --gcd 97 10000000000000000019000000000000000005889
-97 = 97 (prime)
-  factors: 1, 97
-97
-  τ(n) = 2
-  σ(n) = 98
-  φ(n) = 96
-  class: prime
-pfactor: ECM level 15 digits (B1 = 2000, 25 curves)
-10000000000000000019000000000000000005889 = c41 (composite, unfactored)
-  factors omitted: factorization incomplete
-(tree omitted: factorization incomplete)
-  facts omitted: factorization incomplete
-gcd/lcm omitted: factorization incomplete
-$ echo $?
-3
+$ python3 pfactor.py --trace 147573952589676412927
+147573952589676412927 = 193707721 × 761838257287
+  factors: 1, 193707721, 761838257287, 147573952589676412927
+  193707721: found by Pollard rho (c = 1)
+  761838257287: found by Pollard rho (c = 1)
 ```
 
-When the system refuses to start threads, for example in a container with a low process limit, the Rust program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and finds the same factors on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
+`(c = 1)` says which walk won (c is the number added to x²). Both primes say rho because one split by rho gave both of them: the one that it found, and what was left after dividing.
 
-## Performance
+Rust, from `pfactor/pfactor-rs/` (after `make pfactor`):
 
-Measured on host `claude` (Threadripper 3960X, 48 threads), 2026-12-23, release build and the default pool, on an input no level can split: `--max-level 35` on the 99-digit product of the primes 10^49 + 9 and 2·10^49 + 41, so every level runs all its curves and the run exits 3. Each level's time is the gap between its progress line and the next one, or the end of the run for level 35.
-
-| Stage | Curves | Rust | Python |
-| ----- | ------ | ---- | ------ |
-| trial division and rho | - | 0.63 s | 1.42 s |
-| ECM level 15 | 25 | 0.03 s | 0.16 s |
-| ECM level 20 | 90 | 0.22 s | 0.49 s |
-| ECM level 25 | 300 | 2.87 s | 6.43 s |
-| ECM level 30 | 700 | 30.34 s | 60.14 s |
-| ECM level 35 | 1800 | 318.85 s | 571.91 s |
-| total | 2915 | 352.94 s | 640.55 s |
-
-An input split at a lower level stops there, so most numbers finish in the first rows. The elliptic-curve schedule and its measured success rates are in the ECM schedule below.
-
-### ECM schedule
-
-Each level D aims at a prime factor of about D digits. The success column comes from `examples/v3.rs` (`cargo run --release --example v3 -- <D>`): 100 fixed products m = p × q, with p a seeded D-digit prime and q a seeded 50-digit prime, each run through that level's curves alone (σ = 6, 7, …); a sample succeeds when some curve returns a divisor g of m with 1 < g < m. The spec requires at least 50 of 100 at every level.
-
-| Level | B1      | Curves | Successes/100 | Date       | Machine                                  |
-| ----- | ------- | ------ | ------------- | ---------- | ---------------------------------------- |
-| 15    | 2000    | 25     | 64            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
-| 20    | 11000   | 90     | 63            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
-| 25    | 50000   | 300    | 64            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
-| 30    | 250000  | 700    | 61            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
-| 35    | 1000000 | 1800   | 70            | 2026-12-22 | `claude`, Threadripper 3960X, 48 threads |
-
-Wall time for the 100 samples under `nice -n 10`: 0 s, 10 s, 128 s, 1707 s and 17000 s.
-
-## Correctness
-
-Each prime in the output is either found as a divisor, proven by the trial-division bound (no prime factor up to 100000 and the number below 100003 squared), or accepted by the strong Baillie-PSW test. A divisor found by rho or ECM is a true divisor (it divides m and satisfies 1 < g < m), so a composite can only be split correctly; the gcd and lcm lines are checked against Euclid's algorithm before they are printed; the only unproven claim is a Baillie-PSW "prime" above the exact bound. The Python and Rust programs share one test corpus (`pfactor-rs/tests/corpus.txt`, mirrored byte for byte by `CORPUS` in `test_pfactor.py` and checked by `tests/test_pfactor_corpus_sync.py`). Mutation testing is gated per PR; the mutants no test can kill are declared one by one, each with its proof, in `mutants-equivalent.toml`.
-
-## Build and test
-
-```bash
-make -C pfactor test
-make -C pfactor/pfactor-rs test
+```console
+$ ./target/release/pfactor --trace 147573952589676412927
+147573952589676412927 = 193707721 × 761838257287
+  factors: 1, 193707721, 761838257287, 147573952589676412927
+  193707721: found by Pollard rho (c = 1)
+  761838257287: found by Pollard rho (c = 1)
 ```
-
-## References
-
-- Pollard, J. M. (1975). A Monte Carlo method for factorization. BIT Numerical Mathematics 15, 331-334. doi 10.1007/BF01933667
-- Brent, R. P. (1980). An improved Monte Carlo factorization algorithm. BIT Numerical Mathematics 20, 176-184. doi 10.1007/BF01933190
-- Lenstra, H. W. (1987). Factoring integers with elliptic curves. Annals of Mathematics 126, 649-673. doi 10.2307/1971363
