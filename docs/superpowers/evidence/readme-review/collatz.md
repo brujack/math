@@ -1,6 +1,6 @@
 # Review of the teaching README: collatz
 
-`collatz/README.md`: `60fc9862e4b612f7644e796eb62eaebb9d4b6b6b`, `collatz/REFERENCE.md`: `96787e72f066af5f30d941b8425f242c6d8197c8`.
+`collatz/README.md`: `2c6b29bab529fc9eec88d9811431bc82108813bf`, `collatz/REFERENCE.md`: `96787e72f066af5f30d941b8425f242c6d8197c8`.
 
 ## Old statements
 
@@ -12,8 +12,8 @@ Every statement of the old `collatz/README.md`, from top to bottom, by section. 
 | collatz | Finds record-setters up to 10^N; two implementations, one algorithm, identical output | corrected | the lesson opens with Yale | README, What it computes; REFERENCE, Usage |
 | What it computes | The map, chain length, record-setter, 6 takes 8 steps, 20 lines for N = 3 | corrected | said as walk, length and record | README, What it computes, Who walks longest?; REFERENCE, Usage |
 | Quick start | The Python and Rust commands and listings | corrected | listings shortened in the lesson, all 20 records in the reference | README, Quick start; REFERENCE, Usage |
-| Definitions | T, T^k, L, record-setter | corrected | T and L explained where first needed; T^k is not used | README, What it computes |
-| Conjectured | "Conjecture (Collatz, 1937)" | corrected | the year has no source; the origin is obscure (Lagarias) | README, Nobody's problem; REFERENCE, Proven and conjectured |
+| Definitions | T, T^k, L, record-setter | corrected | T and L explained where first needed; T^k is not used | README, How this program does it; REFERENCE, The letters |
+| Conjectured | "Conjecture (Collatz, 1937)" | corrected | the year has no source; the origin is obscure (Lagarias) | README, Who asked?; REFERENCE, Proven and conjectured |
 | Conjectured | Verified up to 2^68, later work further | corrected | 2^71 (Barina 2025) | README, Why everybody believes it; REFERENCE, Proven and conjectured |
 | Conjectured | Tao; parity heuristic | corrected | plain words in the lesson; the full text moved | README, Why everybody believes it; REFERENCE, Proven and conjectured |
 | Recurrence | L(n) = 1 + L(T(n)), Back-fill identity and proof | kept | names kept, proof folded | README, How this program does it |
@@ -45,7 +45,7 @@ Every statement of the old `collatz/README.md`, from top to bottom, by section. 
 | 6, 26, 27, 28, 12, 24; the drawing of 27 | computed | as written |
 | Records 1, 2, 3, 6, 7, 9, 18, 25, 27 | OEIS A006877 as in `readme-ways/collatz.txt` | as written |
 | 131 million, 131, 10 s, 2.36, 0.76 s, the table, 5.23 | `readme-ways/collatz.txt` | "on average" now says up to a million |
-| 837,799; 524; 704,511; 56,991,483,520; 242 | `readme-ways/collatz.txt` | as written |
+| 837,799; 524; 704,511; 56,991,483,520; 242 | `readme-ways/collatz.txt` | as written; left out of the lesson after the readers |
 | 4 bytes each, table sizes | `readme-ways/collatz.txt`, `collatz.py:generate_records` | as written |
 | Another guess held 104 years, broke at 5,777 | the goldbach lesson on the branch docs/teaching-readmes-primes (1752 to 1856) | as written; the link target tells it only after that branch is merged |
 | Quick start listings | runs of `collatz.py 3 --show` and of the release binary | as written |

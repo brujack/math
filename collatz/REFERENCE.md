@@ -1,6 +1,6 @@
 # collatz: reference
 
-The manual of the two programs. The [lesson](README.md) tells what they compute and why. T(n) and L(n) are [explained there](README.md#what-it-computes), and so is [a record](README.md#who-walks-longest).
+The manual of the two programs. The [lesson](README.md) tells what they compute and why. T(n) and L(n) are explained [below](#the-letters), and so is [a record](README.md#who-walks-longest).
 
 ## Usage
 
@@ -95,7 +95,7 @@ The tests in `test_collatz.py` and `collatz-rs/src/main.rs` check the single ste
 
 ### Proven and conjectured
 
-- **Collatz conjecture.** L(n) is finite for every n ≥ 1. It is open. Its origin is not certain: see [Nobody's problem](README.md#who-asked). Lagarias's survey [[1](README.md#references)] gives the history and the partial results.
+- **Collatz conjecture.** L(n) is finite for every n ≥ 1. It is open. Its origin is not certain: see [Who asked?](README.md#who-asked). Lagarias's survey [[1](README.md#references)] gives the history and the partial results.
 - **Verified by computer** for every starting value up to 2^71 [[7](README.md#references)]; an earlier limit was 2^68 [[2](README.md#references)]. The programs only ever need 10^12 or less. For every N the programs accept, the walk is therefore known to end at 1 and the program terminates.
 - **Proven in a weaker sense.** Tao showed that almost all orbits (in logarithmic density) reach values below any function that grows without bound [[3](README.md#references)]. That is not the conjecture.
 - **Heuristic, not a proof.** Treat parity as a fair coin. Combining an odd step with the halving that must follow (3n + 1 is always even), the orbit multiplies by about 3/2 or by 1/2 with equal probability, so its logarithm drifts by (1/2)·ln(3/4) ≈ −0.144 per combined step, downward. This suggests chain lengths of order ln n, and is why records grow slowly (the 20 records below 1000 reach a length of only 178).

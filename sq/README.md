@@ -23,7 +23,7 @@ To run the program at once, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-Our program writes the list that Lady Byron saw beginning: every square of at most ten digits, each with the number that was squared, its _root_. There are 99,999 of them, from `1 | 1` to `9999800001 | 99999`. ([Why just these](REFERENCE.md#where-the-list-ends).)
+Our program writes such squares in a list: every square of at most ten digits, each with the number that was squared, its _root_. There are 99,999 of them, from `1 | 1` to `9999800001 | 99999`. ([Why just these](REFERENCE.md#where-the-list-ends).)
 
 ## How it works
 
@@ -51,7 +51,7 @@ The nine circles are 3 · 3. The seven crosses go around them like a corner, and
 
 ### A book full of mistakes
 
-Why did anybody want a machine for this? In Babbage's time a ship found its way with a book of printed tables, thousands of numbers that people had worked out by hand, copied by hand and set in type by hand. At every one of these steps somebody could slip. Babbage tells of a mistake in the Nautical Almanac. A correction was printed. The correction was wrong, and a correction of the correction was printed, and that one needed another ([_Passages from the Life of a Philosopher_](https://www.gutenberg.org/ebooks/57532)).
+Why did anybody want a machine for this? In Babbage's time a ship found its way with a book of printed tables, thousands of numbers that people had worked out by hand, copied by hand and set in type by hand. At every one of these steps somebody could slip. Babbage tells of nineteen mistakes in a book of logarithms. The Nautical Almanac printed the corrections. One of them was wrong, and a correction of the correction was printed, and that one needed another ([_Passages from the Life of a Philosopher_](https://www.gutenberg.org/ebooks/57532)).
 
 A wheel does not slip. So he wanted wheels that could make tables, and wheels can add.
 
@@ -97,19 +97,19 @@ There is a third way that nobody should take: ask every number below ten thousan
 
 Back to the drawing room. Babbage has put the machine forward to 999,990, and it goes on counting, always one more than before. Anybody who saw only the numbers would bet on one more, for ever. Then the million came. "After the millionth term", he wrote, "a new law was taken up." The next number was not one more. The machine had broken its rule.
 
-But nothing was out of order. Babbage had set the wheels that way, long before, and had said so. He wanted to show that a machine can be made to change its rule when its maker chooses. It shows us something more: you can watch a rule hold a million times and still not know it. (How long would you count before you were sure? He asks that himself, in chapter 2 of [_The Ninth Bridgewater Treatise_](https://archive.org/details/ninthbridgewatai00babb).)
+But nothing was out of order. Babbage had set the wheels that way before they began to count, and had said so. He wanted to show that a machine can be made to change its rule when its maker chooses. It shows us something more: you can watch a rule hold a million times and still not know it. (How long would you count before you were sure? He asks that himself, in chapter 2 of [_The Ninth Bridgewater Treatise_](https://archive.org/details/ninthbridgewatai00babb).)
 
 So how do we know that all 99,999 squares in our list are right? Not because the first thousand look right. We know it because of the corner: one side, the other side, and one dot in the angle. He could tell his wheels to stop obeying after a million. Nobody can tell the dots.
 
 ## How this program does it
 
-Both programs, in Python and in Rust, take the direct way. They walk k = 1, 2, 3, ... and write `k² | k` while k² is below L. That is 99,999 multiplications and 99,999 lines. Because the test is k² < L, no number has to be turned into text to count its digits.
+Both programs, in Python and in Rust, take the direct way. They walk k = 1, 2, 3, ... and write `k² | k` while k² is below L = 10^10, the first number with eleven digits. That is 99,999 multiplications and 99,999 lines. Because the test is k² < L, no number has to be turned into text to count its digits.
 
 Python's whole numbers can be as large as the memory holds, so `k * k` never overflows. Rust uses 64-bit numbers and checks each multiplication with `checked_mul`; the largest square here is far below the limit. Python holds the whole text, about 1.8 MB, before it writes the file. Rust writes line by line through a small buffer. Both always write the file, and print the list only with `--show`.
 
 ### From math to code
 
-Each step of the mathematics has a place in both programs.
+Each step of the mathematics has a place in both programs. The letters are explained in the [reference](REFERENCE.md#where-the-list-ends).
 
 <details>
 <summary>The table</summary>

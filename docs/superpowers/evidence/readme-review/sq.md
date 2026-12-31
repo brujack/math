@@ -10,12 +10,12 @@ Every statement of `sq/README.md` on `origin/master`, from top to bottom, by sec
 | Head | what sq lists; only N = 1; Python and Rust share one algorithm | corrected | retold | README, What it computes; How this program does it |
 | What it computes | square, D = 10^N, root, list from 1 to 9999800001; N an exponent of an exponent | corrected | shortened | README, What it computes; Where does it end |
 | Quick start | commands, output, file size, first and last lines | moved | | README, Quick start |
-| Definitions | N, D, L, k, S(k), K | corrected | shorter words | README, Where does it end |
-| Digit count and the stopping rule | m has at most D digits exactly when m < L | corrected | said for whole numbers above 0 | README, Where does it end |
-| The squares are increasing | S increasing; no duplicates; first failure ends the list | corrected | proof said in one sentence | README, Where does it end |
-| The largest root | K = 10^(D/2) - 1 for even D; 99,999; 9,999,800,001 has 10 digits, 10^10 has 11 | moved | | README, Where does it end |
-| Worked example | D = 2 gives nine squares | corrected | stands before the general rule | README, Where does it end |
-| Proven and conjectured | all elementary and proven; no conjecture | corrected | one sentence; Hardy and Wright stay in References | README, Where does it end |
+| Definitions | N, D, L, k, S(k), K | corrected | shorter words | REFERENCE, Where the list ends |
+| Digit count and the stopping rule | m has at most D digits exactly when m < L | corrected | said for whole numbers above 0 | REFERENCE, Where the list ends |
+| The squares are increasing | S increasing; no duplicates; first failure ends the list | corrected | proof said in one sentence | REFERENCE, Where the list ends |
+| The largest root | K = 10^(D/2) - 1 for even D; 99,999; 9,999,800,001 has 10 digits, 10^10 has 11 | moved | | REFERENCE, Where the list ends |
+| Worked example | D = 2 gives nine squares | corrected | stands before the general rule | REFERENCE, Where the list ends |
+| Proven and conjectured | all elementary and proven; no conjecture | corrected | one sentence; Hardy and Wright stay in References | REFERENCE, Where the list ends |
 | Algorithm | walk k; 99,999 iterations; Python buffers 1.8 MB, Rust small buffer; types and checked_mul | corrected | shortened | README, How this program does it |
 | From math to code | table | moved | folded | README, From math to code |
 | Departures | four departures | moved | | REFERENCE, Departures from the textbook form |
@@ -32,7 +32,7 @@ Every statement of `sq/README.md` on `origin/master`, from top to bottom, by sec
 | Breakfast for Lloyd, Robinson, Malthus; drawing room; counting; 999,990; "After the millionth term a new law was taken up" | Babbage, Passages, Gutenberg 57532, pages 387-389 | as said |
 | "He turned the handle" | same | not said there: "He set it to work" |
 | "brass wheels" | same | no brass: "brass" removed; figure wheels with digits |
-| "He set the wheels that way before anybody came in" | same | false: set in front of the guests; now "himself, and had said so before it happened" |
+| "He set the wheels that way before anybody came in" | same | false: set in front of the guests; now "before they began to count, and had said so" |
 | "The machine has counted to a million" | same | false: it was put forward to 999,990 |
 | "Everybody in the room would have bet" | same | false: he had told them; now "Anybody who saw only the numbers" |
 | London | same, "my residence in London", Dorset Street | as said |
@@ -85,4 +85,4 @@ One round on 2026-12-31: a student at the level of the lesson, an editor of popu
 
 Sources opened: Passages (Gutenberg 57532); Ninth Bridgewater Treatise (excerpts); the source reader's notes on the letter.
 
-`git hash-object sq/README.md`: `98b57e89a8833ddc67df7bd3ef2421ea0170bf19`
+`git hash-object sq/README.md`: `7f6e21eef53e733b89830333ba7bace5dc467616`

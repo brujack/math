@@ -120,7 +120,7 @@ So is it true?
 
 ### Why everybody believes it
 
-After 3n + 1 the number is always even, so a halving always follows. Take the two together, and there are only two kinds of steps: times 3 and halved, which makes a number about one and a half times as large, and halved alone. It looks as if a coin decided which one comes. One of each takes you from 100 to 150 and then to 75. On average you go down.
+After 3n + 1 the number is always even, so a halving always follows. Take the two together, and there are only two kinds of steps: times 3 and halved, which makes a number about one and a half times as large, and halved alone. It looks as if a coin decided which one comes. One of each takes you from about 100 to about 150 and then to about 75. On average you go down.
 
 But 27 went up to 9,232 first. An average is not a promise.
 
@@ -139,6 +139,8 @@ So it went from mouth to mouth, to Yale and to Chicago and round the world, and 
 ## How this program does it
 
 The programs ask those who have been there, and they go from 1 upwards. Here are the first lengths for 6, from the end of its walk backwards: L(1) = 0, L(2) = 1, L(4) = 2, L(8) = 3, L(16) = 4, L(5) = 5, L(10) = 6, L(3) = 7, L(6) = 8. Each is one more than the one before:
+
+Write T(n) for the number that follows n, and L(n) for the length of the walk of n:
 
 L(n) = 1 + L(T(n)) for n > 1, and L(1) = 0.
 
