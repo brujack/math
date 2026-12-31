@@ -6,14 +6,9 @@
 //! looked at again, number by number. It is sieved again for that, so that no
 //! batch has to keep its pieces in memory.
 
+use crate::pieces::{BATCH, PIECE, in_parallel, piece_end};
 use crate::sieve::{mobius, primes_up_to, scores_into};
-use rayon::prelude::*;
 use std::cell::RefCell;
-
-/// The numbers in one piece. Their products fit in the cache of one thread.
-const PIECE: u64 = 1 << 17;
-/// The pieces that are looked at before their sums are put in order.
-const BATCH: u64 = 256;
 
 /// M(n) at n.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,13 +27,6 @@ pub fn higher(a: Point, b: Point) -> bool {
         i128::from(total) * i128::from(total.unsigned_abs()) * i128::from(other_n)
     };
     side(a.total, b.n) > side(b.total, a.n)
-}
-
-/// Whether a later n with this total can have a higher ratio than a best one.
-pub fn may_be_higher(total: i64, best: i64) -> bool {
-    // From a best of 0 or more, a larger n needs a larger total, because its root
-    // is larger. Below 0 the same total is already higher at a larger n.
-    total > best || best < 0
 }
 
 /// The highest point and the lowest one. The lowest is held with the sign of its
@@ -85,14 +73,22 @@ struct Again {
     before: i64,
 }
 
-/// Whether a piece may hold a point above one of the best ones. before is the
+/// Whether a piece whose highest total is top may hold a point above best.
+fn may_hold_higher((lo, hi): Piece, top: i64, best: Point) -> bool {
+    // No ratio in the piece is above top / root(n) for the best n: the smallest
+    // n for a top of 0 or more, and the largest for a top below 0.
+    let n = if top >= 0 { lo } else { hi };
+    higher(Point { n, total: top }, best)
+}
+
+/// Whether the piece may hold a point above one of the best ones. before is the
 /// total before the piece.
-fn needs_second_look(look: Look, before: i64, best: Ends) -> bool {
+fn needs_second_look(piece: Piece, look: Look, before: i64, best: Ends) -> bool {
     [before, -before]
         .into_iter()
         .zip(look.peaks)
         .zip(best)
-        .any(|((before, peak), best)| may_be_higher(before + peak, best.total))
+        .any(|((before, peak), best)| may_hold_higher(piece, before + peak, best))
 }
 
 /// The pieces to look at again, in order. total is the total before the first
@@ -100,7 +96,7 @@ fn needs_second_look(look: Look, before: i64, best: Ends) -> bool {
 fn to_look_again(pieces: &[Piece], looks: &[Look], total: &mut i64, best: Ends) -> Vec<Again> {
     let mut again = Vec::new();
     for (&piece, &look) in pieces.iter().zip(looks) {
-        if needs_second_look(look, *total, best) {
+        if needs_second_look(piece, look, *total, best) {
             again.push(Again { piece, before: *total });
         }
         *total += look.sum;
@@ -144,21 +140,6 @@ thread_local! {
     static BUFFERS: RefCell<Buffers> = RefCell::default();
 }
 
-/// Runs each job on the rayon pool and returns the results in the order of the
-/// jobs. Each job can be taken by a thread on its own: a few second looks must
-/// not all go to one thread.
-fn in_parallel<J: Sync, R: Send>(jobs: &[J], run: impl Fn(&J, &mut Buffers) -> R + Sync) -> Vec<R> {
-    jobs.par_iter()
-        .with_max_len(1)
-        .map(|job| BUFFERS.with_borrow_mut(|buffers| run(job, buffers)))
-        .collect()
-}
-
-/// The last number of the piece from lo on.
-fn piece_end(lo: u64, piece: u64, hi: u64) -> u64 {
-    (lo + piece - 1).min(hi)
-}
-
 /// M(hi), and where M(n) / root(n) is highest and lowest from lo to hi, for
 /// 2 <= lo <= hi <= 10^13. before is M(lo - 1). Of equal ratios the smallest n
 /// is given.
@@ -179,10 +160,13 @@ fn walk_with(lo: u64, hi: u64, before: i64, piece: u64, batch: u64) -> (i64, Poi
             .take(batch as usize)
             .map(|lo| (lo, piece_end(lo, piece, hi)))
             .collect();
-        let looks = in_parallel(&pieces, |&piece, buffers| look(buffers.sieve(piece, &primes)));
+        let looks = in_parallel(&pieces, |&piece| {
+            BUFFERS.with_borrow_mut(|buffers| look(buffers.sieve(piece, &primes)))
+        });
         let again = to_look_again(&pieces, &looks, &mut total, best);
-        let found =
-            in_parallel(&again, |&again, buffers| second_look(again, best, &primes, buffers));
+        let found = in_parallel(&again, |&again| {
+            BUFFERS.with_borrow_mut(|buffers| second_look(again, best, &primes, buffers))
+        });
         // In order of n, so that the smaller n wins a tie.
         best = found.into_iter().fold(best, join);
     }
@@ -194,8 +178,6 @@ mod tests {
     use super::*;
     use crate::sieve::mobius;
     use proptest::prelude::*;
-    use std::sync::{Condvar, Mutex};
-    use std::time::Duration;
 
     /// Whether a is above b, by the signs and then by the cross products. Written
     /// apart from higher, so that one mistake cannot be in both.
@@ -322,29 +304,33 @@ mod tests {
     #[test]
     fn a_piece_that_may_hold_a_better_point_is_looked_at_again() {
         // Totals from 1 - 2 to 1 + 3, so from -1 to 4.
-        let (piece, before) = (Look { sum: 1, peaks: [3, 2] }, 1);
-        let ends = |highest: i64, lowest: i64| [point(5, highest), turned(point(6, lowest))];
-        assert!(!needs_second_look(piece, before, ends(4, -1)));
-        assert!(needs_second_look(piece, before, ends(3, -1)));
-        assert!(needs_second_look(piece, before, ends(4, 0)));
-        // A highest point below 0, and a lowest one above 0, can always be beaten.
-        assert!(needs_second_look(piece, before, ends(-1, -9)));
-        assert!(needs_second_look(piece, before, ends(9, 1)));
+        let (piece, look) = ((100, 400), Look { sum: 1, peaks: [3, 2] });
+        let needed = |before, highest: (u64, i64), lowest: (u64, i64)| {
+            let best = [point(highest.0, highest.1), turned(point(lowest.0, lowest.1))];
+            needs_second_look(piece, look, before, best)
+        };
+        assert!(!needed(1, (400, 8), (400, -2)));
+        assert!(needed(1, (400, 7), (400, -2)));
+        assert!(needed(1, (400, 8), (400, -1)));
+        // Totals from -13 to -8: the highest side is below 0.
+        assert!(!needed(-11, (100, -4), (100, -13)));
+        assert!(needed(-11, (100, -5), (100, -13)));
+        assert!(needed(-11, (100, -4), (100, -12)));
     }
 
     #[test]
     fn only_those_pieces_are_looked_at_again_each_with_its_total() {
-        let pieces = [(2, 3), (4, 5), (6, 7), (8, 9)];
-        let looks = [(2, [2, -1]), (-1, [0, 1]), (3, [3, -1]), (0, [1, 0])]
+        let pieces = [(100, 199), (200, 299), (300, 399), (400, 499)];
+        let looks = [(10, [20, -1]), (-10, [0, 30]), (-40, [200, -1]), (0, [1, 0])]
             .map(|(sum, peaks)| Look { sum, peaks });
-        let mut total = 10;
-        let best = [point(2, 12), turned(point(3, -40))];
-        // Totals before: 10, 12, 11, 14. Highest totals: 12, 12, 14, 15. No total
-        // is near the lowest one, -40.
+        let mut total = 100;
+        // Ratios of 10 and -10. The highest totals are 120, 110, 300 and 61.
+        let best = [point(25, 50), turned(point(25, -50))];
         let again = to_look_again(&pieces, &looks, &mut total, best);
-        let expected = [Again { piece: (6, 7), before: 11 }, Again { piece: (8, 9), before: 14 }];
+        let expected =
+            [Again { piece: (100, 199), before: 100 }, Again { piece: (300, 399), before: 100 }];
         assert_eq!(again, expected);
-        assert_eq!(total, 14);
+        assert_eq!(total, 60);
     }
 
     #[test]
@@ -355,41 +341,6 @@ mod tests {
         let best = [point(2, 0), turned(point(2, 0))];
         let found = second_look(again, best, &[2], &mut buffers);
         assert_eq!(found, [best[0], turned(point(5, -2))]);
-    }
-
-    #[test]
-    fn where_a_piece_ends() {
-        assert_eq!(piece_end(2, 10, 100), 11);
-        assert_eq!(piece_end(2, 1, 100), 2);
-        assert_eq!(piece_end(95, 10, 100), 100);
-        assert_eq!(piece_end(100, 10, 100), 100);
-    }
-
-    #[test]
-    fn the_size_of_a_piece_and_of_a_batch() {
-        assert_eq!((PIECE, BATCH), (131_072, 256));
-    }
-
-    #[test]
-    fn neighbouring_jobs_run_on_different_threads() {
-        let started = Mutex::new([false; 2]);
-        let more = Condvar::new();
-        // Jobs 0 and 1 each wait for the other, or give up. A few second looks
-        // may be next to each other, and one thread must not get all of them.
-        let run = |&job: &usize, _: &mut Buffers| {
-            if job < 2 {
-                let mut started = started.lock().unwrap();
-                started[job] = true;
-                more.notify_all();
-                let wait = Duration::from_secs(20);
-                let waited = more.wait_timeout_while(started, wait, |s| !(s[0] && s[1]));
-                assert!(!waited.unwrap().1.timed_out(), "job {job} ran alone");
-            }
-            job * 10
-        };
-        let jobs: Vec<usize> = (0..64).collect();
-        let found = in_pool(4, || in_parallel(&jobs, run));
-        assert_eq!(found, (0..640).step_by(10).collect::<Vec<_>>());
     }
 
     #[test]
@@ -469,10 +420,23 @@ mod tests {
     }
 
     #[test]
-    fn which_totals_can_beat_the_best() {
-        let cases = [(5, 5, false), (6, 5, true), (0, 0, false), (-1, 0, false), (-4, -3, true)];
-        for (total, best, expected) in cases {
-            assert_eq!(may_be_higher(total, best), expected, "{total} {best}");
-        }
+    fn a_piece_with_a_positive_top_is_measured_at_its_first_n() {
+        // 10 / root(100) = 20 / root(400) = 1, and an equal ratio is not higher.
+        assert!(!may_hold_higher((100, 400), 10, point(400, 20)));
+        assert!(may_hold_higher((100, 400), 10, point(400, 19)));
+    }
+
+    #[test]
+    fn a_piece_with_a_negative_top_is_measured_at_its_last_n() {
+        // -10 / root(400) = -5 / root(100).
+        assert!(!may_hold_higher((100, 400), -10, point(100, -5)));
+        assert!(may_hold_higher((100, 400), -10, point(100, -6)));
+    }
+
+    #[test]
+    fn a_piece_with_a_top_of_0_beats_only_a_best_point_below_0() {
+        assert!(may_hold_higher((100, 400), 0, point(2, -1)));
+        assert!(!may_hold_higher((100, 400), 0, point(2, 0)));
+        assert!(!may_hold_higher((100, 400), 0, point(2, 1)));
     }
 }
