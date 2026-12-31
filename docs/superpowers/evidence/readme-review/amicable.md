@@ -76,4 +76,4 @@ One round on 2026-12-31: a student at the level of the lesson, an editor of popu
 
 ## Links and blobs
 
-`scripts/check_project_readmes.py amicable` exits 0; `tests.test_project_readmes` passes. `amicable/README.md`: `671e602cedb5e7ea9f44d5a8799556f3aa2297f8`, `amicable/REFERENCE.md`: `65de3702cdc4e78291e2acb0981b0524f15c9b4e`.
+`scripts/check_project_readmes.py amicable` exits 0; `tests.test_project_readmes` passes. `amicable/README.md`: `671e602cedb5e7ea9f44d5a8799556f3aa2297f8`, `amicable/REFERENCE.md`: `b498405c1d3319022e180e09efbf5db2e82c428e`.
