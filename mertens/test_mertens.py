@@ -163,6 +163,19 @@ class HigherTest(unittest.TestCase):
             self.assertIs(mertens.higher(a, b), expected)
             self.assertIs(mertens.higher(b, a), not expected)
 
+    def test_a_difference_that_rounding_hides(self):
+        # 10000**2 * 125419232 and 14143**2 * 62701951 differ by 1. The rounded
+        # ratios put a below b.
+        a, b = mertens.Point(62701951, 10000), mertens.Point(125419232, 14143)
+        self.assertTrue(mertens.higher(a, b))
+        self.assertFalse(mertens.higher(b, a))
+
+
+class TableLineTest(unittest.TestCase):
+    def test_each_cell_needs_a_width(self):
+        with self.assertRaises(ValueError):
+            mertens.table_line("x", ("1",), (2, 3))
+
 
 class MayBeHigherTest(unittest.TestCase):
     def test_which_totals_can_beat_the_best(self):
@@ -312,7 +325,7 @@ class DefaultLinesTest(unittest.TestCase):
         self.assertEqual(last, "10^12     -999,999,999    -999.999999")
 
     def test_each_row_is_reported_when_ready_with_its_time(self):
-        clock, events = [100.0], []
+        clock, events = [1.0], []
 
         def slow_mertens(x):
             events.append(x)
@@ -403,7 +416,7 @@ class WalkCheckTest(unittest.TestCase):
         self.assertEqual((error.k, error.walked, error.fast), (1, 1, 0))
 
     def test_each_row_is_reported_after_its_check_with_the_time_of_both(self):
-        clock, events = [100.0], []
+        clock, events = [1.0], []
 
         def slow_walk(lo, hi, before):
             events.append(("walk", lo, hi, before))

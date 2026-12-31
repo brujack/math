@@ -8,7 +8,7 @@ import signal
 import sys
 from array import array
 from collections.abc import Callable, Iterable, Iterator
-from itertools import accumulate, pairwise
+from itertools import accumulate
 from math import cbrt, isqrt, sqrt
 from operator import neg
 from time import perf_counter
@@ -69,7 +69,8 @@ def sieve_limit(x: int) -> int:
 
 def large_terms(x: int, u: int, scores: memoryview) -> list[tuple[int, int]]:
     """(x // i, score of i) where x // i is above u and the score is not 0."""
-    return [(x // i, scores[i]) for i in range(1, x // (u + 1) + 1) if scores[i]]
+    terms = [(x // i, scores[i]) for i in range(1, x // (u + 1) + 1)]
+    return [(y, score) for y, score in terms if score]
 
 
 def small_ranges(y: int, u: int) -> tuple[int, int, int]:
@@ -83,11 +84,8 @@ def _rest(y: int, u: int, totals: array[int]) -> int:
     first_k, last_k, last_q = small_ranges(y, u)
     by_k = sum([totals[y // k] for k in range(first_k, last_k + 1)])
     # Many k give the same q = y // k. So each q is taken once, times that many.
-    ends = [y // q for q in range(1, last_q + 2)]
-    weights = [a - b for a, b in pairwise(ends)]
-    # strict raises when the lengths differ, so neither range can run too far.
-    pairs = zip(weights, totals[1 : last_q + 1], strict=True)
-    return 1 - by_k - sum([weight * total for weight, total in pairs])
+    by_q = sum([(y // q - y // (q + 1)) * totals[q] for q in range(1, last_q + 1)])
+    return 1 - by_k - by_q
 
 
 def mertens(x: int) -> int:
