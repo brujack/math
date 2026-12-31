@@ -98,13 +98,9 @@ OLD_LAYOUT: frozenset[str] = frozenset(
         "clique",
         "collatz",
         "descartes",
-        "goldbach",
         "perfect-numbers",
-        "pfactor",
-        "prime",
         "sq",
         "triangle",
-        "twin-primes",
         "zeta",
     }
 )

@@ -1,0 +1,84 @@
+Ways to find all primes up to N = 10^X
+The ways are plain Python: compare their times with each other only,
+not with the Rust program.
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 1.10
+Numbers in a segment of the sieve in segments: 1,000,000
+Peak memory of a run with N = 1: 24.9 MiB
+
+way                   question              X     seconds of each run                 median s    peak MiB
+trial division        find the primes       4     0.002946 0.002912 0.002943          0.002943        25.0
+trial division        write them to a file  4     0.003523 0.003532 0.003648          0.003532        25.1
+trial division        find the primes       5     0.046713 0.047052 0.048359          0.047052        25.2
+trial division        write them to a file  5     0.051404 0.051011 0.051462          0.051404        25.3
+trial division        find the primes       6     0.892738 0.867679 0.858949          0.867679        27.2
+trial division        write them to a file  6     0.901977 0.895839 0.895384          0.895839        27.8
+trial division        find the primes       7     18.700808 18.478751 18.658815      18.658815        47.6
+trial division        write them to a file  7     19.247110 19.181106 19.253891      19.247110        52.4
+trial, no root rule   find the primes       4     0.030318 0.030562 0.030723          0.030562        25.0
+trial, no root rule   write them to a file  4     0.032309 0.033924 0.032874          0.032874        25.0
+trial, no root rule   find the primes       5     1.990914 1.932420 2.015166          1.990914        25.3
+trial, no root rule   write them to a file  5     2.066207 2.085120 2.070378          2.070378        25.3
+sieve                 find the primes       4     0.000395 0.000390 0.000389          0.000390        25.0
+sieve                 write them to a file  4     0.000944 0.000962 0.000952          0.000952        25.0
+sieve                 find the primes       5     0.003409 0.003544 0.003413          0.003413        25.1
+sieve                 write them to a file  5     0.006561 0.006637 0.006714          0.006637        25.1
+sieve                 find the primes       6     0.035597 0.034408 0.034090          0.034408        26.3
+sieve                 write them to a file  6     0.059578 0.058133 0.058014          0.058133        26.9
+sieve                 find the primes       7     0.329658 0.333142 0.329776          0.329776        40.4
+sieve                 write them to a file  7     0.534954 0.538967 0.541868          0.538967        45.3
+sieve                 find the primes       8     3.626094 3.657938 3.665884          3.657938       167.6
+sieve                 write them to a file  8     5.444677 5.463159 5.479680          5.463159       167.6
+sieve in segments     find the primes       4     0.000439 0.000396 0.000400          0.000400        25.0
+sieve in segments     write them to a file  4     0.004068 0.000982 0.000986          0.000986        25.0
+sieve in segments     find the primes       5     0.003568 0.003555 0.003650          0.003568        25.1
+sieve in segments     write them to a file  5     0.006696 0.006870 0.006700          0.006700        25.2
+sieve in segments     find the primes       6     0.035636 0.035412 0.035454          0.035454        26.2
+sieve in segments     write them to a file  6     0.061665 0.059383 0.057201          0.059383        26.6
+sieve in segments     find the primes       7     0.330818 0.339095 0.321784          0.330818        27.3
+sieve in segments     write them to a file  7     0.553458 0.538885 0.530034          0.538885        31.6
+sieve in segments     find the primes       8     3.270639 3.296228 3.255580          3.270639        27.3
+sieve in segments     write them to a file  8     5.003065 5.035144 5.020624          5.020624        34.6
+
+Runs that are not timed. KiB held is the peak that tracemalloc sees:
+the flags, the lists and the numbers, without Python itself.
+It is not measured above X = 7: it takes too long.
+The sieve holds 2 bytes for each number: the flags, and while it
+crosses out the multiples of 2, two copies of N / 2 zero bytes.
+A segment has at most 1,000,000 numbers (the square root of N, if
+that is larger). So from N = 10^7 on the memory of a segment is
+constant, and only the small primes grow, with the square root of N.
+Below that, one segment holds all the numbers up to N.
+way                   X         primes       divisions   crossings-out      KiB held
+trial division        4           1229           43753               -          44.7
+trial division        5           9592          744436               -         379.5
+trial division        6          78498        13927402               -        3067.6
+trial division        7         664579       286144938               -       26559.3
+trial, no root rule   4           1229          776631               -          44.7
+trial, no root rule   5           9592        46314477               -         379.5
+sieve                 4           1229               -           16981          19.9
+sieve                 5           9592               -          193078         195.7
+sieve                 6          78498               -         2122048        1953.5
+sieve                 7         664579               -        22850051       19531.7
+sieve                 8        5761455               -       242570204             -
+sieve in segments     4           1229               -           16981          20.1
+sieve in segments     5           9592               -          193078         195.8
+sieve in segments     6          78498               -         2122048        1954.8
+sieve in segments     7         664579               -        22850051        1967.8
+sieve in segments     8        5761455               -       242570204             -
+
+Find the primes up to 10^8 with segments of three lengths.
+A fresh start: a segment finds where one small prime begins in it.
+way                     seconds of each run                 median s    peak MiB  fresh starts
+segments of 10,000      11.476470 11.411252 11.513319      11.476470        25.0       8535942
+segments of 100,000     3.970831 3.966119 4.025475          3.970831        25.2        854257
+segments of 1,000,000   3.210547 3.223546 3.273669          3.223546        27.3         85929
+
+Checked: segments of 10,000, 100,000, 1,000,000, 30,000 give the same primes up to 10^6.
+Checked: every run gives the known number of primes; every file
+and every untimed run of one size gives the same primes.
+The primes of all ways are byte for byte the file of prime 4.
+All checks passed.
