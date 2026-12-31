@@ -1,0 +1,91 @@
+Ways to get the squares
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 2.19
+The ways are plain Python: compare their times with each other,
+not with the times of the programs of the project.
+'Below 10^10' leaves out 10^10 itself, as sq does.
+Checked: every way gives [1, 4, 9, 16, 25, 36, 49, 64, 81] and their roots below 100.
+Checked: three additions give n*n*n for n = 1 to 100,000.
+Peak memory of a run that finds 9 squares: 24.4 MiB
+
+question    way           size        seconds of each run                 median s  peak MiB
+no file     asking        below 10^5  0.008953 0.008714 0.008641          0.008714      24.4
+no file     asking        below 10^6  0.097228 0.097850 0.095254          0.097228      24.4
+no file     asking        below 10^7  0.970422 0.946853 0.976078          0.970422      24.4
+to a file   asking        below 10^5  0.009210 0.009238 0.009280          0.009238      24.4
+to a file   asking        below 10^6  0.099512 0.097260 0.098706          0.098706      24.4
+to a file   asking        below 10^7  0.963836 0.969840 0.990428          0.969840      24.4
+no file     multiplying   below 10^10 0.010580 0.010678 0.010655          0.010655      24.4
+no file     odd numbers   below 10^10 0.014331 0.014537 0.014362          0.014362      24.4
+to a file   multiplying   below 10^10 0.061021 0.061260 0.061222          0.061222      25.4
+to a file   odd numbers   below 10^10 0.062959 0.066184 0.064480          0.064480      25.8
+no file     multiplying   below 10^12 0.109553 0.112346 0.108046          0.109553      24.4
+no file     odd numbers   below 10^12 0.151241 0.142286 0.148009          0.148009      24.4
+to a file   multiplying   below 10^12 0.605448 0.615242 0.604692          0.605448      31.5
+to a file   odd numbers   below 10^12 0.647457 0.644477 0.668920          0.647457      31.8
+no file     multiplying   below 10^14 1.063118 1.102071 1.091418          1.091418      24.4
+no file     odd numbers   below 10^14 1.465997 1.475685 1.438446          1.465997      24.4
+to a file   multiplying   below 10^14 6.021258 6.201009 6.105732          6.105732      32.2
+to a file   odd numbers   below 10^14 6.258920 6.391859 6.511582          6.391859      32.2
+
+The file below 10^5 has 3,542 bytes.
+The file below 10^6 has 12,421 bytes.
+The file below 10^7 has 44,866 bytes.
+The file below 10^10 has 1,842,635 bytes.
+The file below 10^12 has 21,426,407 bytes.
+The file below 10^14 has 244,264,129 bytes.
+
+Checked: every timed run gave the known number of squares, and at each size every way, with and without a file, gave the same lines.
+Checked: each of the 2 files at 10^10 has the same 99,999 lines as the file of the Rust program sq 1.
+
+ESTIMATE, not timed: asking, no file, below 10^10 would take about 970 s (16 minutes), 1,000 times its time below 10^7.
+ESTIMATE, not timed: asking, to a file, below 10^10 would take about 970 s (16 minutes), 1,000 times its time below 10^7.
+no file, below 10^10: the time of the odd numbers is 1.35 times the time of multiplying.
+to a file, below 10^10: the time of the odd numbers is 1.05 times the time of multiplying.
+no file, below 10^12: the time of the odd numbers is 1.35 times the time of multiplying.
+to a file, below 10^12: the time of the odd numbers is 1.07 times the time of multiplying.
+no file, below 10^14: the time of the odd numbers is 1.34 times the time of multiplying.
+to a file, below 10^14: the time of the odd numbers is 1.05 times the time of multiplying.
+
+Counts of the work, from the code of each way
+asking, below 10^5: 99,999 numbers asked, 99,999 square roots, 99,999 multiplications, 316 squares, 316 numbers asked for each square
+asking, below 10^6: 999,999 numbers asked, 999,999 square roots, 999,999 multiplications, 999 squares, 1,001 numbers asked for each square
+asking, below 10^7: 9,999,999 numbers asked, 9,999,999 square roots, 9,999,999 multiplications, 3,162 squares, 3,163 numbers asked for each square
+multiplying, below 10^10: 99,999 multiplications, 0 additions
+odd numbers, below 10^10: 0 multiplications, 199,998 additions
+multiplying, below 10^12: 999,999 multiplications, 0 additions
+odd numbers, below 10^12: 0 multiplications, 1,999,998 additions
+multiplying, below 10^14: 9,999,999 multiplications, 0 additions
+odd numbers, below 10^14: 0 multiplications, 19,999,998 additions
+Both also count the roots 1, 2, 3, ... in the same Python loop.
+
+Squares by hand: add the next odd number.
+   n   add  square
+   1     1       1
+   2     3       4
+   3     5       9
+   4     7      16
+   5     9      25
+   6    11      36
+   7    13      49
+   8    15      64
+   9    17      81
+  10    19     100
+
+Cubes by hand: three additions. The step grows by 6, the difference
+grows by the step, the cube grows by the difference.
+   n  step  difference    cube
+   1     6           1       1
+   2    12           7       8
+   3    18          19      27
+   4    24          37      64
+   5    30          61     125
+   6    36          91     216
+   7    42         127     343
+   8    48         169     512
+   9    54         217     729
+  10    60         271    1000
+All checks passed.
