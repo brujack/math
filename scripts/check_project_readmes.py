@@ -2,7 +2,9 @@
 """Check every project README against the README standard.
 
 The standard is docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
-(R1 to R5, and the rule of its component 4 that a heading holds no formula). A project in OLD_LAYOUT is not rewritten yet and is checked against
+(R1 to R5, R13 to R15 and its amendments, and the rule of its component 4 that a
+heading holds no formula). A rewritten project has a lesson, README.md, and a
+manual for the person who maintains the program, REFERENCE.md. A project in OLD_LAYOUT is not rewritten yet and is checked against
 the sections of the 2026-12-02 spec; anchors are checked for both.
 
 Usage: check_project_readmes.py [project ...]
@@ -75,11 +77,12 @@ SUBSECTIONS: tuple[tuple[str, str], ...] = (  # (## section, ### it must hold)
     ("How this program does it", "From math to code"),
     ("Outside work", "References"),
     ("Our results", "Performance"),
-    ("Our results", "Correctness"),
     ("How to run it", "Quick start"),
-    ("How to run it", "Usage"),
-    ("How to run it", "Build and test"),
 )
+# The `##` sections of REFERENCE.md; none of them belongs into the README.
+REFERENCE_HEADINGS = ("Usage", "How we measured", "Correctness", "Build and test")
+NEED_START = "**What you need:**"
+TRY_START = "**Try it first:**"
 OUTSIDE_WORK = ("References", "Other programs")
 ONE_WAY_START = "One sensible way:"
 
@@ -567,12 +570,19 @@ def _has_table(body: list[str]) -> bool:
     )
 
 
-def _has_one_way_paragraph(body: list[str]) -> bool:
-    """A line starting with the marker, after a blank line, heading or nothing."""
-    return any(
-        line.startswith(ONE_WAY_START) and (not before.strip() or before[0] == "#")
-        for before, line in zip(["", *body], body, strict=False)
-    )
+def _paragraphs(body: list[str], start: str) -> list[int]:
+    """Indices of the lines that begin a paragraph with `start`: at the start of
+    the line, after a blank line, a heading or nothing."""
+    return [
+        index
+        for index, (before, line) in enumerate(zip(["", *body], body, strict=False))
+        if line.startswith(start) and (not before.strip() or before[0] == "#")
+    ]
+
+
+def _says(body: list[str], start: str) -> bool:
+    """True when a paragraph begins with `start` and has text behind it."""
+    return any(body[i][len(start) :].strip() for i in _paragraphs(body, start))
 
 
 def _check_one_way(project: str, body: list[str]) -> list[str]:
@@ -581,7 +591,7 @@ def _check_one_way(project: str, body: list[str]) -> list[str]:
         "scripts/check_project_readmes.py, so ## Ways to solve it"
     )
     failures = []
-    if not _has_one_way_paragraph(body):
+    if not _paragraphs(body, ONE_WAY_START):
         failures.append(
             f'{where} needs a paragraph beginning "{ONE_WAY_START}"; '
             f"or take {project} out of ONE_WAY and write a table"
@@ -596,7 +606,7 @@ def _check_ways(project: str, lines: list[str]) -> list[str]:
     if project in ONE_WAY:
         return _check_one_way(project, body)
     failures = []
-    if _has_one_way_paragraph(body):
+    if _paragraphs(body, ONE_WAY_START):
         failures.append(
             f'{project}/README.md: "{ONE_WAY_START}" but {project} is not in ONE_WAY '
             "in scripts/check_project_readmes.py: add it there, or write a table "
@@ -630,9 +640,72 @@ def _check_formulas(project: str, lines: list[str]) -> list[str]:
     ]
 
 
+def _check_need(project: str, lines: list[str]) -> list[str]:
+    if _says(_visible(_head(lines)), NEED_START):
+        return []
+    message = f'no paragraph beginning "{NEED_START}" before the first ##'
+    return [f"{project}/README.md: {message}"]
+
+
+def _check_try(project: str, lines: list[str]) -> list[str]:
+    """A question before the answer: ahead of the table of the ways, or anywhere
+    when the project has one sensible way and so no table."""
+    missing = f'no paragraph beginning "{TRY_START}"'
+    if project in ONE_WAY:
+        if _says(_visible(lines), TRY_START):
+            return []
+        return [f"{project}/README.md: {missing}"]
+    body = _visible(_section(lines, "Ways to solve it"))
+    table = (i for i, line in enumerate(body) if line.lstrip().startswith("|"))
+    if _says(body[: next(table, len(body))], TRY_START):
+        return []
+    message = f"## Ways to solve it has {missing} before its first table"
+    return [f"{project}/README.md: {message}"]
+
+
+def _check_manual_stays_out(project: str, lines: list[str]) -> list[str]:
+    return [
+        f"{project}/README.md: {mark} {name} belongs into REFERENCE.md"
+        for mark in ("##", "###")
+        for _, name in _headings(lines, mark + " ")
+        if name in REFERENCE_HEADINGS
+    ]
+
+
+def _check_reference_file(project: str, path: Path, lines: list[str]) -> list[str]:
+    """REFERENCE.md beside the README `lines`, and the links between the two."""
+    where = f"{project}/REFERENCE.md"
+    if not path.is_file():
+        failures = [f"{where} missing"]
+        manual = None
+    else:
+        failures = []
+        manual = _uncommented(_lines(path))
+    run_links = _raw_links(_section(lines, "How to run it"))
+    if not any(raw.split("#")[0] == "REFERENCE.md" for raw in run_links):
+        failures.append(
+            f"{project}/README.md: no link to REFERENCE.md under ## How to run it"
+        )
+    if manual is None:
+        return failures
+    found = [name for _, name in _headings(manual)]
+    if found != list(REFERENCE_HEADINGS):
+        failures.append(
+            f"{where}: ## headings differ: expected {list(REFERENCE_HEADINGS)}, "
+            f"found {found}"
+        )
+    back = _raw_links(_head(manual))
+    if not any(raw.split("#")[0] == "README.md" for raw in back):
+        failures.append(f"{where}: no link to README.md before the first ##")
+    return failures
+
+
 def _check_new_sections(project: str, lines: list[str]) -> list[str]:
     failures = _check_subsections(project, lines)
     failures += _check_run_link(project, lines)
+    failures += _check_need(project, lines)
+    failures += _check_try(project, lines)
+    failures += _check_manual_stays_out(project, lines)
     failures += _check_ways(project, lines)
     failures += _check_outside_work(project, lines)
     failures += _check_formulas(project, lines)
@@ -1141,6 +1214,9 @@ def check_project(root: Path, project: str) -> list[str]:
     failures = _check_headings(project, lines)
     failures += _check_links(root, readme)
     failures += _check_root_link(project, lines)
+    reference = root / project / "REFERENCE.md"
+    if reference.is_file():
+        failures += _check_links(root, reference)
     descartes = root / DESCARTES_RS_README
     if project == "descartes" and descartes.is_file():
         failures += _check_links(root, descartes)
@@ -1150,6 +1226,7 @@ def check_project(root: Path, project: str) -> list[str]:
         table_scope = lines
     else:
         failures += _check_new_sections(project, lines)
+        failures += _check_reference_file(project, reference, lines)
         table_scope = _section(lines, "How this program does it")
     failures += _check_code_refs(root, project, table_scope, _Sources())
     return failures

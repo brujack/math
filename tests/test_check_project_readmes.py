@@ -188,22 +188,30 @@ NEW_HEADINGS = (
 WAYS_TABLE = "| Way | Time |\n|---|---|\n| one | 1 s |\n| two | 2 s |"
 
 
+NEED = "**What you need:** fractions."
+TRY = "**Try it first:** which way is faster?"
+REFERENCE_LINK = "[Reference](REFERENCE.md)"
+REFERENCE = (
+    "# Reference\n\n[The lesson](README.md)\n\n## Usage\n\nUse.\n\n"
+    "## How we measured\n\nTimed.\n\n## Correctness\n\nTests.\n\n"
+    "## Build and test\n\nmake test"
+)
+
+
 def new_readme(project: str = "y") -> str:
     """The smallest README of the new layout that passes; "y" is not an old project."""
     table = code_table(ReadmeParts())
     sections = {
         "What it computes": "Computes things.",
         "How it works": "Maths.",
-        "Ways to solve it": WAYS_TABLE,
+        "Ways to solve it": f"{TRY}\n\n{WAYS_TABLE}",
         "How this program does it": f"### From math to code\n\n{table}",
         "Outside work": "### References\n\n- OEIS A000045",
-        "Our results": "### Performance\n\nMeasured on claude.\n\n"
-        "### Correctness\n\nTests.",
-        "How to run it": "### Quick start\n\nRun.\n\n### Usage\n\nUse.\n\n"
-        "### Build and test\n\nmake test",
+        "Our results": "### Performance\n\nMeasured on claude.",
+        "How to run it": f"{REFERENCE_LINK}\n\n### Quick start\n\nRun.",
     }
     out = [f"# {project}", "", badge_line(project, True, True), ""]
-    out += ["[root](../README.md), [run it](#how-to-run-it)", ""]
+    out += ["[root](../README.md), [run it](#how-to-run-it)", "", NEED, ""]
     for heading in NEW_HEADINGS:
         out.extend([f"## {heading}", "", sections[heading], ""])
     return "\n".join(out)
@@ -407,6 +415,7 @@ class NewCase(RepoCase):
             self.assertIn(old, text)
             text = text.replace(old, new, 1)
         self.project(name=name, readme=text)
+        self.write(f"{name}/REFERENCE.md", REFERENCE)
         return self.failures(name)
 
 
@@ -445,10 +454,7 @@ class TestNewLayout(NewCase):
             "From math to code": "How this program does it",
             "References": "Outside work",
             "Performance": "Our results",
-            "Correctness": "Our results",
             "Quick start": "How to run it",
-            "Usage": "How to run it",
-            "Build and test": "How to run it",
         }
         for title, parent in cases.items():
             with self.subTest(title=title):
@@ -458,20 +464,24 @@ class TestNewLayout(NewCase):
 
     def test_subsection_under_the_wrong_section_fails(self) -> None:
         out = self.check(
-            ("### Correctness\n\nTests.\n\n", ""),
-            ("Maths.", "Maths.\n\n### Correctness"),
+            ("### Quick start\n\nRun.", "Run."),
+            ("Maths.", "Maths.\n\n### Quick start"),
         )
         self.assertEqual(
-            out, ["y/README.md: ### Correctness missing under ## Our results"]
+            out, ["y/README.md: ### Quick start missing under ## How to run it"]
         )
 
     def test_subsection_in_a_fence_does_not_count(self) -> None:
-        out = self.check(("### Usage", "```\n### Usage\n```"))
-        self.assertEqual(out, ["y/README.md: ### Usage missing under ## How to run it"])
+        out = self.check(("### Quick start", "```\n### Quick start\n```"))
+        self.assertEqual(
+            out, ["y/README.md: ### Quick start missing under ## How to run it"]
+        )
 
     def test_commented_subsection_is_missing(self) -> None:
-        out = self.check(("### Usage", "<!--\n### Usage\n-->"))
-        self.assertEqual(out, ["y/README.md: ### Usage missing under ## How to run it"])
+        out = self.check(("### Quick start", "<!--\n### Quick start\n-->"))
+        self.assertEqual(
+            out, ["y/README.md: ### Quick start missing under ## How to run it"]
+        )
 
     def test_commented_section_is_missing(self) -> None:
         out = self.check(("## Our results", "<!--\n## Our results\n-->"))
@@ -493,7 +503,7 @@ class TestNewLayout(NewCase):
     def test_repeated_required_subsection_fails(self) -> None:
         cases = {
             "References": ("- OEIS A000045", "- OEIS A000045\n\n### References"),
-            "Usage": ("Maths.", "### Usage"),
+            "Quick start": ("Maths.", "### Quick start"),
         }
         for title, edit in cases.items():
             with self.subTest(title=title):
@@ -533,14 +543,14 @@ class TestNewLayout(NewCase):
 
     def test_performance_must_name_the_host_in_its_own_section(self) -> None:
         out = self.check(
-            ("Measured on claude.", "Measured."), ("Tests.", "Tests on claude.")
+            ("Measured on claude.", "Measured."), ("Run.", "Run on claude.")
         )
         self.assertEqual(
             out, ["y/README.md: ### Performance has no line naming `claude`"]
         )
 
     def test_broken_link_in_a_subsection_fails(self) -> None:
-        out = self.check(("Use.", "[gone](gone.md)"))
+        out = self.check(("Run.", "[gone](gone.md)"))
         self.assertEqual(out, ["y/README.md: link gone.md does not exist"])
 
     def test_math_to_code_table_must_be_in_its_own_section(self) -> None:
@@ -571,8 +581,167 @@ class TestNewLayout(NewCase):
             "From math to code table missing",
             "no table with two rows",
             "no link to #how-to-run-it",
+            "y/REFERENCE.md missing",
+            "no link to REFERENCE.md",
+            "**What you need:**",
+            "**Try it first:**",
         ):
             self.assertIn(part, out)
+
+
+class TestManualStaysOut(NewCase):
+    def test_each_section_of_the_manual_fails_in_the_readme(self) -> None:
+        for name in ("Usage", "How we measured", "Correctness", "Build and test"):
+            for mark in ("##", "###"):
+                with self.subTest(heading=f"{mark} {name}"):
+                    out = self.check(("Run.", f"Run.\n\n{mark} {name}"))
+                    self.assertIn(
+                        f"y/README.md: {mark} {name} belongs into REFERENCE.md", out
+                    )
+
+    def test_deeper_commented_or_fenced_heading_passes(self) -> None:
+        for body in ("#### Usage", "<!--\n### Usage\n-->", "```\n## Usage\n```"):
+            with self.subTest(body=body):
+                self.assertEqual(self.check(("Run.", body)), [])
+
+
+class TestReferenceFile(NewCase):
+    def manual(self, old: str, new: str) -> list[str]:
+        """Failures of the good README beside a manual with one replacement."""
+        self.assertIn(old, REFERENCE)
+        self.check()
+        self.write("y/REFERENCE.md", REFERENCE.replace(old, new, 1))
+        return self.failures("y")
+
+    def differs(self, out: list[str]) -> None:
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(
+            out[0].startswith("y/REFERENCE.md: ## headings differ: expected ")
+        )
+
+    def test_missing_file_fails(self) -> None:
+        self.check()
+        (self.root / "y" / "REFERENCE.md").unlink()
+        self.assertEqual(
+            self.failures("y"),
+            [
+                "y/README.md: link REFERENCE.md does not exist",
+                "y/REFERENCE.md missing",
+            ],
+        )
+
+    def test_missing_extra_or_swapped_heading_fails(self) -> None:
+        self.differs(self.manual("## How we measured", "How"))
+        self.differs(self.manual("Timed.", "## More"))
+        swapped = REFERENCE.replace("## Usage", "## TMP")
+        swapped = swapped.replace("## Correctness", "## Usage")
+        self.write("y/REFERENCE.md", swapped.replace("## TMP", "## Correctness"))
+        self.differs(self.failures("y"))
+
+    def test_heading_in_a_comment_does_not_count(self) -> None:
+        self.differs(self.manual("## Usage", "<!--\n## Usage\n-->"))
+
+    def test_fenced_heading_and_comment_marker_in_code_are_text(self) -> None:
+        self.assertEqual(self.manual("Use.", "```\n## Fake\n```\nUse `<!--`."), [])
+
+    def test_readme_must_link_to_it_under_how_to_run_it(self) -> None:
+        missing = ["y/README.md: no link to REFERENCE.md under ## How to run it"]
+        self.assertEqual(self.check((REFERENCE_LINK, "")), missing)
+        moved = self.check((REFERENCE_LINK, ""), ("Maths.", REFERENCE_LINK))
+        self.assertEqual(moved, missing)
+        commented = self.check((REFERENCE_LINK, f"<!-- {REFERENCE_LINK} -->"))
+        self.assertEqual(commented, missing)
+
+    def test_link_with_an_anchor_counts(self) -> None:
+        self.assertEqual(self.check(("(REFERENCE.md)", "(REFERENCE.md#usage)")), [])
+
+    def test_it_must_link_to_the_readme_before_its_first_section(self) -> None:
+        missing = ["y/REFERENCE.md: no link to README.md before the first ##"]
+        self.assertEqual(self.manual("[The lesson](README.md)", ""), missing)
+        late = REFERENCE.replace("[The lesson](README.md)", "")
+        self.write("y/REFERENCE.md", late.replace("Use.", "[l](README.md)"))
+        self.assertEqual(self.failures("y"), missing)
+
+    def test_link_to_the_readme_with_an_anchor_counts(self) -> None:
+        out = self.manual("(README.md)", "(README.md#how-to-run-it)")
+        self.assertEqual(out, [])
+
+    def test_broken_link_and_dead_anchor_in_it_fail(self) -> None:
+        self.assertEqual(
+            self.manual("Use.", "[a](gone.md) [b](#gone) [c](README.md#gone)"),
+            [
+                "y/REFERENCE.md: link gone.md does not exist",
+                "y/REFERENCE.md: anchor #gone matches no heading",
+                "y/REFERENCE.md: anchor README.md#gone matches no heading",
+            ],
+        )
+
+    def test_old_project_needs_none_but_its_links_are_checked(self) -> None:
+        self.project()
+        self.assertEqual(self.failures(), [])
+        self.write("x/REFERENCE.md", "[a](gone.md)\n")
+        self.assertEqual(
+            self.failures(), ["x/REFERENCE.md: link gone.md does not exist"]
+        )
+
+
+class TestIntroduction(NewCase):
+    NO_NEED = (
+        'y/README.md: no paragraph beginning "**What you need:**" before the first ##'
+    )
+
+    def test_missing_or_wrong_paragraph_fails(self) -> None:
+        for text in (
+            "",
+            "**What you need:**",
+            "**What you need:**   ",
+            "What you need: fractions.",
+            "  **What you need:** fractions.",
+            "Read.\n**What you need:** fractions.",
+            f"<!-- {NEED} -->",
+            f"```\n{NEED}\n```",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.check((NEED, text)), [self.NO_NEED])
+
+    def test_paragraph_after_the_first_section_does_not_count(self) -> None:
+        out = self.check((NEED, ""), ("Computes things.", NEED))
+        self.assertEqual(out, [self.NO_NEED])
+
+
+class TestTryItFirst(NewCase):
+    NO_QUESTION = (
+        "y/README.md: ## Ways to solve it has no paragraph beginning "
+        '"**Try it first:**" before its first table'
+    )
+    NONE_AT_ALL = 'y/README.md: no paragraph beginning "**Try it first:**"'
+
+    def one_way(self, *edits: tuple[str, str]) -> list[str]:
+        with mock.patch.object(cpr, "ONE_WAY", frozenset({"y"})):
+            return self.check(*edits)
+
+    def test_missing_or_wrong_paragraph_fails(self) -> None:
+        for text in (
+            "",
+            "**Try it first:**",
+            "**try it first:** which?",
+            "Text.\n**Try it first:** which?",
+            f"<!-- {TRY} -->",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.check((TRY, text)), [self.NO_QUESTION])
+
+    def test_question_after_the_table_is_too_late(self) -> None:
+        out = self.check((f"{TRY}\n\n{WAYS_TABLE}", f"{WAYS_TABLE}\n\n{TRY}"))
+        self.assertEqual(out, [self.NO_QUESTION])
+
+    def test_question_elsewhere_does_not_serve_a_table(self) -> None:
+        self.assertEqual(self.check((TRY, ""), ("Maths.", TRY)), [self.NO_QUESTION])
+
+    def test_one_way_project_needs_one_anywhere(self) -> None:
+        table = (f"{TRY}\n\n{WAYS_TABLE}", "One sensible way: sieve.")
+        self.assertEqual(self.one_way(table), [self.NONE_AT_ALL])
+        self.assertEqual(self.one_way(table, ("Maths.", TRY)), [])
 
 
 class TestHowToRunLink(NewCase):
@@ -1711,6 +1880,12 @@ class TestRustInnerAttributes(RustCase):
         self.assertEqual(self.cite(src, "next"), [])
 
 
+class TestWorkflowTrigger(unittest.TestCase):
+    def test_a_manual_alone_triggers_scripts_yml(self) -> None:
+        workflow = REPO_ROOT / ".github" / "workflows" / "scripts.yml"
+        self.assertIn('- "*/REFERENCE.md"\n', workflow.read_text(encoding="utf-8"))
+
+
 class TestCli(RepoCase):
     def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         script = REPO_ROOT / "scripts" / "check_project_readmes.py"
@@ -1736,6 +1911,8 @@ class TestCli(RepoCase):
         # The subprocess sees the real set, so the fixture follows it.
         old = "prime" in REAL_OLD_LAYOUT
         self.project(name="prime", readme=None if old else new_readme("prime"))
+        if not old:
+            self.write("prime/REFERENCE.md", REFERENCE)
         proc = self.run_cli("--root", str(self.root), "prime")
         self.assertEqual((proc.returncode, proc.stdout), (0, ""))
 

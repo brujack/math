@@ -1089,6 +1089,10 @@ assert_readme_check_runs() { # <changed path>
     assert_readme_check_runs "pi/README.md"
 }
 
+@test "a project REFERENCE.md push runs the project README check" {
+    assert_readme_check_runs "pi/REFERENCE.md"
+}
+
 @test "root README.md push runs the project README check" {
     assert_readme_check_runs "README.md"
 }
