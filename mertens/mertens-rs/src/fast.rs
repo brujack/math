@@ -1,15 +1,26 @@
 //! M(x) the fast way, without a table: the numbers up to u go by in pieces, and
 //! no piece has to know the total before it until the pieces are in order.
+//!
+//! Divisions are whole divisions here. The M(x / k) for k from 1 to x add up to
+//! 1. Using that rule again for every M above u gives
+//!
+//! ```text
+//! M(x) = sum of score(i) * S(x / i)   over the i with x / i above u
+//! S(y) = 1 - sum of M(y / k)          over the k from 2 on with y / k up to u
+//! ```
+//!
+//! So M(x) is the sum of those score(i), less score(i) * M(q) for every pair
+//! (i, k), where q = x / (i * k). The piece that holds q knows M(q) only as
+//! B + t(q): B is the sum of the scores before the piece, t(q) the running total
+//! inside it. For one piece the terms therefore add up to inside + B * asked,
+//! where inside is the sum of score(i) * t(q), the inside part, and asked the
+//! sum of score(i): how often B is asked for.
 
+use crate::pieces::{BATCH, PIECE, in_parallel, piece_end};
 use crate::sieve::{mobius, primes_up_to, scores_into};
-use rayon::prelude::*;
 use std::cell::RefCell;
 use std::ops::Add;
 
-/// The numbers in one piece. Their products fit in the cache of one thread.
-const PIECE: u64 = 1 << 17;
-/// The pieces that are worked on before their sums are put in order.
-const BATCH: u64 = 256;
 /// The tasks of a piece up to the square root of x, which holds much of the work.
 const TASKS: u64 = 64;
 
@@ -64,15 +75,17 @@ impl Sum {
 
     /// What one task adds for the piece lo to hi. Task 0 also carries the sum of
     /// the scores, so that the tasks of a piece add up to the piece.
-    fn task(&self, job: Job, hi: u64, buffers: &mut Buffers) -> PieceSum {
+    fn task(&self, job: Job, hi: u64) -> PieceSum {
         let Job { lo, task, tasks } = job;
-        let scores = self.total_up(lo, hi, buffers);
-        let inside = if goes_by_pairs(lo, self.root) {
-            self.by_pairs(lo, &buffers.totals)
-        } else {
-            self.by_i(lo, &buffers.totals, task, tasks)
-        };
-        PieceSum { scores: if task == 0 { scores } else { 0 }, ..inside }
+        BUFFERS.with_borrow_mut(|buffers| {
+            let scores = self.total_up(lo, hi, buffers);
+            let inside = if goes_by_pairs(lo, self.root) {
+                self.by_pairs(lo, &buffers.totals)
+            } else {
+                self.by_i(lo, &buffers.totals, task, tasks)
+            };
+            PieceSum { scores: if task == 0 { scores } else { 0 }, ..inside }
+        })
     }
 
     /// Returns the sum of the scores of the piece. It is sieved only when the
@@ -114,7 +127,7 @@ impl Sum {
         // x / (i * k) is in the piece exactly when below < i * k <= top.
         let (top, below) = (self.x / lo, self.x / (hi + 1));
         let last_i = self.large.len() as u64;
-        let r = top.isqrt().min(last_i);
+        let r = split_i(top, last_i);
         let mut sum = PieceSum::default();
         let mut add = |i: u64, k: u64| {
             let score = i128::from(self.score(i));
@@ -123,7 +136,9 @@ impl Sum {
         };
         // Each i up to r with its k.
         for i in (1..=r).filter(|&i| self.score(i) != 0) {
-            ((below / i + 1).max(2)..=top / i).for_each(|k| add(i, k));
+            // k is 2 or more without a test: hi is at most u, so below / i is 1
+            // or more.
+            (below / i + 1..=top / i).for_each(|k| add(i, k));
         }
         // Each larger i has a small k. So go through these k with their i.
         for k in 2..=top / (r + 1) {
@@ -151,10 +166,11 @@ impl PieceSum {
 /// where totals holds the running totals of the piece.
 fn inside_part(y: u64, lo: u64, totals: &[i32]) -> PieceSum {
     let hi = lo + totals.len() as u64 - 1;
-    let r = y.isqrt();
+    let (last_k, last_q) = last_k_and_q(y);
     let (mut inside, mut asked) = (0i128, 0i128);
-    // One by one for k up to r.
-    for k in (y / (hi + 1) + 1).max(2)..=(y / lo).min(r) {
+    // One by one for k up to last_k. k is 2 or more without a test: y is above u
+    // and hi is not, so y / (hi + 1) is 1 or more.
+    for k in y / (hi + 1) + 1..=(y / lo).min(last_k) {
         inside += i128::from(totals[(y / k - lo) as usize]);
         asked += 1;
     }
@@ -163,7 +179,7 @@ fn inside_part(y: u64, lo: u64, totals: &[i32]) -> PieceSum {
     // for each q is enough.
     let first = y / lo;
     let mut at_least = first;
-    for (q, &total) in (lo..=y / (r + 1)).zip(totals) {
+    for (q, &total) in (lo..=last_q).zip(totals) {
         let above = y / (q + 1);
         inside += i128::from(at_least - above) * i128::from(total);
         at_least = above;
@@ -172,12 +188,44 @@ fn inside_part(y: u64, lo: u64, totals: &[i32]) -> PieceSum {
     PieceSum { scores: 0, inside, asked }
 }
 
+/// Where S(y) changes from k to q: the last k that is taken one by one, and the
+/// last q that is taken by its weight.
+fn last_k_and_q(y: u64) -> (u64, u64) {
+    let root = y.isqrt();
+    (root, y / (root + 1))
+}
+
+/// The last i that is taken with each of its k. Each larger i has only small k,
+/// so from there on each k is taken with its i. top is x / lo and last_i the
+/// last large i.
+fn split_i(top: u64, last_i: u64) -> u64 {
+    top.isqrt().min(last_i)
+}
+
+/// What changes only the speed of mertens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Settings {
+    /// The last number that is sieved, from the square root of x to x.
+    u: u64,
+    /// The numbers in one piece.
+    piece: u64,
+    /// The pieces in one batch.
+    batch: u64,
+    /// The most tasks of one piece.
+    tasks: u64,
+}
+
+/// The settings that mertens uses for x.
+fn settings(x: u64) -> Settings {
+    Settings { u: sieve_limit(x), piece: PIECE, batch: BATCH, tasks: TASKS }
+}
+
 /// M(x), the sum of the scores of 1 to x, for x up to 10^19.
 pub fn mertens(x: u64) -> i64 {
     if x < 2 {
         return x as i64;
     }
-    mertens_with(x, sieve_limit(x), PIECE, BATCH, TASKS)
+    mertens_with(x, settings(x))
 }
 
 /// u, the last number that is sieved: x^(2/3), which balances sieve and sum.
@@ -197,11 +245,6 @@ fn icbrt(n: u128) -> u64 {
         }
     }
     root as u64
-}
-
-/// The last number of the piece from lo on.
-fn piece_end(lo: u64, piece: u64, u: u64) -> u64 {
-    (lo + piece - 1).min(u)
 }
 
 /// The number of tasks that the piece from lo on is split into. root is the
@@ -241,37 +284,32 @@ thread_local! {
     static BUFFERS: RefCell<Buffers> = RefCell::default();
 }
 
-/// Runs the jobs on the rayon pool and returns what each adds, with its lo, in
-/// the order of the jobs. Each job can be taken by a thread on its own: the
-/// heavy jobs are next to each other, and one thread must not get all of them.
-fn in_parallel(
-    jobs: &[Job],
-    run: impl Fn(Job, &mut Buffers) -> PieceSum + Sync,
-) -> Vec<(u64, PieceSum)> {
-    jobs.par_iter()
-        .with_max_len(1)
-        .map(|&job| (job.lo, BUFFERS.with_borrow_mut(|buffers| run(job, buffers))))
-        .collect()
+/// Adds the pieces of a batch, in order, to M before them and to the inside parts
+/// so far. parts holds what each job adds, those of one piece next to each other.
+fn join(mut before: i64, mut inside: i128, parts: &[(u64, PieceSum)]) -> (i64, i128) {
+    // In order of the pieces, so that the total before each one is known.
+    for of_piece in parts.chunk_by(|a, b| a.0 == b.0) {
+        let part = of_piece.iter().fold(PieceSum::default(), |all, &(_, one)| all + one);
+        inside += part.inside + i128::from(before) * part.asked;
+        before += part.scores;
+    }
+    (before, inside)
 }
 
-/// mertens with its settings given, for any x from 1 and u from the square root
-/// of x to x.
-fn mertens_with(x: u64, u: u64, piece: u64, batch: u64, most_tasks: u64) -> i64 {
+/// mertens with its settings given, for any x from 1.
+fn mertens_with(x: u64, settings: Settings) -> i64 {
+    let Settings { u, piece, batch, tasks: most_tasks } = settings;
     let sum = Sum::new(x, u);
     // M before the next piece, and the inside parts of all pieces so far.
-    let (mut before, mut inside) = (0i64, 0i128);
+    let (mut before, mut inside) = (0, 0);
     // Batch by batch, so that finished pieces do not pile up in memory.
     for first in (1..=u).step_by((piece * batch) as usize) {
         let pieces = (first..=u).step_by(piece as usize).take(batch as usize);
-        let parts = in_parallel(&jobs(pieces, sum.root, most_tasks), |job, buffers| {
-            sum.task(job, piece_end(job.lo, piece, u), buffers)
+        // The heavy jobs are next to each other, each for a thread of its own.
+        let parts = in_parallel(&jobs(pieces, sum.root, most_tasks), |&job| {
+            (job.lo, sum.task(job, piece_end(job.lo, piece, u)))
         });
-        // The pieces in order: now the total before each one is known.
-        for of_piece in parts.chunk_by(|a, b| a.0 == b.0) {
-            let part = of_piece.iter().fold(PieceSum::default(), |all, &(_, one)| all + one);
-            inside += part.inside + i128::from(before) * part.asked;
-            before += part.scores;
-        }
+        (before, inside) = join(before, inside, &parts);
     }
     // With u = x there is no large term, and M(x) is read from the sieve.
     if u == x {
@@ -286,8 +324,7 @@ fn mertens_with(x: u64, u: u64, piece: u64, batch: u64, most_tasks: u64) -> i64 
 mod tests {
     use super::*;
     use proptest::prelude::*;
-    use std::sync::{Condvar, Mutex, OnceLock};
-    use std::time::Duration;
+    use std::sync::OnceLock;
 
     const LIMIT: u64 = 1_000_000;
 
@@ -339,7 +376,7 @@ mod tests {
                     let u = u.clamp(x.isqrt(), x);
                     for &(piece, batch, most_tasks) in chosen {
                         assert_eq!(
-                            mertens_with(x, u, piece, batch, most_tasks),
+                            mertens_with(x, Settings { u, piece, batch, tasks: most_tasks }),
                             added(x),
                             "{x} {u} {piece} {batch} {most_tasks}"
                         );
@@ -389,14 +426,6 @@ mod tests {
     }
 
     #[test]
-    fn a_piece_ends_at_its_length_or_at_u() {
-        assert_eq!(piece_end(1, 7, 100), 7);
-        assert_eq!(piece_end(8, 7, 100), 14);
-        assert_eq!(piece_end(99, 7, 100), 100);
-        assert_eq!(piece_end(5, 1, 100), 5);
-    }
-
-    #[test]
     fn only_the_pieces_up_to_the_root_are_split() {
         assert_eq!(tasks(1, 100), 64);
         assert_eq!(tasks(100, 100), 64);
@@ -404,8 +433,63 @@ mod tests {
     }
 
     #[test]
-    fn a_piece_and_a_batch_have_their_sizes() {
-        assert_eq!((PIECE, BATCH, TASKS), (131_072, 256, 64));
+    fn the_settings_of_mertens() {
+        let expected = Settings { u: 100_000_000, piece: 131_072, batch: 256, tasks: 64 };
+        assert_eq!(settings(1_000_000_000_000), expected);
+    }
+
+    #[test]
+    fn where_a_sum_changes_from_k_to_q() {
+        // As small_ranges in mertens.py for y = 30.
+        assert_eq!(last_k_and_q(30), (5, 5));
+        assert_eq!(last_k_and_q(35), (5, 5));
+        assert_eq!(last_k_and_q(36), (6, 5));
+        assert_eq!(last_k_and_q(1), (1, 0));
+    }
+
+    #[test]
+    fn where_the_pairs_change_from_i_to_k() {
+        assert_eq!(split_i(99, 1000), 9);
+        assert_eq!(split_i(100, 1000), 10);
+        assert_eq!(split_i(100, 7), 7);
+    }
+
+    #[test]
+    fn a_sum_knows_the_square_root_of_x() {
+        assert_eq!(Sum::new(10_000, 464).root, 100);
+        assert_eq!(Sum::new(9999, 464).root, 99);
+    }
+
+    #[test]
+    fn a_piece_above_the_root_is_one_job_that_goes_through_the_pairs() {
+        let sum = Sum::new(10_000, 464);
+        assert_eq!(jobs([101].into_iter(), sum.root, 64).len(), 1);
+        let mut buffers = Buffers::default();
+        sum.total_up(101, 197, &mut buffers);
+        let whole = sum.by_pairs(101, &buffers.totals);
+        // A task that goes through the i adds only its share of them.
+        assert_ne!(sum.by_i(101, &buffers.totals, 1, 2).inside, whole.inside);
+        let found = sum.task(Job { lo: 101, task: 1, tasks: 2 }, 197);
+        assert_eq!((found.inside, found.asked), (whole.inside, whole.asked));
+    }
+
+    #[test]
+    fn the_next_job_of_a_piece_on_a_thread_does_not_sieve_again() {
+        let sum = Sum::new(1000, 100);
+        let job = Job { lo: 1, task: 0, tasks: 1 };
+        assert_eq!(sum.task(job, 10).scores, -1);
+        BUFFERS.with_borrow_mut(|buffers| buffers.totals[9] = 99);
+        assert_eq!(sum.task(job, 10).scores, 99);
+    }
+
+    #[test]
+    fn pieces_are_joined_in_order_with_large_numbers() {
+        let big = 1i128 << 64;
+        let part = |scores, inside, asked| PieceSum { scores, inside, asked };
+        // Two jobs of the piece at 1, then the piece at 9.
+        let parts = [(1, part(5, big, big)), (1, part(0, 1, 2)), (9, part(-3, 7, big / 2 + 5))];
+        let inside = 100 + (big + 1) + 10 * (big + 2) + 7 + 15 * (big / 2 + 5);
+        assert_eq!(join(10, 100, &parts), (12, inside));
     }
 
     #[test]
@@ -436,7 +520,7 @@ mod tests {
     /// The three numbers of the piece of PIECE numbers from lo on, for x = 10^19.
     fn piece_at_10_to_the_19(sum: &Sum, lo: u64) -> (i64, i128, i128) {
         let hi = piece_end(lo, PIECE, u64::MAX);
-        let part = sum.task(Job { lo, task: 0, tasks: 1 }, hi, &mut Buffers::default());
+        let part = sum.task(Job { lo, task: 0, tasks: 1 }, hi);
         (part.scores, part.inside, part.asked)
     }
 
@@ -483,28 +567,6 @@ mod tests {
         for threads in [1, 4] {
             assert_eq!(in_pool(threads, || mertens(10_000_000)), 1037, "{threads}");
         }
-    }
-
-    #[test]
-    fn neighbouring_jobs_run_on_different_threads() {
-        let started = Mutex::new([false; 2]);
-        let more = Condvar::new();
-        // Jobs 0 and 1 each wait for the other, or give up. The heavy jobs are
-        // next to each other, so one thread must not get a run of them.
-        let run = |job: Job, _: &mut Buffers| {
-            if let Ok(index) = usize::try_from(job.task)
-                && index < 2
-            {
-                let mut started = started.lock().unwrap();
-                started[index] = true;
-                more.notify_all();
-                let wait = Duration::from_secs(20);
-                let waited = more.wait_timeout_while(started, wait, |s| !(s[0] && s[1]));
-                assert!(!waited.unwrap().1.timed_out(), "job {index} ran alone");
-            }
-            PieceSum::default()
-        };
-        in_pool(4, || in_parallel(&jobs([1].into_iter(), 1, 64), run));
     }
 
     proptest! {
