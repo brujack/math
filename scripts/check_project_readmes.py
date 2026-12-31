@@ -3,10 +3,8 @@
 
 The standard is docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
 (R1 to R5, R13 to R15 and its amendments, and the rule of its component 4 that a
-heading holds no formula). A rewritten project has a lesson, README.md, and a
-manual for the person who maintains the program, REFERENCE.md. A project in
-OLD_LAYOUT is not rewritten yet and is checked against the sections of the
-2026-12-02 spec; anchors are checked for both.
+heading holds no formula). Every project has a lesson, README.md, and a manual
+for the person who maintains the program, REFERENCE.md.
 
 Usage: check_project_readmes.py [project ...]
 
@@ -53,19 +51,7 @@ PROJECTS: tuple[str, ...] = (
     "zeta",
 )
 
-HEADINGS: tuple[str, ...] = (  # of a project in OLD_LAYOUT
-    "What it computes",
-    "Quick start",
-    "The mathematics",
-    "Algorithm",
-    "Usage",
-    "Performance",
-    "Correctness",
-    "Build and test",
-    "References",
-)
-
-NEW_HEADINGS: tuple[str, ...] = (
+HEADINGS: tuple[str, ...] = (
     "What it computes",
     "How it works",
     "Ways to solve it",
@@ -87,19 +73,6 @@ TRY_START = "**Try it first:**"
 OUTSIDE_WORK = ("References", "Other programs")
 ONE_WAY_START = "One sensible way:"
 
-# Projects not rewritten yet, by name, so that a new project gets the new
-# layout. Rewriting a README takes its project out. When
-# this is empty, delete it with all that serves only the old layout: HEADINGS,
-# _check_old_sections, _check_precision (PRECISION_PROJECTS stays), and the
-# branches on this set in _check_headings and check_project.
-OLD_LAYOUT: frozenset[str] = frozenset(
-    {
-        "clique",
-        "descartes",
-        "triangle",
-        "zeta",
-    }
-)
 # Projects with one sensible way to solve their problem: a paragraph, no table.
 ONE_WAY: frozenset[str] = frozenset({"sq"})
 
@@ -388,16 +361,10 @@ def _check_root_link(project: str, lines: list[str]) -> list[str]:
 
 
 def _check_headings(project: str, lines: list[str]) -> list[str]:
-    expected = list(HEADINGS if project in OLD_LAYOUT else NEW_HEADINGS)
+    expected = list(HEADINGS)
     found = [name for _, name in _headings(lines)]
     if found == expected:
         return []
-    if project in OLD_LAYOUT and found == list(NEW_HEADINGS):
-        message = (
-            f"{project}/README.md: has the new ## headings: remove {project} from "
-            "OLD_LAYOUT in scripts/check_project_readmes.py"
-        )
-        return [message]
     return [
         f"{project}/README.md: ## headings differ: expected {expected}, found {found}"
     ]
@@ -436,10 +403,10 @@ def _check_badges(root: Path, project: str, lines: list[str]) -> list[str]:
     return failures
 
 
-def _check_performance(project: str, body: list[str], heading: str) -> list[str]:
+def _check_performance(project: str, body: list[str]) -> list[str]:
     if any("claude" in line for line in body):
         return []
-    return [f"{project}/README.md: {heading} has no line naming `claude`"]
+    return [f"{project}/README.md: ### Performance has no line naming `claude`"]
 
 
 def _is_separator_row(line: str) -> bool:
@@ -483,15 +450,12 @@ class _EntryCollector:
 
 
 def _reference_entries(body: list[str]) -> list[str]:
-    """Entries of a References section; HTML comments are not entries and a lone
+    """Entries of a References section without its comments; a lone
     `Not applicable:` line is the empty-section marker."""
     collector = _EntryCollector()
-    in_comment = False
     for line, fenced in zip(body, _fence_flags(body), strict=True):
         text = line.strip()
-        if in_comment or text.startswith("<!--"):
-            in_comment = "-->" not in text
-        elif fenced or not text or text.startswith("#"):
+        if fenced or not text or text.startswith("#"):
             collector.end_block()
         elif text.startswith("|"):
             collector.table_row(line, text)
@@ -515,25 +479,7 @@ def _check_references(project: str, entries: list[str]) -> list[str]:
     return failures
 
 
-def _check_precision(project: str, lines: list[str]) -> list[str]:
-    if project not in PRECISION_PROJECTS:
-        return []
-    body = _section(lines, "The mathematics")
-    if any(line.strip() == "### Precision" for _, line in _prose(body)):
-        return []
-    return [f"{project}/README.md: ### Precision missing under ## The mathematics"]
-
-
-def _check_old_sections(project: str, lines: list[str]) -> list[str]:
-    failures = _check_performance(
-        project, _section(lines, "Performance"), "## Performance"
-    )
-    entries = _reference_entries(_section(lines, "References"))
-    failures += _check_references(project, entries)
-    return failures + _check_precision(project, lines)
-
-
-# --- the new layout --------------------------------------------------------
+# --- the sections ----------------------------------------------------------
 
 
 def _check_subsections(project: str, lines: list[str]) -> list[str]:
@@ -730,7 +676,7 @@ def _check_reference_file(project: str, path: Path, lines: list[str]) -> list[st
     return failures
 
 
-def _check_new_sections(project: str, lines: list[str]) -> list[str]:
+def _check_sections(project: str, lines: list[str]) -> list[str]:
     failures = _check_subsections(project, lines)
     failures += _check_run_link(project, lines)
     failures += _check_need(project, lines)
@@ -740,7 +686,7 @@ def _check_new_sections(project: str, lines: list[str]) -> list[str]:
     failures += _check_outside_work(project, lines)
     failures += _check_formulas(project, lines)
     body = _subsection(lines, "Our results", "Performance")
-    failures += _check_performance(project, body, "### Performance")
+    failures += _check_performance(project, body)
     entries = _reference_entries(_subsection(lines, "Outside work", "References"))
     if not entries:
         failures.append(f"{project}/README.md: ### References has no entry")
@@ -1238,9 +1184,7 @@ def check_project(root: Path, project: str) -> list[str]:
     readme = root / project / "README.md"
     if not readme.is_file():
         return [f"{project}/README.md missing"]
-    lines = _lines(readme)
-    if project not in OLD_LAYOUT:
-        lines = _uncommented(lines)  # what a comment holds is not there
+    lines = _uncommented(_lines(readme))  # what a comment holds is not there
     failures = _check_headings(project, lines)
     failures += _check_links(root, readme)
     failures += _check_root_link(project, lines)
@@ -1251,13 +1195,9 @@ def check_project(root: Path, project: str) -> list[str]:
     if project == "descartes" and descartes.is_file():
         failures += _check_links(root, descartes)
     failures += _check_badges(root, project, lines)
-    if project in OLD_LAYOUT:
-        failures += _check_old_sections(project, lines)
-        table_scope = lines
-    else:
-        failures += _check_new_sections(project, lines)
-        failures += _check_reference_file(project, reference, lines)
-        table_scope = _section(lines, "How this program does it")
+    failures += _check_sections(project, lines)
+    failures += _check_reference_file(project, reference, lines)
+    table_scope = _section(lines, "How this program does it")
     failures += _check_code_refs(root, project, table_scope, _Sources())
     return failures
 

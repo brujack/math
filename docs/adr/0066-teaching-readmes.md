@@ -3,6 +3,9 @@
 **Date:** 2026-12-30
 **Status:** Accepted
 
+**Note, 2026-12-31:** the last README has been rewritten, so the old layout is gone from
+the checker. It now knows one layout only. The points below about the move are history.
+
 ## Context
 
 The project READMEs share the tested structure of [ADR-0054](0054-project-readmes-follow-one-tested-standard.md), and most explain the mathematics of the method they use. What most lack is a comparison: why this way and not another. A reader learns that `fib` adds numbers up, but not that this is a poor way to get one large Fibonacci number and the best way to list them all.
