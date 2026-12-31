@@ -1,7 +1,7 @@
-"""The numbers that primepi/README.md explains the four methods with must be true.
+"""The numbers that primepi's README.md and REFERENCE.md state must be true.
 
-Each number is computed here and then looked for in the section of the README that
-states it. The questions of the recursions are counted by code of this file, because
+Each number is computed here and then looked for in the file and section that
+state it. The questions of the recursions are counted by code of this file, because
 the program counts steps and not how often a question repeats. The leaves of lmo are
 also found by code of this file, from their definition. The steps of legendre, meissel
 and lmo from N = 9 on take too long to compute, so they are pinned here, as are the
@@ -21,39 +21,68 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 from types import ModuleType
 from typing import NamedTuple
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-README = REPO_ROOT / "primepi" / "README.md"
+LESSON = "README.md"
+MANUAL = "REFERENCE.md"
+PAGES = {name: REPO_ROOT / "primepi" / name for name in (LESSON, MANUAL)}
 PROGRAM = REPO_ROOT / "primepi" / "primepi.py"
 RUST_LIBRARY = REPO_ROOT / "primepi" / "primepi-rs" / "src" / "lib.rs"
 
-WHY = "### Why there are four methods"
+# Sections of the lesson.
+COUNT_LEFT = "### Count what is left"
+TO_PRIMES = "### From what is left to the primes"
+LEGENDRE = "### legendre: count what survives crossing out"
+TABLE = "### table: fill in every value from the bottom"
 MEISSEL = "### meissel: look settled answers up"
 LMO = "### lmo: stop the recursion early and answer the rest in one pass"
-EXAMPLE = "### One example by hand"
-DEFINITIONS = "### Definitions"
-TABLE = "### table: fill in every value from the bottom"
-STEPS = "### Steps"
-TIMES = "### Time and memory"
-CHOICE = "### Which method to choose"
-REPEATS = "### Repeated questions"
-FASTEST = "### Which is fastest in each language"
 SIDE_BY_SIDE = "### The four methods side by side"
+KNOW = "### How do you know that the count is right?"
+QUICK_START = "### Quick start"
+# Sections of the reference.
 USAGE = "## Usage"
-MATHEMATICS = [
-    DEFINITIONS,
-    WHY,
-    "### legendre: count what survives crossing out",
-    "### The fact that the three faster methods use",
-    TABLE,
-    MEISSEL,
-    LMO,
-    EXAMPLE,
+ALL_FOUR = "### All four side by side"
+CHOICE = "### Which method to choose"
+FASTEST = "### Which is fastest in each language"
+STEPS = "### Steps"
+TWELVE = "### The steps at x = 100"
+WITH_P2 = "### Meissel's form with P2"
+LEAVES = "### The leaves of lmo at 10^8"
+WHERE = "### Where lmo cuts"
+COMPARED = "### The four methods compared"
+TIMES = "### Time and memory"
+REPEATS = "### Repeated questions"
+FURTHER = "### A lookup further down"
+AS_PHI = "### The counters as φ"
+CORRECTNESS = "## Correctness"
+# The ### headings of each file that holds mathematics, in order.
+HOW_IT_WORKS = [COUNT_LEFT, TO_PRIMES]
+WAYS = [LEGENDRE, TABLE, MEISSEL, LMO, SIDE_BY_SIDE, KNOW]
+MANUAL_HEADINGS = [
+    "### The columns",
+    ALL_FOUR,
+    CHOICE,
+    FASTEST,
+    STEPS,
+    TWELVE,
+    WITH_P2,
+    FURTHER,
+    AS_PHI,
+    LEAVES,
+    WHERE,
+    COMPARED,
+    TIMES,
+    REPEATS,
+    "### What threads change",
     "### Precision",
+    "### Inner workings",
 ]
 METHODS = ("legendre", "table", "meissel", "lmo")
+# The rows of the step table that the lesson shows.
+LESSON_ROWS = (2, 5, 8, 11, 13)
 # The methods whose repeated questions the README counts.
 REPEATING = ("legendre", "table", "meissel")
 # The steps of legendre, meissel and lmo for N = 9 to 13. Runs of primepi.py on
@@ -110,13 +139,21 @@ LARGEST_PUBLISHED_COUNTS = (
 )
 # The steps of table at N = 16, from a run of the Rust program on 2026-12-30.
 PINNED_TABLE_STEPS_16 = 306_402_798_264
+# phi(10^9, 168), the sum that Meissel had 57 too small: D. H. Lehmer, Illinois J.
+# Math. 3 (1959) 381-388. Counting it takes 6 seconds, so it is pinned, and a test
+# checks it against pi(10^9).
+PINNED_PHI_10_9 = 81_515_102
+# Meissel's count of pi(10^9) from 1885 and the error of his phi(10^9, 168).
+MEISSEL_COUNT = 50_847_478
+MEISSEL_SLIP = 57
 
 
 class Statement(NamedTuple):
-    """A text that the section under heading holds exactly once."""
+    """A text that the section under heading of one file holds exactly once."""
 
     heading: str
     text: str
+    file: str = LESSON
 
 
 def load_program() -> ModuleType:
@@ -141,10 +178,12 @@ def section(readme: str, heading: str) -> str:
     return re.split(rf"^#{{1,{level}}} ", rest, maxsplit=1, flags=re.MULTILINE)[0]
 
 
-def missing(readme: str, statements: list[Statement]) -> list[Statement]:
+def missing(pages: dict[str, str], statements: list[Statement]) -> list[Statement]:
     """The statements that their section does not hold exactly once."""
-    text = flat(readme)
-    return [s for s in statements if section(text, s.heading).count(s.text) != 1]
+    texts = {name: flat(text) for name, text in pages.items()}
+    return [
+        s for s in statements if section(texts[s.file], s.heading).count(s.text) != 1
+    ]
 
 
 def primes_to(limit: int) -> list[int]:
@@ -309,9 +348,9 @@ def lmo_kinds(x: int) -> Kinds:
     return Kinds(sum(map(bool, mu)), one, looked_up, counted, pairs)
 
 
-def in_words(numbers: list[int]) -> str:
-    """The numbers as in a sentence: 1, 2 and 3."""
-    return ", ".join(map(str, numbers[:-1])) + f" and {numbers[-1]}"
+def in_words(items: Sequence[int | str]) -> str:
+    """The items as in a sentence: 1, 2 and 3."""
+    return ", ".join(map(str, items[:-1])) + f" and {items[-1]}"
 
 
 def split_question(z: int, b: int, n: int, y: int, primes: list[int]) -> list[str]:
@@ -348,7 +387,7 @@ def lmo_example_statements() -> list[Statement]:
     count = phi + a - 1 - sum(pairs.values())
     texts = [
         f"y = ⌊∛{x}⌋ = {y}",
-        f"so a = {a}.",
+        f"so c = {a}.",
         f"{terms} = {ordinary}.",
         f"only p = {p} with m = {m}, because {m} ≤ {y} < {m} · {p}",
         f"u = ⌊{x}/{m * p}⌋ = {u}",
@@ -389,14 +428,14 @@ def lmo_example_statements() -> list[Statement]:
             texts.append(
                 f"| {p} | {m} | {u} | u ≥ {p * p} | counted: {listed}, so {len(left)} |"
             )
-    return [Statement(EXAMPLE, text) for text in texts]
+    return [Statement(LMO, text) for text in texts]
 
 
 def lmo_statements() -> list[Statement]:
     """The leaves of each kind at 10^8, and y and the sieve for each factor at 10^12."""
     kinds = lmo_kinds(10**8)
     steps = kinds.ordinary + kinds.looked_up + kinds.counted + kinds.pairs
-    rows = [
+    leaves = [
         f"| ordinary leaves | {kinds.ordinary:,} | {kinds.ordinary:,} |",
         f"| special leaves, 1. known to be 1 | {kinds.one:,} | 0 |",
         f"| special leaves, 2. looked up | {kinds.looked_up:,} | {kinds.looked_up:,} |",
@@ -404,15 +443,19 @@ def lmo_statements() -> list[Statement]:
         f"| terms of P2 | {kinds.pairs:,} | {kinds.pairs:,} |",
         f"| together | | {steps:,} |",
         f"At x = 10^8, y is {cut(10**8):,}",
-        f"At x = 10^12 the rule gives f = {cut(10**12) // cube_root(10**12)}.",
-        *split_question(100, 2, 1, cut(100), primes_to(cut(100))),
     ]
+    tree = split_question(100, 2, 1, cut(100), primes_to(cut(100)))
+    factors = [f"At x = 10^12 the rule gives f = {cut(10**12) // cube_root(10**12)}."]
     x = 10**12
     for f, pinned in PINNED_FACTOR_STEPS.items():
         y = f * cube_root(x)
         label = f"{f} (used)" if y == cut(x) else str(f)
-        rows.append(f"| {label} | {y:,} | {x // y:,} | {pinned:,} |")
-    return [Statement(LMO, row) for row in rows]
+        factors.append(f"| {label} | {y:,} | {x // y:,} | {pinned:,} |")
+    return [
+        *[Statement(LEAVES, row, MANUAL) for row in leaves],
+        *[Statement(LMO, row) for row in tree],
+        *[Statement(WHERE, row, MANUAL) for row in factors],
+    ]
 
 
 def example_statements() -> list[Statement]:
@@ -422,35 +465,49 @@ def example_statements() -> list[Statement]:
     terms = [survivors(x // p, primes[:i]) for i, p in enumerate(primes)]
     left = survivors(x, primes)
     crossed_out = [left_after(x, primes[:i]) for i in range(len(primes) + 1)]
-    texts = [
+    legendre = [
         f"{x} − {' − '.join(map(str, terms))} = {left}",
         f"{left} + {len(primes)} − 1 = {counted}",
-        ", ".join(map(str, crossed_out)),
         f"33 − {survivors(16, [])} = {survivors(33, [2])}",
+    ]
+    goes = ", ".join(map(str, crossed_out))
+    table = [
         f"S(33) = {left_after(33, [2])} is",
+        "| Counter v | " + " | ".join(map(str, cells(x))) + " |",
+    ]
+    meissel = []
+    further = [
         f"{len(primes_to(8))} − 1 + 1 = {survivors(8, [2])}",
         f"25 − {survivors(12, [])} − {survivors(8, [2])} = {survivors(25, [2, 3])}",
-        "| Cell v | " + " | ".join(map(str, cells(x))) + " |",
     ]
-    for look_up in (False, True):
-        steps = list_of_steps(x, len(primes), primes, look_up)
-        texts.append(f"{len(steps)} steps: {', '.join(steps)}.")
+    steps = list_of_steps(x, len(primes), primes, False)
+    twelve = f"{len(steps)} steps of `legendre` at x = 100: {', '.join(steps)}."
+    takes = f"For {x} `legendre` takes {len(steps)} steps."
+    steps = list_of_steps(x, len(primes), primes, True)
+    meissel.append(f"{len(steps)} steps: {', '.join(steps)}.")
     for i in range(len(primes) + 1):
         name = f"after {primes[i - 1]}" if i else "start"
         row = " | ".join(str(left_after(v, primes[:i])) for v in cells(x))
-        texts.append(f"| {name} | {row} |")
+        table.append(f"| {name} | {row} |")
     for i, p in enumerate(primes):
         z = x // p
         reads, below = left_after(z, primes[:i]), left_after(p - 1, primes[:i])
-        texts.append(
+        table.append(
             f"| {p} | S({z}) = {reads}, S({p - 1}) = {below} "
             f"| {reads} − {below} = {reads - below} | {crossed_out[i + 1]} |"
         )
         if p <= z < p * p:
             known = len(primes_to(z))
-            texts.append(f"z = {z} < {p * p}")
-            texts.append(f"π({z}) − {i} + 1 = {known} − {i} + 1 = {terms[i]}")
-    return [Statement(EXAMPLE, text) for text in texts]
+            meissel.append(f"w = {z} < {p * p}")
+            meissel.append(f"π({z}) − {i} + 1 = {known} − {i} + 1 = {terms[i]}")
+    return [
+        *[Statement(LEGENDRE, text) for text in [*legendre, takes]],
+        *[Statement(TABLE, text) for text in table],
+        *[Statement(MEISSEL, text) for text in meissel],
+        Statement(TWELVE, twelve, MANUAL),
+        Statement(AS_PHI, f"S(100) goes {goes}.", MANUAL),
+        *[Statement(FURTHER, text, MANUAL) for text in further],
+    ]
 
 
 def worked_out_statements() -> list[Statement]:
@@ -472,21 +529,24 @@ def worked_out_statements() -> list[Statement]:
     share = PINNED_STEPS[11][1] / updates[11]
     factor = PINNED_STEPS[10][0] / updates[10]
     return [
-        Statement(DEFINITIONS, f"φ(20, 2) = {survivors(20, [2, 3])}"),
+        Statement(COUNT_LEFT, f"φ(20, 2) = {survivors(20, [2, 3])}"),
         Statement(TABLE, f"for x = 10^8 only {len(cells(10**8)):,}"),
-        Statement(WHY, f"only {questions:,} of them"),
+        Statement(TABLE, f"only {questions:,} of them"),
         Statement(
             REPEATS,
             f"of the {updates[8]:,} updates at 10^8, "
             f"the count depends on only {needed_updates(10**8):,}",
+            MANUAL,
         ),
-        Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}"),
-        Statement(STEPS, f"At x = 100 this gives {updates_by_the_rule(100)} steps"),
-        Statement(CHOICE, f"{updates[15]:,} steps at 10^15"),
-        Statement("## Correctness", f"| π(10^k) | {' | '.join(counts)} |"),
-        Statement(FASTEST, f"takes {share:.0%} of the steps of `table`"),
-        Statement(TIMES, f"it takes {factor:.0f} times the steps of `table`"),
-        *[Statement(STEPS, row) for row in rows],
+        Statement(STEPS, f"{per_size[0]}, {per_size[1]} and {per_size[2]}", MANUAL),
+        Statement(
+            STEPS, f"At x = 100 this gives {updates_by_the_rule(100)} steps", MANUAL
+        ),
+        Statement(CHOICE, f"{updates[15]:,} steps at 10^15", MANUAL),
+        Statement(CORRECTNESS, f"| π(10^k) | {' | '.join(counts)} |", MANUAL),
+        Statement(FASTEST, f"takes {share:.0%} of the steps of `table`", MANUAL),
+        Statement(TIMES, f"it takes {factor:.0f} times the steps of `table`", MANUAL),
+        *[Statement(STEPS, row, MANUAL) for row in rows],
     ]
 
 
@@ -499,8 +559,140 @@ def large_step_statements(program: ModuleType) -> list[Statement]:
             f"{n:,}" + (" *" if k > program.LIMITS[name][0] else "")
             for name, n in zip(METHODS, steps, strict=True)
         )
-        found.append(Statement(STEPS, f"| {k} | {row} |"))
+        found.append(Statement(STEPS, f"| {k} | {row} |", MANUAL))
+        if k in LESSON_ROWS:
+            found.append(Statement(SIDE_BY_SIDE, f"| {k} | {row} |"))
     return found
+
+
+def lesson_statements(program: ModuleType) -> list[Statement]:
+    """The figures of the puzzles, the sheets and Meissel's slip."""
+    two_three = survivors(100, [2, 3])
+    both = 100 // 6
+    left = in_words([n for n in range(1, 49) if all(n % p for p in (2, 3, 5))])
+    crossed = [m for m in range(1, 100 // 7 + 1) if all(m % p for p in (2, 3, 5))]
+    seven = in_words([f"7 · {m}" for m in crossed])
+    at_28 = [n for n in range(1, 1000 // 35 + 1) if n % 2 and n % 3]
+    big = 10**9
+    sheet = {name: program.sieved_to(name, big) for name in METHODS}
+    count = PUBLISHED_COUNTS[9 - 6]
+    short = count - MEISSEL_COUNT
+    assert MEISSEL_SLIP - 1 == short
+    pairs = [
+        (COUNT_LEFT, f"100 − {100 // 2} − {100 // 3} = {100 - 100 // 2 - 100 // 3}"),
+        (COUNT_LEFT, f"there are {both} of them"),
+        (COUNT_LEFT, f"{100 - 100 // 2 - 100 // 3} + {both} = {two_three} numbers"),
+        (COUNT_LEFT, f"φ(100, 2) = {two_three}"),
+        (TO_PRIMES, f"so a = {len(primes_to(10))}."),
+        (TO_PRIMES, f"π(100) = φ(100, 4) + {len(primes_to(10)) - 1}"),
+        (LEGENDRE, f"They are 7 times something: {seven}."),
+        (LEGENDRE, f"the somethings: {', '.join(map(str, crossed))}."),
+        (LEGENDRE, f"⌊100/7⌋ = {100 // 7}"),
+        (LEGENDRE, f"φ({100 // 7}, 3) = {len(crossed)} numbers"),
+        (LEGENDRE, f"a sheet of {sheet['legendre']:,} numbers"),
+        (TABLE, f"But {len(cells(big)):,} counters"),
+        (MEISSEL, f"Left are {left}:"),
+        (MEISSEL, f"7 · 7 = {7 * 7}"),
+        (MEISSEL, f"{sheet['meissel']:,} numbers for 10^9"),
+        (LMO, "cut at y = 10."),
+        (LMO, f"φ(⌊1000/35⌋, 2) = φ({1000 // 35}, 2)"),
+        (
+            LMO,
+            f"{', '.join(map(str, at_28[:-1]))} and {at_28[-1]}, the answer is {len(at_28)}.",
+        ),
+        (LMO, f"{sheet['lmo']:,} numbers for 10^9"),
+        (KNOW, f"it says {count:,}, and that is {short} more"),
+        (KNOW, f"There are {len(primes_to(1000))} such primes"),
+        (KNOW, f"φ(10^9, {len(primes_to(1000))})"),
+        (KNOW, f"{PINNED_PHI_10_9:,} numbers are left"),
+        (KNOW, f"was {MEISSEL_SLIP} too small"),
+        (KNOW, f"so {short} primes were missing"),
+    ]
+    return [Statement(heading, text) for heading, text in pairs]
+
+
+def trade_statements(program: ModuleType) -> list[Statement]:
+    """The sheet and the work of each method at 10^9, and the newer puzzles."""
+    big = 10**9
+    legendre, meissel, lmo = PINNED_STEPS[9]
+    steps: dict[str, int] = {
+        "legendre": legendre,
+        "table": updates_by_the_rule(big),
+        "meissel": meissel,
+        "lmo": lmo,
+    }
+    sheet = {name: program.sieved_to(name, big) for name in METHODS}
+    found = [
+        Statement(heading, f"{steps[name]:,} steps for 10^9")
+        for name, heading in zip(METHODS, (LEGENDRE, TABLE, MEISSEL, LMO), strict=True)
+    ]
+    for name in METHODS:
+        size = f"{sheet[name]:,}" if sheet[name] else "none"
+        row = f"| `{name}` | {size} | {steps[name]:,} |"
+        found.append(Statement(SIDE_BY_SIDE, row))
+
+    x = 100
+    lengths = sorted({x // k for k in range(1, x + 1)}, reverse=True)
+    primes = primes_to(10)
+    updates = sum(v >= p * p for p in primes for v in cells(x))
+    # The counter for 10 is in both lists of the program.
+    r = math.isqrt(x)
+    twice = x // r
+    assert twice == r
+    assert updates_by_the_rule(x) - updates == sum(r >= p * p for p in primes)
+
+    y = 10
+    special = {(p, m): 1000 // (p * m) for p, m in special_leaves(1000, y)}
+    values = {
+        (u, len(primes_to(p - 1))): survivors(u, primes_to(p - 1))
+        for (p, _), u in special.items()
+    }
+    assert all(u >= p * p for (p, _), u in special.items())
+    four = [f"φ({u}, {b}) = {n}" for (u, b), n in sorted(values.items())]
+
+    u = 1000 // (3 * 5)
+    first = survivors(50, [2])
+    second = survivors(u, [2]) - first
+
+    small = primes_to(math.isqrt(60))
+    terms = [survivors(60 // p, small[:i]) for i, p in enumerate(small)]
+    phi = survivors(60, small)
+    count = len(primes_to(60))
+    assert phi + len(small) - 1 == count
+    after = [left_after(60, small[:i]) for i in range(len(small) + 1)]
+
+    lmo_cut = program.cut(big)
+    words = {4: "four"}
+    pairs = [
+        (LEGENDRE, f"φ(6, 1) = 6 − {6 // 2} = {survivors(6, [2])}."),
+        (
+            TABLE,
+            f"only {len(lengths)} different numbers: {in_words(lengths)}.",
+        ),
+        (TABLE, f"are updated {updates} times"),
+        (TABLE, f"takes {updates_by_the_rule(x)} steps"),
+        (TABLE, f"the counter for {twice} twice"),
+        (LMO, "The recursion divides by 7 and by 3."),
+        (LMO, f"n = 7 · 3 = {7 * 3} is above {y}"),
+        (LMO, f"φ(⌊1000/21⌋, 1) = φ({1000 // 21}, 1)."),
+        (LMO, f"There are {survivors(1000 // 21, [2])}."),
+        (
+            LMO,
+            f"there are {words[len(special)]} special leaves, and all {words[len(special)]}",
+        ),
+        (LMO, f"{', '.join(four[:-1])} and {four[-1]}."),
+        (LMO, f"Take the leaf φ({u}, 1) = {survivors(u, [2])}, where p = 3"),
+        (LMO, f"{first} odd numbers stand. Keep the {first},"),
+        (LMO, f"from 51 to {u}, {second} odd numbers stand."),
+        (LMO, f"φ({u}, 1) = {first} + {second} = {first + second}"),
+        (KNOW, f"φ(60, {len(small)}) = 60 − {' − '.join(map(str, terms))} = {phi}"),
+        (KNOW, f"π(60) = {phi} + {len(small)} − 1 = {count}."),
+        (KNOW, f"starts at {after[0]} and goes"),
+        (KNOW, f"to {in_words(after[1:])}. So π(60) = {after[-1]}."),
+        (KNOW, f"He cut at ∛x = {cube_root(big):,}"),
+        (KNOW, f"would cut 10^9 at {lmo_cut:,}."),
+    ]
+    return found + [Statement(heading, text) for heading, text in pairs]
 
 
 class RustLimits(NamedTuple):
@@ -559,28 +751,29 @@ def both_language_statements(program: ModuleType) -> list[Statement]:
     largest = " | ".join(f"{count:,}" for count in LARGEST_PUBLISHED_COUNTS)
     lmo = PINNED_LMO_STEPS
     return [
-        *[Statement(USAGE, row) for row in limits],
+        *[Statement(USAGE, row, MANUAL) for row in limits],
         *[
             Statement(
-                SIDE_BY_SIDE,
+                COMPARED,
                 f"| Largest N, {language} | "
                 + " | ".join(str(numbers[name]) for name in order)
                 + " |",
+                MANUAL,
             )
             for language, numbers in (("Python", python), ("Rust", in_rust))
         ],
-        Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB"),
-        Statement(CHOICE, f"about {sieve_gib[15]:.0f} GiB"),
+        Statement(USAGE, f"about {sieve_gib[14]:.0f} GiB", MANUAL),
+        Statement(CHOICE, f"about {sieve_gib[15]:.0f} GiB", MANUAL),
         *[
-            Statement(STEPS, f"| {k} | {table[k]:,} | {lmo[k]:,} |")
+            Statement(STEPS, f"| {k} | {table[k]:,} | {lmo[k]:,} |", MANUAL)
             for k in table
             if k > 13
         ],
-        *[Statement(STEPS, f"| {k} | — | {lmo[k]:,} |") for k in (17, 18, 19)],
-        Statement("## Correctness", f"| π(10^k) | {largest} |"),
-        Statement(FASTEST, f"{table[11] / 1e6:.1f} million"),
-        Statement(FASTEST, f"{PINNED_STEPS[11][1] / 1e6:.1f} million"),
-        Statement("## Correctness", f"| π(10^k) | {larger} |"),
+        *[Statement(STEPS, f"| {k} | — | {lmo[k]:,} |", MANUAL) for k in (17, 18, 19)],
+        Statement(CORRECTNESS, f"| π(10^k) | {largest} |", MANUAL),
+        Statement(FASTEST, f"{table[11] / 1e6:.1f} million", MANUAL),
+        Statement(FASTEST, f"{PINNED_STEPS[11][1] / 1e6:.1f} million", MANUAL),
+        Statement(CORRECTNESS, f"| π(10^k) | {larger} |", MANUAL),
     ]
 
 
@@ -594,7 +787,9 @@ def measured_statements(program: ModuleType) -> list[Statement]:
     for k, steps in steps_at.items():
         x = 10**k
         row = " | ".join(f"{steps[name]:,}" for name in METHODS)
-        found.append(Statement(STEPS, f"| {k} | {row} |"))
+        found.append(Statement(STEPS, f"| {k} | {row} |", MANUAL))
+        if k in LESSON_ROWS:
+            found.append(Statement(SIDE_BY_SIDE, f"| {k} | {row} |"))
         if k < 6:
             continue
         different = {
@@ -607,24 +802,29 @@ def measured_statements(program: ModuleType) -> list[Statement]:
             row = (
                 f"| {k} | {name} | {steps[name]:,} | {different[name]:,} | {average} |"
             )
-            found.append(Statement(REPEATS, row))
+            found.append(Statement(REPEATS, row, MANUAL))
             if k == 8:
-                found.append(Statement(WHY, f"{average} times"))
+                heading = {"legendre": LEGENDRE, "table": TABLE, "meissel": MEISSEL}
+                found.append(Statement(heading[name], f"{average} times"))
     levels = (
         ("at no level (`legendre`)", steps_at[8]["legendre"]),
         ("at the top only (the form with P2)", steps_with_lookup_at_the_top(10**8)),
         ("at every level (`meissel`)", steps_at[8]["meissel"]),
     )
-    return found + [Statement(MEISSEL, f"| {name} | {n:,} |") for name, n in levels]
+    return found + [
+        Statement(WITH_P2, f"| {name} | {n:,} |", MANUAL) for name, n in levels
+    ]
 
 
 class TestPrimepiReadme(unittest.TestCase):
-    readme: str
+    pages: dict[str, str]
     statements: list[Statement]
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.readme = README.read_text(encoding="utf-8")
+        cls.pages = {
+            name: path.read_text(encoding="utf-8") for name, path in PAGES.items()
+        }
         program = load_program()
         cls.statements = [
             *example_statements(),
@@ -634,14 +834,17 @@ class TestPrimepiReadme(unittest.TestCase):
             *measured_statements(program),
             *large_step_statements(program),
             *both_language_statements(program),
+            *lesson_statements(program),
+            *trade_statements(program),
         ]
 
     def test_the_computed_numbers_are_stated(self) -> None:
-        self.assertEqual(missing(self.readme, self.statements), [])
+        self.assertEqual(missing(self.pages, self.statements), [])
 
     def test_a_change_of_any_one_number_is_found(self) -> None:
-        text = flat(self.readme)
+        texts = {name: flat(text) for name, text in self.pages.items()}
         for statement in self.statements:
+            text = texts[statement.file]
             body = section(text, statement.heading)
             for number in re.finditer(r"\d(?:[\d,.]*\d)?", statement.text):
                 last = number.end() - 1
@@ -650,12 +853,17 @@ class TestPrimepiReadme(unittest.TestCase):
                 copy = text.replace(body, body.replace(statement.text, changed))
                 with self.subTest(statement=statement.text, changed=changed):
                     self.assertNotEqual(copy, text)
-                    self.assertIn(statement, missing(copy, self.statements))
+                    changed_pages = {**texts, statement.file: copy}
+                    self.assertIn(statement, missing(changed_pages, self.statements))
 
     def test_each_row_of_a_table_has_as_many_cells_as_the_first(self) -> None:
         # A | inside a cell cuts it in two. If another cell is missing, the number
         # is right again, but a cut formula has only one of its brackets.
-        rows = re.findall(r"(?:^\|.*\n)+", self.readme, re.MULTILINE)
+        rows = [
+            table
+            for text in self.pages.values()
+            for table in re.findall(r"(?:^\|.*\n)+", text, re.MULTILINE)
+        ]
         self.assertGreater(len(rows), 10)
         for table in rows:
             cells = [line.count("|") for line in table.splitlines()]
@@ -665,45 +873,65 @@ class TestPrimepiReadme(unittest.TestCase):
                     self.assertEqual(cell.count("("), cell.count(")"), cell)
 
     def test_the_mathematics_comes_in_order(self) -> None:
-        body = section(self.readme, "## The mathematics")
-        self.assertEqual(re.findall(r"^### .*$", body, re.MULTILINE), MATHEMATICS)
+        for parent, headings in (
+            ("## How it works", HOW_IT_WORKS),
+            ("## Ways to solve it", WAYS),
+        ):
+            body = section(self.pages[LESSON], parent)
+            with self.subTest(parent=parent):
+                self.assertEqual(re.findall(r"^### .*$", body, re.MULTILINE), headings)
+        self.assertEqual(
+            re.findall(r"^### .*$", self.pages[MANUAL], re.MULTILINE),
+            MANUAL_HEADINGS,
+        )
+
+    def test_phi_of_10_to_the_9_gives_the_published_count(self) -> None:
+        # Meissel's formula with x^(1/3) = 1,000: pi(x) = phi(x, a) + a - 1 - P2.
+        x = 10**9
+        prime = bytearray([1]) * (x // 1000)
+        prime[:2] = bytes(2)
+        for p in range(2, math.isqrt(len(prime)) + 1):
+            if prime[p]:
+                prime[p * p :: p] = bytes(len(range(p * p, len(prime), p)))
+        pi = list(itertools.accumulate(prime))
+        a = pi[1000]
+        pairs = sum(
+            pi[x // p] - pi[p] + 1 for p in range(1001, math.isqrt(x) + 1) if prime[p]
+        )
+        self.assertEqual(PINNED_PHI_10_9 + a - 1 - pairs, PUBLISHED_COUNTS[9 - 6])
 
     def test_the_examples_are_real_output(self) -> None:
-        body = section(self.readme, "## Quick start")
-        blocks = re.findall(
-            r"^```console\n\$ python3 primepi\.py (.*)\n([^`]*)^```$",
-            body,
-            re.MULTILINE,
-        )
-        self.assertEqual(len(blocks), 2)
-        for arguments, expected in blocks:
-            with (
-                self.subTest(arguments=arguments),
-                tempfile.TemporaryDirectory() as folder,
-            ):
-                run = subprocess.run(
-                    [sys.executable, str(PROGRAM), *shlex.split(arguments)],
-                    cwd=folder,
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                )
-                self.assertEqual(run.stdout, expected)
+        pattern = r"^```console\n\$ python3 primepi\.py (.*)\n([^`]*)^```$"
+        for name, heading in ((LESSON, QUICK_START), (MANUAL, ALL_FOUR)):
+            body = section(self.pages[name], heading)
+            blocks = re.findall(pattern, body, re.MULTILINE)
+            self.assertEqual(len(blocks), 1, heading)
+            for arguments, expected in blocks:
+                with (
+                    self.subTest(arguments=arguments),
+                    tempfile.TemporaryDirectory() as folder,
+                ):
+                    run = subprocess.run(
+                        [sys.executable, str(PROGRAM), *shlex.split(arguments)],
+                        cwd=folder,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    )
+                    self.assertEqual(run.stdout, expected)
 
     def test_the_rust_example_prints_what_the_python_one_does(self) -> None:
-        body = section(self.readme, "## Quick start")
-        outputs = dict(
-            re.findall(
-                r"^\$ (python3 primepi\.py|\./target/release/primepi) 6 --show\n"
-                r"([^`]*)^```$",
-                body,
-                re.MULTILINE,
-            )
+        command = "./target/release/primepi"
+        self.assertIn(
+            f"`{command} 6 --show` prints the same lines",
+            section(self.pages[LESSON], QUICK_START),
         )
-        self.assertEqual(
-            outputs.get("./target/release/primepi"),
-            outputs["python3 primepi.py"],
-        )
+        pattern = r"^\$ (python3 primepi\.py|\./target/release/primepi) 6 --show\n([^`]*)^```$"
+        outputs = {}
+        for name, heading in ((LESSON, QUICK_START), (MANUAL, USAGE)):
+            body = section(self.pages[name], heading)
+            outputs |= dict(re.findall(pattern, body, re.MULTILINE))
+        self.assertEqual(outputs.get(command), outputs["python3 primepi.py"])
 
 
 class TestRustLimits(unittest.TestCase):
@@ -744,7 +972,18 @@ class TestSection(unittest.TestCase):
             with self.subTest(heading=heading, text=text):
                 statement = Statement(heading, text)
                 expected = [] if found else [statement]
-                self.assertEqual(missing(self.TEXT, [statement]), expected)
+                self.assertEqual(missing({LESSON: self.TEXT}, [statement]), expected)
+
+    def test_a_statement_is_looked_for_in_its_own_file(self) -> None:
+        pages = {LESSON: self.TEXT, MANUAL: "# r\n\n## C\n\nfour\n"}
+        for statement, found in (
+            (Statement("## C", "four", MANUAL), True),
+            (Statement("## C", "four"), False),
+            (Statement("## C", "three", MANUAL), False),
+        ):
+            with self.subTest(statement=statement):
+                expected = [] if found else [statement]
+                self.assertEqual(missing(pages, [statement]), expected)
 
 
 if __name__ == "__main__":

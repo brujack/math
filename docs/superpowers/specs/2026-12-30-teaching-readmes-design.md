@@ -221,6 +221,9 @@ Stopped: reviewer recommended stopping in round 1
 - adds R18 [rest]: Each further project meets R13 to R15, with the surprise of its own results in the introduction where there is one, and its fresh readers have the level that R14 names. — the same standard for all projects.
 - finding R2 (2026-12-30, trial, reviewer B): DIFFERS — The math-to-code table check is given the whole ## How this program does it section, not the ### From math to code subsection, so a table placed elsewhere in that section is accepted while the subsection holds none (the body of _check_code_refs is outside the diff); the other parts (required subsections, manual sections kept out, section ends, References entry, Outside work allow-list, Performance and references per subsection) are met.
 - R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+- adds R19 [rest]: Each further README opens with a true story or a puzzle that leaves the reader with a question, and leads from the simple way through its limits to the present program. The picture of the opening is one that anybody can see before them, and it still does work later in the lesson. A story has a source under `### References`; without a true story the opening is a puzzle. A fresh reader says whether the opening made them read on. — the operator: "the story is the journey and hooks the reader".
+- adds R20 [primepi]: `primepi/README.md` and `primepi/REFERENCE.md` meet R1 to R3, R5 and R13 to R15. The README opens with Meissel's count of the primes up to 10^9 and its error of 56, and the text answers the question how one can know that a count is right. The four methods stand under `## Ways to solve it`, each with its own mathematics. `primepi` leaves the set of R4. — the first project after the trial.
+- adds R21 [primepi]: `tests/test_primepi_readme.py` still computes every figure that it computed before and looks for it in the section that now holds it, in `README.md` or in `REFERENCE.md`; a change of `primepi/REFERENCE.md` alone runs it in the pre-push hook. — a figure that moves must stay checked.
 
 ## Spec alignment (2026-12-30, trial)
 
@@ -234,6 +237,33 @@ Stopped: reviewer recommended stopping in round 1
 | ID | Reviewer | Verdict | Reason | Amendment |
 | --- | --- | --- | --- | --- |
 | R2 | B | DIFFERS | The math-to-code table check is given the whole ## How this program does it section, not the ### From math to code subsection, so a table placed elsewhere in that section is accepted while the subsection holds none (the body of _check_code_refs is outside the diff); the other parts (required subsections, manual sections kept out, section ends, References entry, Outside work allow-list, Performance and references per subsection) are met. | - R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function. |
+
+### Reviewed
+
+- R4 reviewed: the set now lists the 16 names, so that a new project gets the new layout.
+- R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded
+
+## Spec alignment (2026-12-31, primepi)
+
+- spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+- anchor: 406c359f0a2d78631df86de2cb3867562de713b7
+- in scope: R20, R21
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
 
 ### Reviewed
 

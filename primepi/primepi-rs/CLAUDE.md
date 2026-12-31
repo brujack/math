@@ -34,7 +34,7 @@ make mutants   # cargo-mutants
 | `meissel`   | 13        | never              |
 | `--compare` | 13        | 13                 |
 
-`LARGE_RUN_THRESHOLD` is the `--yes` limit of `lmo`. `../../tests/test_primepi_readme.py` reads these limits from the lines of `src/lib.rs` as text and compares them with `../README.md`, so run it after a change of them. **Never run or test at a limit with `--yes`.** The one exception is the unit test `a_large_run_starts_with_yes`, which stops the run at its first progress line. Above 13 the sieve of `meissel` needs too much memory, and 10^19 is the last power of ten in a `u64`.
+`LARGE_RUN_THRESHOLD` is the `--yes` limit of `lmo`. `../../tests/test_primepi_readme.py` reads these limits from the lines of `src/lib.rs` as text and compares them with `../REFERENCE.md`, so run it after a change of them. **Never run or test at a limit with `--yes`.** The one exception is the unit test `a_large_run_starts_with_yes`, which stops the run at its first progress line. Above 13 the sieve of `meissel` needs too much memory, and 10^19 is the last power of ten in a `u64`.
 
 ## Exit codes
 
