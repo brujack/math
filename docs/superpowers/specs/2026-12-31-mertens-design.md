@@ -63,7 +63,7 @@ A piece that holds √x goes through the i: the pairs are used only when lo > �
 
 ### The walk
 
-The walk adds up all scores and compares ratios without rounding. a/√m > b/√n is decided by the signs of a and b and by a²·n against b²·m, in 128-bit whole numbers in Rust. Most n need no such comparison. The walk takes the numbers in blocks and first finds the largest total in the block. Let b be the total at the highest ratio so far. If b ≥ 0, a later n can beat it only with M(n) > b, so a block whose largest total is not above b is skipped. If b < 0, no block is skipped. The lowest ratio is the mirror image. This saves no time against a test for each number. Its use is that the rule becomes one small function, whose values a test can pin.
+The walk adds up all scores and compares ratios without rounding. a/√m > b/√n is decided by the signs of a and b and by a²·n against b²·m, in 128-bit whole numbers in Rust. Most n need no such comparison. The walk takes the numbers in blocks and first finds the largest total in the block. Let b be the total at the highest ratio so far. If b ≥ 0, a later n can beat it only with M(n) > b, so a block whose largest total is not above b is skipped. If b < 0, no block is skipped. The lowest ratio is the mirror image. Rust uses a tighter rule, found while it was built: with T the largest total of the block, no ratio in it is above T/√lo for T ≥ 0, or above T/√hi for T < 0. This saves no time against a test for each number. Its use is that the rule becomes one small function, whose values a test can pin.
 
 ## What was measured
 
