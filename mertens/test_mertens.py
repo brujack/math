@@ -1,4 +1,5 @@
 import itertools
+import math
 import unittest
 from fractions import Fraction
 from unittest import mock
@@ -239,6 +240,176 @@ class WalkTest(unittest.TestCase):
     def test_agrees_on_random_ranges(self, lo, length, block):
         with mock.patch.object(mertens, "BLOCK", block):
             self.check(lo, min(lo + length, 10**5))
+
+
+class RatioTextTest(unittest.TestCase):
+    def test_six_decimals_of_total_over_root(self):
+        for total, n in ((0, 2), (-2, 5), (5, 221), (-1, 10**14)):
+            with self.subTest(total=total, n=n):
+                expected = f"{total / math.sqrt(n):.6f}"
+                self.assertEqual(mertens.ratio_text(total, n), expected)
+        self.assertEqual(mertens.ratio_text(-2, 5), "-0.894427")
+        # A ratio that rounds to zero from below keeps its sign.
+        self.assertEqual(mertens.ratio_text(-1, 10**14), "-0.000000")
+
+
+# The default file for N = 6, as the spec shows it.
+EXPECTED_DEFAULT = """\
+x                 M(x)   M(x)/sqrt(x)
+10^1                -1      -0.316228
+10^2                 1       0.100000
+10^3                 2       0.063246
+10^4               -23      -0.230000
+10^5               -48      -0.151789
+10^6               212       0.212000
+"""
+
+
+def nothing(k, seconds):
+    """For a test that does not look at the rows as they come."""
+
+
+def noted_table_line(events):
+    """table_line that also notes each line it makes, to see when a row is ready."""
+    real = mertens.table_line
+
+    def noted(x, cells, widths):
+        events.append(x)
+        return real(x, cells, widths)
+
+    return noted
+
+
+def text_of(lines):
+    return "".join(line + "\n" for line in lines)
+
+
+class DefaultLinesTest(unittest.TestCase):
+    def test_the_file_of_the_spec(self):
+        self.assertEqual(text_of(mertens.default_lines(6, nothing)), EXPECTED_DEFAULT)
+
+    def test_one_row(self):
+        expected = EXPECTED_DEFAULT.splitlines()[:2]
+        self.assertEqual(mertens.default_lines(1, nothing), expected)
+
+    def test_widths_with_a_long_total_at_the_largest_n(self):
+        with mock.patch.object(mertens, "mertens", return_value=-999_999_999):
+            last = mertens.default_lines(12, nothing)[-1]
+        self.assertEqual(last, "10^12     -999,999,999    -999.999999")
+
+    def test_each_row_is_reported_when_ready_with_its_time(self):
+        clock, events = [100.0], []
+
+        def slow_mertens(x):
+            events.append(x)
+            clock[0] += len(str(x))
+            return 0
+
+        with (
+            mock.patch.object(mertens, "mertens", slow_mertens),
+            mock.patch.object(mertens, "table_line", noted_table_line(events)),
+            mock.patch.object(mertens, "perf_counter", lambda: clock[0]),
+        ):
+            mertens.default_lines(3, lambda k, seconds: events.append((k, seconds)))
+        expected = ["x", 10, "10^1", (1, 2), 100, "10^2", (2, 3)]
+        self.assertEqual(events, [*expected, 1000, "10^3", (3, 4)])
+
+
+# The walk file for N = 6, as the spec shows it.
+EXPECTED_WALK = """\
+walk: highest and lowest M(n)/sqrt(n) for n after the previous row up to x, from n = 2
+x                 M(x)        highest                 at n           M(n)         lowest                 at n           M(n)
+10^1                -1       0.000000                    2              0      -0.894427                    5             -2
+10^2                 1       0.205196                   95              2      -0.832050                   13             -3
+10^3                 2       0.336336                  221              5      -0.567105                  199             -8
+10^4               -23       0.400682                3,295             23      -0.472203                2,803            -25
+10^5               -48       0.436215               48,433             96      -0.462977               24,185            -72
+10^6               212       0.437776              300,551            240      -0.432571              355,733           -258
+"""
+
+
+class WalkLinesTest(unittest.TestCase):
+    def test_the_file_of_the_spec(self):
+        lines, total, highest, lowest = mertens.walk_lines(6, nothing)
+        self.assertEqual(text_of(lines), EXPECTED_WALK)
+        self.assertEqual(total, 212)
+        self.assertEqual(highest, (300551, 240))
+        self.assertEqual(lowest, (355733, -258))
+
+    def test_one_row(self):
+        lines, total, highest, lowest = mertens.walk_lines(1, nothing)
+        self.assertEqual(lines, EXPECTED_WALK.splitlines()[:3])
+        self.assertEqual((total, highest, lowest), (-1, (2, 0), (5, -2)))
+
+    def test_widths_with_long_numbers_at_the_largest_n(self):
+        point = mertens.Point(999_999_999_999, -999_999_999)
+
+        def fake_walk(lo, hi, before):
+            return -999_999_999, point, point
+
+        # A second int of the same value, so only a comparison by value passes.
+        with mock.patch.object(mertens, "walk", fake_walk):
+            lines = mertens.walk_lines(12, nothing, lambda x: int("-999999999"))[0]
+        cells = "   -999.999999      999,999,999,999   -999,999,999"
+        expected = "10^12     -999,999,999" + "  " + cells[1:] + "  " + cells[1:]
+        self.assertEqual(lines[-1], expected)
+
+
+class WalkCheckTest(unittest.TestCase):
+    def check_stops_at_1000(self, wrong):
+        rows = []
+
+        def fast(x):
+            return wrong if x == 1000 else mertens.mertens(x)
+
+        with self.assertRaises(mertens.Disagreement) as raised:
+            mertens.walk_lines(6, lambda k, s: rows.append(k), fast)
+        error = raised.exception
+        self.assertEqual((error.k, error.walked, error.fast), (3, 2, wrong))
+        # The row that is wrong is not reported as ready.
+        self.assertEqual(rows, [1, 2])
+
+    def test_a_fast_way_that_differs_stops_the_walk(self):
+        # M(1000) is 2. One above and one below it must both be seen.
+        for wrong in (3, 1):
+            with self.subTest(wrong=wrong):
+                self.check_stops_at_1000(wrong)
+
+    def test_scores_that_are_all_0_are_seen(self):
+        def no_scores(limit):
+            return memoryview(bytearray(limit + 1)).cast("b")
+
+        with (
+            mock.patch.object(mertens, "mobius", no_scores),
+            self.assertRaises(mertens.Disagreement) as raised,
+        ):
+            mertens.walk_lines(6, nothing)
+        error = raised.exception
+        # The walk keeps M(1) = 1, which the fast way cannot find in no scores.
+        self.assertEqual((error.k, error.walked, error.fast), (1, 1, 0))
+
+    def test_each_row_is_reported_after_its_check_with_the_time_of_both(self):
+        clock, events = [100.0], []
+
+        def slow_walk(lo, hi, before):
+            events.append(("walk", lo, hi, before))
+            clock[0] += 2
+            return hi, mertens.Point(lo, 0), mertens.Point(lo, 0)
+
+        def slow_fast(x):
+            events.append(("fast", x))
+            clock[0] += 5
+            return x
+
+        with (
+            mock.patch.object(mertens, "walk", slow_walk),
+            mock.patch.object(mertens, "table_line", noted_table_line(events)),
+            mock.patch.object(mertens, "perf_counter", lambda: clock[0]),
+        ):
+            mertens.walk_lines(2, lambda k, s: events.append((k, s)), slow_fast)
+        expected = ["x", ("walk", 2, 10, 1), ("fast", 10), "10^1", (1, 7)]
+        expected += [("walk", 11, 100, 10), ("fast", 100), "10^2", (2, 7)]
+        self.assertEqual(events, expected)
 
 
 if __name__ == "__main__":

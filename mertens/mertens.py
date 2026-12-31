@@ -2,9 +2,11 @@
 """Add up the Möbius function: M(x), the Mertens function."""
 
 from array import array
+from collections.abc import Callable, Iterable
 from itertools import accumulate, pairwise
-from math import cbrt, isqrt
+from math import cbrt, isqrt, sqrt
 from operator import neg
+from time import perf_counter
 from typing import NamedTuple
 
 # Swaps the signed bytes 1 and -1 and leaves 0.
@@ -12,6 +14,11 @@ _NEGATE = bytes.maketrans(b"\x01\xff", b"\xff\x01")
 
 # How many n the walk adds up before it looks for a record among them.
 BLOCK = 65_536
+
+# The widths of the columns of the two files. x is the first column of both.
+X_WIDTH = 5
+DEFAULT_WIDTHS = (15, 13)
+WALK_WIDTHS = (15, 13, 19, 13, 13, 19, 13)
 
 
 def mobius(limit: int) -> memoryview:
@@ -136,3 +143,78 @@ def walk(lo: int, hi: int, before: int) -> tuple[int, Point, Point]:
         highest = _highest(highest, start, totals)
         mirrored = _highest(mirrored, start, list(map(neg, totals)))
     return total, highest, _turned(mirrored)
+
+
+def ratio_text(total: int, n: int) -> str:
+    """M(n) / root(n) with six decimals. For reading only, nothing compares it."""
+    return f"{total / sqrt(n):.6f}"
+
+
+def table_line(x: str, cells: Iterable[str], widths: tuple[int, ...]) -> str:
+    """One line of a file: x to the left, each cell to the right in its width."""
+    # The last column is to the right, so no line ends in a space.
+    padded = [cell.rjust(width) for cell, width in zip(cells, widths, strict=True)]
+    return "  ".join([x.ljust(X_WIDTH), *padded])
+
+
+def default_lines(n: int, on_row: Callable[[int, float], None]) -> list[str]:
+    """The default file: M(x) for x = 10^1 to 10^n.
+
+    on_row gets k and the seconds of the row as soon as the row is ready.
+    """
+    lines = [table_line("x", ("M(x)", "M(x)/sqrt(x)"), DEFAULT_WIDTHS)]
+    for k in range(1, n + 1):
+        start = perf_counter()
+        x = 10**k
+        total = mertens(x)
+        cells = (f"{total:,}", ratio_text(total, x))
+        lines.append(table_line(f"10^{k}", cells, DEFAULT_WIDTHS))
+        on_row(k, perf_counter() - start)
+    return lines
+
+
+def point_cells(point: Point) -> tuple[str, str, str]:
+    """The three columns of a highest or lowest point: ratio, n and M(n)."""
+    return ratio_text(point.total, point.n), f"{point.n:,}", f"{point.total:,}"
+
+
+def walk_header() -> list[str]:
+    """The two lines above the rows of the walk file."""
+    title = "walk: highest and lowest M(n)/sqrt(n) for n after the previous row"
+    point = ("at n", "M(n)")
+    names = ("M(x)", "highest", *point, "lowest", *point)
+    return [f"{title} up to x, from n = 2", table_line("x", names, WALK_WIDTHS)]
+
+
+class Disagreement(Exception):
+    """The walk and the fast way give different M(10^k), so one of them is wrong."""
+
+    def __init__(self, k: int, walked: int, fast: int) -> None:
+        super().__init__(k, walked, fast)
+        self.k = k
+        self.walked = walked
+        self.fast = fast
+
+
+def walk_lines(
+    n: int,
+    on_row: Callable[[int, float], None],
+    fast: Callable[[int], int] = mertens,
+) -> tuple[list[str], int, Point, Point]:
+    """The walk file up to 10^n, and M(10^n), highest and lowest of its last row."""
+    lines = walk_header()
+    # M(1), written here and not computed: scores that are all 0 then disagree.
+    total = 1
+    stretches: list[tuple[int, Point, Point]] = []
+    for k in range(1, n + 1):
+        start = perf_counter()
+        # The stretch of k = 1 starts at n = 2, because M(1) = 1 = root(1).
+        stretches.append(walk(10 ** (k - 1) + 1, 10**k, total))
+        total, highest, lowest = stretches[-1]
+        expected = fast(10**k)
+        if total != expected:
+            raise Disagreement(k, total, expected)
+        cells = (f"{total:,}", *point_cells(highest), *point_cells(lowest))
+        lines.append(table_line(f"10^{k}", cells, WALK_WIDTHS))
+        on_row(k, perf_counter() - start)
+    return lines, *stretches[-1]
