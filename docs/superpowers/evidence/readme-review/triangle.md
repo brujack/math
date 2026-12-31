@@ -83,5 +83,5 @@ One round on 2026-12-31: a student at the level of the lesson, a claim checker, 
 
 `python3 scripts/check_project_readmes.py triangle` exits 0. No other file links to an anchor of the old README.
 
-- `git hash-object triangle/README.md`: `41bf0917954416d4b9d7a46f462bcfbea4e07c48`
+- `git hash-object triangle/README.md`: `7128a8841ff97b13a135fd33777ac2a043a813f6`
 - `git hash-object triangle/REFERENCE.md`: `25a49452834661a1cdad22085de3d5e081ee33b0`

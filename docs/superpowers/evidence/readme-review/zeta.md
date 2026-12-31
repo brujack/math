@@ -87,6 +87,6 @@ One round on 2026-12-31: a student at the level of the lesson, a claim checker, 
 | Booker, AMS Notices | `curl`, then a scrape service | 403 for `curl`. Reading it through the service was a mistake, because the site had refused; the link was replaced |
 | Booker, "Turing and the primes" | listed on the author's own page of papers; read by the claim checker | opened |
 
-`git hash-object zeta/README.md`: `e927e6e4681d630884a256b115909579e26b00a8`
+`git hash-object zeta/README.md`: `179e09d84df2c194df998802186b497da9bfb5e3`
 
 `git hash-object zeta/REFERENCE.md`: `6a6ee62c525258ddc6f047ac1fd7f9e7afab7143`

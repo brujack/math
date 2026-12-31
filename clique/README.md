@@ -92,7 +92,7 @@ No. 4 + 3 = 7, and you already have 8.
 
 For the dice of space, this way looks at 14,833 groups, and at 5,390 with that bit of counting. Then comes dimension 4, with 256 dice. After 20 seconds and more than 29 million groups it has still not finished, with the counting or without.
 
-### Three colours
+### Paint the guests
 
 Suppose that 20 candidates are left and you need 5 more. You cannot give up: 20 is far more than 5. But look at them again.
 
@@ -120,7 +120,7 @@ You have not tried a single one of the 20. You know that it is hopeless, and you
 
 This is the way of our program [[7](#references)]. The older way of growing groups is that of Bron and Kerbosch [[6](#references)]. Look at how many groups each way had to touch.
 
-| Dice for    | Dice | Every group | Let the group grow | Grow and count heads | Three colours |
+| Dice for    | Dice | Every group | Let the group grow | Grow and count heads |    Paint them |
 | ----------- | ---: | ----------: | -----------------: | -------------------: | ------------: |
 | the plane   |   16 |      65,536 |                 57 |                   40 |            10 |
 | space       |   64 |   not tried |             14,833 |                5,390 |           335 |
@@ -156,7 +156,7 @@ Nobody has ever stood in that room. But wherever the computers did not look, a r
 
 The program keeps, for every guest, one row of bits: whom that guest knows. "The candidates who also know this one" is then a single sweep over two rows. It first puts the guests in order, finds one large group quickly, and grows groups with the colour rule, on all processor cores. A time limit or Ctrl-C stops it with the best group found. Before it prints a group, a separate piece of code checks that everybody in it knows everybody.
 
-For strangers and for covers it first removes the easy guests, those with at most two acquaintances, by rules that lose nothing ([the rules](REFERENCE.md#identities-the-program-rests-on)).
+For the two related questions (the largest group of strangers, and the fewest guests who are part of every acquaintance) it first removes the easy guests, those with at most two acquaintances, by rules that lose nothing ([the rules](REFERENCE.md#identities-the-program-rests-on)).
 
 ### From math to code
 
@@ -234,7 +234,7 @@ The program on `claude` (AMD Threadripper 3960X, 24 cores), 48 threads, on rando
 
 ### How the ways were measured
 
-The ways under [Three colours](#three-colours) are plain Python 3.14.8 programs in one thread on `claude`, on 2026-12-31. The table counts the groups that they look at, and a finished count does not depend on the machine. All ways but the first take the dice in the same order, the one that our program uses. A run was stopped after 20 seconds. On the dice of dimension 4 the colour way needed 12.5 seconds. The figures of our program under [The dice, dimension by dimension](#the-dice-dimension-by-dimension) come from the Rust program with 48 threads and time limits of 60, 10 and 60 seconds for dimensions 4, 5 and 6; its times do not compare with the Python ones. Dimensions 2 and 3 finish at once. A run that is stopped may find a little more or less the next time: in dimension 6 another run had 50. The [raw output](../docs/superpowers/evidence/readme-ways/clique.txt) and its [program](../docs/superpowers/evidence/readme-ways/clique.py) are in the repository.
+The ways under [Paint the guests](#paint-the-guests) are plain Python 3.14.8 programs in one thread on `claude`, on 2026-12-31. The table counts the groups that they look at, and a finished count does not depend on the machine. All ways but the first take the dice in the same order, the one that our program uses. A run was stopped after 20 seconds. On the dice of dimension 4 the colour way needed 12.5 seconds. The figures of our program under [The dice, dimension by dimension](#the-dice-dimension-by-dimension) come from the Rust program with 48 threads and time limits of 60, 10 and 60 seconds for dimensions 4, 5 and 6; its times do not compare with the Python ones. Dimensions 2 and 3 finish at once. A run that is stopped may find a little more or less the next time. The [raw output](../docs/superpowers/evidence/readme-ways/clique.txt) and its [program](../docs/superpowers/evidence/readme-ways/clique.py) are in the repository.
 
 ## How to run it
 

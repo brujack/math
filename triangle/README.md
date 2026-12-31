@@ -47,7 +47,7 @@ In the river the angle at A is a right angle, so the tangent is enough. (Theorem
 
 </details>
 
-The surveyors began in the same way. Their river was a hundred miles wide. Their bank was the line between two stations on the plain, in [a long chain of triangles](https://fineprint.achintyarupray.com/did-radhanath-sikdar-actually-measure-everest), and where the sight lines from their stations met, there was the peak, and triangles gave its distance. Then the last triangle stands upright: the plain, the mountain, and the line of sight. From Jirol the top was 626,530 feet away. The Earth curves, and at that distance the curve hides about 9,400 feet of the mountain. (The air bends the light a little too; we leave that out here.) So the top stood less than two degrees above the level, about [the width of your thumb](https://doi.org/10.1068/p200415) at arm's length. Multiply the distance by the tangent of that angle, add what the curve hides, and you have the height.
+The surveyors began in the same way. Their river was a hundred miles wide. Their bank was the line between two stations on the plain, in [a long chain of triangles](https://fineprint.achintyarupray.com/did-radhanath-sikdar-actually-measure-everest), and where the sight lines from their stations met, there was the peak, and triangles gave its distance. Then the last triangle stands upright: the plain, the mountain, and the line of sight. From Jirol the top was 626,530 feet away. The Earth curves, and at that distance the curve hides about 9,400 feet of the mountain. (The air bends the light a little too, and Jirol itself lies a little above the sea; we leave both out here.) So the top stood less than two degrees above the level, about [the width of your thumb](https://doi.org/10.1068/p200415) at arm's length. Multiply the distance by the tangent of that angle, add what the curve hides, and you have the height.
 
 That is how you measure what you cannot reach: walk to two places that you can reach, look from both, and calculate.
 
@@ -79,7 +79,7 @@ For a = 6, b = 8, A = 30 degrees: h = 8 sin 30 = 4 < 6 < 8, the two-triangle cas
 
 </details>
 
-So the same three measurements belong to two different triangles, and no calculation can tell you which one you saw. It happens when a is shorter than b, but longer than b · sin A. The program shows you both.
+So the same three measurements belong to two different triangles, and no calculation can tell you which one you saw. It happens when the angle A is smaller than 90° and a is shorter than b, but longer than b · sin A. The program shows you both.
 
 ### Precision
 

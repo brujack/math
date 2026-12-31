@@ -132,7 +132,7 @@ So a hidden zero does not go away. As long as the crossings keep coming as fast 
 
 But it cannot stay ahead. Littlewood had proved long before that over a long stretch the true number is as much behind as it is ahead: on average the difference is almost nothing ([Booker](https://people.maths.bris.ac.uk/~maarb/papers/turingprimes.pdf) tells the story). Turing worked out how long is long enough [[1](#references)].
 
-So go on for that long. If the crossings keep pace all the way, then the true number was not one ahead at height 1,540. It was not behind either, for you have found 1,104 yourself. Both are whole numbers, and between them there is nothing left.
+So go on for that long. If the crossings keep pace all the way, then the true number was not one ahead, or more, at height 1,540. It was not behind either, for you have found 1,104 yourself. Both are whole numbers, and between them there is nothing left.
 
 Two counts, one from below and one from above, and they meet.
 

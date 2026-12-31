@@ -90,5 +90,5 @@ One round on 2026-12-31: a student at the level of the lesson, an editor of popu
 
 ## Reviewed blobs
 
-- `git hash-object clique/README.md`: `f9f0b15513ef12a361337177d3982730e87ac07e`
-- `git hash-object clique/REFERENCE.md`: `9c6a7a3a03a654c826a186c1e6662b1ad9f2f6aa`
+- `git hash-object clique/README.md`: `fb31b075305e7b290f5eb510a8b6a8b3873e950e`
+- `git hash-object clique/REFERENCE.md`: `c39920b1b6ededd9cba6afb2a95a9292cc48552e`
