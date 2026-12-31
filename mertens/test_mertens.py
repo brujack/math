@@ -125,7 +125,7 @@ class MertensTest(unittest.TestCase):
 
     def test_published_values(self):
         # OEIS A084237.
-        values = (-1, 1, 2, -23, -48, 212, 1037, 1928)
+        values = (-1, 1, 2, -23, -48, 212, 1037, 1928, -222)
         for digits, value in enumerate(values, start=1):
             with self.subTest(digits=digits):
                 self.assertEqual(mertens.mertens(10**digits), value)
@@ -357,16 +357,15 @@ x                 M(x)        highest                 at n           M(n)       
 
 class WalkLinesTest(unittest.TestCase):
     def test_the_file_of_the_spec(self):
-        lines, total, highest, lowest = mertens.walk_lines(6, nothing)
+        lines, highest, lowest = mertens.walk_lines(6, nothing)
         self.assertEqual(text_of(lines), EXPECTED_WALK)
-        self.assertEqual(total, 212)
         self.assertEqual(highest, (300551, 240))
         self.assertEqual(lowest, (355733, -258))
 
     def test_one_row(self):
-        lines, total, highest, lowest = mertens.walk_lines(1, nothing)
+        lines, highest, lowest = mertens.walk_lines(1, nothing)
         self.assertEqual(lines, EXPECTED_WALK.splitlines()[:3])
-        self.assertEqual((total, highest, lowest), (-1, (2, 0), (5, -2)))
+        self.assertEqual((highest, lowest), ((2, 0), (5, -2)))
 
     def test_widths_with_long_numbers_at_the_largest_n(self):
         point = mertens.Point(999_999_999_999, -999_999_999)
@@ -498,7 +497,7 @@ def fake_default_lines(n, on_row):
 
 def fake_walk_lines(n, on_row):
     point = mertens.Point(2, 0)
-    return ["header", "row   8"], 8, point, point
+    return ["header", "row   8"], point, point
 
 
 class FakeRuns(CommandLine):

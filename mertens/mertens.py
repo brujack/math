@@ -222,24 +222,24 @@ def walk_lines(
     n: int,
     on_row: Callable[[int, float], None],
     fast: Callable[[int], int] = mertens,
-) -> tuple[list[str], int, Point, Point]:
-    """The walk file up to 10^n, and M(10^n), highest and lowest of its last row."""
+) -> tuple[list[str], Point, Point]:
+    """The walk file up to 10^n, and the highest and lowest point of its last row."""
     lines = walk_header()
     # M(1), written here and not computed: scores that are all 0 then disagree.
     total = 1
-    stretches: list[tuple[int, Point, Point]] = []
+    points: list[tuple[Point, Point]] = []
     for k in range(1, n + 1):
         start = perf_counter()
         # The stretch of k = 1 starts at n = 2, because M(1) = 1 = root(1).
-        stretches.append(walk(10 ** (k - 1) + 1, 10**k, total))
-        total, highest, lowest = stretches[-1]
+        total, highest, lowest = walk(10 ** (k - 1) + 1, 10**k, total)
         expected = fast(10**k)
         if total != expected:
             raise Disagreement(k, total, expected)
         cells = (f"{total:,}", *point_cells(highest), *point_cells(lowest))
         lines.append(table_line(f"10^{k}", cells, WALK_WIDTHS))
+        points.append((highest, lowest))
         on_row(k, perf_counter() - start)
-    return lines, *stretches[-1]
+    return lines, *points[-1]
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -425,7 +425,7 @@ def _lines_and_stretch(walked: bool, n: int) -> tuple[list[str], list[str]]:
     """The lines of the file, and what only the walk says about its last row."""
     if not walked:
         return default_lines(n, _say_time), []
-    lines, _, highest, lowest = walk_lines(n, _say_time)
+    lines, highest, lowest = walk_lines(n, _say_time)
     return lines, [_stretch_line(n, highest, lowest)]
 
 

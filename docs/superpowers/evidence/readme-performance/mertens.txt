@@ -1,0 +1,132 @@
+# mertens: raw output behind the times in mertens/README.md
+#
+# Procedure: the real program as a user runs it, one run at a time on claude, under
+# /usr/bin/time -f '%e s wall, %U s user, %M KiB'. Each run waited until the load of the last minute was
+# below 3. measure.sh was not used, because it does not know mertens and --walk.
+# The README takes its times from "quiet runs". "first runs" were made just after other work, when the
+# load average was still high; they show the time of each row and the values, and give the limit of 12
+# for --yes (72.6 s there, 70.6 s in the quiet run; the limit is one minute).
+host: claude
+cpu: AMD Ryzen Threadripper 3960X 24-Core Processor
+nproc: 48
+date: 2026-12-31
+git_sha: cb5157e7
+python: Python 3.14.8
+
+=== quiet runs
+== 10 load 2.47
+3.02 s wall, 2.98 s user, 46848 KiB
+== 11 load 2.43
+14.31 s wall, 14.20 s user, 150132 KiB
+== 12 --yes load 2.41
+70.58 s wall, 69.84 s user, 568356 KiB
+== 7 --walk load 1.58
+5.83 s wall, 5.79 s user, 52752 KiB
+== 8 --walk load 1.53
+35.91 s wall, 35.54 s user, 320212 KiB
+
+=== first runs
+== 9 load 17.64
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.1 s
+10^9: 0.5 s
+Elapsed: 0.6 s
+Saved mertens_1e9.txt
+M(10^9) = -222
+0.68 s wall, 0.67 s user, 24312 KiB
+== 10 load 17.64
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.1 s
+10^9: 0.5 s
+10^10: 2.4 s
+Elapsed: 3.0 s
+Saved mertens_1e10.txt
+M(10^10) = -33,722
+3.03 s wall, 3.00 s user, 46780 KiB
+== 11 load 16.71
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.1 s
+10^9: 0.5 s
+10^10: 2.4 s
+10^11: 11.7 s
+Elapsed: 14.6 s
+Saved mertens_1e11.txt
+M(10^11) = -87,856
+14.70 s wall, 14.57 s user, 150012 KiB
+== 12 --yes load 14.19
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.0 s
+10^6: 0.0 s
+10^7: 0.0 s
+10^8: 0.1 s
+10^9: 0.5 s
+10^10: 2.4 s
+10^11: 11.6 s
+10^12: 57.9 s
+Elapsed: 72.6 s
+Saved mertens_1e12.txt
+M(10^12) = 62,366
+72.61 s wall, 71.84 s user, 567792 KiB
+== 7 --walk load 7.44
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.2 s
+10^6: 1.0 s
+10^7: 4.7 s
+Elapsed: 5.9 s
+Saved mertens_1e7_walk.txt
+M(10^7) = 1,037
+For 10^6 < n <= 10^7, M(n)/sqrt(n) goes from -0.404307 (n = 7,109,110) to 0.418245 (n = 1,066,854)
+5.92 s wall, 5.88 s user, 52868 KiB
+== 8 --walk load 6.91
+10^1: 0.0 s
+10^2: 0.0 s
+10^3: 0.0 s
+10^4: 0.0 s
+10^5: 0.2 s
+10^6: 1.0 s
+10^7: 4.7 s
+10^8: 30.4 s
+Elapsed: 36.3 s
+Saved mertens_1e8_walk.txt
+M(10^8) = 1,928
+For 10^7 < n <= 10^8, M(n)/sqrt(n) goes from -0.462729 (n = 30,919,091) to 0.412659 (n = 35,249,217)
+36.34 s wall, 35.99 s user, 321076 KiB
+
+=== mertens_1e12.txt, each row equal to OEIS A084237
+x                 M(x)   M(x)/sqrt(x)
+10^1                -1      -0.316228
+10^2                 1       0.100000
+10^3                 2       0.063246
+10^4               -23      -0.230000
+10^5               -48      -0.151789
+10^6               212       0.212000
+10^7             1,037       0.327928
+10^8             1,928       0.192800
+10^9              -222      -0.007020
+10^10          -33,722      -0.337220
+10^11          -87,856      -0.277825
+10^12           62,366       0.062366

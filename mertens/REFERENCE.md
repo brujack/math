@@ -76,7 +76,7 @@ Exit code 0 is success.
 
 The times of the whole command and of the three ways are in the [README](README.md#performance). All are on `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), one thread, Python 3.14.8, on 2026-12-31, one run at a time.
 
-The whole command, one run each, with a load below 3 before each run:
+The whole command, one run each, with a load below 3 before each run ([raw output](../docs/superpowers/evidence/readme-performance/mertens.txt)):
 
 | Command               | Wall time | User time | Peak memory |
 | --------------------- | --------- | --------- | ----------- |
@@ -129,7 +129,7 @@ The last step holds because the inner sum is 1 for n = 1 and 0 for every other n
 `test_mertens.py`:
 
 - `mobius` equals factoring by trial division, up to 10,000, and at the smallest limits.
-- `mertens(x)` equals adding up the scores for every x from 0 to 10,000, beside squares and cubes, and at random x; M(10^k) equals the published values of OEIS A084237 up to 10^8.
+- `mertens(x)` equals adding up the scores for every x from 0 to 10,000, beside squares and cubes, and at random x; M(10^k) equals the published values of OEIS A084237 up to 10^9.
 - `walk` equals a slow walk in the test that uses exact fractions, for every stretch up to 100,000, for random ranges, from a positive, zero and negative start, with short blocks, and for a tie.
 - `higher`, `may_be_higher` and the choices that change only the speed (the cube root, u, the k and q of a sum, the length of a block) have tests that pin their values, because no test of results can see them.
 - The two files at N = 6 are compared byte for byte, and the command line: arguments, prompt, range, `--yes`, failed writes, closed pipes, Ctrl-C and the disagreement.
