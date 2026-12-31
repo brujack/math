@@ -101,4 +101,4 @@ On 2026-12-31 the operator asked for better storytelling. The text of the ways w
 | OEIS, DOI and arXiv numbers | not looked at again | unchanged |
 | Links between README, REFERENCE and the repository | the checker's link and anchor functions | no failure |
 
-`git hash-object twin-primes/README.md`: `fb7268b1295cb973e7074fee092dac75f652bf74`
+`git hash-object twin-primes/README.md`: `5c1ad09fd916b3d07141abfed8d8fa1c8766bc9a`

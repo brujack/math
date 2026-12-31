@@ -65,7 +65,7 @@ So listen to what the program asks all that time. Is 7 a prime? It asks for the 
 
 ### With a list in your pocket
 
-The list costs almost nothing. Let the 3 cross out 9, 15, 21, 27, let the 5 cross out 25, 35, 45, and so on; what nobody crosses out is a prime. ([prime](../prime/README.md) tells the story of that idea, and of a man who spent his life on it.) For all the numbers up to a million the list of our program is 61 KiB long, less than a small photograph. (Why each prime may begin at its own square is [Fact 3](REFERENCE.md#fact-3) in the reference.)
+The list costs almost nothing. Let the 3 cross out 9, 15, 21, 27, let the 5 cross out 25, 35, 45, and so on; what nobody crosses out is a prime. ([prime](../prime/README.md) tells the story of that idea, and of a man who spent his life on it.) For all the numbers up to a million the list of `goldbach` is 61 KiB long, less than most photographs. (Why each prime may begin at its own square is [Fact 3](REFERENCE.md#fact-3) in the reference.)
 
 Now you set out again. Is 7 a prime? One look. There is no division any more, and up to 10,000 the hunt takes half a second instead of 4.7.
 
@@ -76,7 +76,7 @@ Now you set out again. Is 7 a prime? One look. There is no division any more, an
 
 (Median of three runs of small Python programs, the 65 s of one run; "file" means that all pairs are written down as well. More under [Our results](#how-these-times-were-measured).)
 
-Look at the last column. Even with the list, 100,000 takes more than a minute, and the file has 443 million bytes. The questions have become cheap, but there are 625 million of them. For a million, `goldbach` itself, a fast program in Rust, writes for four and a half minutes and fills 32 GiB. Every even number is in it, and every one has its pair.
+Look at the last column. Even with the list, 100,000 takes more than a minute, and the file has 443 million bytes. The questions have become cheap, but there are 761 million of them. For a million, `goldbach` itself, a fast program in Rust, writes for four and a half minutes and fills 32 GiB. Every even number is in it, and every one has its pair.
 
 So the even numbers hold, as far as you can walk. What about the odd ones?
 
@@ -97,7 +97,7 @@ In 1856 Moritz Stern sat down with some of his students, and they went on to 9,0
 
 Try it with 5,777. You may take away 2 · 0², 2 · 1², 2 · 2², and so on up to 2 · 53², because 2 · 54² is already too much. That makes 54 tries. The first leaves 5,777 itself, and that is 53 · 109. The second leaves 5,775, which ends in 5. The last leaves 159 = 3 · 53. Not one of the 54 is a prime. For 5,993 = 13 · 461 there are 55 tries, and it is the same story.
 
-Goldbach's second guess had lived for 104 years. Euler had stopped at 1,000. He had not been careless. The number that breaks it stands almost six times as far away.
+Goldbach's second guess had lived for 104 years. Euler had tried every number only up to 1,000, and larger ones here and there. He had not been careless. The number that breaks it stands almost six times as far away.
 
 (Is there a third? We looked at every odd number up to a million and found none ([output](../docs/superpowers/evidence/readme-ways/goldbach.txt)). Benjamin Chaffin looked up to 2 · 10^13 and found none [[5](#references)]. Nobody has proved that there is none.)
 
@@ -107,7 +107,7 @@ Now you know which guess was false. So is the first one true?
 
 It has been checked for every even number up to 4 · 10^18, a 4 with 18 zeros [[1](#references)]. That is a very long walk. But Euler's thousand looked long too.
 
-There is a better reason to believe it. Look at the poorest numbers, not at the rich ones. Among the odd numbers between 5,000 and 10,000 there was one, 5,777, that had no way at all. Among the even numbers there, the poorest has 51 pairs. And it gets better as you go on: 10,000 has 127 pairs, a million has 5,402. The second guess was always close to the edge. The first one walks away from it.
+There is a better reason to believe it. Look at the poorest numbers, not at the rich ones. Among the odd numbers between 5,000 and 10,000 there were two, 5,777 and 5,993, that had no way at all. Among the even numbers there, the poorest has 51 pairs. And it gets better as you go on: 10,000 has 127 pairs, a million has 5,402. The second guess was always close to the edge. The first one walks away from it.
 
 That is a reason to believe. It is not a proof. Nobody has one, to this day. **Four million million million is only a much longer thousand.**
 
@@ -115,7 +115,7 @@ Was it foolish, then, to write the second guess down? Goldbach had answered that
 
 ## How this program does it
 
-The program looks it up. It builds the sieve once, with one bit for each odd number. Then it takes each even n from 4 to 10^N. It tries p = 2, and then the odd p from 3 to n/2. Each pair goes into the file at once, so the pairs never pile up in memory.
+The program looks it up. It builds the list, called a sieve, once, with one bit for each odd number. Then it takes each even n from 4 to 10^N. It tries p = 2, and then the odd p from 3 to n/2. Each pair goes into the file at once, so the pairs never pile up in memory.
 
 If some n had no pair, the first guess would be false. That n would be missing from the file. Nothing in the program reports it. The program lists pairs; it does not watch for a gap.
 

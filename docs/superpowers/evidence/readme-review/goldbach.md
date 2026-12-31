@@ -12,14 +12,14 @@ Every statement of `goldbach/README.md` on `origin/master`, from top to bottom, 
 | What it computes | The conjecture; no proof; counts, the comet, a missing n; N 1 to 8; 32 GiB at N=6 | corrected | "comet" dropped: a nickname that the lesson does not need | README, What it computes, How this program does it, Performance |
 | Quick start | Commands and listing | kept | one `console` block | README, Quick start |
 | Definitions | prime, Goldbach pair, g(n), L = 10^N | corrected | each stands where it is first needed | README, opening, How it works, Ways to solve it |
-| The conjecture | g(n) >= 1, unproven, checked to 4·10^18 | corrected | said in plain words | README, opening, Which guess is false?; REFERENCE, Proven and conjectured |
+| The conjecture | g(n) >= 1, unproven, checked to 4·10^18 | corrected | said in plain words | README, opening, The number that breaks it / And the other one?; REFERENCE, Proven and conjectured |
 | The conjecture | 10^8 is the largest the program reaches; OEIS A045917, A002375 | kept | moved | REFERENCE, Proven and conjectured; README, References |
 | The conjecture | Ternary theorem (Helfgott), does not imply the even statement | kept | moved | README, Outside work |
 | The conjecture | Hardy and Littlewood estimate, C2, ordered pairs, the sum grows slower than L^2, 77-fold | corrected | the lesson has the formula and each sign in words | README, Outside work; REFERENCE, Proven and conjectured |
 | Facts | Fact 1, Fact 2 | kept | names and numbers kept, shown by example first | README, One number by hand |
-| Facts | Fact 3 with proof | corrected | said for odd numbers; the lesson keeps one plain sentence | REFERENCE, Fact 3; README, Look it up |
+| Facts | Fact 3 with proof | corrected | said for odd numbers; the lesson keeps one plain sentence | REFERENCE, Fact 3; README, With a list in your pocket |
 | Worked example | n = 10 table, pair 2 + 8 excluded | corrected | five lines in the lesson; the check of n = 10 in the reference | README, What it computes; REFERENCE, What is checked |
-| Worked example | Sieve for L = 30 | kept | moved before Fact 3 | README, Look it up |
+| Worked example | Sieve for L = 30 | dropped | 9, 15, 21, 27 and 25, 35, 45 show the idea | — |
 | Algorithm | Sieve, pair loop, BufWriter, complexity, no Python version | corrected | the lesson says it in short | README, How this program does it, Side by side; REFERENCE, Inner workings |
 | From math to code | Sieve, primality, pair, scan, limit, choosing N | kept | table folded | README, From math to code |
 | From math to code | Three rows for statements without code | dropped | no code to show; the statements stand in the text | README, Outside work |
@@ -47,7 +47,7 @@ Every statement of `goldbach/README.md` on `origin/master`, from top to bottom, 
 | No third failure from 3 to 10^6 | goldbach.txt and a second computation | holds |
 | 5777 = 53 · 109, 5993 = 13 · 461, a from 1 to 53 | computation | holds |
 | 30 has the pairs 7+23, 11+19, 13+17 | computation | holds |
-| g(100) = 6, g(10^4) = 127, g(10^6) = 5402 | goldbach.py --quick | holds; goldbach.txt gets these lines at its next full run |
+| g(100) = 6, g(10^4) = 127, g(10^6) = 5402 | goldbach.py --quick | holds; goldbach. goldbach.txt has these lines |
 | 7 is tested 4,997 times up to 10^4 | goldbach.py --quick | holds |
 | Counts, times, file sizes, memory | goldbach.txt | cell by cell |
 | Draft: "the list is so fast that writing takes the time" | goldbach.txt: 0.51 s of 0.79 s is counting | false, left out |
@@ -71,7 +71,7 @@ The opening made the student read on: "Yes, it made me read on. My question was 
 | Editor: Goldbach's words must end the ways | they do, with half a German sentence; the bold moral stands just before them |
 | Editor: Fact 3 and its proof | in the reference; one plain sentence in the lesson |
 | Editor: the pointer to the second guess | cut |
-| Student: no puzzle for the second guess | 45, with a folded answer, at the start of Which guess is false? |
+| Student: no puzzle for the second guess | 45, with a folded answer, at the start of The number that breaks it / And the other one? |
 | Student: 5,993 and the things to try for 5,777 | a up to 54; 54 things, with a = 1 and a = 53 shown |
 | Student: where 7 is asked | 10 - 3 and 12 - 5 |
 | Student: why start at p · p | smaller primes crossed out the smaller multiples |
@@ -105,5 +105,5 @@ On 2026-12-31 the operator asked for better storytelling. The text of the ways w
 
 ## Reviewed text
 
-- `goldbach/README.md`: `4f454eb32364dbe45325df150944cd37f80c5400`
-- `goldbach/REFERENCE.md`: `752405dc5bfd4f1390a03b83a4dcb07cb3b9cde9`
+- `goldbach/README.md`: `6cc0f4e40330c95c140581d941da5d1747232d10`
+- `goldbach/REFERENCE.md`: `e980e026d9cee9e2fdabb8f668be9f2de43b9746`

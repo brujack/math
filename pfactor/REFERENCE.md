@@ -273,7 +273,7 @@ Wall time for the 100 samples under `nice -n 10`: 0 s, 10 s, 128 s, 1707 s and 1
 
 ### The ways in the lesson
 
-The tables under [Side by side](README.md#the-thing-that-nobody-can-tell-you) and [Three years of Sundays](README.md#three-years-of-sundays) come from [`pfactor.py` in the evidence folder](../docs/superpowers/evidence/readme-ways/pfactor.py), and its output is [`pfactor.txt`](../docs/superpowers/evidence/readme-ways/pfactor.txt): machine, date, versions, counts of divisions, steps and curves, and memory. It takes rho and the curves from `pfactor.py`, so it needs gmpy2.
+The tables under [The thing that nobody can tell you](README.md#the-thing-that-nobody-can-tell-you) and [Three years of Sundays](README.md#three-years-of-sundays) come from [`pfactor.py` in the evidence folder](../docs/superpowers/evidence/readme-ways/pfactor.py), and its output is [`pfactor.txt`](../docs/superpowers/evidence/readme-ways/pfactor.txt): machine, date, versions, counts of divisions, steps and curves, and memory. It takes rho and the curves from `pfactor.py`, so it needs gmpy2.
 
 ## Correctness
 
@@ -313,7 +313,7 @@ Pollard's p − 1 method succeeds when p − 1 is smooth, but p − 1 is fixed. 
 
 Stage 1 is that multiplication by k. It is enough that this holds for the order of P, which divides the group order. Stage 2 allows one larger prime q with B1 < q ≤ B2 = 100·B1: if the order of P divides k·q, then q·Q is the identity mod p, where Q = k·P is the point after stage 1. Write each prime as q = kD ± j with D = 2310 = 2·3·5·7·11, the baby step j ranging over the 240 values at most D/2 that are coprime to D, and k the giant step. Then q·Q = identity mod p is equivalent to kD·Q = ±j·Q mod p, which in x-coordinates reads x(kD·Q)·z(j·Q) − x(j·Q)·z(kD·Q) ≡ 0 (mod p). The program multiplies these terms over every baby step with kD ± j prime and takes one gcd per giant step. The baby steps j·Q are computed once; each giant step costs one point addition.
 
-Curves are in Montgomery form with the Suyama parametrization, so a single integer σ determines the curve and a starting point with a rational parameter and no square root. The success probability for one curve at a given B1 depends on the factor size, so the program runs a schedule of levels, each aimed at a factor of about that many digits, with B1 and a curve count chosen for it; the measured success rates are in the [reference](#ecm-schedule).
+Curves are in Montgomery form with the Suyama parametrization, so a single integer σ determines the curve and a starting point with a rational parameter and no square root. The success probability for one curve at a given B1 depends on the factor size, so the program runs a schedule of levels, each aimed at a factor of about that many digits, with B1 and a curve count chosen for it; the measured success rates are under [ECM schedule](#ecm-schedule).
 
 ## Build and test
 

@@ -54,7 +54,7 @@ Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 
 
 The "primes found" column is the published value (OEIS A006880); the run's own printed count was not recorded in the measurement log, only the output file size. Throughput at N = 11 is about 800 M numbers per second. Each step of 10 in N costs about ten times the time (13.34 s to 125.44 s is 9.4x).
 
-**Practical limit.** The cost is dominated by the output: N = 11 writes 45.5 GiB in about two minutes, and N = 12 would write roughly ten times that, so the ladder stopped there. Measured memory is flat at about 50 MiB through N = 11 (and flat to about N = 14 by the memory model in Algorithm), so disk space and time set the limit, not RAM. N = 13 to 18 are accepted but were not measured; the output alone would be many terabytes. The measurement is on one machine; other machines will differ.
+**Practical limit.** The cost is dominated by the output: N = 11 writes 45.5 GiB in about two minutes, and N = 12 would write roughly ten times that, so the ladder stopped there. Measured memory is flat at about 50 MiB through N = 11 (and flat to about N = 14 by the memory model in [Inner workings](#inner-workings)), so disk space and time set the limit, not RAM. N = 13 to 18 are accepted but were not measured; the output alone would be many terabytes. The measurement is on one machine; other machines will differ.
 
 ### The ways in Python
 

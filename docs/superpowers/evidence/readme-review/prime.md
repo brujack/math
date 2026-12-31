@@ -83,7 +83,7 @@ One round, on the first text, before the story was told anew: a student (grade 8
 | Bitset, L2 cache, core | each explained in a few words |
 | "It does the same as Kulik" is not exact | "It slides the same sheet" |
 | Long paragraphs and Theorem 2 interrupt | one sentence each; the rest in the reference |
-| The ending | our program, then Kulik's last words; the quotation is the one bold line, as the story has it |
+| The ending | our program, then Kulik's last words; the quotation ends the ways, as the story has it |
 | The turn needs a frame | it stands as a quoted line |
 
 ### Claim checker
@@ -112,4 +112,4 @@ On 2026-12-31 the operator asked for better storytelling. The text of the ways w
 | OEIS A006880, A000720 | the HTTP status | 200 for both |
 | Bays and Hudson, Crandall and Pomerance | not opened again | unchanged |
 
-`git hash-object prime/README.md`: `0755c40650165b76dd837079367a1ad695c8ff39`
+`git hash-object prime/README.md`: `07625eb23b4b8a0d3fa381e7eee6428ac895e483`

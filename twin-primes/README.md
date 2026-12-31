@@ -75,7 +75,7 @@ It does not stop. After 58,980 pairs the sum stands at 1.738, and today the wall
 
 How do you find them? Take 11 and 13. The square root of 13 is below 4, so 3 is the only odd number to try, and it divides neither. A pair.
 
-Do that for every odd number, and you have the simplest way there is. Below a million it takes 37 million divisions and 1.7 seconds. Below ten million it takes 53. You know a short cut already: a pair stands around a multiple of 6, so two out of three numbers need no look at all. That should make it three times as fast. It does not even make it twice as fast, 28 seconds, because the numbers that you skip were the easy ones. ([Why](REFERENCE.md#why-6k--1-saves-less-than-a-factor-of-3), with the counts.)
+Do that for every odd number, and you have the simplest way there is. Below a million it takes 37 million divisions and 1.7 seconds. Below ten million it takes 53. You know a short cut already: a pair stands around a multiple of 6, so two out of three numbers need no look at all. That should make it three times as fast. It does not even make it twice as fast, 28 seconds, because half of the numbers that you skip had cost almost nothing anyway. ([Why](REFERENCE.md#why-6k--1-saves-less-than-a-factor-of-3), with the counts.)
 
 ### Crossing out
 
@@ -117,7 +117,7 @@ And there is something that not even the wall can tell. It would stand there if 
 
 Nicely was on his way to that wall, and he was careful. He worked out every sum twice, once with the fast division of the processor and once with long whole numbers. And he let it run on two kinds of computers, an older 486 and one with Intel's new Pentium.
 
-On 4 October the sums of the two computers drifted apart, by more than rounding can explain ([Nicely's questions and answers](https://web.archive.org/web/20190618044444/http:/www.trnicely.net/pentbug/pentbug.html)). One of the two could not divide.
+On 4 October he saw that the sums of the two computers had drifted apart, by more than rounding can explain ([Nicely's questions and answers](https://web.archive.org/web/20190618044444/http:/www.trnicely.net/pentbug/pentbug.html)). One of the two could not divide.
 
 You know the rest of the search: half of the list, half of that half, down to one pair. Here is what he found at the bottom of it, one over 824,633,702,441, times a million million:
 
@@ -130,9 +130,9 @@ When you divide by hand, you ask at each step how often 37 goes into 210, and yo
 
 ### What the two ways shared
 
-But wait. Nicely had worked out every sum in two ways, and the second used no fast division. Why had it not warned him long before?
+But wait. Nicely had worked out every sum in two ways, and the second worked with long whole numbers. Why had it not warned him long before?
 
-He looked. On the Pentium the long whole numbers were wrong too. By less, so little that it had passed for rounding. The program that handled them still leaned a little, somewhere deep inside, on the same fast arithmetic, he wrote. The two ways had shared a part, and it was the broken one.
+On the Pentium the long whole numbers were wrong too, he found, though by less. And his two sums lay so close together that the difference could pass for rounding. The program that handled them still leaned a little, somewhere deep inside, on the same fast arithmetic, he wrote. The two ways had shared a part, and it was the broken one.
 
 You can run a program twice on the same computer, and it will tell you the same wrong thing twice, with a good conscience. What had helped him was the old 486.
 

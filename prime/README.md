@@ -70,7 +70,7 @@ Write the numbers in rows by their last digit. The rows for 0, 2, 4, 5, 6 and 8 
 9    9   19   29   39   49   59   69   79   89   99  109  119  129  139
 ```
 
-Now the sheet for 7. It is seven columns wide, and it has one hole in each row:
+The 1 is not a prime; cross it out at once. Now the sheet for 7. It is seven columns wide. Where are the holes? Go through the multiples, 7, 14, 21, 28 and so on, and punch one where each row is hit for the first time: 7, 21, 49 and 63. So there is one hole in each row:
 
 ```text
 1    .  .  o  .  .  .  .
@@ -92,7 +92,7 @@ Lay it on the first seven columns. Through the holes you see 21, 63, 7 and 49. L
 
 You have not divided once.
 
-Kulik's columns were steps of 300 instead of 10. Of 300 numbers, 220 can be divided by 2, 3 or 5, and those he left out. 80 are left: 80 rows, 80 holes.
+Kulik's columns were steps of 300 instead of 10. Of 300 numbers, 220 can be divided by 2, 3 or 5, and those he left out. 80 are left: 80 rows, 80 holes. His page had 77 such columns, so it held 23,100 numbers.
 
 ### A hundred million boxes
 
@@ -116,11 +116,11 @@ With 7. The next prime is 11, and 11 · 11 is more than 100. 25 numbers are left
 
 </details>
 
-But every number needs its box. For a hundred million our small program holds about 143 MiB. For a hundred thousand million it would be a hundred thousand million boxes: 100 GB at one byte each. Kulik had the same trouble. He needed 4,212 pages.
+But every number needs its box. For a hundred million our small program holds about 143 MiB. For a hundred thousand million it would need a thousand times as much, and no desk computer has that. Kulik had the same trouble. He needed 4,212 pages.
 
 ### One page at a time
 
-He did not need all 4,212 pages at once. Whether 23,101 is crossed out has nothing to do with what stands on any other page. Each page is a world of its own, and all that the sheets want to know from outside is where each one begins.
+He did not need all 4,212 pages at once. Whether a number is crossed out has nothing to do with what stands on any other page. Each page is a world of its own, and all that the sheets want to know from outside is where each one begins.
 
 **Try it first:** a page holds the numbers from 101 to 200. Where does 7 begin?
 
@@ -162,7 +162,7 @@ When Kulik died, the mathematician Studnička [wrote of him](https://locomat.lor
 
 ## How this program does it
 
-The program takes the sieve page by page, in two phases. **Phase 1** finds the small primes, those up to just above the square root of 10^N, with a plain sieve. **Phase 2** covers the rest in pages of 524,288 numbers.
+The program takes the sieve page by page, in two phases. **Phase 1** finds the small primes, those up to just above the square root of 10^N, with a plain sieve. (In the table below, L is the limit 10^N, and ⌊x⌋ is x rounded down.) **Phase 2** covers the rest in pages of 524,288 numbers.
 
 A page keeps one bit, a single yes or no, for each odd number. By **Theorem 2** the odd multiples of an odd prime p are 2p apart, so in this row of bits they stand p places apart ([proof](REFERENCE.md#theorem-2)). A page then takes 32 KiB, small enough to stay in the fast memory next to a processor core. The pages of one block of 100,000,000 numbers are sieved at the same time on all cores, and their primes are written in order before the next block starts. The [reference](REFERENCE.md#inner-workings) has the rest, with an example by hand up to 100.
 
