@@ -1,7 +1,7 @@
 # ADR-0054: Project READMEs follow one tested nine-section standard
 
 **Date:** 2026-12-03
-**Status:** Accepted
+**Status:** Accepted; its section list is superseded by ADR-0066
 
 ## Context
 

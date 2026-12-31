@@ -57,7 +57,7 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0051](0051-clique-folding-for-sparse-components.md) | clique solves independent set and vertex cover by reduction, folding and the colouring search | 2026-12-01 | Accepted |
 | [0052](0052-clique-sigint-with-signal-hook.md) | clique keeps its set on Ctrl-C through signal-hook and ends by the signal | 2026-12-01 | Accepted |
 | [0053](0053-mutation-badges-publish-from-a-separate-write-job.md) | Mutation badges publish from a separate write job on master full sweeps | 2026-12-02 | Accepted |
-| [0054](0054-project-readmes-follow-one-tested-standard.md) | Project READMEs follow one tested nine-section standard | 2026-12-03 | Accepted |
+| [0054](0054-project-readmes-follow-one-tested-standard.md) | Project READMEs follow one tested nine-section standard | 2026-12-03 | Accepted; section list superseded by 0066 |
 | [0055](0055-e-digits-from-exact-integer-division.md) | e's digits come from exact integer division, not an MPFR float | 2026-12-03 | Accepted |
 | [0056](0056-pfactor-trial-bpsw-rho-ecm-ladder.md) | pfactor factors with trial division, BPSW, Pollard–Brent rho and ECM | 2026-12-22 | Accepted |
 | [0057](0057-coverage-badges-publish-on-every-merge.md) | Coverage badges publish on every merge, through two callers | 2026-12-23 | Accepted |
@@ -69,3 +69,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0063](0063-large-start-tests-instead-of-kani.md) | Test the sieve at large starts instead of adopting Kani | 2026-12-28 | Accepted |
 | [0064](0064-primepi-methods-and-default.md) | primepi counts by three methods, `table` is the default, and it does not check itself against published counts | 2026-12-30 | Accepted; default superseded by 0065 |
 | [0065](0065-primepi-lmo-default.md) | primepi adds LMO as a fourth method and makes it the default | 2026-12-30 | Accepted |
+| [0066](0066-teaching-readmes.md) | Project READMEs teach, in seven tested sections | 2026-12-30 | Accepted |
