@@ -275,6 +275,10 @@ The project gets a lesson (`README.md`) and a manual (`REFERENCE.md`) after ADR-
 - **N3.** No change to `primepi`.
 - **N4.** No new dependency. No threads or processes in Python.
 
+## Amendments
+
+- N4 -> No new dependency. The program `mertens.py` starts no threads and no processes. — the measuring program of the lesson starts one process for each run, as those of the other projects do.
+
 ## Multi-Lens Review
 
 ### Round 1 (reviewed at `243b0e95`)
