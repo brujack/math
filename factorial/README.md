@@ -32,15 +32,7 @@ If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-For a whole number n that is 0 or more, the program computes n!, with 0! = 1! = 1. It writes all the decimal digits, with no separator and no trailing newline, to `factorial_<n>.txt` in the current directory. There are two programs, one in Python (`factorial.py`) and one in Rust (`factorial-rs/`), part of the [math](../README.md) repository.
-
-n! grows fast: 20! has 19 digits, 1,000! has 2,568, and 10,000,000! has 65,657,060. For example, the start of `factorial_1000.txt` (2,568 digits in all):
-
-```text
-402387260077093773543702433923003985719374864210714632543799...
-```
-
-The result is exact. It is not an approximation; see [Precision](#precision).
+You give the programs a number n, and they write out n!, every digit of it, into a file. (0! and 1! are 1.) 1,000! has 2,568 digits, and 10,000,000! has 65,657,060. There is one program in Python and one in Rust, part of the [math](../README.md) repository.
 
 ## How it works
 
@@ -48,9 +40,9 @@ The result is exact. It is not an approximation; see [Precision](#precision).
 
 The programs work with exact whole numbers. Python's `int` and the numbers of GMP, a library for long numbers, can be as long as the memory allows. No rounding takes place. The answer does not depend on the order in which you multiply. The time does.
 
-### What does a multiplication cost?
+### One week in Moscow
 
-At school you multiply every digit of one number by every digit of the other. A number with 1,000 digits times one with 1,000 digits takes 1,000,000 small multiplications. In the autumn of 1960 the famous mathematician Andrey Kolmogorov told a seminar in Moscow that, as he believed, no method can do it with far fewer in general.
+What does a multiplication cost? At school you multiply every digit of one number by every digit of the other. A number with 1,000 digits times one with 1,000 digits takes 1,000,000 small multiplications. In the autumn of 1960 the famous mathematician Andrey Kolmogorov told a seminar in Moscow that, as he believed, no method can do it with far fewer in general.
 
 One of the listeners was Anatoly Karatsuba, a student of 23 years [[6](#references)]. He set out to prove it. "Exactly within a week", he wrote later, he had found the opposite: a faster way. After the next seminar he told Kolmogorov, who "was very agitated because this contradicted his very plausible conjecture" ([Karatsuba's own account](http://www.ccas.ru/personal/karatsuba/divcen.pdf)).
 
@@ -70,11 +62,11 @@ One product less out of four is not much. But the three products are smaller pro
 
 **Try it first:** you must multiply 1 · 2 · 3 · … · 100,000. You may choose the order. Which order would you choose, and why? Think of what you have just read.
 
-### In order: one number after the other
+### The way everybody begins
 
 1 · 2 = 2, then · 3 = 6, then · 4 = 24. This is what everybody writes first. Soon the result is very long, and the next factor is still short: a number of about 450,000 digits times 99,000, then times 99,001. Both numbers are never long together. For 100,000! there are 99,999 multiplications, and Karatsuba helps with none of them.
 
-### Balanced: halves of the same length
+### Two long numbers
 
 Cut the row in the middle: 1 · … · 50,000 and 50,001 · … · 100,000. Work out each half in the same way, by cutting it again, and multiply the two results. The small program stops cutting at 16 numbers and multiplies those in order.
 
@@ -173,9 +165,9 @@ So one needs only the prime numbers up to n, multiplies their powers in a balanc
 
 which is 10! = 3,628,800.
 
-### Side by side
+### A race with C
 
-Small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X), kept as [evidence](../docs/superpowers/evidence/readme-ways/factorial.py) with their [output](../docs/superpowers/evidence/readme-ways/factorial.txt). They are not part of `factorial`. The time is for n! as a long whole number, not yet written as digits.
+There is one more runner. Python has a factorial of its own, `math.factorial`, and it is written in C, a language that is much faster than Python. Our three ways are small programs in plain Python. They should not stand a chance.
 
 | Way                           | 1,000!    | 10,000!  | 100,000! | 400,000! | 1,000,000! |
 | ----------------------------- | --------- | -------- | -------- | -------- | ---------- |
@@ -184,9 +176,9 @@ Small programs in plain Python on one core, on the machine `claude` (AMD Threadr
 | prime swing                   | 0.0003 s  | 0.0036 s | 0.11 s   | 1.1 s    | 5.2 s      |
 | Python's own `math.factorial` | 0.00005 s | 0.0024 s | 0.13 s   | 1.5 s    | 7.3 s      |
 
-A dash was not run. The whole job for 100,000!, with the digits written to a file, takes 1.95 s in order, 0.28 s balanced and 0.21 s with the prime swing. All ways write the same file as our `factorial.py`.
+([How we measured](#how-the-ways-were-measured). A dash was not run.)
 
-Look at the last two rows. `math.factorial` is written in C, a language that is much faster than Python, and it uses the balanced way with some extra tricks. For small n it wins easily. For large n the time goes into the long multiplications, and those run in the same C code in all four rows. There the language no longer counts, only how much work is left, and prime swing has less of it. **When the problem is large enough, the idea counts more than the language.** For small problems the simplest way is good enough: below about 1,000! nobody will ever notice a difference.
+Look at the last two rows. For small n the C program wins easily. It uses the balanced way, with some extra tricks. But go to the right. For large n the time goes into the long multiplications, and those run in the same C code in all four rows. There the language no longer counts, only how much work is left, and prime swing has less of it. **When the problem is large enough, the idea counts more than the language.** For small problems the simplest way is good enough: below about 1,000! nobody will ever notice a difference.
 
 And your pack of cards? 52! takes this computer only millionths of a second in each of the four ways: less than one with `math.factorial`, about 20 with our prime swing. The number is enormous, but it has only 68 digits. What makes a factorial slow is not how large it is but how many digits must be multiplied.
 
@@ -228,6 +220,10 @@ Most steps of the mathematics have a function in both programs.
 6. E. Klarreich, "Multiplication Hits the Speed Limit", _Communications of the ACM_ 63 (2020) no. 1, 11-13, DOI 10.1145/3371387. Kolmogorov's seminar, Karatsuba's answer, and what came after.
 
 ## Our results
+
+### How the ways were measured
+
+Small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X), kept as [evidence](../docs/superpowers/evidence/readme-ways/factorial.py) with their [output](../docs/superpowers/evidence/readme-ways/factorial.txt). They are not part of `factorial`. The time is for n! as a long whole number, not yet written as digits. The whole job for 100,000!, with the digits written to a file, takes 1.95 s in order, 0.28 s balanced and 0.21 s with the prime swing. All ways write the same file as our `factorial.py`.
 
 ### Performance
 

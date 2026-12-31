@@ -38,7 +38,7 @@ If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-You choose a number of decimal places, and the programs write e with that many places after the point into a file. The digits are cut off after the last place, not rounded. There are two programs, one in Python and one in Rust. They are part of the [math repository](../README.md).
+The programs, one in Python and one in Rust, go right up to the wall: you say how many decimal places of e you want, and they write them into a file, cut off after the last one and not rounded. They are part of the [math repository](../README.md).
 
 ## How it works
 
@@ -117,15 +117,18 @@ The sum, by far. It needs 13 pieces. The bank needs about 10^10 payments.
 
 </details>
 
-### The bank: more and more often
+### Be the bank
 
-- _How good is it?_ Take n = 10, 100, 1,000 and so on. Each extra zero gives about one more right digit, and not more. For ten digits the bank must add the interest about 10^10 times. A computer can take a short cut and square again and again: with x = 1 + 1/n, the power x^8 is ((x²)²)², three squarings instead of seven multiplications. Still it needs 5.9 s for 3,000 places. The series below needs 0.0018 s.
-- _And a trap._ Let the computer use its ordinary 64-bit numbers, which keep about 16 digits. **Try it first:** what happens when you take n larger and larger?
+Still, begin with the bank, because it is so simple. Add the interest ten times a year, a hundred times, a thousand times. Every extra zero gives you about one more right digit, and never more than that. For ten digits you would have to pay out interest ten thousand million times.
+
+A computer knows a short cut. To raise x to the 8th power it does not multiply seven times: it squares three times, ((x²)²)². That helps, and yet 3,000 places of e take almost six seconds that way. And something worse is waiting. We did these sums with long whole numbers. Suppose that you use the ordinary numbers of a computer, which keep about 16 digits.
+
+**Try it first:** what happens to your dollar when the bank pays more and more often, and rounds each time to 16 digits?
 
 <details>
 <summary>The answer</summary>
 
-The right digits count the 2 before the point.
+(The right digits count the 2 before the point.)
 
 | n     | (1 + 1/n)^n in 64-bit numbers | Right digits |
 | ----- | ----------------------------- | ------------ |
@@ -140,10 +143,11 @@ It gets better, then worse, and at last your dollar has not grown at all. The re
 
 </details>
 
-### The series: one piece after the other
+So the bank is slow, and at the end it cheats you.
 
-The pieces of the series shrink faster and faster, because each one is divided by the next number: by 2, by 3, by 4, …
-The right digits count the 2 before the point, here and in the tables below.
+### Thirteen pieces
+
+Now forget the payments and take the sum: 1 + 1 + 1/2 + 1/6 + … Each piece is the one before it, divided by the next number, by 2, by 3, by 4, and so they melt away under your hands.
 
 | Pieces | Sum                       | Right digits |
 | ------ | ------------------------- | ------------ |
@@ -153,7 +157,7 @@ The right digits count the 2 before the point, here and in the tables below.
 | 50     | 2.71828182845904523536…   | 64           |
 | 100    | 2.71828182845904523536…   | 158          |
 
-Twenty pieces, and you have 18 digits. You can do that with a pencil. For a million places it takes about 205,000 pieces. But then every piece is a number with up to a million digits, and that adds up to 98 seconds.
+Thirteen pieces for ten digits, and twenty for 18. You can do that with a pencil. For a million places it takes about 205,000 pieces. But then every piece is a number with up to a million digits, and that adds up to 98 seconds.
 
 ### Adding in pairs: binary splitting
 
@@ -192,9 +196,7 @@ _Proof._ P is a product over j, so it splits at m. For Q, split the sum at m: th
 
 The leaf of piece k is the range [k, k+1): P = Q = k+1. Take care: its Q/P is 1, not 1/k!, because of the factor a!.
 
-### Side by side
-
-Small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X), kept as [evidence](../docs/superpowers/evidence/readme-ways/e.py) with their [output](../docs/superpowers/evidence/readme-ways/e.txt). They are not part of `e`. The time is for e as a long whole number, not yet written as digits.
+### Thirty times as fast
 
 | Way                 | 1,000 places | 3,000 places | 100,000 places | 1,000,000 places |
 | ------------------- | ------------ | ------------ | -------------- | ---------------- |
@@ -202,9 +204,9 @@ Small programs in plain Python on one core, on the machine `claude` (AMD Threadr
 | the series in order | 0.0003 s     | 0.0018 s     | 1.1 s          | 98 s             |
 | the series in pairs | 0.0002 s     | 0.0010 s     | 0.090 s        | 3.1 s            |
 
-A dash was not run. The whole job for a million places, with the digits written to a file, takes 98.3 s in order and 3.3 s in pairs. At 1,000 places the last two give the same digits as our `e.py`.
+(Small Python programs, one core; [how we measured](#how-the-ways-were-measured). A dash was not run.)
 
-The way of adding is different: not decimals one after the other, but fractions in pairs, with one long division at the end. At a million places that is about 30 times as fast.
+The last two rows add the same pieces. One after the other, a million places take 98 seconds. In pairs, with one long division at the end, they take 3. Nobody found a better formula in between. Somebody only thought about the order.
 
 ### Back to the bank
 
@@ -217,11 +219,9 @@ The bank needed ten billion payments for ten digits. The sum needs 13 pieces.
 
 After two years you have e again, $2.71. In one year there are n payments of 0.5/n each, which is 1/(2n). In two years there are 2n such payments, so you have (1 + 1/(2n))^(2n), and that goes to e. One year is half of that way, and the two halves multiply your money by the same factor. So after one year you have √e = 1.6487…, the number that times itself gives e. That is $1.64.
 
-In the same way 10 % a year needs ten years to reach e. Every rate has its wall, and each of these walls is a power of e. One number stands behind all the banks.
-
 </details>
 
-**First find a sum that comes near fast. Then add it in the right order.**
+In the same way 10 % a year needs ten years to reach e. Every rate has its wall, and each of these walls is a power of e. One number stands behind all the banks.
 
 ## How this program does it
 
@@ -257,6 +257,10 @@ The table shows where each step of the mathematics stands in the two programs, w
 3. R. P. Brent and P. Zimmermann, _Modern Computer Arithmetic_, Cambridge University Press, 2010, ISBN 978-0-521-19469-3 (binary splitting for series of rationals).
 
 ## Our results
+
+### How the ways were measured
+
+Small programs in plain Python on one core, on the machine `claude` (AMD Threadripper 3960X), kept as [evidence](../docs/superpowers/evidence/readme-ways/e.py) with their [output](../docs/superpowers/evidence/readme-ways/e.txt). They are not part of `e`. The time is for e as a long whole number, not yet written as digits. The whole job for a million places, with the digits written to a file, takes 98.3 s in order and 3.3 s in pairs. At 1,000 places the last two give the same digits as our `e.py`.
 
 ### Performance
 

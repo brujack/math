@@ -1,6 +1,6 @@
 # pi: reference
 
-For people who use the programs in a script, or who maintain them. The lesson is in the [README](README.md): what the programs compute, how, and why this way. A Python program (`pi.py`, processes) and a Rust program (`pi-rs/`, threads) implement the same algorithm: the Chudnovsky series, summed exactly by [binary splitting](README.md#adding-in-pairs-binary-splitting) and converted to decimal with GMP (the Python program uses MPFR for its preview). Both write the digits to `pi_<digits>_digits.txt`.
+For people who use the programs in a script, or who maintain them. The lesson is in the [README](README.md): what the programs compute, how, and why this way. A Python program (`pi.py`, processes) and a Rust program (`pi-rs/`, threads) implement the same algorithm: the Chudnovsky series, summed exactly by [binary splitting](README.md#neighbours-first) and converted to decimal with GMP (the Python program uses MPFR for its preview). Both write the digits to `pi_<digits>_digits.txt`.
 
 ## Usage
 
@@ -46,7 +46,7 @@ When the system refuses to start threads, for example in a container with a low 
 
 ### How the two programs share the work
 
-Both programs compute [N](README.md#adding-in-pairs-binary-splitting) = ⌊d/14⌋ + 10, build [(Q, T)](README.md#adding-in-pairs-binary-splitting) for the [range [0, N)](README.md#adding-in-pairs-binary-splitting) by binary splitting with GMP integers, compute [426880 · √10005](README.md#chudnovsky-14-digits-at-a-time) · Q / T at w = ⌊3.3219280948873626 d⌋ + 100 bits in integer fixed point (whole numbers that stand for a value times 2^w), and convert to d + 1 significant digits, rounded toward zero. Integers, not MPFR, because MPFR's exponent stops at 2^30 − 1 here, and Q and T pass 2^30 bits near 127,000,000 digits. Until 2026-12-25 `pi.py` stopped there with an error and no file; until 2026-12-24 the Rust program wrote `NaN.000...` with exit code 0. The Python program still computes an MPFR value for its preview, from Q and T cut to the bits MPFR can hold.
+Both programs compute [N](README.md#neighbours-first) = ⌊d/14⌋ + 10, build [(Q, T)](README.md#neighbours-first) for the [range [0, N)](README.md#neighbours-first) by binary splitting with GMP integers, compute [426880 · √10005](README.md#two-brothers-and-a-living-room) · Q / T at w = ⌊3.3219280948873626 d⌋ + 100 bits in integer fixed point (whole numbers that stand for a value times 2^w), and convert to d + 1 significant digits, rounded toward zero. Integers, not MPFR, because MPFR's exponent stops at 2^30 − 1 here, and Q and T pass 2^30 bits near 127,000,000 digits. Until 2026-12-25 `pi.py` stopped there with an error and no file; until 2026-12-24 the Rust program wrote `NaN.000...` with exit code 0. The Python program still computes an MPFR value for its preview, from Q and T cut to the bits MPFR can hold.
 
 Why the two programs differ:
 
@@ -85,7 +85,7 @@ M(n) is the cost of multiplying two n-bit integers. Time is O((log d)^2 · M(d))
 
 ### The ways side by side
 
-The table under [Side by side](README.md#side-by-side) comes from [pi.py](../docs/superpowers/evidence/readme-ways/pi.py) and its [output](../docs/superpowers/evidence/readme-ways/pi.txt). The times of those ways compare with each other, not with the times of the programs, which use GMP and more than one core. The time of the first program is in the same output.
+The table under [Side by side](README.md#the-race) comes from [pi.py](../docs/superpowers/evidence/readme-ways/pi.py) and its [output](../docs/superpowers/evidence/readme-ways/pi.txt). The times of those ways compare with each other, not with the times of the programs, which use GMP and more than one core. The time of the first program is in the same output.
 
 ## Correctness
 
@@ -98,17 +98,17 @@ The table under [Side by side](README.md#side-by-side) comes from [pi.py](../doc
 
 ### The error bound in full
 
-Three things bound the error: how many terms are summed, how many bits the final arithmetic uses, and how the decimal string is cut. N is the number of terms, u_k the k-th term and S_N the sum of the first N terms, as in the [README](README.md#chudnovsky-14-digits-at-a-time).
+Three things bound the error: how many terms are summed, how many bits the final arithmetic uses, and how the decimal string is cut. N is the number of terms, u_k the k-th term and S_N the sum of the first N terms, as in the [README](README.md#two-brothers-and-a-living-room).
 
 **Term count.** Both programs sum N = ⌊d/14⌋ + 10 terms (`N = digits // 14 + 10` in Python, `(digits / 14 + 10)` in Rust). The extra 10 terms are guard terms, worth about 140 digits.
 
-**Truncation bound.** A, B and C are the [constants of the series](README.md#chudnovsky-14-digits-at-a-time). The terms alternate in sign. Each [ratio |u_k|/|u_(k−1)|](README.md#adding-in-pairs-binary-splitting) is below 1.9e−14 for k ≥ 1 (for k = 1 it is 24 · 5 · (A+B)/A / C^3 = 1.9e−14; it is smaller afterwards), so |u_k| decreases and the tail of an alternating decreasing series is at most its first omitted term:
+**Truncation bound.** A, B and C are the [constants of the series](README.md#two-brothers-and-a-living-room). The terms alternate in sign. Each [ratio |u_k|/|u_(k−1)|](README.md#neighbours-first) is below 1.9e−14 for k ≥ 1 (for k = 1 it is 24 · 5 · (A+B)/A / C^3 = 1.9e−14; it is smaller afterwards), so |u_k| decreases and the tail of an alternating decreasing series is at most its first omitted term:
 
 ```text
 |S − S_N| ≤ |u_N|
 ```
 
-Moreover [p(k)/q(k)](README.md#adding-in-pairs-binary-splitting) = 24 (6k−1)(2k−1)(6k−5) / (k^3 C^3) < 24 · 6 · 2 · 6 / C^3 = 1728 / C^3 = 1/R, where R = C^3 / 1728 = 151,931,373,056,000 (log10 R = 14.18165). Writing |u_N| = (A + B·N) · Π_{k=1..N} p(k)/q(k), this gives
+Moreover [p(k)/q(k)](README.md#neighbours-first) = 24 (6k−1)(2k−1)(6k−5) / (k^3 C^3) < 24 · 6 · 2 · 6 / C^3 = 1728 / C^3 = 1/R, where R = C^3 / 1728 = 151,931,373,056,000 (log10 R = 14.18165). Writing |u_N| = (A + B·N) · Π_{k=1..N} p(k)/q(k), this gives
 
 ```text
 |u_N| < (A + B·N) / R^N
@@ -128,7 +128,7 @@ The proof of the Chudnovsky identity ([[1](README.md#references)]) uses complex 
 
 ### Proven and conjectured
 
-- Proven: the Chudnovsky identity ([[1](README.md#references)]); the term ratio, the merge rule and the correctness of binary splitting by induction (proofs in the [README](README.md#adding-in-pairs-binary-splitting)); the truncation bound (proof under [The error bound in full](#the-error-bound-in-full)).
+- Proven: the Chudnovsky identity ([[1](README.md#references)]); the term ratio, the merge rule and the correctness of binary splitting by induction (proofs in the [README](README.md#neighbours-first)); the truncation bound (proof under [The error bound in full](#the-error-bound-in-full)).
 - Cited complexity result: binary splitting evaluates N bits of such a series in O((log N)^2 · M(N)) ([[2](README.md#references)], abstract).
 - Not proven and not needed: any statement about how often runs of 9 occur in π. The affected digit counts above were found by measurement, not derived.
 
@@ -143,7 +143,7 @@ The proof of the Chudnovsky identity ([[1](README.md#references)]) uses complex 
 
 ### Departures from the textbook form
 
-- The textbook sum divides each term; the code keeps (P, Q, T) as exact integers and divides once, as derived in the [README](README.md#adding-in-pairs-binary-splitting). P at the top is computed and discarded.
+- The textbook sum divides each term; the code keeps (P, Q, T) as exact integers and divides once, as derived in the [README](README.md#neighbours-first). P at the top is computed and discarded.
 - The term count has 10 guard terms, which is far more than the truncation bound needs (the bound is 10^(−d−100) at that count); it is a safety margin rather than a derived minimum.
 - The result string is the truncation of π at d decimals, not the correctly rounded value.
 - Python's chunk boundaries do not coincide with Rust's recursion; both compute the same exact (Q, T) because binary splitting is associative over adjacent ranges, so the integers are identical and only the order of multiplications differs.

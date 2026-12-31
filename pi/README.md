@@ -15,7 +15,7 @@ The number was honest. The program really did measure 0.00 seconds. It just had 
 
     pi_value = mpmath.pi
 
-**Try it first:** what do you think this line does, if it does not calculate π? Make a guess. The answer comes [at the end](#what-did-the-first-program-measure), when you know what the work is.
+**Try it first:** what do you think this line does, if it does not calculate π? Make a guess. The answer comes [at the end](#back-to-january), when you know what the work is.
 
 Today the programs here work the digits out with their own code. This README tells how one gets there: from a series that is beautiful and hopeless, through a formula that a schoolmaster used to fill 707 places by hand, to one that gives 14 new digits at every step.
 
@@ -23,13 +23,11 @@ Today the programs here work the digits out with their own code. This README tel
 
 This is one of three lessons that belong together: [factorial](../factorial/README.md), [e](../e/README.md) and pi, best in this order. Each can also be read alone.
 
-If you only want to run it, go to [How to run it](#how-to-run-it).
+It is part of the [math repository](../README.md). If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-π is the distance around a circle divided by the distance across it: 3.14159265… Its digits never end, and they never fall into a pattern that repeats. You choose how many decimal places you want, and the programs write them into a file. There are two programs, one in Python and one in Rust. They are part of the [math repository](../README.md).
-
-The digits are those of the list [OEIS A000796](https://oeis.org/A000796) [[4](#references)]. The last digit is cut off, not rounded: you always get the first decimals of π, as many as you asked for ([why this matters](REFERENCE.md#the-error-bound-in-full), [[5](#references)]).
+π is the distance around a circle divided by the distance across it: 3.14159265… Its digits never end, and they never fall into a pattern that repeats. You say how many you want, and our programs, one in Python and one in Rust, write them into a file. The last one is cut off, not rounded: what you get are the true first digits of π [[4](#references)], [[5](#references)] ([why this matters](REFERENCE.md#the-error-bound-in-full)).
 
 ## How it works
 
@@ -39,19 +37,19 @@ Nobody measures a circle to get a million digits. All the ways below do the same
 
 ### Precision
 
-A computer's usual numbers keep about 16 digits. That is not enough here. So the programs think in whole numbers. To get 1,000 decimal places of π by hand, you would work out π · 10^1000 as one long whole number. (The programs use a power of 2 in place of the power of 10, and change to decimal digits at the end.) Divisions are rounded down, and each one loses a little. So you work with a few digits more than you need, and drop them at the end. They are called _guard digits_. How much goes wrong without them, you can try [after Machin's formula](#machin-pieces-that-shrink-25-times).
+A computer's usual numbers keep about 16 digits. That is not enough here. So the programs think in whole numbers. To get 1,000 decimal places of π by hand, you would work out π · 10^1000 as one long whole number. (The programs use a power of 2 in place of the power of 10, and change to decimal digits at the end.) Divisions are rounded down, and each one loses a little. So you work with a few digits more than you need, and drop them at the end. They are called _guard digits_. How much goes wrong without them, you can try [after Machin's formula](#the-schoolmaster).
 
 ## Ways to solve it
 
 **Try it first:** a series can have simple pieces that shrink slowly, or complicated pieces that shrink fast. Which would you choose for a million digits? Write it down before you go on.
 
-### Leibniz: one fraction after the other
+### A million pieces
 
 The most beautiful series for π is this one:
 
     π = 4 · (1 − 1/3 + 1/5 − 1/7 + 1/9 − …)
 
-It bears the name of Leibniz. You can use it with a pencil. The pieces are as simple as they can be. After a million of them we get this (we count the digits after the point):
+It bears the name of Leibniz, and a child could go on with it. So begin. After a million pieces you have this (we count the digits after the point):
 
     our sum:  3.14159165358979…
     π:        3.14159265358979…
@@ -65,11 +63,15 @@ One digit is wrong, the sixth after the point, and the digits shown behind it ar
 
 </details>
 
-After N pieces the error is about 1/N. So for one more right decimal you need ten times as many pieces. Ten right decimals take about 10^10 pieces, and our small Python program would need 38 minutes for them. Twenty decimals would take it more than 700,000 years. Simple pieces are not enough. They must shrink faster.
+After N pieces the error is about 1/N. So for one more right decimal you need ten times as many pieces. Ten right decimals take about 10^10 pieces, and our small Python program would need 38 minutes for them. Twenty decimals would take it more than 700,000 years. And you wanted a million.
 
-### Machin: pieces that shrink 25 times
+### The schoolmaster
 
-Where does Leibniz's series come from? The tangent of 45° is 1. We write arctan t for the angle whose tangent is t, and we measure angles so that 180° is π. Then 45° is π/4, and arctan 1 = π/4. For a number t from 0 to 1 there is a series for this angle:
+In a small town in the north of England, William Shanks ran a boarding school. In his "scanty intervals of leisure", as he called them, he calculated π by hand, to hundreds of places [[6](#references)].
+
+He did not do it with Leibniz's sum. For his 707 places it would have needed more pieces than there are atoms in the universe. He had a better one, and to see where that comes from, look first at where Leibniz's comes from.
+
+The tangent of 45° is 1. We write arctan t for the angle whose tangent is t, and we measure angles so that 180° is π. Then 45° is π/4, and arctan 1 = π/4. For a number t from 0 to 1 there is a series for this angle:
 
     arctan t = t − t³/3 + t⁵/5 − t⁷/7 + …
 
@@ -94,7 +96,7 @@ Let α = arctan(1/5), so tan α = 1/5.
 
 So 4α − π/4 = arctan(1/239), and that is Machin's formula.
 
-Both series together give a little more than one digit for each piece: 934 pieces for 1,000 places. This is a formula for people with a pencil.
+With this formula every piece brings a little more than one digit. 934 pieces, and you have 1,000 places. That can be done by hand, if you have the patience. Shanks had it. In 1873 he published 707 places, and nobody went further for more than 70 years.
 
 **Try it first:** a computer adds these pieces, more than 900 of them, with whole numbers and rounds every division down. We ask for 1,000 places and give it no digit to spare. How far off is the result, in units of the last place?
 
@@ -104,8 +106,6 @@ Both series together give a little more than one digit for each piece: 934 piece
 It is off by 167 units. So the last three digits or so are wrong. Why not by thousands? Each rounding loses less than one unit. The pieces are added and taken away in turn, so many of these losses cancel each other. What is left is then multiplied by 16 or by 4. The cure is cheap: the guard digits.
 
 </details>
-
-**The man with the pencil** was William Shanks. He ran a boarding school in a small town in the north of England, and he calculated π in his spare time, with Machin's formula. In 1873 he published 707 decimal places [[6](#references)]. It was the record for more than 70 years.
 
 Then D. F. Ferguson did the work again with a mechanical desk calculator, and his digits were different from the 528th on. Shanks had been wrong for almost 200 digits, and nobody had seen it. A search for the mistakes shows how they probably began: in one of the hundreds of pieces he left out a single 0, it seems while he copied it, and the rest of that piece moved one place to the left. More slips came after it [[6](#references)].
 
@@ -118,14 +118,16 @@ By a second formula of the same kind, for example π/4 = arctan(1/2) + arctan(1/
 
 </details>
 
-### Chudnovsky: 14 digits at a time
+### Two brothers and a living room
 
-In 1988 the brothers David and Gregory Chudnovsky published a series [[1](#references)]. Look at what its first two pieces do:
+In 1988 the brothers David and Gregory Chudnovsky published a new series [[1](#references)]. By then π had become a race, and they were in it: a billion digits, and then a billion more. They ran it on the large computers of others. In the end they [built one of their own](https://www.newyorker.com/magazine/1992/03/02/the-mountains-of-pi), from parts that they had ordered by mail. It stood in what had been the living room of Gregory's apartment.
+
+Look at what the first two pieces of their series do:
 
     1 piece:   3.1415926535897 3420…            13 places right
     2 pieces:  3.141592653589793238462643383 58… 27 places right
 
-The series itself looks terrible:
+Fifty pieces of this kind would have given Shanks all his 707 places. But the series itself looks terrible:
 
     1/π = 12 · Σ (−1)^k (6k)! (A + B·k) / ( (3k)! (k!)^3 · C^(3k + 3/2) )
 
@@ -150,9 +152,9 @@ The step from one piece to the next tends to C^3 / 1728 = 151,931,373,056,000. I
 
 **Why should you believe it?** We cannot prove this formula here. It is the second thing that we use without a proof. The proof needs a branch of number theory far beyond school, called complex multiplication [[1](#references)]. But you need not believe it blindly. Machin's formula you have just checked yourself, and our two sums agree in every digit up to 100,000, the most that we compared. That is no proof. It shows that the first 100,000 digits agree, and two sums that share nothing but π would hardly agree so far by chance. For Shanks's last digits there was no second sum to compare with. We have one.
 
-### Adding in pairs: binary splitting
+### Neighbours first
 
-One thing is still wasteful. For 100,000 places there are 7,052 pieces. If you add them one after the other, the sum has 100,000 digits from the first piece to the last, and almost every step works with a very long number.
+Even with this series one thing is wasteful. For 100,000 places there are 7,052 pieces. If you add them one after the other, the sum has 100,000 digits from the first piece to the last, and almost every step works with a very long number.
 
 The trick is to keep fractions, not decimals, and to add neighbours first: pieces 1 and 2, 3 and 4, and so on. Then the pairs, then the pairs of pairs. Most of these sums are between short numbers. Only the last few are long, and then _both_ numbers are long. For that case there is a way to multiply that is much faster than the one you learned at school; [factorial](../factorial/README.md) tells its story. The trick splits both numbers, so it needs two long ones. Only at the very end do we need one long division and one root.
 
@@ -207,9 +209,7 @@ With these names the two pieces are two leaves. The leaf for k = 1 is P = 5 (sin
 
 </details>
 
-### Side by side
-
-These are small programs in plain Python, each on one core, on the machine `claude` (AMD Threadripper 3960X). They are kept as [evidence](../docs/superpowers/evidence/readme-ways/pi.py) with their [output](../docs/superpowers/evidence/readme-ways/pi.txt), and they are not part of `pi`. The time is for π as a long whole number, not yet written as digits.
+### The race
 
 | Way                  | Digits for each piece                    | 1,000 places | 10,000 places | 100,000 places | 1,000,000 places |
 | -------------------- | ---------------------------------------- | ------------ | ------------- | -------------- | ---------------- |
@@ -218,13 +218,15 @@ These are small programs in plain Python, each on one core, on the machine `clau
 | Chudnovsky, in order | 14.18                                    | 0.0002 s     | 0.015 s       | 1.2 s          | —                |
 | Chudnovsky, in pairs | 14.18                                    | 0.0002 s     | 0.0062 s      | 0.24 s         | 9.6 s            |
 
-A dash was not run. The whole job for 100,000 places, with the digits written to a file, takes 7.1 s, 1.26 s and 0.26 s, and at 1,000 places all three write the same file as our `pi.py`.
+(Small Python programs, each on one core; [how we measured](#how-the-ways-were-measured). A dash was not run.)
 
-What do you see? The better formula made it about 6 times as fast at 100,000 places, and adding in pairs 5 times as fast again.
+In one second the schoolmaster's formula gives more than 30,000 places, all of them right. The brothers' formula is about 6 times as fast at 100,000 places, and adding neighbours first makes it 5 times as fast again.
 
-### What did the first program measure?
+And for a million? 9.6 seconds. Not 0.00.
 
-Back to January. The line was
+### Back to January
+
+So what had the first program done? The line was
 
     pi_value = mpmath.pi
 
@@ -285,6 +287,10 @@ Each step of the method has its place in the code of both programs.
 6. B. Hayes, "Pencil, Paper, and Pi", _American Scientist_ 102 (2014) 342-345, DOI 10.1511/2014.110.342. The story of Shanks and a search for his slips.
 
 ## Our results
+
+### How the ways were measured
+
+These are small programs in plain Python, each on one core, on the machine `claude` (AMD Threadripper 3960X). They are kept as [evidence](../docs/superpowers/evidence/readme-ways/pi.py) with their [output](../docs/superpowers/evidence/readme-ways/pi.txt), and they are not part of `pi`. The time is for π as a long whole number, not yet written as digits. The whole job for 100,000 places, with the digits written to a file, takes 7.1 s, 1.26 s and 0.26 s, and at 1,000 places all three write the same file as our `pi.py`.
 
 ### Performance
 

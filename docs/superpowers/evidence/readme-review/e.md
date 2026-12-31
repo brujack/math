@@ -80,6 +80,10 @@ The opening made the student read on ("from 'A third bank does it every day, and
 | Q/P of a range in the middle is not the sum of its pieces | it is a! times the sum, shown for [2, 4) and [4, 6) |
 | The reference says N where it means D | D |
 
+### After the readers: told as a story
+
+On 2026-12-31 the operator asked for better storytelling. The running text was told anew after the readers' round: the order of the scenes, some headings and the endings changed, `## What it computes` became shorter, and how the ways were measured moved under `## Our results`. The rows above on places in the lesson describe the text that the readers saw.
+
 ## Links
 
 | Link | What was looked at | Result |
@@ -88,4 +92,4 @@ The opening made the student read on ("from 'A third bank does it every day, and
 | OEIS A001113, A000142 | the HTTP status | 200 for both; the sequences are those of today's README |
 | Brent and Zimmermann, ISBN 978-0-521-19469-3 | not looked at again | unchanged |
 
-`git hash-object e/README.md`: `83eeb57fe55fff4dc307159493ee3d1b97a088fc`
+`git hash-object e/README.md`: `831597776d90142d059908e6843c83f415e74128`

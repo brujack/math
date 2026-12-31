@@ -87,13 +87,17 @@ The opening made the student read on ("after 'It just had not calculated π yet'
 | 0.00 seconds in the quick start | a sentence says why it is true here |
 | Links for letters that only the lesson explains | added in the reference |
 
+### After the readers: told as a story
+
+On 2026-12-31 the operator asked for better storytelling. The running text was told anew after the readers' round: the order of the scenes, some headings and the endings changed, `## What it computes` became shorter, and how the ways were measured moved under `## Our results`. The rows above on places in the lesson describe the text that the readers saw.
+
 ## Links
 
 `python3 scripts/check_project_readmes.py pi` exits 0; it checks relative links and anchors.
 
 ## Version reviewed
 
-`git hash-object pi/README.md`: `5cab5dbe0d06d3cebf2d12611a84861b8bdb2ba1`
+`git hash-object pi/README.md`: `09b4f7330579d6763ab3bd32da9f2658347628e9`
 
 ## Review of 2026-12-03 (the README before the teaching layout)
 

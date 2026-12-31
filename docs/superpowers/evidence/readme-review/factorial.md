@@ -83,6 +83,10 @@ A claim checker:
 | The reference says formula (2) is proved "above" | it links to the lesson |
 | The reference lost the sentence on the thread count | it stands under Usage |
 
+### After the readers: told as a story
+
+On 2026-12-31 the operator asked for better storytelling. The running text was told anew after the readers' round: the order of the scenes, some headings and the endings changed, `## What it computes` became shorter, and how the ways were measured moved under `## Our results`. The rows above on places in the lesson describe the text that the readers saw.
+
 ## Links
 
 | Link | What was looked at | Result |
@@ -92,4 +96,4 @@ A claim checker:
 | Borwein 1985, DOI 10.1016/0196-6774(85)90006-9 | Crossref | title, volume and pages match |
 | OEIS A000142, A056040, A000984, A034886 | not fetched again | unchanged from today's README |
 
-`git hash-object factorial/README.md`: `ab45757d4a447f4f3c25ec1b9e67f6d8af0a7de6`
+`git hash-object factorial/README.md`: `9615ca0d18d30f1e6dec7f34736e729f8bcc91aa`
