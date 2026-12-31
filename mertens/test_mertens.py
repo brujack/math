@@ -1,9 +1,23 @@
+import argparse
+import contextlib
+import errno
+import inspect
+import io
 import itertools
 import math
+import os
+import pathlib
+import runpy
+import signal
+import subprocess
+import sys
+import tempfile
+import typing
 import unittest
 from fractions import Fraction
 from unittest import mock
 
+import annotationlib
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -410,6 +424,478 @@ class WalkCheckTest(unittest.TestCase):
         expected = ["x", ("walk", 2, 10, 1), ("fast", 10), "10^1", (1, 7)]
         expected += [("walk", 11, 100, 10), ("fast", 100), "10^2", (2, 7)]
         self.assertEqual(events, expected)
+
+
+class CommandLine(unittest.TestCase):
+    """Runs main in an empty folder."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+        self.enterContext(contextlib.chdir(self.folder))
+
+    def run_main(self, *argv):
+        """The exit code, stdout and stderr of main."""
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                mertens.main(list(argv))
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def files(self):
+        return {path.name: path.read_bytes() for path in self.folder.iterdir()}
+
+
+class SaveAndShowTest(CommandLine):
+    def test_saves_the_file_and_says_the_total(self):
+        code, out, _ = self.run_main("6")
+        self.assertEqual((code, out), (0, "Saved mertens_1e6.txt\nM(10^6) = 212\n"))
+        self.assertEqual(self.files(), {"mertens_1e6.txt": EXPECTED_DEFAULT.encode()})
+
+    def test_the_total_on_the_screen_has_commas(self):
+        with mock.patch.object(mertens, "mertens", return_value=-1234):
+            _, out, _ = self.run_main("1")
+        self.assertEqual(out, "Saved mertens_1e1.txt\nM(10^1) = -1,234\n")
+
+    def test_show_prints_the_file_before_the_two_lines(self):
+        _, out, _ = self.run_main("6", "--show")
+        screen = "Saved mertens_1e6.txt\nM(10^6) = 212\n"
+        self.assertEqual(out, EXPECTED_DEFAULT + screen)
+
+    def test_a_second_run_writes_the_same_file(self):
+        self.run_main("2")
+        first = self.files()
+        self.run_main("2")
+        self.assertEqual(self.files(), first)
+
+    def test_stderr_has_a_time_for_each_row_and_one_for_the_run(self):
+        times = [10.0, 10.0, 12.5, 20.0, 27.0, 111.25]
+        with mock.patch.object(mertens, "perf_counter", side_effect=times):
+            _, _, err = self.run_main("2")
+        self.assertEqual(err, "10^1: 2.5 s\n10^2: 7.0 s\nElapsed: 101.2 s\n")
+
+
+def fake_default_lines(n, on_row):
+    return ["header", "row   7"]
+
+
+def fake_walk_lines(n, on_row):
+    point = mertens.Point(2, 0)
+    return ["header", "row   8"], 8, point, point
+
+
+class FakeRuns(CommandLine):
+    """Both modes answer at once: a refusal that is broken fails fast."""
+
+    def setUp(self):
+        super().setUp()
+        for name, fake in (
+            ("default_lines", fake_default_lines),
+            ("walk_lines", fake_walk_lines),
+        ):
+            self.enterContext(mock.patch.object(mertens, name, fake))
+
+
+# The mode's arguments, its largest N and the end of its range message.
+MODES = (((), 12, ""), (("--walk",), 8, " with --walk"))
+
+
+class RangeTest(FakeRuns):
+    def test_the_largest_n_of_each_mode_runs(self):
+        for argv, largest, _ in MODES:
+            for n in (1, largest):
+                with self.subTest(argv=argv, n=n):
+                    self.assertEqual(self.run_main(str(n), *argv, "--yes")[0], 0)
+
+    def test_outside_the_range_exits_1_and_writes_nothing(self):
+        for argv, largest, flag in MODES:
+            for n in (-1, 0, largest + 1, 99999999999999999999):
+                with self.subTest(argv=argv, n=n):
+                    message = f"Error: N must be between 1 and {largest}{flag}.\n"
+                    self.assertEqual(self.run_main(str(n), *argv), (1, "", message))
+                    self.assertEqual(self.files(), {})
+
+
+class UsageTest(FakeRuns):
+    def test_the_help_says_what_the_program_and_walk_do(self):
+        code, out, _ = self.run_main("--help")
+        text = " ".join(out.split())  # argparse wraps by the width of the terminal.
+        self.assertEqual(code, 0)
+        for part in (
+            (
+                "Add up mu(n) to each power of ten; --walk adds the highest and lowest "
+                "M(n)/sqrt(n)."
+            ),
+            "also find the highest and lowest M(n)/sqrt(n)",
+            "confirm a large run",
+            "quick check: the default mode at SMOKE_SIZE (6)",
+        ):
+            with self.subTest(part=part):
+                self.assertIn(part, text)
+
+    def test_usage_errors_exit_2_and_write_nothing(self):
+        for argv in (
+            ("ten",),
+            ("2.5",),
+            ("2", "--method", "lmo"),
+            ("--smoke", "6"),
+            ("--smoke", "--walk"),
+        ):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_main(*argv)
+                self.assertEqual((code, out, self.files()), (2, "", {}))
+                self.assertIn("usage: ", err)
+
+    def test_no_size_without_a_terminal_exits_2(self):
+        with mock.patch("sys.stdin", io.StringIO("3\n")):
+            code, _, err = self.run_main()
+        self.assertEqual((code, self.files()), (2, {}))
+        self.assertIn("SIZE is required when stdin is not a terminal", err)
+
+    def test_smoke_runs_the_default_mode_at_six_and_ignores_show(self):
+        for argv in (("--smoke",), ("--smoke", "--show", "--yes")):
+            with self.subTest(argv=argv):
+                code, out, _ = self.run_main(*argv)
+                self.assertEqual(code, 0)
+                self.assertEqual(out, "Saved mertens_1e6.txt\nM(10^6) = 7\n")
+
+
+class PromptTest(FakeRuns):
+    def setUp(self):
+        super().setUp()
+        stdin = self.enterContext(mock.patch("sys.stdin"))
+        stdin.isatty.return_value = True
+
+    def answer(self, answer, *argv):
+        with mock.patch("builtins.input", side_effect=[answer]) as asked:
+            result = self.run_main(*argv)
+        return result, asked.call_args_list
+
+    def test_the_prompt_names_the_largest_n_of_the_mode(self):
+        for argv, largest, _ in MODES:
+            with self.subTest(argv=argv):
+                (code, _, _), calls = self.answer("2", *argv)
+                prompt = f"Enter SIZE (N, adds up mu(n) to 10^N, 1-{largest}): "
+                self.assertEqual((code, calls), (0, [mock.call(prompt)]))
+
+    def test_the_answer_is_the_size(self):
+        self.answer("3")
+        self.assertEqual(list(self.files()), ["mertens_1e3.txt"])
+
+    def test_a_bad_answer_exits_1_without_asking_again(self):
+        for answer, shown in (("abc", "abc"), ("2.5\r", "2.5"), ("", "")):
+            with self.subTest(answer=answer):
+                (code, _, err), _ = self.answer(answer)
+                message = f"Invalid input: '{shown}' is not an integer N.\n"
+                self.assertEqual((code, err, self.files()), (1, message, {}))
+
+    def test_an_answer_out_of_range_exits_1(self):
+        (code, _, err), _ = self.answer("13")
+        message = "Error: N must be between 1 and 12.\n"
+        self.assertEqual((code, err, self.files()), (1, message, {}))
+
+    def test_end_of_input_exits_1(self):
+        (code, out, err), _ = self.answer(EOFError)
+        self.assertEqual((code, out, self.files()), (1, "\n", {}))
+        self.assertEqual(
+            err,
+            "Error: no input; pass SIZE as an argument (e.g. python3 mertens.py 6).\n",
+        )
+
+
+class LargeRunTest(FakeRuns):
+    def test_the_python_limits(self):
+        self.assertEqual(mertens.LIMITS, {"default": (12, 12), "walk": (8, None)})
+        self.assertEqual((mertens.SMOKE_SIZE, mertens.LARGE_RUN_THRESHOLD), (6, 12))
+
+    def test_without_a_limit_no_size_needs_yes(self):
+        self.assertFalse(mertens.needs_yes("walk", 8))
+
+    def test_below_at_and_above_a_limit(self):
+        with mock.patch.dict(mertens.LIMITS, {"walk": (8, 5)}):
+            got = [mertens.needs_yes("walk", n) for n in (4, 5, 6)]
+        self.assertEqual(got, [False, True, True])
+
+    def test_the_largest_default_run_is_refused_without_yes(self):
+        message = "Error: 12 is a large run; pass --yes to proceed.\n"
+        self.assertEqual(self.run_main("12"), (1, "", message))
+        self.assertEqual(self.files(), {})
+        self.assertEqual(self.run_main("12", "--yes")[0], 0)
+        self.assertEqual(list(self.files()), ["mertens_1e12.txt"])
+
+    def test_a_limit_of_the_walk_refuses_it_until_yes(self):
+        with mock.patch.dict(mertens.LIMITS, {"walk": (8, 3)}):
+            message = "Error: 3 is a large run; pass --yes to proceed.\n"
+            self.assertEqual(self.run_main("3", "--walk"), (1, "", message))
+            self.assertEqual(self.files(), {})
+            self.assertEqual(self.run_main("3", "--walk", "--yes")[0], 0)
+        self.assertEqual(list(self.files()), ["mertens_1e3_walk.txt"])
+
+
+class WalkScreenTest(CommandLine):
+    def test_saves_its_own_file_and_says_the_last_stretch(self):
+        code, out, _ = self.run_main("6", "--walk")
+        self.assertEqual(
+            (code, out),
+            (
+                0,
+                (
+                    "Saved mertens_1e6_walk.txt\n"
+                    "M(10^6) = 212\n"
+                    "For 10^5 < n <= 10^6, M(n)/sqrt(n) goes from -0.432571 (n = 355,733) "
+                    "to 0.437776 (n = 300,551)\n"
+                ),
+            ),
+        )
+        self.assertEqual(self.files(), {"mertens_1e6_walk.txt": EXPECTED_WALK.encode()})
+
+    def test_show_prints_the_file_before_the_three_lines(self):
+        _, out, _ = self.run_main("1", "--walk", "--show")
+        file = "".join(EXPECTED_WALK.splitlines(keepends=True)[:3])
+        self.assertEqual(
+            out,
+            file + "Saved mertens_1e1_walk.txt\n"
+            "M(10^1) = -1\n"
+            "For 10^0 < n <= 10^1, M(n)/sqrt(n) goes from -0.894427 (n = 5) "
+            "to 0.000000 (n = 2)\n",
+        )
+
+    def test_stderr_has_a_time_for_each_row_and_one_for_the_run(self):
+        times = [10.0, 10.0, 12.5, 20.0]
+        with mock.patch.object(mertens, "perf_counter", side_effect=times):
+            _, _, err = self.run_main("1", "--walk")
+        self.assertEqual(err, "10^1: 2.5 s\nElapsed: 10.0 s\n")
+
+
+class Unwritable(io.TextIOBase):
+    """A stream on a full disk. It has no descriptor to redirect."""
+
+    def write(self, text):
+        raise OSError("no space left")
+
+
+class DisagreementTest(CommandLine):
+    def test_the_message_has_commas(self):
+        self.assertEqual(
+            str(mertens.Disagreement(7, 1037, -1038)),
+            "the two ways disagree at 10^7: walk 1,037, fast -1,038",
+        )
+
+    def test_exits_3_and_writes_nothing(self):
+        point = mertens.Point(2, 0)
+        with mock.patch.object(mertens, "walk", return_value=(5, point, point)):
+            code, out, err = self.run_main("2", "--walk", "--show")
+        self.assertEqual((code, out, self.files()), (3, "", {}))
+        self.assertEqual(
+            err, "internal error: the two ways disagree at 10^1: walk 5, fast -1\n"
+        )
+
+
+class FailedWritesTest(CommandLine):
+    def test_a_file_that_cannot_be_written_exits_1_and_shows_nothing(self):
+        (self.folder / "mertens_1e2.txt").mkdir()
+        code, out, err = self.run_main("2", "--show")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err.splitlines()[-1],
+            "Error: cannot write mertens_1e2.txt: Is a directory",
+        )
+
+    def test_a_write_that_fails_names_the_file_too(self):
+        opener = mock.mock_open()
+        full = OSError(errno.ENOSPC, "No space left on device")
+        opener.return_value.write.side_effect = full
+        with mock.patch("builtins.open", opener):
+            code, out, err = self.run_main("2")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err.splitlines()[-1],
+            "Error: cannot write mertens_1e2.txt: No space left on device",
+        )
+
+    def test_an_error_without_a_reason_text_is_shown_whole(self):
+        with mock.patch("builtins.open", side_effect=OSError("odd failure")):
+            _, _, err = self.run_main("2")
+        self.assertEqual(
+            err.splitlines()[-1], "Error: cannot write mertens_1e2.txt: odd failure"
+        )
+
+    def test_a_failed_stdout_exits_1_after_the_whole_file(self):
+        err = io.StringIO()
+        with (
+            contextlib.redirect_stdout(Unwritable()),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as stop,
+        ):
+            mertens.main(["2", "--show"])
+        self.assertEqual(stop.exception.code, 1)
+        self.assertIn("Error: no space left\n", err.getvalue())
+        self.assertEqual(self.files()["mertens_1e2.txt"].count(b"\n"), 3)
+
+    def test_no_stdout_at_all_runs_as_if_it_were_silent(self):
+        # Python sets sys.stdout to None when the program starts without one (`>&-`).
+        err = io.StringIO()
+        with mock.patch("sys.stdout", None), contextlib.redirect_stderr(err):
+            mertens.main(["2", "--show"])
+        self.assertNotIn("Error", err.getvalue())
+        self.assertEqual(self.files()["mertens_1e2.txt"].count(b"\n"), 3)
+
+    def test_a_lost_progress_line_does_not_stop_the_run(self):
+        for stderr in (Unwritable(), None):
+            with self.subTest(stderr=type(stderr).__name__):
+                out = io.StringIO()
+                with (
+                    contextlib.redirect_stdout(out),
+                    mock.patch("sys.stderr", stderr),
+                ):
+                    mertens.main(["2"])
+                self.assertEqual(out.getvalue(), "Saved mertens_1e2.txt\nM(10^2) = 1\n")
+
+
+def interrupt(*args):
+    raise KeyboardInterrupt
+
+
+class CtrlCTest(CommandLine):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+
+    def test_the_first_one_makes_the_program_ignore_the_next(self):
+        with mock.patch.object(mertens, "mertens", interrupt):
+            self.run_main("2")
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.SIG_IGN)
+
+    def test_one_just_before_the_next_are_ignored_changes_nothing(self):
+        with (
+            mock.patch.object(mertens, "mertens", interrupt),
+            mock.patch.object(
+                mertens, "_ignore_ctrl_c", side_effect=[KeyboardInterrupt, None]
+            ) as ignore,
+        ):
+            self.assertEqual(self.run_main("2"), (1, "", "\nInterrupted.\n"))
+        self.assertEqual(ignore.call_count, 2)
+
+    def test_one_already_noted_meets_a_handler_that_does_nothing(self):
+        # Meeting SIG_IGN instead, it makes Python print a traceback.
+        with mock.patch("signal.signal") as set_handler:
+            mertens._ignore_ctrl_c()
+        (_, takes_it), last = (call.args for call in set_handler.call_args_list)
+        self.assertIsNone(takes_it(signal.SIGINT, None))
+        self.assertEqual(last, (signal.SIGINT, signal.SIG_IGN))
+
+    def test_an_undisturbed_run_leaves_the_handler_alone(self):
+        before = signal.getsignal(signal.SIGINT)
+        self.run_main("2")
+        self.assertIs(signal.getsignal(signal.SIGINT), before)
+
+    def test_in_a_run_exits_1_and_writes_nothing(self):
+        for argv, name in ((("2",), "mertens"), (("2", "--walk"), "walk")):
+            with (
+                self.subTest(argv=argv),
+                mock.patch.object(mertens, name, interrupt),
+            ):
+                self.assertEqual(self.run_main(*argv), (1, "", "\nInterrupted.\n"))
+                self.assertEqual(self.files(), {})
+
+    def test_at_the_prompt_exits_1(self):
+        with (
+            mock.patch("sys.stdin") as stdin,
+            mock.patch("builtins.input", interrupt),
+        ):
+            stdin.isatty.return_value = True
+            self.assertEqual(self.run_main(), (1, "", "\nInterrupted.\n"))
+        self.assertEqual(self.files(), {})
+
+
+class ClosedPipesTest(CommandLine):
+    """A real process: what is still buffered at exit must not fail a second time."""
+
+    def run_with_closed(self, stream):
+        read, write = os.pipe()
+        os.close(read)
+        ends = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, stream: write}
+        try:
+            return subprocess.run(
+                [sys.executable, mertens.__file__, "2"],
+                stdout=ends["stdout"],
+                stderr=ends["stderr"],
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        finally:
+            os.close(write)
+
+    def test_a_closed_stdout_exits_1_with_one_message(self):
+        done = self.run_with_closed("stdout")
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stderr.count("Error: "), 1)
+        self.assertNotIn("Exception", done.stderr)
+        self.assertEqual(list(self.files()), ["mertens_1e2.txt"])
+
+    def test_a_closed_stderr_exits_0(self):
+        done = self.run_with_closed("stderr")
+        self.assertEqual(done.returncode, 0)
+        self.assertIn("M(10^2) = 1", done.stdout)
+
+
+class AnnotationsTest(unittest.TestCase):
+    """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
+
+    def expected(self):
+        argv = list[str] | None
+        return {
+            mertens.parse_args: {"argv": argv, "return": argparse.Namespace},
+            mertens.main: {"argv": argv, "return": type(None)},
+        }
+
+    def test_resolved_hints_are_exact(self):
+        for function, hints in self.expected().items():
+            with self.subTest(function=function.__name__):
+                self.assertEqual(typing.get_type_hints(function), hints)
+        hints = typing.get_type_hints(mertens)
+        self.assertEqual(hints["LARGE_RUN_THRESHOLD"], int | None)
+        self.assertEqual(hints["LIMITS"], dict[str, tuple[int, int | None]])
+
+    def test_every_function_with_a_union_is_listed(self):
+        listed = self.expected()
+        for name, function in inspect.getmembers(mertens, inspect.isfunction):
+            strings = annotationlib.get_annotations(
+                function, format=annotationlib.Format.STRING
+            )
+            if any("|" in text for text in strings.values()):
+                with self.subTest(function=name):
+                    self.assertIn(function, listed)
+
+
+class EntryPointGuardTest(CommandLine):
+    def run_as(self, name):
+        """Run mertens.py as module `name` with a size that main refuses."""
+        # 0, not a large N: run_path loads a fresh module that no fake reaches,
+        # so a broken range check must have nothing to add up.
+        with (
+            mock.patch.object(sys, "argv", ["mertens.py", "0"]),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            runpy.run_path(mertens.__file__, run_name=name)
+        return err.getvalue()
+
+    def test_the_guard_compares_the_name_by_value(self):
+        # A name built at run time is equal to the literal but is not the same object.
+        with self.assertRaises(SystemExit) as stop:
+            self.run_as(str(b"__main__", "ascii"))
+        self.assertEqual(stop.exception.code, 1)
+
+    def test_another_name_does_not_run_the_command_line(self):
+        # Names that sort below "__main__" too: the guard is an equality, not an order.
+        for name in ("mertens", "A", "__init__", "__main_"):
+            with self.subTest(name=name):
+                self.assertEqual(self.run_as(name), "")
 
 
 if __name__ == "__main__":
