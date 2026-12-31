@@ -307,7 +307,7 @@ Paths are relative to this directory. A function that appears in two rows does b
 | Valid exponent range                            | 1 ≤ X ≤ 5                                  | `fib.py:get_exponent`       | `fib-rs/src/main.rs:try_run`                  |
 | Start values and recurrence                     | F(0) = 0, F(1) = 1, F(n) = F(n−1) + F(n−2) | `fib.py:generate_fibonacci` | `fib-rs/src/lib.rs:generate_fibonacci`    |
 | Stopping test                                   | write F(n) while F(n) < 10^D               | `fib.py:generate_fibonacci` | `fib-rs/src/lib.rs:generate_fibonacci`    |
-| Decimal expansion, one number per line          | exact decimal digits of F(n)               | `fib.py:main`               | `fib-rs/src/lib.rs:generate_fibonacci`    |
+| Decimal digits, one number on each line         | exact decimal digits of F(n)               | `fib.py:_generate_and_save` | `fib-rs/src/lib.rs:generate_fibonacci`    |
 | Large-run guard                                 | output of about 2.4·D² bytes; Python X ≥ 4, Rust X = 5 | `fib.py:refuse_large_run` | `fib-rs/src/main.rs:refuse_large_run` |
 
 The code writes b before it moves on. So F(0) is never written, and the value 1 is written twice, as F(1) and F(2).

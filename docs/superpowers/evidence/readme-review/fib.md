@@ -236,6 +236,7 @@ A third reviewer checked the split version, and a fifth reader read it as a grad
 | Answers stood directly under the questions | behind a click |
 | 32 MiB in one place and 30 MiB in another | they are different programs, and the second figure leaves out program files; both are said |
 | "They only add and compare" left out the conversion to digits | corrected |
+| From math to code: the digits are written in `_generate_and_save`, not in `main` | corrected; the old README had this error too |
 
 ## Links
 
