@@ -1,0 +1,27 @@
+2026-12-31, claude, 48 threads, Python 3.14.8, load 3.0
+Checked: factor, sieve, fast give the same M(N) for N = 1 to 300 and 10^1 to 10^5.
+Peak memory of a run that computes nothing: 19.3 MiB
+
+way           N      M(N)     seconds      MiB  runs
+factor     10^3         2    0.000412     19.3     3
+factor     10^4       -23    0.008434     19.3     3
+factor     10^5       -48    0.194030     19.3     3
+factor     10^6       212    5.336479     19.3     1
+sieve      10^3         2    0.000101     19.3     3
+sieve      10^4       -23    0.000664     19.2     3
+sieve      10^5       -48    0.005443     19.4     3
+sieve      10^6       212    0.046951     20.8     3
+sieve      10^7      1037    0.418674     38.1     3
+sieve      10^8      1928    4.818774    209.9     3
+fast       10^3         2    0.000085     19.2     3
+fast       10^4       -23    0.000256     19.3     3
+fast       10^5       -48    0.001013     19.2     3
+fast       10^6       212    0.004584     19.3     3
+fast       10^7      1037    0.022383     19.4     3
+fast       10^8      1928    0.106384     20.5     3
+fast       10^9      -222    0.504466     25.3     3
+fast      10^10    -33722    2.371675     47.2     3
+fast      10^11    -87856   11.682385    148.2     1
+
+Checked: in the table, all runs and ways of one N give the same M(N).
+All checks passed. The whole run took 46 s.
