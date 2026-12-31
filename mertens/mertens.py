@@ -4,9 +4,14 @@
 from array import array
 from itertools import accumulate, pairwise
 from math import cbrt, isqrt
+from operator import neg
+from typing import NamedTuple
 
 # Swaps the signed bytes 1 and -1 and leaves 0.
 _NEGATE = bytes.maketrans(b"\x01\xff", b"\xff\x01")
+
+# How many n the walk adds up before it looks for a record among them.
+BLOCK = 65_536
 
 
 def mobius(limit: int) -> memoryview:
@@ -71,3 +76,63 @@ def mertens(x: int) -> int:
     scores = mobius(u)
     totals = array("i", accumulate(scores))
     return sum(mu * _rest(y, u, totals) for y, mu in large_terms(x, u, scores))
+
+
+class Point(NamedTuple):
+    """One n and M(n) at it."""
+
+    n: int
+    total: int
+
+
+def higher(a: Point, b: Point) -> bool:
+    """Whether M(n) / root(n) is above at a than at b, without rounding."""
+    # total * |total| / n is the squared ratio with its sign kept, so the order
+    # stays. Both sides are then multiplied by the two n.
+    return a.total * abs(a.total) * b.n > b.total * abs(b.total) * a.n
+
+
+def may_be_higher(total: int, best: int) -> bool:
+    """Whether a later n with this total can have a higher ratio than a best one."""
+    # From a best of 0 or more, a larger n needs a larger total, because its root
+    # is larger. Below 0 the same total is already higher at a larger n.
+    return total > best or best < 0
+
+
+def blocks(lo: int, hi: int) -> list[tuple[int, int]]:
+    """lo to hi cut into blocks: the first n and the n after the last of each."""
+    return [(n, min(n + BLOCK, hi + 1)) for n in range(lo, hi + 1, BLOCK)]
+
+
+def _highest(best: Point, start: int, totals: list[int]) -> Point:
+    """The best of best and the totals, which belong to start and the n after it."""
+    # Most blocks end here, without a look at their single n.
+    if not may_be_higher(max(totals), best.total):
+        return best
+    for n, total in enumerate(totals, start):
+        point = Point(n, total)
+        if higher(point, best):
+            best = point
+    return best
+
+
+def _turned(point: Point) -> Point:
+    """The point with the sign of its total turned, so lowest becomes highest."""
+    return Point(point.n, -point.total)
+
+
+def walk(lo: int, hi: int, before: int) -> tuple[int, Point, Point]:
+    """M(hi) and where M(n) / root(n) is highest and lowest from lo to hi.
+
+    before is M(lo - 1). Of equal ratios the smallest n is given.
+    """
+    scores = mobius(hi)
+    total = before
+    highest = Point(lo, before + scores[lo])
+    mirrored = _turned(highest)
+    for start, stop in blocks(lo, hi):
+        totals = list(accumulate(scores[start:stop], initial=total))[1:]
+        total = totals[-1]
+        highest = _highest(highest, start, totals)
+        mirrored = _highest(mirrored, start, list(map(neg, totals)))
+    return total, highest, _turned(mirrored)
