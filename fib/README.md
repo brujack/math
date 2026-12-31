@@ -5,7 +5,7 @@
 ![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/python.json)
 ![Rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/fib/rust.json)
 
-Generates every Fibonacci number that has at most 10^X decimal digits, one number per line, for X from 1 to 5. It adds exact whole numbers, so there is no rounding error at any size: the largest run writes 478,498 numbers of up to 100,000 digits. There are two implementations, Python (built-in integers) and Rust (`rug`/GMP). Part of the [math](../README.md) repository.
+Generates every Fibonacci number that has at most 10^X decimal digits, one number per line, for X from 1 to 5. It adds exact whole numbers, so there is no rounding error at any size: the largest run writes 478,498 numbers of up to 100,000 digits. There are two implementations, Python (built-in integers) and Rust (with GMP, a library for long numbers, through the package `rug`). Part of the [math](../README.md) repository.
 
 If you only want to run it, go to [How to run it](#how-to-run-it).
 
@@ -25,7 +25,7 @@ The program lists them. You give it an exponent X from 1 to 5. It writes every F
 | 4   | 10,000         | 47,851          | F(47851) (10,000)            | 239,321,457 B    |
 | 5   | 100,000        | 478,498         | F(478498) (100,000)          | 23,925,540,686 B |
 
-The counts and sizes come from runs of the programs. X = 1 to 4 were counted directly. X = 5 is from the byte size of the finished Rust run, which matches the count derived in [How big is F(n)?](#how-big-is-fn). The output size grows with the square of D, and this is what limits X = 5 in practice.
+The counts and sizes come from runs of the programs. X = 1 to 4 were counted directly. For X = 5 only the size of the finished Rust file was measured. It is, to the byte, the size that the count derived in [How big is F(n)?](#how-big-is-fn) predicts. The output size grows with the square of D, and this is what limits X = 5 in practice.
 
 ## How it works
 
@@ -49,45 +49,59 @@ Climb 2k stairs and look at the middle, at height k. There are two cases.
 - **You stand on stair k.** Then you climbed k stairs, and k more: S(k) · S(k) ways.
 - **You jump over stair k** with a double step from k − 1 to k + 1. Then you climbed k − 1 stairs before it, and k − 1 after it: S(k − 1) · S(k − 1) ways.
 
-So S(2k) = S(k)² + S(k − 1)². Written with Fibonacci numbers:
+So S(2k) = S(k)² + S(k − 1)². Now go back to Fibonacci numbers with S(n) = F(n + 1). S(2k) is F(2k + 1), S(k) is F(k + 1), and S(k − 1) is F(k):
 
     F(2k + 1) = F(k + 1)² + F(k)²
 
-Now climb 2k − 1 stairs and look at height k again. If you stand on it, k stairs lie below and k − 1 above: S(k) · S(k − 1) ways. If you jump over it, k − 1 lie below and k − 2 above: S(k − 1) · S(k − 2) ways. Together S(2k − 1) = S(k − 1) · (S(k) + S(k − 2)), or
+Now climb 2k − 1 stairs and look at height k again. If you stand on it, k stairs lie below and k − 1 above: S(k) · S(k − 1) ways. If you jump over it, k − 1 lie below and k − 2 above: S(k − 1) · S(k − 2) ways. Together S(2k − 1) = S(k − 1) · (S(k) + S(k − 2)). Here S(2k − 1) is F(2k), S(k − 1) is F(k), S(k) is F(k + 1), and S(k − 2) is F(k − 1):
 
     F(2k) = F(k) · (F(k + 1) + F(k − 1))
 
-F(k − 1) is F(k + 1) − F(k), so only two neighbours are needed:
+F(k − 1) is F(k + 1) − F(k), so the two neighbours F(k) and F(k + 1) are enough:
 
     F(2k) = F(k) · (2 · F(k + 1) − F(k))
 
 The stair pictures need k ≥ 2, so that there are stairs on both sides. For k = 0 and k = 1 you can check both rules by hand: they hold there too.
 
-These two rules jump from k to 2k in one go. Adding up needs k additions for that.
+With these two rules you jump from the pair at k to the pair at 2k in one go. With the rule F(n) = F(n − 1) + F(n − 2) the same way takes k additions.
 
 ### Closed form (Binet's formula)
 
-There is also a formula that gives F(n) without any earlier Fibonacci number. It needs two special numbers. φ = (1 + √5)/2 ≈ 1.6180339887 is the golden ratio, and ψ = (1 − √5)/2 ≈ −0.6180339887 is its partner. They are the two solutions of x² = x + 1, so φ + ψ = 1, φψ = −1 and ψ = −1/φ.
+There is also a formula that gives F(n) without any earlier Fibonacci number. It needs two special numbers. φ = (1 + √5)/2 ≈ 1.6180339887 is the golden ratio, and ψ = (1 − √5)/2 ≈ −0.6180339887 is the same with a minus sign before the root. They are the two solutions of x² = x + 1. If you add them, the roots cancel: φ + ψ = 1. If you multiply them, you get (1 − 5)/4: φψ = −1, so ψ = −1/φ.
 
 **Identity.** F(n) = (φ^n − ψ^n)/√5 for all n ≥ 0.
 
-_Proof._ Both sides satisfy the same recurrence and start values. Since x² = x + 1 for x = φ and x = ψ, multiplying by x^(n−2) gives x^n = x^(n−1) + x^(n−2), so the right side (φ^n − ψ^n)/√5 obeys G(n) = G(n−1) + G(n−2). At n = 0 it gives (1 − 1)/√5 = 0 = F(0). At n = 1 it gives (φ − ψ)/√5 = √5/√5 = 1 = F(1). Two sequences with the same recurrence and the same first two values therefore agree at n = 2, then at n = 3, and so on for every n. This way of arguing is called induction, and it ends the proof.
+_Proof._ Call the right side G(n) = (φ^n − ψ^n)/√5. We show that G follows the same recurrence as F and starts with the same two numbers. Since x² = x + 1 for x = φ and x = ψ, multiplying by x^(n−2) gives x^n = x^(n−1) + x^(n−2) for both. So G(n) = G(n−1) + G(n−2). At n = 0 it gives (1 − 1)/√5 = 0 = F(0). At n = 1 it gives (φ − ψ)/√5 = √5/√5 = 1 = F(1). Two sequences with the same recurrence and the same first two values therefore agree at n = 2, then at n = 3, and so on for every n. This way of arguing is called induction, and it ends the proof.
 
-**Consequence (rounding).** Because |ψ| < 1, |ψ^n/√5| ≤ 1/√5 < 1/2 (equality in the first step only at n = 0), so F(n) is the integer nearest to φ^n/√5. Here |ψ| means ψ without its sign. The program does not compute this formula: it adds whole numbers. This README uses the formula to predict sizes, and tries it as a way to calculate under [Ways to solve it](#ways-to-solve-it).
+**Consequence (rounding).** The formula has two parts, φ^n/√5 and ψ^n/√5. The second part is small: ψ without its sign is 0.618, so its powers only shrink, and ψ^n/√5 is never larger than 1/√5 ≈ 0.447. That is less than one half. So F(n) is the integer nearest to φ^n/√5. The program does not compute this formula: it adds whole numbers. This README uses the formula to predict sizes, and tries it as a way to calculate under [Ways to solve it](#ways-to-solve-it).
 
 ### How big is F(n)?
 
 Here log10 is the base-10 logarithm: log10 x is the power to which 10 must be raised to give x. A number with d digits has a logarithm between d − 1 and d, so the logarithm tells us the number of digits.
 
-Let λ = log10 φ ≈ 0.20898764 and σ = log10 √5 ≈ 0.34948500. Taking log10 of Binet's formula gives log10 F(n) = nλ − σ + log10(1 − (ψ/φ)^n). The last term is the error: |ψ/φ| = φ^−2 ≈ 0.382, so it shrinks like 0.382^n and is below 10^−20 for n ≥ 49. Hence, ignoring that term, F(n) has about nλ − σ + 1 digits, and the numbers grow by a factor of φ (about 0.209 decimal digits) per step.
+Three rules of logarithms are needed: log(a · b) = log a + log b, log(a/b) = log a − log b, and log(a^n) = n · log a.
 
-**Count of numbers written.** Let n\* be the largest n with F(n) < 10^D. Below, ⌊x⌋ means the largest whole number that is not above x. Then F(n) < 10^D is equivalent to nλ − σ + (error) < D, so
+Let λ = log10 φ ≈ 0.20898764 and σ = log10 √5 ≈ 0.34948500. In Binet's formula, take φ^n out of the bracket:
 
-n\* = ⌊(D + σ)/λ⌋, provided (D + σ)/λ is not within the error term of an integer.
+    F(n) = φ^n/√5 · (1 − (ψ/φ)^n)
 
-For the five exponents the quantity (D + σ)/λ is 49.52, 480.17, 4786.64, 47851.39 and 478498.87 (computed with 40 digits of precision). Every fractional part is far from 0 and 1, so the error term cannot change the floor, and the program writes exactly n\* numbers: 49, 480, 4,786, 47,851 and 478,498. This is a proof for these five values, not a general claim: for an arbitrary D the fractional part could fall inside the error term. The measured counts and the byte size of the X = 5 output (23,925,540,686 B, equal to the summed digit counts plus one newline per number) agree with these values.
+The three rules turn this into
 
-**Output size.** The numbers written have about nλ − σ + 1 digits each, so the output is about Σ(nλ) (the sum of nλ for n from 1 to n\*) ≈ λ n\*²/2 ≈ 2.39·D² bytes (n\* ≈ D/λ). For D = 10^5 this is about 2.4 × 10^10 bytes, matching the measured 23.9 GB.
+    log10 F(n) = nλ − σ + log10(1 − (ψ/φ)^n)
+
+The last term is small, and we call it the error term. ψ/φ without its sign is about 0.382, so its powers shrink fast. From n = 49 on, the smallest count in the table above, the error term is below 10^−20.
+
+So log10 F(n) is nλ − σ almost exactly, and each step of n adds λ, about 0.209 digits. A number has one digit more than the whole part of its logarithm: log10 of 1,000 is 3, and 1,000 has 4 digits.
+
+**Count of numbers written.** Let n\* be the largest n with F(n) < 10^D. Below, ⌊x⌋ means the largest whole number that is not above x. F(n) < 10^D means that log10 F(n) < D, so without the error term nλ − σ < D. Solve this for n: n < (D + σ)/λ. So
+
+n\* = ⌊(D + σ)/λ⌋.
+
+The error term could spoil this only if (D + σ)/λ were a whole number, or closer to one than the tiny error term can shift it.
+
+For the five exponents the quantity (D + σ)/λ is 49.52, 480.17, 4786.64, 47851.39 and 478498.87 (computed with 40 digits of precision). All five are far from a whole number, so the error term changes nothing, and the program writes exactly n\* numbers: 49, 480, 4,786, 47,851 and 478,498. This is a proof for these five values, not for every D. The counts measured for X = 1 to 4 agree. So does the size of the X = 5 file, 23,925,540,686 B: it is the sum of all digit counts, plus one line end for each number.
+
+**Output size.** The n-th number has about nλ digits. The file holds the sum of these for n = 1 to n\*. The sum 1 + 2 + … + n\* is about n\*²/2, so the file has about λ · n\*²/2 bytes. With n\* ≈ D/λ this is D²/(2λ) ≈ 2.39·D² bytes. For D = 10^5 it gives about 2.4 × 10^10 bytes, and the measured file has 23.9 GB. For small D the rule is too low, because it leaves out the line ends and the parts of digits: at D = 10 it gives 239 bytes, and the file has 313.
 
 ### Worked example
 
@@ -107,16 +121,18 @@ Now trace the program's loop for the limit 10 (that is, D = 1 digit; the command
 
 Six numbers (1, 1, 2, 3, 5, 8) are written; F(7) = 13 has two digits and is not. For X = 1 (D = 10 digits) the same loop writes 49 numbers, the last being F(49) = 7778742049; F(50) = 12586269025 has 11 digits.
 
-**F(10) by doubling.** Start with the pair F(0), F(1) = 0, 1 and build 10 from its binary digits 1010: 0 → 1 → 2 → 5 → 10. Each arrow doubles, and adds 1 when the digit is 1.
+**F(10) by doubling.** We want to reach n = 10 from 0 with two moves: double, and add 1. The binary digits of n tell us how. To find them, halve n again and again and note the remainders: 10 = 2 · 5 + 0, 5 = 2 · 2 + 1, 2 = 2 · 1 + 0, 1 = 2 · 0 + 1. Now read this from the end: start at 0, double and add the remainder, and you walk back up: 0 → 1 → 2 → 5 → 10. The remainders in this order, 1, 0, 1, 0, are the binary digits of 10.
+
+We carry the pair F(k), F(k + 1) along, starting with F(0), F(1) = 0, 1. Each row of the table is one digit. First the two rules double k. Then, if the digit is 1, we move one place on: the pair (a, b) becomes (b, a + b). In the third row, for example, doubling gives F(4), F(5) = 3, 5, and one place on is F(5), F(6) = 5, 3 + 5.
 
 | Digit | k doubles to | F(2k) = F(k) · (2F(k + 1) − F(k)) | F(2k + 1) = F(k + 1)² + F(k)² | Digit 1: one place on | Pair now              |
 | ----- | ------------ | --------------------------------- | ----------------------------- | --------------------- | --------------------- |
-| 1     | 0 → 0        | 0 · (2 · 1 − 0) = 0               | 1² + 0² = 1                   | k = 1                 | F(1), F(2) = 1, 1     |
+| 1     | 0 → 0        | 0 · (2 · 1 − 0) = 0               | 1² + 0² = 1                   | to k = 1              | F(1), F(2) = 1, 1     |
 | 0     | 1 → 2        | 1 · (2 · 1 − 1) = 1               | 1² + 1² = 2                   |                       | F(2), F(3) = 1, 2     |
-| 1     | 2 → 4        | 1 · (2 · 2 − 1) = 3               | 2² + 1² = 5                   | k = 5                 | F(5), F(6) = 5, 8     |
+| 1     | 2 → 4        | 1 · (2 · 2 − 1) = 3               | 2² + 1² = 5                   | to k = 5              | F(5), F(6) = 5, 8     |
 | 0     | 5 → 10       | 5 · (2 · 8 − 5) = 55              | 8² + 5² = 89                  |                       | F(10), F(11) = 55, 89 |
 
-"One place on" is one addition: from the pair F(4), F(5) = 3, 5 to F(5), F(6) = 5, 8. Four rows were enough for F(10). F(1,000,000) takes 20.
+The first number of the last pair is the answer. There is one row for each binary digit, so F(10) needs 4 rows. 1,000,000 has 20 binary digits, so F(1,000,000) needs 20.
 
 ### Precision
 
@@ -126,7 +142,7 @@ One Python detail: since Python 3.11, converting an integer of more than 4,300 d
 
 ### What is proven and what is conjectured
 
-Everything in this section is proven: the recurrence, the doubling rule (the stair argument above), Binet's formula (proof above), the rounding consequence, and the size estimates (with the stated error term). Nothing the programs compute depends on an unproven statement. The only unproven point is that the count n\* equals ⌊(D + σ)/λ⌋ for every D; it is not needed, and for the five supported exponents it is verified above. Standard references for Binet's formula and the properties of F(n) are Concrete Mathematics (chapter 6) and OEIS A000045 (see [References](#references)).
+Everything that the program and this README use is proven above: the doubling rules, Binet's formula, the rounding consequence, and the counts for the five exponents. One thing is left open, and nothing here needs it: whether n\* = ⌊(D + σ)/λ⌋ holds for every D. Standard references for Binet's formula and the properties of F(n) are Concrete Mathematics (chapter 6) and OEIS A000045 (see [References](#references)).
 
 ## Ways to solve it
 
@@ -140,67 +156,73 @@ There are two questions here, and they have different answers.
 To find F(n), find F(n − 1) and F(n − 2) in the same way, and add.
 
 - _What it gains:_ it is the definition, word for word. It is the shortest program.
-- _What it pays:_ it forgets. F(5) asks for F(4) and F(3), and F(4) asks for F(3) again. Nothing is remembered, so all the work under F(3) is done twice, and this happens at every level. The number of questions is 2 · F(n + 1) − 1. It grows like the Fibonacci numbers themselves: about 1.6 times for each step of n. The memory it needs grows only with n.
-- _Where it stops:_ F(35) already takes 29,860,703 questions and 1.1 seconds. F(45) would take about 123 times as long.
+- _What it pays:_ it forgets. F(5) asks for F(4) and F(3), and F(4) asks for F(3) again. No answer is kept, so all the work under F(3) is done twice, and this happens at every level. Only F(0) and F(1) are answered at once. Every answer is a sum of such ones and zeros, so there are about as many questions as the answer is large: exactly 2 · F(n + 1) − 1, for F(5) 15 of them. That grows like the Fibonacci numbers themselves, about 1.6 times for each step of n. Memory is no problem: at any moment only one chain of open questions waits, from n down to 1.
+- _How far it gets:_ F(35) already takes 29,860,703 questions and 1.0 seconds. F(45) would take about 123 times as long.
 
 ### Adding up: remember the last two
 
 Start with 0 and 1. Add them, move on, and repeat.
 
 - _What it gains:_ one addition for each number, and only two numbers in memory. On its way to F(n) it meets every Fibonacci number before it.
-- _What it pays:_ it cannot skip any. For one large number that is a waste. And the numbers get longer: F(n) has about 0.21 · n digits, so each addition takes longer than the one before. Ten times the n is ten times the additions on numbers ten times as long: about 100 times the work.
-- _Where it stops:_ F(1,000,000) takes 7.1 seconds.
+- _What it pays:_ it cannot skip any. For one large number that is a waste. And the numbers get longer: F(n) has about 0.21 · n digits, so each addition takes longer than the one before. Ten times the n is ten times the additions on numbers ten times as long: about 100 times the work. Small numbers do not show this yet, because there the steps of the loop cost more than the additions. In the table below it is 90 times from n = 100,000 to n = 1,000,000.
+- _How far it gets:_ F(1,000,000) takes 7.1 seconds.
 
 ### Fast doubling: jump
 
 Use the two rules from above to go from k to 2k. The binary digits of n say when to add 1.
 
 - _What it gains:_ very few steps. F(1,000,000) takes 20 instead of a million. It keeps only two numbers.
-- _What it pays:_ each step multiplies, and multiplying two long numbers costs far more than adding them. The last step has the longest numbers and takes most of the time. It also passes only a few Fibonacci numbers on its way, so it is no help in listing them.
-- _Where it stops:_ F(10,000,000), a number with 2,089,877 digits, takes 2.3 seconds.
+- _What it pays:_ each step multiplies, and multiplying two long numbers costs far more than adding them. On paper, adding goes through the digits once, and multiplying goes through all digits of one number for every digit of the other. Computers have better ways, but the gap stays large. The last step has the longest numbers and takes most of the time. On its way it passes only a few Fibonacci numbers. To list them all, you must keep all earlier numbers and do one doubling step for each new one.
+- _How far it gets:_ F(10,000,000), a number with 2,089,877 digits, takes 2.4 seconds.
 
 ### Closed formula: calculate it directly
 
 Binet's formula gives F(n) without any other Fibonacci number: the whole number nearest to φ^n/√5.
 
 - _What it gains:_ on paper it is the shortest way of all. It also says at once how long F(n) is, and this README uses it for that. It needs almost no work or memory.
-- _What it pays:_ the formula is exact, but √5 has endless digits, and a computer keeps only some of them. The usual 64-bit decimal numbers keep about 16. The error starts small and grows with n.
-- _Where it stops:_ at n = 71. It gives 308,061,521,170,130, and F(71) is 308,061,521,170,129. To go further, √5 is needed to about as many digits as the answer has.
+- _What it pays:_ the formula is exact, but √5 has endless digits, and a computer keeps only some of them. The usual 64-bit floating-point numbers (called `float` or `double`), which computers use for fractions, keep about 16. So φ is a little wrong from the start, and every multiplication by φ adds to the error, while the number itself gets longer too. At n = 60 the result is off by 0.003, at n = 65 by 0.04, at n = 70 by 0.44. Rounding to the nearest whole number still repairs that. At n = 71 it is off by 0.69, more than one half, and rounding goes to the wrong number.
+- _How far it gets:_ at n = 71. It gives 308,061,521,170,130, and F(71) is 308,061,521,170,129. To go further, √5 is needed to about as many digits as the answer has, and every multiplication must then work with numbers of that length. That is the work of fast doubling again, plus the work for √5.
 
 ### Side by side
 
 Each way is a few lines of Python in [fib.py](../docs/superpowers/evidence/readme-ways/fib.py), measured on the machine `claude` (AMD Threadripper 3960X) with Python 3.15.3. Each time is the middle one of three runs. The [raw output](../docs/superpowers/evidence/readme-ways/fib.txt) is beside it. These small programs are not part of `fib`.
 
-**One number F(n):**
+**One number F(n).** The time is for finding the number inside the computer. Writing it down in decimal is not included.
 
 | n          | Digits    | Recursion | Adding up  | Fast doubling | Closed formula |
 | ---------- | --------- | --------- | ---------- | ------------- | -------------- |
-| 35         | 7         | 1.1 s     | 0.000003 s | 0.000004 s    | 0.000005 s     |
+| 35         | 7         | 1.0 s     | 0.000002 s | 0.000003 s    | 0.000005 s     |
 | 1,000      | 209       | —         | 0.00006 s  | 0.00001 s     | wrong          |
-| 10,000     | 2,090     | —         | 0.0015 s   | 0.00005 s     | wrong          |
-| 100,000    | 20,899    | —         | 0.080 s    | 0.0016 s      | wrong          |
-| 1,000,000  | 208,988   | —         | 7.1 s      | 0.060 s       | wrong          |
-| 10,000,000 | 2,089,877 | —         | —          | 2.3 s         | wrong          |
+| 10,000     | 2,090     | —         | 0.0015 s   | 0.00005 s     | no answer      |
+| 100,000    | 20,899    | —         | 0.078 s    | 0.0016 s      | no answer      |
+| 1,000,000  | 208,988   | —         | 7.1 s      | 0.061 s       | no answer      |
+| 10,000,000 | 2,089,877 | —         | —          | 2.4 s         | no answer      |
 
-The closed formula is wrong from n = 71 on, and from n = 1,475 on its numbers are too large for the 64-bit format, so it gives no answer at all. A dash was not run: at n = 1,000 the recursion would not end in a lifetime, and at n = 10,000,000 adding up would take about 100 times as long as in the row above.
+The closed formula is wrong from n = 71 to n = 1,474. From n = 1,475 on, its numbers are too large for the 64-bit format, and Python stops with an error. A dash means that we did not run it. At n = 1,000 Python stops the recursion, because the chain of open questions gets too long; without that limit it would not end in a lifetime. At n = 10,000,000 adding up would take about 100 times as long as in the row above.
 
-**All numbers with at most 10^X digits:**
+**All numbers with at most 10^X digits.** Here fast doubling keeps all earlier numbers and does one doubling step for each new one.
 
-| What is done                                  | Numbers | Adding up | Fast doubling, from the start for each n |
-| --------------------------------------------- | ------- | --------- | ---------------------------------------- |
-| X = 3, as whole numbers only, nothing written | 4,786   | 0.0007 s  | 0.037 s                                  |
-| X = 3, written to a file                      | 4,786   | 0.026 s   | 0.063 s                                  |
-| X = 4, written to a file                      | 47,851  | 15.4 s    | 24.3 s                                   |
+| What is done                                           | Adding up, X = 3 | Fast doubling, X = 3 | Adding up, X = 4 | Fast doubling, X = 4 |
+| ------------------------------------------------------ | ---------------- | -------------------- | ---------------- | -------------------- |
+| Find the numbers, nothing else                         | 0.0007 s         | 0.0093 s             | 0.022 s          | 3.0 s                |
+| Find them and turn them into decimal digits            | 0.022 s          | —                    | 15.1 s           | —                    |
+| Find them, turn them into digits, and write the file   | 0.026 s          | 0.034 s              | 15.3 s           | 18.3 s               |
 
-The last two rows are the whole job of this program. Both ways write the same file, and at X = 3 it is byte for byte the file that `fib.py` writes.
+The last row is the whole job of this program: 4,786 numbers at X = 3, and 47,851 at X = 4. Both ways write the same file, and at X = 3 it is byte for byte the file that `fib.py` writes. The times leave out the start of Python itself. The times under [Performance](#performance) include it.
 
 ### Which way for which question
 
-**For one number, use fast doubling.** At n = 1,000,000 it is about 120 times as fast as adding up, and the lead grows with n. Below about n = 1,000 both are too fast to matter, and adding up is easier to get right.
+**For one number, use fast doubling.** At n = 1,000,000 it finds the number more than 100 times as fast as adding up, and the lead grows with n. Below about n = 1,000 both are too fast to matter, and adding up is easier to get right.
 
-**For all of them, add up.** Every number is needed anyway, and each costs only one addition. Fast doubling would start again from 0 for each one. As whole numbers inside the computer, adding up is about 55 times as fast at X = 3.
+**For all of them, add up.** Every number is needed anyway, and each costs only one addition. Fast doubling needs multiplications for each one. At X = 4 it takes 3.0 s to find the numbers, and adding up takes 0.022 s. It also has to keep the earlier numbers: 138 MiB of memory at the peak, and adding up needs 32 MiB.
 
-**But most of the time goes elsewhere.** A computer holds whole numbers in binary. To write them down, it must turn them into decimal digits, and for long numbers that takes much longer than an addition. At X = 3 adding up takes 0.0007 s, and the whole job 0.026 s. With the digits written to the file, adding up is only 2.4 times as fast as fast doubling at X = 3 and 1.6 times at X = 4. So a better way to add would hardly speed up this Python program. A faster way to write digits would. For the Rust program this split was not measured.
+**For a part of the list, use both.** Suppose you want only the last 1,000 numbers with at most 10,000 digits. The formula for the count says that the last one is F(47,851), so the first one is F(46,852). Jump to the pair F(46,852), F(46,853) by fast doubling, and add up from there.
+
+**But most of the time goes elsewhere.** Look at the column for adding up at X = 4. Finding all the numbers takes 0.022 s. Turning them into decimal digits takes 15.1 s. Writing the file adds 0.2 s. So no better way to find the numbers can make this Python program noticeably faster.
+
+Why are the digits so slow? A computer holds whole numbers in binary. To get decimal digits, the simple way is to divide again and again by a power of ten, and each division goes through the whole number. A number with ten times the digits needs ten times as many divisions, and each one takes ten times as long: about 100 times the work. X = 4 also has ten times as many numbers as X = 3. Together that is about 1,000 times the work, and we measure about 700.
+
+So the way to a faster program is to avoid this step. Python's `decimal` module holds numbers as decimal digits from the start. The same loop of additions with such numbers writes the same file at X = 4 in 0.57 s, about 27 times as fast. `fib.py` does not do this.
 
 The lesson: the best way depends on the question. And before you improve a program, find out where its time goes.
 
@@ -208,11 +230,11 @@ The lesson: the best way depends on the question. And before you improve a progr
 
 The program answers the second question, so it adds up. Every number on the way is part of the answer, and each one costs one addition.
 
-It keeps the last two Fibonacci numbers (a, b), writes b, then replaces (a, b) by (b, a + b), and stops when b ≥ 10^D. The limit 10^D is computed once before the loop, so the stopping test is a single comparison of whole numbers. A number has more than D digits exactly when it is 10^D or more, so nobody has to turn b into text and count its digits.
+It keeps the last two Fibonacci numbers (a, b), writes b, then replaces (a, b) by (b, a + b), and stops when b ≥ 10^D. The limit 10^D is computed once before the loop, so the stopping test is a single comparison of whole numbers. A number has more than D digits exactly when it is 10^D or more, so there is no need to count digits.
 
-- **Time.** There are n\* ≈ D/λ ≈ 4.785·D numbers. The k-th number has about 0.694·k binary digits (bits), so one addition takes time that grows with k, and all additions together take time that grows with D². Writing the numbers is also about 2.39·D² bytes, and turning a number into decimal takes at least time in step with its length, so the output takes time that grows at least with D².
-- **Memory.** It grows in step with D: the limit, a and b are each about 3.32·D bits, plus a write buffer of 8 MiB. The Python program first holds the whole (small) output in memory for X ≤ 2.
-- **Why Python and Rust differ.** The way is the same. Python uses its built-in integers and `str()` for the decimal digits, and writes to the file through an 8 MiB text buffer (X ≥ 3) or a `StringIO`, a text held in memory (X ≤ 2). Rust uses `rug::Integer` (GMP) and formats with `writeln!`, through an 8 MiB `BufWriter`. Measured: the Rust program is about 9 times faster at X = 4 (see [Performance](#performance)). The cause was not profiled.
+- **Time.** There are n\* ≈ D/λ ≈ 4.785·D numbers with up to D digits, so all additions together take time that grows with D². The digits cost more. In Python, turning one number into digits takes time that grows with nearly the square of its length, so the whole job grows with nearly D³. From X = 3 to X = 4 it takes about 600 times as long (see [Side by side](#side-by-side)).
+- **Memory.** It grows in step with D: the limit, a and b have at most D + 1 digits each. A write buffer of 8 MiB comes on top. The Python program first holds the whole (small) output in memory for X ≤ 2.
+- **Why Python and Rust differ.** The way is the same. Python uses its built-in integers and `str()` for the decimal digits, and writes to the file through an 8 MiB text buffer (X ≥ 3) or a `StringIO`, a text held in memory (X ≤ 2). Rust uses `rug::Integer` (GMP) and formats with `writeln!`, through an 8 MiB `BufWriter`. Measured: the Rust program is about 9 times faster at X = 4 (see [Performance](#performance)). We did not measure which part of the Rust program makes the difference.
 
 ### From math to code
 
@@ -256,7 +278,7 @@ Departures from the textbook form:
 
 ### Performance
 
-Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03. The 1-minute load at the start of each run was 1.21 to 1.67. Commands, run from the repository root: `python3 fib/fib.py X [--yes]` and `fib/fib-rs/target/release/fib X [--yes]`. Python 3.14.8 with gmpy2 2.3.2 (not used by `fib.py`); each Rust run is a release build. Time is wall clock; for X ≤ 4 it is the median of three runs, and X = 5 was run once. Memory is the largest sampled peak `anon` memory of the run's control group, the Linux group that holds its processes (sampled once a second). A run under 1 s is shown as `— (run < 1 s)` (every X ≤ 3 run): the sampler takes its first sample at the start and then once a second, so such a run yields one early reading, not a peak. Source: `docs/superpowers/evidence/readme-performance/fib.txt`.
+Measured on host `claude` (AMD Threadripper 3960X, 24 cores / 48 threads) on 2026-12-03. The 1-minute load at the start of each run was 1.21 to 1.67. Commands, run from the repository root: `python3 fib/fib.py X [--yes]` and `fib/fib-rs/target/release/fib X`. The Rust program asked before X = 4 and X = 5 and was given `y`; X = 5 now needs `--yes` instead. Python 3.14.8 with gmpy2 2.3.2 (not used by `fib.py`); each Rust run is a release build. Time is wall clock; for X ≤ 4 it is the median of three runs, and X = 5 was run once. Memory is the largest sampled peak `anon` memory of the run's control group, the Linux group that holds its processes (sampled once a second). A run under 1 s is shown as `— (run < 1 s)` (every X ≤ 3 run): the sampler takes its first sample at the start and then once a second, so such a run yields one early reading, not a peak. Source: `docs/superpowers/evidence/readme-performance/fib.txt`.
 
 | X   | Output size      | Python time | Python memory | Rust time | Rust memory |
 | --- | ---------------- | ----------- | ------------- | --------- | ----------- |
@@ -272,12 +294,22 @@ Practical limits: memory is not the constraint (both stay under 30 MiB because o
 
 ### Correctness
 
-- **Known values.** The sequence is OEIS A000045: the tests compare against its first terms (the first ten values 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, and the largest Fibonacci number below 100, 89). The identity F(n) = F(n−1) + F(n−2), positivity and strictly increasing order are checked on the generator in both languages (Python also by property tests). The X = 1 output ends with F(49) = 7778742049 (OEIS A000045).
+- **Known values.** The sequence is OEIS A000045: the tests compare against its first terms (the first ten values 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, and the largest Fibonacci number below 100, 89). In both languages, tests check that each number is the sum of the two before it and that every number is positive. Python also has property tests, which try many digit bounds; one of them checks that the numbers grow from the third one on. The X = 1 output ends with F(49) = 7778742049 (OEIS A000045).
 - **Counts.** Python and Rust agree on 49, 480, 4,786 and 47,851 numbers for X = 1 to 4, which equal the values ⌊(D + σ)/λ⌋ derived in [How big is F(n)?](#how-big-is-fn); both programs produced the same output size for X = 1 to 4 in the performance runs.
 - **CLI behaviour.** Python tests cover the argument parser, exit codes (invalid X, `--yes` refusal, closed stdin, bare non-terminal run, `--smoke`), interactive prompts, the buffered (X ≤ 2) and streaming (X ≥ 3) paths, a mocked X ≥ 4 run, and the 4,300-digit conversion limit. A contract harness (`scripts/cli_contract.py`) checks the shared Python command line. Rust tests cover the prompt, end-of-input handling, the `--yes` refusal and warning, file writing, `--show`, I/O errors, and the binary through subprocess tests.
 - **Coverage and mutation testing.** See the root README for [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation) results; figures are not repeated here.
 
 ## How to run it
+
+| X   | File size | Python  | Rust    | Needs `--yes` |
+| --- | --------- | ------- | ------- | ------------- |
+| 1   | 313 B     | < 1 s   | < 1 s   | no            |
+| 2   | 25 kB     | < 1 s   | < 1 s   | no            |
+| 3   | 2.4 MB    | < 1 s   | < 1 s   | no            |
+| 4   | 239 MB    | 15 s    | 2 s     | Python only   |
+| 5   | 23.9 GB   | > 10 min | 8 min  | both          |
+
+The times are from [Performance](#performance).
 
 ### Quick start
 
@@ -312,7 +344,7 @@ Found 4,786 Fibonacci numbers with up to 10^3 digits
 Saved to fib_1e3.txt
 ```
 
-Rust (after `make fib` in `fib-rs/`):
+Rust. First build it once with `make fib` in `fib-rs/`. If the tools are missing, run `fib-rs/install_deps.sh`. Then, from this directory:
 
 ```bash
 cd fib-rs

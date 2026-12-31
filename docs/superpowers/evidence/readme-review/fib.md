@@ -21,7 +21,7 @@ Every statement of the README before the teaching layout, from top to bottom.
 | Quick start | Sample output, with `...` between the two runs and `...s` as the Rust time | corrected | replaced by the output of new runs; Rust time 0.01s | Quick start |
 | Quick start | Rust: `make fib`, then `./target/release/fib 3` | kept | - | Quick start |
 | Definitions | Recurrence F(0) = 0, F(1) = 1, F(n) = F(n-1) + F(n-2) | kept | the word recurrence is explained | How it works, Definitions |
-| Definitions | φ and ψ, their values, the two roots of x² = x + 1, φ + ψ = 1, φψ = -1, ψ = -1/φ | kept | "conjugate" is "partner", "roots" is "solutions" | Definitions |
+| Definitions | φ and ψ, their values, the two roots of x² = x + 1, φ + ψ = 1, φψ = -1, ψ = -1/φ | kept | "conjugate" is left out, "roots" is "solutions" | Closed form (Binet's formula) |
 | Definitions | X, D = 10^X; writes F(n), n >= 1, with F(n) < 10^D; at most D digits exactly when below 10^D | kept | - | Definitions |
 | Definitions | λ = log10 φ and σ = log10 √5 with values | kept | moved to where first used; log10 is explained | How big is F(n)? |
 | Closed form | Identity F(n) = (φ^n - ψ^n)/√5 | kept | named statement | Closed form (Binet's formula) |
@@ -50,19 +50,19 @@ Every statement of the README before the teaching layout, from top to bottom.
 | From math to code | Paths are relative; a symbol in two rows does both steps | kept | - | From math to code |
 | From math to code | The table, eleven rows | kept | unchanged | From math to code |
 | From math to code | Departures: F(0) not written; integer stopping test; Binet not implemented; large-run guard | kept | four statements, unchanged | From math to code |
-| Usage | Python command line, argument table, seven behaviour points | kept | headings one level down | Usage, Python |
+| Usage | Python command line, argument table, eight behaviour points | kept | headings one level down | Usage, Python |
 | Usage | Rust command line, argument table, prompt, `--show`, `Total time` | kept | - | Usage, Rust |
 | Usage | Rust refuses X = 5 without `--yes`, warns with it; Python asks already at X = 4 | kept | - | Usage, Rust |
 | Usage | Exit codes 0, 1, 2 | kept | - | Usage, Rust |
 | Performance | Host, date, load, Python and gmpy2 versions, release build, median of three, X = 5 once, source file | kept | - | Our results, Performance |
-| Performance | Commands `fib.py X [--yes]` and `fib X` | corrected | the Rust command takes `[--yes]`, which X = 5 needs | Performance |
+| Performance | Commands `fib.py X [--yes]` and `fib X` | kept | | Performance |
 | Performance | Memory is the peak of the run's cgroup; runs under 1 s show a dash | corrected | cgroup is explained; a stray "; A" is mended | Performance |
-| Performance | The Rust X = 4 and 5 runs were given `y` at a prompt that no longer exists; X = 5 now needs `--yes` | dropped | it tells how the program changed; `--yes` for X = 5 is in Usage, and the raw file keeps the run record | - |
+| Performance | The Rust X = 4 and 5 runs were given `y` at a prompt that no longer exists; X = 5 now needs `--yes` | kept | it belongs to the record of the measurement | Performance |
 | Performance | Table of five rows: size, times, memory | kept | - | Performance |
 | Performance | Python X = 5 stopped at 10 minutes after 4,672,741,201 B; 0.00 s is under 5 ms | kept | - | Performance |
 | Performance | Output size is the same for both programs | corrected | Python never finished X = 5, so it says the same bytes at X = 1 to 4 | Performance |
 | Performance | Memory is not the constraint, time and disk are; 2.4·D²; Rust about 8 minutes at X = 5 | kept | - | Performance |
-| Correctness | Tests against known values and properties in both languages; X = 1 ends with F(49) | kept | - | Our results, Correctness |
+| Correctness | Tests against known values and properties in both languages; X = 1 ends with F(49) | corrected | only Python tests the increasing order | Our results, Correctness |
 | Correctness | Both languages agree on the four counts, equal to the derived values; same output size | corrected | link now goes to How big is F(n)? | Correctness |
 | Correctness | What the Python and Rust tests and the contract harness cover | kept | - | Correctness |
 | Correctness | Coverage and mutation results are in the root README | kept | - | Correctness |
@@ -71,15 +71,125 @@ Every statement of the README before the teaching layout, from top to bottom.
 
 ## Statements checked
 
-To be filled by the reviewers.
+An independent reviewer (Claude Opus 5.6) who did not write the README checked the first version. The findings below are answered in the version that this report belongs to.
+
+Reviewed: `fib/README.md` at commit `70bae99`, blob `afcb0d056853902aafc64323481e939fa06f5a4d`, 2026-12-30. "Reviewer run" is my own computation on `claude`, Python 3.15.3, load about 1.2 to 2. It is not in `fib.txt`.
+
+| Statement or group | How checked | Result |
+| --- | --- | --- |
+| Summary, sequence, what the file contains, value 1 twice | code, own run | right |
+| F(100) has 21 digits, F(1,000) has 209 | computed | right |
+| Climbing 1, 2, 3, 4 stairs: 1, 2, 3, 5 ways | counted | right |
+| Table of X: counts, last numbers, sizes | X = 1 to 3 run; X = 4 file written again (47,851 numbers); X = 5 summed from the digit counts: 23,925,540,686 | right |
+| S(n) = F(n + 1), also at n = 0 | derived; counted for n < 20 | right |
+| F(2k + 1) = F(k + 1)² + F(k)² | derived from the middle stair; computed for k = 0 to 699 | right |
+| F(2k) = F(k) · (2F(k + 1) − F(k)) | derived; computed for k = 0 to 699 | right |
+| Doubling rules at the edges | k = 0: 1 = 1² + 0², 0 = 0 · 2. k = 1: 2 = 1² + 1², 1 = 1 · 1. k = 2: the jump over stair 2 of 3 is S(1) · S(0) = 1, so the picture works | right |
+| Binet's formula, its proof, the rounding consequence | derived | right |
+| λ, σ, the error term, five values of (D + σ)/λ, 2.39·D² | 60 digits; the error at n = 49 is 1.4 · 10^−21 | right |
+| F(10) by hand, by Binet, by the loop, by doubling (all cells) | recomputed; F(49) and F(50) also in the OEIS b-file | right |
+| F(1,000,000) takes 20 steps | 1,000,000 has 20 binary digits | right |
+| Precision; Python's 4,300-digit limit | code | right |
+| Recursion: 2F(n + 1) − 1 questions, 29,860,703 for F(35), F(45) about 123 times as long | derived; counted at n = 0, 1, 5, 20; ratio 122.99 | right |
+| "at n = 1,000 the recursion would not end in a lifetime" | ran it | **wrong for this program, finding 4** |
+| Adding up: ten times the n is about 100 times the work | derived; sampled additions give 7.15 s at 10^6 and 703 s at 10^7, ratio 98 | right |
+| Fast doubling: the last step takes most of the time | timed: 67% at 10^6, 66% at 10^7 | right |
+| Fast doubling is "no help in listing them" and "would start again from 0 for each one" | wrote a version that does not start again | **wrong, finding 1** |
+| Closed formula: first wrong at 71, both values, wrong from there on, no answer from 1,475 | ran n = 71 to 1,475: wrong at every n up to 1,474, `OverflowError` at 1,475 | right |
+| "The usual 64-bit decimal numbers" | knowledge of the format | **wrong, finding 3** |
+| Table "One number", all time cells | compared with `fib.txt` | right, but the table does not say what was timed: **finding 2** |
+| Table "One number", digits | computed | right; not in `fib.txt`, optional 1 |
+| Table "All numbers", all cells | compared with `fib.txt` | right |
+| Same file as `fib.py` at X = 3, both ways the same file at X = 4 | `fib.txt`; hash comparison in `fib.py` of the evidence | right |
+| 120, 55, 2.4 and 1.6 times | 119.1, 54.6, 2.45, 1.58 | right for the version that starts again |
+| The lead of fast doubling grows with n | 0.75, 5.7, 33, 51, 119 times from n = 35 to 10^6 | right |
+| Most of the time goes into digits | split by the reviewer: text conversion 0.022 of 0.025 s at X = 3, 15.3 of 15.4 s at X = 4; additions at X = 4 take 0.022 s | right |
+| A better way to add would hardly help, a faster way to write digits would | the same loop with Python's `decimal`, which holds decimal digits: X = 4 in 0.59 s instead of 15.4 s, same bytes | right |
+| How this program does it: 4.785·D, 0.694·k, 3.32·D, buffers, reasons | computed; both programs read | right |
+| From math to code: 11 rows, 4 departures | every named function opened | right |
+| Performance: table, load, versions, sizes, 9 times | compared with `readme-performance/fib.txt` | right |
+| Performance: the commands that were run | same file | **wrong for Rust X = 5, finding 5** |
+| Correctness: known values, counts, properties | both test files read | **one part wrong, finding 6** |
+| Quick start, three commands | run in a scratch folder with the existing release binary | same output as the README; the Python and Rust files for X = 3 are identical |
+| Usage, Python | run: X = 0, −1, 6, 4, `abc`, `--smoke 3`, no argument, `--show`, `\| head`. Prompts, Ctrl-C and `PermissionError`: read in the code | right |
+| Usage, Rust | run: X = 0, −1, 5, `abc`, `--smoke 3`, no argument, `-V`, `2 --yes`. Prompt, warning and `--show`: read in the code | right |
+| Build and test | both Makefiles, `.gitignore` | right; installers and `make bench` were not run |
+
+### Fairness of the measuring program
+
+- **Recursion, adding up, closed formula:** written as well as a short program allows. Recursion with a memory would be adding up in another form. The closed formula with more digits is described in the text.
+- **Fast doubling for one number:** fair. The last step also works out F(n + 1), which is not needed. Leaving that out would only add to a lead it already has.
+- **Fast doubling for the list: starting again from 0 is not the best it can do.** F(2k) and F(2k + 1) need only F(k) and F(k + 1), and a list already holds them. One step for each number is then enough. I wrote this version in about 10 lines; its numbers equal those of adding up at X = 3.
+
+| What is done (reviewer run) | Adding up | Doubling from stored numbers | Doubling from the start |
+| --- | --- | --- | --- |
+| X = 3, whole numbers only | 0.0006 s | 0.0086 s | 0.036 s |
+| X = 4, whole numbers only | 0.022 s | 3.0 s | 8.9 s |
+| X = 3, to a file | 0.025 s | 0.033 s | 0.063 s (`fib.txt`) |
+| X = 4, to a file | 15.4 s | 18.3 s | 24.3 s (`fib.txt`) |
+
+Adding up still wins, so the conclusion stands. The size of the lead changes: 55 times becomes about 13, 2.4 becomes about 1.4, and 1.6 becomes about 1.2. The stored version pays with memory, because it must keep at least half of the numbers.
+
+- **What was timed:** the list table says it exactly. The table for one number does not (finding 2).
+- **Procedure (V5):** load 1.74 at the start, one run at a time, middle of three runs. Met.
+- **R7:** met except for the words "64-bit floating point" (finding 3).
+- **R8:** met except that the Digits column is not in `fib.txt` (optional 1).
+
+### Findings and answers
+
+| Finding | Answer |
+| --- | --- |
+| 1. Fast doubling can list all numbers without starting again, if it keeps the earlier ones | corrected: the measuring program now does this, and the tables show it |
+| 2. The table for one number did not say that writing the number in decimal is left out | corrected: it says so |
+| 3. "64-bit decimal numbers" are 64-bit floating-point numbers | corrected |
+| 4. Python stops the recursion at n = 1,000 at once | corrected: said beside the table |
+| 5. The commands under Performance were not the ones that were run | corrected: the commands and the `y` are given as they were |
+| 6. Rust has no test for increasing order | corrected; the old README had this error too |
+| 7. Two cells of the table of old statements were wrong | corrected |
+| Optional: digits, the range where the formula is wrong, and the conversion to text were not in `fib.txt` | the measuring program prints or times all three |
+
+The reviewer also found that numbers held in decimal make the whole job much faster. That is measured now ("adding decimals" in `fib.txt`) and explained under Ways to solve it.
 
 ## Readers
 
-To be filled by the reviewers.
+Two readers (Claude Opus 5.6, each with a fresh context) saw only the first version of the README. They know the subject, so what counts is where the text left them alone. Both did all their tasks; neither was stopped completely.
+
+Tasks, none of them solved in the text: explain the ways and their tradeoffs; F(21) by doubling (answer 10,946, right); the best mixture of ways for the last 1,000 numbers of the list (jump by doubling, then add up: right); how many numbers have at most 50 digits (240, right) and how large their file is (about 6,320 bytes; the exact size is 6,320); whether doubling would speed up `fib.py` (no, right); find the command for Rust at X = 4 (found).
+
+| Where the text left a reader alone | Answer |
+| --- | --- |
+| GMP and `rug` not explained at the start | explained |
+| X = 5: how can a file size give a count? | says what was measured and what was predicted |
+| Doubling rules: the step from S to F was left out | each term is translated |
+| "Adding up" used as a name before it is introduced | reworded |
+| φ + ψ and φψ stated without a reason; G not introduced; "equality in the first step" | derived; G defined; the rounding argument rewritten in words |
+| How big is F(n)?: rules of logarithms, taking out the bracket, "+ 1", n\* and 2.39 all without steps | the section is rewritten step by step, and says where the size rule is too low |
+| F(10) by doubling: how to find the binary digits, their order, the meaning of "one place on", why 20 rows | explained before the table; the number of rows has its reason |
+| "Everything is proven" and then an unproven point | rewritten |
+| Recursion: no reason for the number of questions, and where the asking stops | reason given, with F(5) as example |
+| "Where it stops" although nothing stops there | "How far it gets" |
+| "100 times the work" against 25, 53 and 89 times in the table | explained: small numbers do not show it yet |
+| Why multiplying costs more than adding | explained |
+| "No help in listing them" hides that ways can be combined | corrected; the mixture is a paragraph of its own |
+| The closed formula: 16 digits of what, and why it fails with a 15-digit answer | explained, with the error at n = 60, 65, 70 and 71 |
+| "Wrong" and "no answer" in one word | two words in the table |
+| X = 3 to X = 4 takes about 600 times as long, and nothing was said about it | explained: turning numbers into digits |
+| Why the digits are slow, and what would be faster | both explained and measured |
+| 0.694·k and 3.32·D from nowhere | left out |
+| 0.06 s in one table and 0.026 s in the other | explained: the start of Python |
+| How to run it: no sizes or times, the build step unclear, `--yes` differs between the programs | a table at the start of the section, and the build step before the command |
+| "Not profiled" | reworded |
+| Words of the trade under Performance and Correctness (median, control group, property tests, mutation testing) | kept: these parts are the record of the measurements and tests, and a learner can skip them |
 
 ## Links
 
-To be filled by the reviewers.
+| Link | What the page says | Result |
+| --- | --- | --- |
+| <https://oeis.org/A000045> | "Fibonacci numbers: F(n) = F(n-1) + F(n-2) with F(0) = 0 and F(1) = 1." Its b-file has F(49) = 7778742049 | supports the claim |
+| <https://oeis.org/A001622> | "Decimal expansion of golden ratio phi (or tau) = (1 + sqrt(5))/2.", digits 1, 6, 1, 8, 0, 3, 3, 9, 8, 8, 7 | supports the claim |
+| <https://www.nayuki.io/page/fast-fibonacci-algorithms> | Four ways: textbook recursive, dynamic programming (adding up), matrix exponentiation, fast doubling. Has graphs and a table of times, and code in Java, Python, JavaScript, Haskell, C# and more. Calls fast doubling the matrix way "with the redundant calculations removed" | supports the claim |
+| <https://gmplib.org/manual/Fibonacci-Numbers-Algorithm.html> | A table for small n (to F[93] with 64-bit limbs), then a method that goes from k to 2k along the bits of n | supports the claim |
+| Concrete Mathematics (no link in the README) | Knuth's page: second edition, ISBN 0-201-55802-5. Open Library: 978-0-201-55802-9, Addison-Wesley, 1994. Both check digits are right. Chapter 6 was not opened; the review of 2026-12-03 covers it | supports the claim |
 
 ## Review of 2026-12-03 (the README before the teaching layout)
 
