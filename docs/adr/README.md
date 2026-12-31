@@ -70,3 +70,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0064](0064-primepi-methods-and-default.md) | primepi counts by three methods, `table` is the default, and it does not check itself against published counts | 2026-12-30 | Accepted; default superseded by 0065 |
 | [0065](0065-primepi-lmo-default.md) | primepi adds LMO as a fourth method and makes it the default | 2026-12-30 | Accepted |
 | [0066](0066-teaching-readmes.md) | Project READMEs teach, in seven tested sections | 2026-12-30 | Accepted |
+| [0067](0067-mertens-one-sum-and-a-sieve-in-pieces.md)                     | mertens uses one sum with S(y) and a sieve, and checks its own walk | 2026-12-31 | Accepted               |
