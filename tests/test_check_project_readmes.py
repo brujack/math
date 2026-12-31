@@ -15,18 +15,6 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import check_project_readmes as cpr
 
-HEADINGS = (
-    "What it computes",
-    "Quick start",
-    "The mathematics",
-    "Algorithm",
-    "Usage",
-    "Performance",
-    "Correctness",
-    "Build and test",
-    "References",
-)
-
 CI = "https://github.com/brujack/math/actions/workflows/{p}-{k}.yml/badge.svg?event=pull_request"
 COV = (
     "https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/"
@@ -157,27 +145,7 @@ def code_table(parts: ReadmeParts) -> str:
     return "\n".join(f"| {' | '.join(c)} |" for c in (header, sep, row))
 
 
-def good_readme(project: str, extra: str = "", parts: ReadmeParts | None = None) -> str:
-    parts = parts or ReadmeParts()
-    table = code_table(parts)
-    sections = {
-        "What it computes": "Computes things. See [root](../README.md).",
-        "Quick start": "Run it.",
-        "The mathematics": "Maths." + extra,
-        "Algorithm": f"Text.\n\n### From math to code\n\n{table}\n\nProse.",
-        "Usage": "Usage.",
-        "Performance": "Measured on claude.",
-        "Correctness": "Tests.",
-        "Build and test": "make test",
-        "References": "- OEIS A000045\n- doi 10.1234/abc",
-    }
-    out = [f"# {project}", "", badge_line(project, parts.python, parts.rust), ""]
-    for heading in HEADINGS:
-        out.extend([f"## {heading}", "", sections[heading], ""])
-    return "\n".join(out)
-
-
-NEW_HEADINGS = (
+HEADINGS = (
     "What it computes",
     "How it works",
     "Ways to solve it",
@@ -200,36 +168,29 @@ REFERENCE = (
 )
 
 
-def new_readme(project: str = "y") -> str:
-    """The smallest README of the new layout that passes; "y" is not an old project."""
-    table = code_table(ReadmeParts())
+def good_readme(
+    project: str = "y", extra: str = "", parts: ReadmeParts | None = None
+) -> str:
+    """The smallest README that passes; `extra` ends ## How it works."""
+    parts = parts or ReadmeParts()
     sections = {
         "What it computes": "Computes things.",
-        "How it works": "Maths.",
+        "How it works": "Maths." + extra,
         "Ways to solve it": f"{TRY}\n\n{WAYS_TABLE}",
-        "How this program does it": f"### From math to code\n\n{table}",
+        "How this program does it": f"### From math to code\n\n{code_table(parts)}",
         "Outside work": "### References\n\n- OEIS A000045",
         "Our results": "### Performance\n\nMeasured on claude.",
         "How to run it": f"{REFERENCE_LINK}\n\n### Quick start\n\nRun.",
     }
-    out = [f"# {project}", "", badge_line(project, True, True), ""]
+    out = [f"# {project}", "", badge_line(project, parts.python, parts.rust), ""]
     out += ["[root](../README.md), [run it](#how-to-run-it)", "", NEED, ""]
-    for heading in NEW_HEADINGS:
+    for heading in HEADINGS:
         out.extend([f"## {heading}", "", sections[heading], ""])
     return "\n".join(out)
 
 
-# Read before any test patches it.
-REAL_OLD_LAYOUT = cpr.OLD_LAYOUT
-
-
 class RepoCase(unittest.TestCase):
     def setUp(self) -> None:
-        # The fixtures of the old layout must not depend on which real project
-        # is rewritten.
-        old = mock.patch.object(cpr, "OLD_LAYOUT", frozenset(cpr.PROJECTS) | {"x"})
-        old.start()
-        self.addCleanup(old.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = pathlib.Path(tmp.name)
@@ -262,6 +223,7 @@ class RepoCase(unittest.TestCase):
             else readme
         )
         self.write(f"{name}/README.md", text)
+        self.write(f"{name}/REFERENCE.md", REFERENCE)
 
     def full_root(self, projects: tuple[str, ...]) -> None:
         links = "\n".join(f"[{p}]({p}/README.md)" for p in projects)
@@ -335,7 +297,7 @@ class TestAnchorLinks(RepoCase):
         return [f"x/README.md: anchor {link} matches no heading"]
 
     def test_right_anchor_and_top_pass(self) -> None:
-        self.assertEqual(self.linked("[a](#usage) [b](#top) [c](#x)"), [])
+        self.assertEqual(self.linked("[a](#how-it-works) [b](#top) [c](#x)"), [])
 
     def test_dead_anchor_fails(self) -> None:
         self.assertEqual(self.linked("[a](#nowhere)"), self.dead("#nowhere"))
@@ -344,7 +306,8 @@ class TestAnchorLinks(RepoCase):
         self.assertEqual(self.linked("[a](#)"), self.dead("#"))
 
     def test_anchor_is_case_sensitive(self) -> None:
-        self.assertEqual(self.linked("[a](#Usage)"), self.dead("#Usage"))
+        link = "[a](#How-it-works)"
+        self.assertEqual(self.linked(link), self.dead("#How-it-works"))
 
     def test_percent_encoded_anchor_passes(self) -> None:
         self.write("x/doc.md", "# Caf\u00e9\n")
@@ -412,12 +375,11 @@ class TestAnchorLinks(RepoCase):
 class NewCase(RepoCase):
     def check(self, *edits: tuple[str, str], name: str = "y") -> list[str]:
         """Failures of the good new README after each (old, new) replacement."""
-        text = new_readme(name)
+        text = good_readme(name)
         for old, new in edits:
             self.assertIn(old, text)
             text = text.replace(old, new, 1)
         self.project(name=name, readme=text)
-        self.write(f"{name}/REFERENCE.md", REFERENCE)
         return self.failures(name)
 
 
@@ -426,22 +388,8 @@ class TestNewLayout(NewCase):
         self.assertEqual(self.check(), [])
 
     def test_both_sets_name_only_known_projects(self) -> None:
-        self.assertLessEqual(REAL_OLD_LAYOUT, set(cpr.PROJECTS))
+        self.assertLessEqual(cpr.PRECISION_PROJECTS, set(cpr.PROJECTS))
         self.assertLessEqual(cpr.ONE_WAY, set(cpr.PROJECTS))
-
-    def test_old_headings_fail_outside_the_set(self) -> None:
-        self.project(name="y", readme=good_readme("y"))
-        self.assertTrue(
-            self.failures("y")[0].startswith("y/README.md: ## headings differ")
-        )
-
-    def test_new_headings_fail_inside_the_set(self) -> None:
-        self.project(readme=new_readme("x"))
-        self.assertEqual(
-            self.failures()[0],
-            "x/README.md: has the new ## headings: remove x from OLD_LAYOUT in "
-            "scripts/check_project_readmes.py",
-        )
 
     def test_headings_out_of_order_fail(self) -> None:
         out = self.check(
@@ -519,10 +467,9 @@ class TestNewLayout(NewCase):
 
     def test_precision_is_required_under_how_it_works(self) -> None:
         missing = ["fib/README.md: ### Precision missing under ## How it works"]
-        with mock.patch.object(cpr, "OLD_LAYOUT", frozenset()):
-            self.assertEqual(self.check(name="fib"), missing)
-            edit = ("Maths.", "Maths.\n\n### Precision")
-            self.assertEqual(self.check(edit, name="fib"), [])
+        self.assertEqual(self.check(name="fib"), missing)
+        edit = ("Maths.", "Maths.\n\n### Precision")
+        self.assertEqual(self.check(edit, name="fib"), [])
 
     def test_reference_without_identifier_fails(self) -> None:
         self.assertEqual(
@@ -575,6 +522,7 @@ class TestNewLayout(NewCase):
 
     def test_no_section_at_all_fails_every_check(self) -> None:
         self.project(name="y", readme="# y\n")
+        (self.root / "y" / "REFERENCE.md").unlink()
         out = "\n".join(self.failures("y"))
         for part in (
             "headings differ",
@@ -720,14 +668,6 @@ class TestReferenceFile(NewCase):
                 "y/REFERENCE.md: anchor #gone matches no heading",
                 "y/REFERENCE.md: anchor README.md#gone matches no heading",
             ],
-        )
-
-    def test_old_project_needs_none_but_its_links_are_checked(self) -> None:
-        self.project()
-        self.assertEqual(self.failures(), [])
-        self.write("x/REFERENCE.md", "[a](gone.md)\n")
-        self.assertEqual(
-            self.failures(), ["x/REFERENCE.md: link gone.md does not exist"]
         )
 
 
@@ -947,6 +887,28 @@ class TestHeadingFormula(NewCase):
         self.assertEqual(self.check(edit), [])
 
 
+class TestOldLayoutIsGone(RepoCase):
+    def test_the_nine_old_headings_fail_like_any_other_headings(self) -> None:
+        old = (
+            "What it computes",
+            "Quick start",
+            "The mathematics",
+            "Algorithm",
+            "Usage",
+            "Performance",
+            "Correctness",
+            "Build and test",
+            "References",
+        )
+        self.project(readme="# x\n\n" + "".join(f"## {h}\n\ntext\n\n" for h in old))
+        self.assertIn(
+            f"x/README.md: ## headings differ: expected {list(cpr.HEADINGS)}, "
+            f"found {list(old)}",
+            self.failures(),
+        )
+        self.assertFalse(hasattr(cpr, "OLD_LAYOUT"))
+
+
 class TestReadmeExists(RepoCase):
     def test_missing_readme_fails(self) -> None:
         self.workflows("x")
@@ -966,30 +928,30 @@ class TestHeadings(RepoCase):
         )
 
     def test_missing_heading_fails(self) -> None:
-        self.mutate("## Usage\n", "")
+        self.mutate("## Our results\n", "")
         self.assert_headings_differ()
 
     def test_reordered_heading_fails(self) -> None:
         text = (
             good_readme("x")
-            .replace("## Usage", "## TMP")
-            .replace("## Performance", "## Usage")
-            .replace("## TMP", "## Performance")
+            .replace("## How it works", "## TMP")
+            .replace("## Our results", "## How it works")
+            .replace("## TMP", "## Our results")
         )
         self.project(readme=text)
         self.assert_headings_differ()
 
     def test_extra_heading_fails(self) -> None:
-        self.mutate("## Usage", "## Extra\n\ntext\n\n## Usage")
+        self.mutate("## Our results", "## Extra\n\ntext\n\n## Our results")
         self.assert_headings_differ()
 
     def test_heading_in_fence_ignored(self) -> None:
-        text = good_readme("x").replace("Usage.", "```\n## Fake\n```")
+        text = good_readme("x").replace("Maths.", "```\n## Fake\n```")
         self.project(readme=text)
         self.assertEqual(self.failures(), [])
 
     def test_third_level_heading_free(self) -> None:
-        self.mutate("Usage.", "### Anything\n\nx")
+        self.mutate("Maths.", "### Anything\n\nx")
         self.assertEqual(self.failures(), [])
 
 
@@ -1060,7 +1022,7 @@ class TestBadges(RepoCase):
     def test_badge_after_first_section_does_not_count(self) -> None:
         text = good_readme("x")
         badge = f"![ci]({CI.format(p='x', k='py')})"
-        text = text.replace(badge, "", 1).replace("Usage.", f"Usage. {badge}")
+        text = text.replace(badge, "", 1).replace("Maths.", f"Maths. {badge}")
         self.project(readme=text)
         self.assertTrue(any("CI badge" in m for m in self.failures()))
 
@@ -1083,13 +1045,13 @@ class TestReferences(RepoCase):
 
     def test_each_identifier_kind_passes(self) -> None:
         refs = "- A000045\n- 10.1000/xyz\n- arXiv:2101.00001\n- ISBN 978-3-16-148410-0"
-        text = good_readme("x").replace("- OEIS A000045\n- doi 10.1234/abc", refs)
+        text = good_readme("x").replace("- OEIS A000045", refs)
         self.project(readme=text)
         self.assertEqual(self.failures(), [])
 
     def test_multi_line_entry_counts_once(self) -> None:
         refs = "- Some Book\n  A000045 on a continuation line"
-        text = good_readme("x").replace("- OEIS A000045\n- doi 10.1234/abc", refs)
+        text = good_readme("x").replace("- OEIS A000045", refs)
         self.project(readme=text)
         self.assertEqual(self.failures(), [])
 
@@ -1453,7 +1415,7 @@ NO_ID = "x/README.md: reference without an OEIS, DOI, arXiv or ISBN identifier: 
 
 class TestReferencesAllEntries(RepoCase):
     def refs(self, body: str) -> list[str]:
-        text = good_readme("x").replace("- OEIS A000045\n- doi 10.1234/abc", body)
+        text = good_readme("x").replace("- OEIS A000045", body)
         self.project(readme=text)
         return self.failures()
 
@@ -1475,11 +1437,14 @@ class TestReferencesAllEntries(RepoCase):
         body = "| Work | Id |\n| --- | --- |\n| Book | A000045 |"
         self.assertEqual(self.refs(body), [])
 
-    def test_not_applicable_line_passes(self) -> None:
-        self.assertEqual(self.refs("Not applicable: no external sources."), [])
+    def test_not_applicable_line_is_no_entry(self) -> None:
+        self.assertEqual(
+            self.refs("Not applicable: no external sources."),
+            ["x/README.md: ### References has no entry"],
+        )
 
     def test_subheading_is_not_an_entry(self) -> None:
-        self.assertEqual(self.refs("### Books\n\n- A000045"), [])
+        self.assertEqual(self.refs("#### Books\n\n- A000045"), [])
 
     def test_fenced_block_is_not_an_entry(self) -> None:
         self.assertEqual(self.refs("- A000045\n\n```\nno id here\n```"), [])
@@ -1537,6 +1502,9 @@ class TestReferencesAllEntries(RepoCase):
         self.assertEqual(self.refs("<!-- todo -->\n- A000045"), [])
         self.assertEqual(self.refs("<!--\nnote\n-->\n- A000045"), [])
 
+    def test_comment_marker_in_a_fence_hides_no_entry(self) -> None:
+        self.assertEqual(self.refs("```\n<!--\n```\n\n- no id"), [NO_ID + "- no id"])
+
     def test_not_applicable_beside_entries_fails(self) -> None:
         self.assertEqual(
             self.refs("Not applicable: none\n\n- A000045"),
@@ -1555,7 +1523,7 @@ class TestPrecisionEdgeCases(RepoCase):
         )
         self.assertEqual(
             self.failures("pi"),
-            ["pi/README.md: ### Precision missing under ## The mathematics"],
+            ["pi/README.md: ### Precision missing under ## How it works"],
         )
 
     def test_fenced_precision_heading_fails(self) -> None:
@@ -1568,7 +1536,7 @@ class TestPrecisionEdgeCases(RepoCase):
         self.assertEqual(len(self.failures("pi")), 1)
 
     def test_precision_in_another_section_does_not_count(self) -> None:
-        text = good_readme("pi").replace("Usage.", "### Precision\n\nx")
+        text = good_readme("pi").replace("Computes things.", "### Precision\n\nx")
         self.project(name="pi", readme=text)
         self.assertEqual(len(self.failures("pi")), 1)
 
@@ -1576,11 +1544,11 @@ class TestPrecisionEdgeCases(RepoCase):
 class TestPerformanceSection(RepoCase):
     def test_claude_elsewhere_does_not_count(self) -> None:
         text = good_readme("x").replace("Measured on claude.", "Fast.")
-        text = text.replace("Usage.", "Usage on claude.")
+        text = text.replace("Run.", "Run on claude.")
         self.project(readme=text)
         self.assertEqual(
             self.failures(),
-            ["x/README.md: ## Performance has no line naming `claude`"],
+            ["x/README.md: ### Performance has no line naming `claude`"],
         )
 
 
@@ -1779,6 +1747,7 @@ class TestNoImplementationColumn(RepoCase):
         self.write(
             "x/README.md", good_readme("x", parts=ReadmeParts(python=False, rust=False))
         )
+        self.write("x/REFERENCE.md", REFERENCE)
         self.assertEqual(
             self.failures(),
             ["x/README.md: From math to code table has no Python or Rust column"],
@@ -1983,11 +1952,7 @@ class TestCli(RepoCase):
         self.assertEqual(proc.stdout, "e/README.md missing\n")
 
     def test_passing_project_exits_0_silently(self) -> None:
-        # The subprocess sees the real set, so the fixture follows it.
-        old = "prime" in REAL_OLD_LAYOUT
-        self.project(name="prime", readme=None if old else new_readme("prime"))
-        if not old:
-            self.write("prime/REFERENCE.md", REFERENCE)
+        self.project(name="prime")
         proc = self.run_cli("--root", str(self.root), "prime")
         self.assertEqual((proc.returncode, proc.stdout), (0, ""))
 

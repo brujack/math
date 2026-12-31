@@ -1,137 +1,94 @@
-# V5 review: clique
+# Review of the teaching README: clique
 
-- Project: `clique` (Rust only)
-- README blob: `4f264f38996a5bb444bbfc8882a414a0c582ae39` (round 2, `git hash-object clique/README.md`, working tree); round 1 reviewed `8e3e74b814afe721908b89152de3e89c113f0b4d` (`git rev-parse HEAD:clique/README.md` at `bd1f168`)
-- Date: 2026-12-03
-- Reviewer model: Claude Opus 5.5 (`claude-opus-5-5`)
+## Old statements
 
-## 1. Mathematics
+Every statement of `clique/README.md` on `origin/master`, by section. "Moved" means that the text stands word for word, apart from link targets and heading levels.
 
-Read M1 to M9, the proven/conjectured list and the C5 example against `src/search.rs`, `src/bound.rs`, `src/reduce.rs`, `src/fold.rs` and `src/problem.rs`.
+| Old section          | Statement                                                                                           | Mark      | Reason                                                                                   | Stands now                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| clique               | Title and badges                                                                                    | kept      | text unchanged                                                                           | README, above the first `##`                                       |
+| clique               | Three problems, exact, parallel, DIMACS or random graph, Rust only                                  | kept      | moved                                                                                    | REFERENCE, Usage                                                   |
+| clique               | Back to the repository README                                                                       | corrected | said as "part of the math repository"                                                    | README, above the first `##`                                       |
+| What it computes     | Clique, independent set, cover, their links, NP-hard, proven or bound, easy and hard cases, `--svg` | kept      | moved; the lesson has a short form in words of a party                                   | REFERENCE, Usage; README, What it computes                         |
+| Quick start          | Commands, listings, stdout and stderr, ties                                                         | kept      | moved                                                                                    | README, Quick start                                                |
+| The mathematics      | Definitions, M1 to M9, proven and not proven, the 5-cycle                                           | corrected | moved; links and reference numbers only; the lesson has M3, M5 and a ring of five guests | REFERENCE, The mathematics in full; README, Three colours          |
+| Algorithm            | Method and complexity                                                                               | kept      | moved; the lesson has a short form                                                       | REFERENCE, Inner workings; README, How this program does it        |
+| Algorithm, Rust only | No Python implementation, so the table of code has no Python column                                 | corrected | the table now stands in the README, and the sentence links to it                         | REFERENCE, Inner workings                                          |
+| From math to code    | The table                                                                                           | corrected | folded, without the row for NP-hardness, which names no code                             | README, From math to code                                          |
+| From math to code    | NP-hardness and the limit of approximation                                                          | kept      | stated in the reference                                                                  | REFERENCE, The mathematics in full, What is proven and what is not |
+| From math to code    | Departures from the textbook                                                                        | kept      | moved                                                                                    | REFERENCE, Inner workings                                          |
+| Usage                | Options, input, output, exit codes, SVG, what the result means, stopping, ties                      | kept      | moved                                                                                    | REFERENCE, Usage                                                   |
+| Performance          | Way of measuring, full table, practical limits                                                      | kept      | moved; the lesson keeps three rows, without the row for 10 vertices                      | REFERENCE, How we measured; README, Performance                    |
+| Correctness          | Known values, the tests, no certificate, coverage and mutation                                      | kept      | moved                                                                                    | REFERENCE, Correctness                                             |
+| Build and test       | All                                                                                                 | kept      | moved                                                                                    | REFERENCE, Build and test                                          |
+| References           | Eight works                                                                                         | kept      | numbered with the sources of the story, each says why to read it                         | README, References                                                 |
 
-- M1, M2, M3: correct, and the proofs are complete.
-- M4: the candidate set P_i = N(v_i) ∩ {v_1 … v_{i−1}} matches `run_coloured`. It takes `frame.list.last()` (i = p down to 1) and ANDs the frame's candidates, from which later siblings are already cleared, with `row(v)`.
-- M5: the greedy colouring in `bound::colour` builds one class at a time, ascending, and bars neighbours, so colours are non-decreasing along the list. The bound |R| + c_i is valid. One refusal retiring the whole frame follows because c falls as i falls. `admits` is `size + colour > best`.
-- M6: `is_proven` is `!stopped || best == bound`, and `skips_search` is `seed >= bound`. Correct.
-- M7: `Relabelled::new` removes a minimum-degree vertex (lowest index on ties) and gives labels from n − 1 down. At removal, the vertices still present are exactly the smaller labels, so the degeneracy claim holds.
-- M8: I re-derived the take rule (N[v] is a clique, so swap the neighbour for v) and the fold proof in both directions, every case included ({}, {p}/{q}, {v}, {p,q}). Both are correct. The lift matches `Work::lift`: if v′ is in the set, replace it by p and q, otherwise add v. The code keeps v's index for v′ (`Work::fold`). The branch rule matches `Run::branch`: the lowest-numbered vertex of maximum degree, with `with` = G − N[v] and `without` = G − v.
-- M9: B = `work.taken()` plus, per component, its size if proven, else its root bound (`independent_set`, `solve_component`). `taken()` counts folds as well as takes, one each, which is consistent with α(G) = α(G′) + 1. The cover bound n − B comes from `cover_of`.
-- Proven vs open: correctly stated. NP-hardness is cited to Karp. Inapproximability is restricted to ω, which is right, since τ has a 2-approximation. "NP ⊆ ZPP" is equivalent to Håstad's "NP = ZPP" because ZPP ⊆ NP. The router thresholds are labelled engineering choices.
-- C5 example, worked by hand:
-  - Order 1..5 gives classes {1,3}, {2,4}, {5}, so the bound is 3 while ω = 2.
-  - The fold at v=1, p=2, q=5 gives v′ adjacent to {3,4}, so G′ is a triangle with α = 1, and α(C5) = 2.
-  - Taking 3 and lifting gives {1,3}. The cover is {2,4,5}.
-  - This matches the code path: `reduce` visits vertex 0 first and folds it, then takes label 2 (vertex 3).
+## Changes to the wording of the story
 
-## 2. Math-to-code table
+| Old                                                                                      | New                                                                                                 | Source                                                                                                        |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| equal boxes                                                                              | equal cube-shaped boxes                                                                             | Keller's guess is about cubes [Lagarias and Shor]                                                             |
+| They turned the room into a game with dice.                                              | They turned the room into a game that one can play with dice.                                       | Corrádi and Szabó made a graph; the dice are the picture on Heule's page                                      |
+| (nothing on more colours)                                                                | The game may be played with more than four colours too, always in pairs of opposites.               | Heule's page; with four colours the largest set in dimension 7 has 124 dice, so four colours do not settle it |
+| now only those that go with both (braces: measured reach)                                | about a second for 22 guests; 14,833 and 5,390 groups for space; dimension 4 unfinished after 20 s  | `readme-ways/clique.txt`                                                                                      |
+| And then one goes on to dimension 8                                                      | a sentence on Lagarias and Shor (dimension 10, 1992) stands before it                               | Lagarias and Shor; Brakensiek and others, introduction                                                        |
+| let computers search dimension 7                                                         | with dice of up to twelve colours, which is known to be enough                                      | Brakensiek and others, Theorem 5 (Kisielewicz and Łysakowska)                                                 |
+| It takes 224 gigabytes.                                                                  | For the twelve colours it takes 224 gigabytes.                                                      | the figure is for s = 6 alone                                                                                 |
+| Another program, a simple one, read it from the first line to the last and found no gap. | Other programs checked it, the main part with one that was itself proved correct, and found no gap. | section 7: DRAT-trim, then ACL2check, a formally verified checker; the symmetry breaking with DRAT-trim       |
+| After 90 years                                                                           | After almost 90 years                                                                               | 1930 to 2019                                                                                                  |
 
-Every symbol was opened. All 27 exist outside `#[cfg(test)]`.
+## Statements checked
 
-- These rows name the item that does the step: `Graph`, `Graph::complement`, `random_graph`, `SplitMix64::next_u64`, `Relabelled::new`, `greedy_seed`, `colour`, `admits`, `run_coloured`, `skips_search`, `is_proven`, `first_level`, `second_level`, `child_set`, `Work::apply`, `Work::fold`, `Work::lift`, `Work::components`, `peel`, `Run::branch`, `pick`, `route`, `independent_set`, `cover_of` and `extend`.
-- `route` matches the README's "≤ 512 vertices, average degree ≤ 8, budget 16,000,000 unless average degree ≤ 4": `n > 512 || 2m > 8n` goes to colouring, and `2m <= 4n` means no budget.
-- Two rows are wrong (F2, F3).
+- The rule of the dice, the dots, the two pairs of colours, Corrádi and Szabó 1990, "2^n dice that all go together", the 256 dice of dimension 8: www.cs.cmu.edu/~mheule/Keller, opened 2026-12-31.
+- arXiv:1910.03740: first version 9 October 2019, version 5 of 17 April 2023; no clique of 128 for s = 3, 4 and 6; 224 gigabytes of proofs in binary DRAT for s = 6; certified with ACL2check; Perron up to 6; Mackey 2002; Lagarias and Shor 1992.
+- arXiv:math/9210222: Keller 1930, Perron up to 6, false in high dimensions.
+- Largest sets of four-colour dice 1, 2, 5, 12, 28, 60, 124 for dimensions 1 to 7: Debroni and others, author copy at web.eecs.utk.edu/~mlangsto/keller.pdf.
+- DOI, volume and pages: api.crossref.org for Perron, Corrádi and Szabó, Mackey, Bron and Kerbosch, Debroni and others, the journal article of Brakensiek and others, and Keller's DOI. Keller's volume and pages were not compared with the record.
+- The party of seven: all groups counted by a program. B, D, E, G is the only group of four, there is none of five, A has four acquaintances and is in no group of four.
+- Ring of five: three colours in the order 1 to 5, largest group 2 (the old hand example).
+- Dice of dimensions 2, 3 and 4, as DIMACS files, with the release build of `clique`: 2, 5 and 12, proven optimal.
+- Dimensions 5 and 6, the counts and the times of the ways: `readme-ways/clique.txt`.
+- The Quick start commands were run in a scratch folder; the output is as printed.
 
-## 3. Quick start (V1)
+Not measured again: the times and memory of the Performance table (run of 2026-12-03).
 
-Scratch dir `~/.cache/math-readme-measure/rv-clique/` (removed after). Binary `clique/clique-rs/target/release/clique`, `clique 0.2.0`. It was built after the last source commit (`c4f5b36`).
+## Readers
 
-- `--random 100 --density 90 --threads 1`: stdout matches byte for byte. stderr has `Search nodes: 4636`, as stated.
-- `--random 30 --density 10 --problem vertex-cover --threads 1`: matches byte for byte.
-- `--random 300 --density 90 --threads 4 --time-limit 2`: exit 3, `Graph: 300 vertices, 40432 edges`, `Size: 45 (best found, at most 114)`. 4 runs all gave 45 and 114. This matches, with `...` tolerance on the vertex line.
-- Also re-run:
-  - the C5 independent-set run (1 and 48 threads) and the C5 vertex-cover run;
-  - `c5.clq --threads 1 --svg c5.svg`, which gives `Vertices: 4 5` and `Edges drawn: 5 of 5`;
-  - `--svg big.svg`, which gives `Edges drawn: 2435 of 4473`;
-  - `--random 5 --density 100`, which gives `Size: 5 (proven optimal)`;
-  - the density-3 independent-set and cover examples: `99 … at most 149` and `201 … at least 151`, both exit 3.
-- All of these match.
+The opening made the student read on: "How do you search a room that nobody can picture?"
 
-## 4. Citations (V3)
+One round on 2026-12-31: a student at the level of the lesson, an editor of popular science books, and a claim checker.
 
-DOIs were checked by Crossref API (`api.crossref.org/works/<doi>`): title, venue, volume, pages, year and authors.
+### Student and editor
 
-| Ref                                                | Check                                                                                                                                                                                                                           | Result                                                                          |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Karp 1972, 10.1007/978-1-4684-2001-2_9             | Crossref: "Reducibility among Combinatorial Problems", _Complexity of Computer Computations_, pp 85-103, 1972                                                                                                                   | match                                                                           |
-| Håstad 1999, 10.1007/BF02392825                    | Crossref: Acta Math. 182, pp 105-142, 1999. Springer page metadata agrees. Project Euclid PDF snippet: "For any ε>0, unless NP=ZPP, there is no polynomial-time algorithm that approximates Max-Clique within a factor n^{1−ε}" | match, claim supported                                                          |
-| Tomita & Seki 2003, 10.1007/3-540-45066-1_22       | Crossref: LNCS (DMTCS 2003), pp 278-289                                                                                                                                                                                         | match (LNCS volume 2731 not in Crossref record; consistent with the DOI prefix) |
-| San Segundo et al. 2011, 10.1016/j.cor.2010.07.019 | C&OR 38, pp 571-581, 2011                                                                                                                                                                                                       | match                                                                           |
-| Chen, Kanj, Jia 2001, 10.1006/jagm.2001.1186       | J. Algorithms 41, pp 280-301, 2001                                                                                                                                                                                              | match                                                                           |
-| Akiba & Iwata 2016, 10.1016/j.tcs.2015.09.023      | TCS 609, pp 211-225, 2016                                                                                                                                                                                                       | match                                                                           |
-| Steele, Lea, Flood 2014, 10.1145/2660193.2660195   | OOPSLA 2014, "Fast splittable pseudorandom number generators"                                                                                                                                                                   | match                                                                           |
-| Johnson & Trick, ISBN 978-1-4704-3984-2            | AMS Bookstore DIMACS/26: _Cliques, Coloring, and Satisfiability_, e-book ISBN 978-1-4704-3984-2                                                                                                                                 | match                                                                           |
+| Finding | Answer |
+| --- | --- |
+| Does a failure in one dimension carry on to the higher ones? (student) | said, and then "only the 7 was left" |
+| Why are twelve colours needed when the game has four? (student) | the catch is told where the dice are explained |
+| The paint and the spots are both colours (student) | "nothing to do with the spots" |
+| The main idea has no puzzle (student) | the ring of five guests, before the rule |
+| 16 dice, 65,536 groups, `at most 256`: no reason is given (student) | one sentence each |
+| Dimension 7 is out of sight for a long time (student) | said that it is out of our program's reach |
+| "What it computes" breaks the promise of the dice (student) | reworded; the two other questions are in the reference |
+| The heading "Nowhere" gives the end away (student) | "What do you show?" |
+| The ending claims too much about luck, and the room never comes back (editor) | new ending, in the room, not bold |
+| The dimensions read like a run log, and dimension 8 is blurred (editor) | told in the order of the years |
 
-- C125.9 ω = 34 is the standard published value.
-- The family values are pinned in `search.rs` tests: Hamming(6,2) 32, Hamming(6,4) 4, Johnson(8,2,4) 4, Keller dim 3 is 5 with `n() == 64`.
-- The brute-force sweep in `search.rs` is n 0..=14, densities {10,30,50,70,90}, seeds 1..=4, as stated.
+### Claim checker
 
-## 5. Performance
+| Finding | Answer |
+| --- | --- |
+| The colour way had a better order of the dice than the other two | all three measured again in one order; 7,321 became 5,390 |
+| Only half of the rule of the dice was stated | both halves, and the catch |
+| "Half a century" is only the time to the dice | almost 80 years |
+| "To find something, you need luck" has no source | gone |
+| The polynomial time is missing in the statement on approximation | added |
+| The rules M1 to M9, the party, the ring, the numbers 2, 5, 12, 28, 60, the four names, 224 gigabytes and what checked it | right |
 
-Evidence file `docs/superpowers/evidence/readme-performance/clique.txt`: host `claude`, 3960X, nproc 48, date 2026-12-03T05:38Z, `clique 0.2.0`.
+## Links
 
-- 10 and 100 vertices: 3 runs each, 0.00 s, `unsampled`. Match.
-- 1000 vertices: runs of 1.45, 1.51 and 1.49 s (median 1.49). Anon peaks 5181440, 5394432 and 5480448 bytes; the maximum is 5.23 MiB, printed as 5.2 MiB. Match.
-- 4096 vertices: `RESULT ... > 10 min`, exit 124, anon 10551296 bytes (10.06 MiB, printed as 10.1). The stderr tail ends `Best so far: 18 at 268.5s`, and `output_bytes: 0`. Match, and the stop reason is verbatim.
-- Load at start: 1.33 to 3.07. Match.
-- The command template is given. The default `--threads` (48) is consistent with nproc 48, but no `Threads:` line is captured in the stderr tails.
-- The caption's repeat count is wrong (F1).
+`python3 scripts/check_project_readmes.py clique` exits 0. It checks links and anchors.
 
-## 6. Usage
+## Reviewed blobs
 
-- `--help` matches the option table: ranges 1..4096 and 1..1024, defaults 50, 1, 60 and `clique`, and the three problem names.
-- `--time-limit 1000001` is refused: `not in 0..=1000000`.
-- `--seed` with a file: exit 2. `--problem foo`: exit 2 with empty stdout.
-- `--svg dir` and `--svg nodir/x.svg`: exit 1 with empty stdout, and the error text is verbatim.
-- `--random 4097`: exit 2.
-- The binary row width `(i + 8) / 8` with MSB-first bits matches `dimacs.rs:254-283`.
-- The `Warning: header says` text matches `dimacs.rs:32`.
-- The preamble cap of 1048576 matches `MAX_PREAMBLE`.
-- The 130/SIGINT path was not re-run by hand; it is covered by `tests/cli.rs` `sigint_*`.
-
-## Findings
-
-F1: Performance — the caption says "Each size was run three times; time is the median and memory the maximum of the three". The 4096-vertex size was run once, as the protocol requires for runs over 60 s. — The evidence has one `=== clique rs vertices=4096 ===` block (line 355) against three for each of the other sizes. Spec §5 Repeats: "runs under 60 s are run 3 times and report the median; longer runs once."
-
-F2: From math to code — the `Root bound` row names `clique-rs/src/search.rs:Prepared`, a struct that only stores `bound`. The bound is computed in `search.rs:colour_root`. — `search.rs:321-326`: `colour_root` colours the whole relabelled graph and sets `bound = root.last().map_or(0, |&(_, c)| c as usize)`. `Prepared` (lines 295-301) is a plain field holder.
-
-F3: From math to code — the `Output check` row says "set is a clique, independent set or cover of the stated size" but names only `check.rs:is_clique`. The other two checks are separate functions that share no code with it. — `check.rs:34` `is_vertex_cover` and `check.rs:44` `is_independent_set`. The row is accurate only for the clique problem. Narrow the Mathematics cell to the clique check, or give each check its own row.
-
-Checked and not raised:
-
-- M4 says "every clique that extends R" has a P-member, which is not true of R itself. This reads as "strictly extends", and the code offers R at an empty child.
-- The random-graph probability is density/100 up to a modulo bias of about 1e-18.
-- `Work::components` only splits the graph; the summing is in `independent_set`, which the next row names.
-- The Quick start time-limited run was stable (45 and 114) in 4 runs, so the `...` on the vertex line is enough.
-
-Round 1 verdict: FINDINGS
-
-## Round 2
-
-Reviewed `git diff HEAD -- clique/README.md` (blob `4f264f3`). The diff has three hunks, and all three are the F1-F3 fixes. Nothing else changed.
-
-- **F1: resolved.** The caption now reads: "Sizes that finish in under 60 s were run three times (time is the median, memory the maximum of the three); the 4096-vertex size was run once, as longer runs are."
-  - This matches the evidence: three blocks each for 10, 100 and 1000 vertices, and one block for 4096 vertices (line 355).
-  - It also matches spec §5 Repeats.
-  - The table figures did not change, and they still trace to the evidence as in round 1.
-- **F2: resolved.** The `Root bound` row now names `clique-rs/src/search.rs:colour_root`.
-  - The function is at `search.rs:321`, before `mod tests` at line 402. It is a private `fn`, which the R8 definition regex accepts.
-  - It computes `bound` from the last colour of the root colouring.
-- **F3: resolved.** The row is split into three:
-  - `check.rs:is_clique` (line 6);
-  - `check.rs:is_independent_set` (line 44);
-  - `check.rs:is_vertex_cover` (line 34).
-
-  All three are `pub fn`, before `mod tests` at line 53. Each Mathematics cell matches its function: the size test plus pairwise adjacency, no adjacent pair, or every edge touched. Each cell holds exactly one code span.
-
-New defects introduced by the fixes: none found.
-
-- The Mathematics cells omit the functions' "distinct in-range" condition. That is an accurate summary, not an error.
-- Prose elsewhere still cites `check.rs` as a whole (Departures, Correctness), which remains true.
-- `tests/test_project_readmes.py` does not exist in this worktree yet, so the R8 shape checks were applied by hand.
-
-
-## Post-review change (orchestrator, 2026-12-03)
-
-README blob `a26d4399fc7908b8ae9ff2f881243727b1ba74df`. Mechanical edit only: every Performance memory cell for a run under 1 s now reads `— (run < 1 s)`, and the caption says why. `measure.sh` `monitor_run` samples anon at tick 0 and then once a second, so such a run has at most one early sample, never a peak (the rule found in the descartes review, F5, and applied to every README). Checked: the count of sub-second RESULT lines in the evidence file equals the count of dashed cells; no figure for a run of 1 s or more changed. Mathematics, table and citations are unchanged from the reviewed blob.
-
-Verdict: PASS
+- `git hash-object clique/README.md`: `fb31b075305e7b290f5eb510a8b6a8b3873e950e`
+- `git hash-object clique/REFERENCE.md`: `c39920b1b6ededd9cba6afb2a95a9292cc48552e`

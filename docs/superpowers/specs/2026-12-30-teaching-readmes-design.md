@@ -236,6 +236,9 @@ Stopped: reviewer recommended stopping in round 1
 - R25 -> `docs/superpowers/evidence/readme-ways/prime.py`, `twin_primes.py`, `goldbach.py` and `pfactor.py` measure the ways of their README with the standard library only, except that `pfactor.py` takes the small primes, rho and the elliptic curves from the program of the project, which needs `gmpy2`, and says so, in the manner of R8: the ways are checked against each other and against published counts, known factors or the file of the program, and where the program of the project writes a file, the lines of numbers are the same as those of the program at one small size. The program takes no path from its command line. — the header of `pfactor.py` names the small primes too, and the pairs of `goldbach.py` are the same, byte for byte, as those of the program.
 - adds R26 [sums]: The READMEs of `perfect-numbers`, `amicable`, `collatz` and `sq` meet R1 to R3, R5, R9, R13 to R15 and R19, each with its `REFERENCE.md`, and leave the set of R4. `perfect-numbers` opens with the postmark of Urbana that announced a prime, `amicable` with the pair that Fermat, Descartes and Euler had missed, `collatz` with the month at Yale, and `sq` with Babbage's machine that could only add. — four programs that anybody can start by hand.
 - adds R27 [sums]: `docs/superpowers/evidence/readme-ways/perfect_numbers.py`, `amicable.py`, `collatz.py` and `sq.py` measure the ways of their README with the standard library only, in the manner of R8: the ways are checked against each other and against published values, a way that misses solutions says which, and the lines of numbers in the file are the same as those of the program at one small size. The program takes no path from its command line. — the comparison of each lesson needs its own figures.
+- adds R28 [last]: The READMEs of `triangle`, `descartes`, `clique` and `zeta` meet R1 to R3, R5, R9, R13 to R15 and R19, each with its `REFERENCE.md`, and leave the set of R4. `triangle` opens with the mountain that was measured from more than a hundred miles away, `descartes` with the letters of Elisabeth of Bohemia and Descartes, `clique` with Keller's tiles that became a game with dice, and `zeta` with Turing's night at the computer in Manchester. — the last four programs.
+- adds R29 [last]: `docs/superpowers/evidence/readme-ways/triangle.py`, `descartes.py`, `clique.py` and `zeta.py` measure the ways of their README with the standard library only, except that `triangle.py` and `zeta.py` may check their figures against `mpmath`, which is not one of the ways, in the manner of R8: the ways are checked against each other and against known values, and the program takes no path from its command line. — the comparison of each lesson needs its own figures.
+- adds R30 [last]: With the last four projects rewritten, the set of R4, the old headings and everything in the checker and its tests that serves only the old layout are deleted, as R12 says; each deleted test names in the commit the rule that went with it. — no project has the old layout any more.
 
 ## Spec alignment (2026-12-30, trial)
 
@@ -355,6 +358,33 @@ Stopped: reviewer recommended stopping in round 1
 - anchor: 406c359f0a2d78631df86de2cb3867562de713b7
 - in scope: R26, R27
 - out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- R4 reviewed: the set now lists the 16 names, so that a new project gets the new layout.
+- R2 reviewed: the function that reads the table (`_table_rows`) starts at the heading `### From math to code` and stops at the next heading of any level, so a table elsewhere in the section does not count; the reviewer could not see that unchanged function.
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded
+
+## Spec alignment (2026-12-31, last)
+
+- spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+- anchor: 406c359f0a2d78631df86de2cb3867562de713b7
+- in scope: R28, R29, R30
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, R14, R15, R16, R17, R18, R19, R20, R21, R22, R23, R24, R25, R26, R27
 
 ### Findings
 

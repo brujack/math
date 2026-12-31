@@ -1,0 +1,37 @@
+Ways to fill the circle packing (-1, 2, 2, 3) up to curvature 10^K
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Both ways are plain Python: compare them with each other only.
+Load at the start: 3.13
+Circles -1, 2, 2 touch: k = 3 +/- 2*sqrt(0). Found: curvature 3, centre (0, 2/3); curvature 3, centre (0, -2/3)
+Circles -1, 2, 3 touch: k = 4 +/- 2*sqrt(1). Found: curvature 2, centre (-1/2, 0); curvature 6, centre (1/2, 2/3)
+Peak memory of a run that finds nothing: 24.4 MiB
+
+way          K    circles distinct  seconds of each run                median s  peak MiB
+every three  1          8        3  0.000181 0.000182 0.000185         0.000182      24.4
+                equations 19, found twice 19, remembered 9, longest list 5
+tree         1          8        3  0.000030 0.000029 0.000029         0.000029      24.4
+                reflections 19, longest list 4
+every three  2        168       33  0.004400 0.004431 0.004380         0.004400      24.4
+                equations 499, found twice 499, remembered 169, longest list 9
+tree         2        168       33  0.000362 0.000348 0.000366         0.000362      24.4
+                reflections 499, longest list 14
+every three  3       3328      324  0.100367 0.099110 0.098888         0.099110      24.9
+                equations 9979, found twice 9979, remembered 3329, longest list 14
+tree         3       3328      324  0.007426 0.007435 0.007494         0.007435      24.4
+                reflections 9979, longest list 36
+every three  4      67166     3299  2.026946 1.996547 1.997526         1.997526      36.7
+                equations 201493, found twice 201493, remembered 67167, longest list 18
+tree         4      67166     3299  0.149207 0.152783 0.154475         0.152783      24.4
+                reflections 201493, longest list 104
+every three  5    1359170    33273  43.908489 44.263726 43.584415     43.908489     327.5
+                equations 4077505, found twice 4077505, remembered 1359171, longest list 22
+tree         5    1359170    33273  2.992178 3.023623 3.014413         3.014413      25.2
+                reflections 4077505, longest list 320
+
+Checked: each run finds the known number of circles, K = [1, 2, 3, 4, 5].
+Checked: both ways give the same circles, each in the same place.
+Checked in way (a): each square root is whole, each answer touches.
+At K = 3 the 324 curvatures of both ways are the lines of the file that descartes/descartes.py 3 writes.
+All checks passed.
