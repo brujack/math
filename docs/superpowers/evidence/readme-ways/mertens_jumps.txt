@@ -1,0 +1,11 @@
+2026-12-31, Python 3.14.8
+leaps that clear the steps from 2 to 10^X
+10^1         7
+10^2        26
+10^3        77
+10^4       238
+10^5       749
+10^6     2,357
+10^7     7,452
+10^8    23,600
+Checked: no step from 2 to 10^6 touches a fence.

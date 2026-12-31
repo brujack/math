@@ -92,7 +92,7 @@ The three ways of getting one M(x) are timed by [a program of their own](../docs
 
 ### The fast way
 
-**The scores of the divisors.** For m above 1 the scores of the divisors of m add up to 0. Take a prime p of m. The divisors that p does not divide pair with their multiples by p, and the two scores are opposite (both are 0 when the smaller one holds a square). For m = 1 the sum is 1.
+**The scores of the divisors.** For m above 1 the scores of the divisors of m add up to 0. Take a prime p of m. The divisors that p does not divide pair with their multiples by p, and the two scores are opposite (both are 0 when the smaller one holds a square). The remaining divisors are multiples of p² and score 0. For m = 1 the sum is 1.
 
 **The line for y.** For every whole y ≥ 1, M(⌊y/1⌋) + M(⌊y/2⌋) + … + M(⌊y/y⌋) = 1. Write each M(⌊y/k⌋) as the sum of μ(d) over d ≤ y/k. The pairs (d, k) with dk ≤ y are the pairs of a number m ≤ y and a divisor d of it. So the whole is the sum over m ≤ y of the sum over d | m of μ(d), which is 1.
 
@@ -110,7 +110,7 @@ By the line, S(y) is the sum of the other terms, M(⌊y/k⌋) over the k with �
 
 The last step holds because the inner sum is 1 for n = 1 and 0 for every other n, and x > u gives I ≥ 1. So M(x) is the sum of μ(i) · S(⌊x/i⌋) over the i with ⌊x/i⌋ > u, and each S needs only values from the sieve.
 
-**One S(y) in few steps.** Let r = ⌊√y⌋ and K = ⌊y/(u+1)⌋, so the small terms are those with k > K. The k from K + 1 to r are taken one by one. The k above r have q = ⌊y/k⌋ ≤ Q = ⌊y/(r+1)⌋, and each q from 1 to Q is taken once, with the weight ⌊y/q⌋ − ⌊y/(q+1)⌋, the number of k that give it. No k up to r gives such a q: ⌊y/r⌋ ≥ r ≥ Q, and they cannot be equal, because Q = r needs y ≥ r(r+1), which gives ⌊y/r⌋ ≥ r + 1. And Q ≤ r ≤ √x ≤ u, so all these terms are small. This is where u must not be below the square root: with a smaller u, some of the q would be above the sieve.
+**One S(y) in few steps.** Let r = ⌊√y⌋ and K = ⌊y/(u+1)⌋, so the small terms are those with k > K. The k from K + 1 to r are taken one by one. The k above r have q = ⌊y/k⌋ ≤ Q = ⌊y/(r+1)⌋, and each q from 1 to Q is taken once, with the weight ⌊y/q⌋ − ⌊y/(q+1)⌋, the number of k that give it. No k up to r gives such a q: ⌊y/r⌋ ≥ r ≥ Q, and they cannot be equal, because Q = r needs y ≥ r(r+1), which gives ⌊y/r⌋ ≥ r + 1. And Q ≤ r ≤ ⌊√x⌋ ≤ u, so all these terms are small, and K = ⌊y/(u+1)⌋ ≤ Q ≤ r. This is where u must not be below ⌊√x⌋: with a smaller u, some of the q could be above the sieve.
 
 **Why u = x^(2/3).** The sieve costs about u. One S(y) costs about 2√y steps, and the i up to x/u together cost about 4x/√u. The two parts are of the same size when u is about x/√u, that is u ≈ x^(2/3). This is never below ⌊√x⌋, and it is below x for every x ≥ 2. The program computes u = ⌊∛(x²)⌋ with whole numbers: `icbrt` takes the rounded floating-point cube root and steps one down when its cube is too large. M(0) = 0 and M(1) = 1 are returned without a sieve.
 

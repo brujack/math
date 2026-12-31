@@ -24,7 +24,7 @@ Break a number into primes. The primes decide the step:
 
 - If some prime is in it twice or more, stand still. 12 = 2 · 2 · 3 has the 2 twice. The score is 0.
 - If all its primes are different, count them. An even count is a step forward, +1. An odd count is a step back, −1. 6 = 2 · 3 scores +1, and 7 scores −1. So does 30 = 2 · 3 · 5.
-- 1 has no primes at all. None is an even count, so it scores +1.
+- 1 has no primes at all. Zero is an even count, so it scores +1.
 
 This score is called μ(n), the _Möbius function_.
 
@@ -44,7 +44,7 @@ You stand at −1.
 
 Where the walker stands after step x is written M(x): the sum of the scores of 1, 2, …, x. This is the _Mertens function_, and you have just found M(10) = −1.
 
-The fences stand at √n and −√n after step n. After 100 steps they are 10 away from the start, and after 10,000 steps 100 away. The claim that carries the name of Mertens is that |M(n)| is below √n for every n above 1. (|M(n)| is M(n) without its sign: how far away the walker is.)
+The fences stand at √n and −√n after step n. After 100 steps they are 10 away from the start, and after 10,000 steps 100 away. After step 1 the walker stands at 1, and so does the fence. So we count from step 2. The claim that carries the name of Mertens is that |M(n)| is below √n for every n from 2 on. (|M(n)| is M(n) without its sign: how far away the walker is.)
 
 The program answers two things. It prints M(x) for x = 10, 100, 1,000 and so on. And it can follow the walk step by step and report, for one stretch after another, where the walker came closest to each fence.
 
@@ -54,7 +54,7 @@ The program answers two things. It prints M(x) for x = 10, 100, 1,000 and so on.
 
 How close does it get? Divide the walker's place by the distance of the fence: M(n)/√n. At 1 or −1 the walker is at a fence.
 
-The closest call comes at once. After 5 steps the walker is at −2, and the fence is at −√5, about −2.236. That is 0.894 of the way. So one record for the whole walk tells you nothing, because on every walk that this program can take, step 5 holds it. Look at one stretch after another instead:
+The closest call comes at once. After 5 steps the walker is at −2, and the fence is at −√5, about −2.236. That is 0.894 of the way. Step 5 keeps this record as far as this program can walk. So look at one stretch after another:
 
 | Steps | Nearest to the upper fence | Nearest to the lower fence |
 | --- | --- | --- |
@@ -67,19 +67,19 @@ The closest call comes at once. After 5 steps the walker is at −2, and the fen
 | 1,000,001 to 10,000,000 | 0.418245 at step 1,066,854 | −0.404307 at step 7,109,110 |
 | 10,000,001 to 100,000,000 | 0.412659 at step 35,249,217 | −0.462729 at step 30,919,091 |
 
-Mertens saw the first four rows. The first fright fades, and in the fourth row the walker keeps to less than half of the way. You would have believed it too.
+Mertens saw the first four rows. The closest calls come early, at steps 5 and 13. In the fourth row the walker never gets even halfway to a fence. You would have believed it too.
 
 ### A second fence
 
 Robert von Sterneck went on with the tables, and by 1913 he dared to say more: after step 200 the walker does not even get halfway. |M(n)| stays below ½√n. He called it a "yet unproved, but extremely probable number-theoretic law" [[1](#references)].
 
-Look at the table again. At step 199, and at step 200, the walker still got further than half. After that, every row agrees with von Sterneck.
+Look at the table again. At step 199 the walker got further than half, and at step 200 he still stands there. After that, every row agrees with von Sterneck.
 
 In 1960 Wolfgang Jurkat proved that this law must break. His proof did not say where [[1](#references)]. Three years later Gerhard Neubauer had places: near step 7.77 thousand million the walker was beyond half of the way [[1](#references)].
 
 Which step is the first? In 1979 Henri Cohen and François Dress reported on a small computer that had walked for a week, through every step up to 7.8 thousand million [[2](#references)]. At step 7,725,038,629 the walker stands at 43,947. Half the way to the fence is 43,946.1. No step after 200 and before this one gets so far.
 
-So the law holds for more than seven thousand million steps, and then it breaks. You can check the place yourself. Finding it took a week, but looking at it takes two seconds:
+So the law holds for more than seven thousand million steps, and then it breaks. You can look at the place yourself. Finding it took a week on their computer. Looking at it takes two seconds:
 
 ```console
 $ python3 -c "import mertens; print(mertens.mertens(7_725_038_629))"
@@ -88,9 +88,9 @@ $ python3 -c "import mertens; print(mertens.mertens(7_725_038_629))"
 
 Two seconds are not enough to take seven thousand million steps. So the program must know a shorter way. We come to it [below](#the-fast-way-let-the-numbers-cancel).
 
-### The fence nobody has seen fall
+### The crossing nobody has seen
 
-The outer fence is another matter. Greg Hurst followed the walk up to 10^16, a one with 16 zeros, and it held [[3](#references)]. No search will settle it soon: the two who proved that it falls suspected that it stands up to 10^20 at least, and perhaps up to 10^30 [[1](#references)].
+The outer fence is another matter. Greg Hurst followed the walk up to 10^16, a one with 16 zeros, and the walker stayed inside [[3](#references)]. No search will find the crossing soon. The two who proved that it comes suspected that it does not come before 10^20, and perhaps not before 10^30 [[1](#references)].
 
 **Try it first:** 367 people are in a room. You may not ask anyone anything. Can you be sure that two of them have the same birthday?
 
@@ -103,19 +103,30 @@ Yes. A year has at most 366 days. If all the birthdays were different, there cou
 
 **You can know that something happens without knowing where.** That is what Andrew Odlyzko and Herman te Riele did with the fence.
 
-Their reason is far deeper than counting days, but its outline can be told. The number M(n)/√n moves like the water in a harbour that many waves reach at once. Each wave swings up and down in its own rhythm and has its own fixed height. (The waves belong to the zeros of the [zeta function](../zeta/README.md), and they swing in the logarithm of n, not in n itself.) Most of the time some go up while others go down, and the water stays low. No single wave reaches the fence.
+Their reason is far deeper than counting days, but its outline can be told. The number M(n)/√n moves like the water in a harbour where many waves arrive at once. Each wave swings up and down in its own rhythm, some slow and some quick, and each keeps its own height, as far as anyone has seen. No single wave comes near the fence: among the first hundred, the highest reaches 0.178. Nearly always some go up while others go down, and the water stays low.
 
-But the rhythms are all different. So there are moments when many of the large waves are near their top together. It had been proved before that whatever height the largest waves reach together at one moment, M(n)/√n comes as near to it as you like, or goes beyond it, for some n. So the two did not search for a number. They searched for a moment. With 2,000 waves worked out to 100 digits and a new way to line up rhythms, they found one at which the water stands at 1.06, and another at −1.009. Both fences fall [[1](#references)].
+<details>
+<summary>Where the waves come from</summary>
 
-Where? Nobody knows. In 2025 Seungki Kim and Phong Nguyen showed that it happens before a number with about 8,500,000,000,000,000,000 digits [[4](#references)]. That is not the number of steps. It is how many digits you would need to write the number of steps down.
+There is one wave for each zero of the [zeta function](../zeta/README.md), a function that knows where the primes are. The waves do not swing with n itself. Their clock is the logarithm of n, which grows like the number of digits of n.
+
+</details>
+
+But the rhythms are all different. So there may be moments when many waves are near their top together.
+
+The two did not search for a number. They searched for such a moment. They took the 2,000 slowest waves, worked out to 100 digits, and made each wave smaller by a fixed rule, the quick ones most. With a new way to line up rhythms they found a moment at which these waves together stand at 1.06, and another at which they stand at −1.009 [[1](#references)].
+
+Why is that enough? Albert Ingham had proved it in 1942: whatever height such waves reach together, M(n)/√n itself comes as near to it as you like at some step n, or goes beyond it. And 1.06 is beyond 1. So at some step the walker is outside the upper fence, and at another he is outside the lower one.
+
+At which step? The proof of 1985 does not say. Two years later János Pintz made it sharper [[2](#references)]. Since then a good moment also gives a limit, a step before which the walker must have crossed. In 2025 Seungki Kim and Phong Nguyen found one that puts this limit at a number with about 8,500,000,000,000,000,000 digits [[4](#references)]. That is not the number of steps. It is how many digits you need to write the number of steps down. At one digit a second, writing it takes 270,000 million years.
 
 ## Ways to solve it
 
-Now to the second question: how do you get M(x) for a large x?
+Now to the second question: where does the walker stand after x steps, when x is large?
 
 ### Factor every number
 
-The plain way: break each number from 1 to x into primes, score it, and add up. For a prime like 999,983 that means trying every possible divisor up to about 1,000 before you know that there is none. For a million numbers it takes about five seconds, and each further digit makes it almost thirty times as long.
+The plain way: break each number from 1 to x into primes, score it, and add up. For a prime like 999,983 that means trying every possible divisor up to about 1,000 before you know that there is none. For a million numbers it takes about five seconds, and each further digit makes it almost thirty times as long. The walker takes every step, and each one is hard work.
 
 ### Sieve the scores
 
@@ -123,7 +134,7 @@ Turn the work around. Do not ask each number for its primes. Let each prime visi
 
 Write +1 under every number. Then 2 visits 2, 4, 6, 8, … and turns the sign of each. 3 visits 3, 6, 9, … and does the same, and so on with every prime. Now 6 has been turned twice and stands at +1 again, as it should. At last each prime goes to the multiples of its square, 4, 8, 12, … for the 2, and writes 0.
 
-No number is ever divided. This is far quicker, but it needs a place for every number. For 10^12 that would be a million million places.
+This is called a _sieve_. No number is ever divided, so it is far quicker. Done in one go like this, it needs a place for every number. And the walker still takes every step.
 
 ### The fast way: let the numbers cancel
 
@@ -138,34 +149,67 @@ For 12: 1 − 1 − 1 + 0 + 1 + 0 = 0. For 30: 1 − 1 − 1 − 1 + 1 + 1 + 1 �
 
 It is 0 for every number above 1. Take one prime of the number, say 2 in the case of 30, and pair the divisors that have no 2 with their doubles: 1 with 2, 3 with 6, 5 with 10, 15 with 30. The double has one prime more, so the two scores cancel. (Divisors with a prime twice score 0 anyway.) Only the number 1 has nothing to pair, and its sum is 1.
 
-Now do this for all numbers from 1 to 10 at once. Write the divisors of each on a line, each with its score, and add up everything. Only the first line counts, so the total is 1.
+Now do this for all numbers from 1 to 10 at once. Write the divisors of each number m on a line:
 
-Then add up the same scores in another order. Every divisor d of a number m belongs to a k with m = k · d. Take all the pairs with k = 1 first: d can be 1, 2, …, 10, and their scores add up to M(10). With k = 2, d can go only up to 5, which gives M(5). With k = 3 it goes up to 3, and so on:
+| m  | the divisor m/1 | m/2 | m/3 | m/4 | m/5 | m/6 | m/7 | m/8 | m/9 | m/10 |
+| -- | --------------- | --- | --- | --- | --- | --- | --- | --- | --- | ---- |
+| 1  | 1               |     |     |     |     |     |     |     |     |      |
+| 2  | 2               | 1   |     |     |     |     |     |     |     |      |
+| 3  | 3               |     | 1   |     |     |     |     |     |     |      |
+| 4  | 4               | 2   |     | 1   |     |     |     |     |     |      |
+| 5  | 5               |     |     |     | 1   |     |     |     |     |      |
+| 6  | 6               | 3   | 2   |     |     | 1   |     |     |     |      |
+| 7  | 7               |     |     |     |     |     | 1   |     |     |      |
+| 8  | 8               | 4   |     | 2   |     |     |     | 1   |     |      |
+| 9  | 9               |     | 3   |     |     |     |     |     | 1   |      |
+| 10 | 10              | 5   |     |     | 2   |     |     |     |     | 1    |
+
+Now put the score of each divisor in its place, and add up line by line. Every line gives 0, and only the first gives 1. So the whole table gives 1.
+
+Now add them up column by column. The first column holds the divisors 1, 2, …, 10. Their scores add up to M(10). The second holds 1 to 5, which gives M(5). The third holds 1 to 3, and so on:
 
     M(10) + M(5) + M(3) + M(2) + M(2) + M(1) + M(1) + M(1) + M(1) + M(1) = 1
 
 From your walk you know all but the first: −2, −1, 0, 0 and five times 1. They add up to 2. So M(10) = 1 − 2 = −1, and you did not have to score 6, 7, 8, 9 and 10.
 
-The same holds for every y. With ⌊q⌋ for q rounded down to a whole number:
+The same holds for every y. We call it _the line for y_. With ⌊q⌋ for q rounded down to a whole number:
 
     M(⌊y/1⌋) + M(⌊y/2⌋) + M(⌊y/3⌋) + … + M(⌊y/y⌋) = 1
 
-**So the place after y steps follows from the places after half, a third, a quarter of the steps.** Most of those are small numbers, and a short sieve knows them.
+So the walker's place after y steps follows from his places after half, a third, a quarter of the steps. Most of these places come early in the walk, and the same early ones are asked for again and again. A short sieve finds them all once.
 
-**By hand, for 30.** Sieve only the numbers up to 9: M(1) to M(9) are 1, 0, −1, −1, −2, −1, −2, −2, −2. In the line for 30, three terms are beyond the sieve: ⌊30/1⌋ = 30, ⌊30/2⌋ = 15 and ⌊30/3⌋ = 10. All the others are in it:
+**By hand, for 40.** Sieve only the numbers up to 9: M(1) to M(9) are 1, 0, −1, −1, −2, −1, −2, −2, −2. In the line for 40, four terms are beyond the sieve: ⌊40/1⌋ = 40, ⌊40/2⌋ = 20, ⌊40/3⌋ = 13 and ⌊40/4⌋ = 10. All the others are in it:
 
-| k            | 4  | 5  | 6  | 7  | 8, 9, 10   | 11 to 15 | 16 to 30 |
-| ------------ | -- | -- | -- | -- | ---------- | -------- | -------- |
-| ⌊30/k⌋       | 7  | 6  | 5  | 4  | 3          | 2        | 1        |
-| their M      | −2 | −1 | −2 | −1 | −1 each    | 0 each   | 1 each   |
+| k           | 5  | 6  | 7, 8    | 9, 10   | 11 to 13 | 14 to 20 | 21 to 40 |
+| ----------- | -- | -- | ------- | ------- | -------- | -------- | -------- |
+| ⌊40/k⌋      | 8  | 6  | 5       | 4       | 3        | 2        | 1        |
+| their M     | −2 | −1 | −2 each | −1 each | −1 each  | 0 each   | 1 each   |
 
-Together they are −2 − 1 − 2 − 1 − 3 + 0 + 15 = 6. So M(30) + M(15) + M(10) = 1 − 6 = −5. In the same way the line for 15 gives M(15) = −1, and the line for 10 gives M(10) = −1. So M(30) = −5 + 1 + 1 = −3. You can check it by walking.
+Together they are −2 − 1 − 4 − 2 − 3 + 0 + 20 = 8. So the four large terms add up to 1 − 8 = −7. The line for 20 has two large terms, M(20) and M(10). Its small ones are −1 − 2 − 1 − 1 for k = 3 to 6, four times 0 and ten times 1, together 5. So M(20) + M(10) = 1 − 5 = −4. Do the same with 13 and 10. What is left of a line, its large terms only, we call the _short line_:
 
-Look at what happened at the end: M(30) = 1 · (−5) − 1 · (−1) − 1 · (−1). The −5 belongs to 30/1, and the two −1 to 30/2 and 30/3. The signs in front are +1, −1, −1. Those are the scores of 1, 2 and 3, and that is no accident: scores are just what undoes such a sum. This is the program's formula. Call S(y) what you get when you take the small terms of the line for y away from 1. Then
+    short line for 40:   M(40) + M(20) + M(13) + M(10) = −7
+    short line for 20:           M(20)         + M(10) = −4
+    short line for 13:                   M(13)         = −3
+    short line for 10:                           M(10) = −1
+
+**Try it first:** which short lines must you take away from the first, so that only M(40) is left?
+
+<details>
+<summary>The answer</summary>
+
+The lines for 20 and for 13. M(10) goes away together with M(20), so you do not need the last line at all. M(40) = −7 + 4 + 3 = 0. You can check it by walking.
+
+</details>
+
+These are the short lines for 40/1, 40/2, 40/3 and 40/4, rounded down. You took them +1, −1, −1 and 0 times. Those are the scores of 1, 2, 3 and 4.
+
+It is the cancelling of 12 and 30 once more. Look at M(10), which is M(40/4). It stands in the short lines for 40/1, 40/2 and 40/4, and 1, 2 and 4 are the divisors of 4. (Rounding down twice changes nothing: half of 40 and then half of that is a quarter of 40.) Take every short line as often as its score says. Then M(10) is taken 1 − 1 + 0 = 0 times. So it goes with every term but the first.
+
+That is the program's formula. The number on the right of the short line for y is called S(y), so S(40) = −7 and S(20) = −4. Then
 
     M(x) = the sum of μ(i) · S(⌊x/i⌋) over all i for which ⌊x/i⌋ is beyond the sieve
 
-How far should the sieve go? A longer one leaves fewer large terms, but it costs more itself. The two are in balance at about x^(2/3), the square of the cube root. For 10^12 the sieve then ends at 10^8, ten thousand times shorter than the walk.
+How far should the sieve go? A longer sieve costs more itself, but it leaves fewer lines to work out. The two are in balance at about x^(2/3), the square of the cube root. ([The reference](REFERENCE.md#the-fast-way) shows why.) For 10^12 the sieve then ends at 10^8, ten thousand times shorter than the walk.
 
 ### The three ways, measured
 
@@ -187,21 +231,43 @@ The table times one value M(x) alone, not the whole command, on one thread, with
 | 10^8 | — | 4.82 s, 210 MiB | 0.106 s, 21 MiB |
 | 10^10 | — | — | 2.37 s, 47 MiB |
 
-Give each way about five seconds. Factoring gets through a million numbers, and sieving through a hundred million. The fast way passes ten thousand million. It hardly needs memory either: at 10^8 the sieve fills about 190 MiB, and the fast way about 1 MiB. (A MiB is about a million bytes. Python itself takes 19 MiB more in every run.)
+(A MiB is about a million bytes. Python itself takes 19 MiB of every cell.)
 
-But the fast way has a price, and it is the reason why Cohen and Dress needed their week. It tells you where the walker stands after x steps. It does not tell you where the walker has been. **To know that a fence was never touched, you must look at every step.**
+Give each way about five seconds. Factoring gets through a million numbers, and sieving through a hundred million. The fast way passes ten thousand million. It hardly needs memory either: at 10^8 the sieve fills about 190 MiB, and the fast way about 1 MiB.
+
+### Jump, or walk?
+
+The fast way tells you where the walker stands. It does not tell you where he has been. Or does it?
+
+**Try it first:** after 10,000 steps the walker stands at −23. The lower fence stands at −100. How many steps can he take now without any danger of touching it?
+
+<details>
+<summary>The answer</summary>
+
+At least 76. He is 77 away from the fence, and one step moves him by at most 1. The fence only moves outwards.
+
+</details>
+
+So you can jump. From each place, leap to the first step that is not safe, ask the fast way where the walker stands there, and leap again. To clear all steps up to 100 million you need only [23,600 leaps](../docs/superpowers/evidence/readme-ways/mertens_jumps.txt).
+
+But count the cost. A walk 100 times as long has fences 10 times as far away, so the leaps get about 10 times longer, and you need 10 times as many. For 10^10 they are about 236,000, and near the end each landing costs the fast way two seconds. That takes days. The plain walk with a sieve needs less than half a millionth of a second for a step. At that speed 10^10 steps take about an hour. To learn where the walker has been, it is cheapest to walk with him.
+
+So here are the answers to both questions from the beginning. After a million million steps the walker stands at 62,366. The fence stands at 1,000,000, and the program did not take the steps. And somewhere, further out than anybody has walked, he crosses the fence. We know that it happens. We do not know where.
 
 ## How this program does it
 
-The program has both. `mertens.py N` uses the fast way for x = 10, 100, …, 10^N. With `--walk` it sieves every step up to 10^N and keeps the walker's nearest approach to each fence.
+The program has both. `mertens.py N` uses the fast way for x = 10, 100, …, 10^N. With `--walk` it sieves every step up to 10^N and keeps the walker's nearest approach to each fence, stretch by stretch.
 
 Three things in it are worth a look:
 
-- **No rounding decides anything.** Which of two places is nearer to its fence, a after m steps or b after n? The ratios a/√m and b/√n are not whole numbers, but a² · n and b² · m are. The program compares those. It rounds only what it prints.
-- **It skips what cannot matter.** The steps come in blocks. If the highest place in a block is not above the highest place of the record so far, no step in it can beat that record, because the fence has only moved outwards. (This holds when the record is not below 0. If it is, the program looks at every step.)
-- **The two ways check each other.** After each stretch the walk knows M(10^k) from its steps. The fast way must give the same number, or the program stops with an error and writes nothing. 
+- **No rounding decides anything.** Which of two places is nearer to its fence, a after m steps or b after n? The ratios a/√m and b/√n are seldom whole numbers, but a² · n and b² · m always are. The program compares those, and keeps the signs of a and b. It rounds only what it prints.
+- **It skips what cannot matter.** The steps come in blocks. If the record is not below 0 and no place in a block is above it, no step in that block can beat that record, because the fence has only moved outwards. (The [reference](REFERENCE.md#the-walk) has the exact rule.)
+- **The two ways check each other.** After each stretch the walk knows M(10^k) from its steps. The fast way must give the same number, or the program stops with an error and writes nothing.
 
 ### From math to code
+
+<details>
+<summary>The table, for readers of code</summary>
 
 | Step | Mathematics | Python |
 | --- | --- | --- |
@@ -209,7 +275,7 @@ Three things in it are worth a look:
 | How far the sieve goes | u = ⌊x^(2/3)⌋ | `mertens.py:sieve_limit` |
 | The cube root | ⌊∛n⌋ | `mertens.py:icbrt` |
 | The terms beyond the sieve | ⌊x/i⌋ > u and μ(i) ≠ 0 | `mertens.py:large_terms` |
-| Which k are taken one by one and which q by weight | r = ⌊√y⌋ | `mertens.py:small_ranges` |
+| Which terms of a line are taken one by one, and which in groups of equal ones | r = ⌊√y⌋ | `mertens.py:small_ranges` |
 | The small terms of one line | S(y) = 1 − Σ M(⌊y/k⌋) over ⌊y/k⌋ ≤ u | `mertens.py:_rest` |
 | The fast way | M(x) = Σ μ(i) · S(⌊x/i⌋) | `mertens.py:mertens` |
 | Which of two places is nearer to its fence | a · \|a\| · n > b · \|b\| · m | `mertens.py:higher` |
@@ -217,14 +283,16 @@ Three things in it are worth a look:
 | The walk over one stretch | M(n) = M(n − 1) + μ(n) | `mertens.py:walk` |
 | The check between the two ways | walk M(10^k) = fast M(10^k) | `mertens.py:walk_lines` |
 
+</details>
+
 ## Outside work
 
 ### References
 
-1. A. M. Odlyzko and H. J. J. te Riele, "Disproof of the Mertens conjecture", _Journal für die reine und angewandte Mathematik_ 357 (1985) 138-160, DOI 10.1515/crll.1985.357.138, [copy at the authors' institute](https://ir.cwi.nl/pub/1823/1823D.pdf). The proof that both fences fall, and the history from Stieltjes on: already in 1885 he claimed, in a letter to Hermite, to have a proof that M(x)/√x stays between two fixed bounds, probably +1 and −1; he never published it.
-2. H. J. J. te Riele, "The Mertens conjecture", in _The Legacy of Bernhard Riemann After One Hundred and Fifty Years_, volume II, International Press, 2016, 703-718, ISBN 978-1-57146-316-6, [copy at the author's institute](https://ir.cwi.nl/pub/24400/24400A.pdf). The tables from Mertens to our time, and the week of Cohen and Dress.
+1. A. M. Odlyzko and H. J. J. te Riele, "Disproof of the Mertens conjecture", _Journal für die reine und angewandte Mathematik_ 357 (1985) 138-160, DOI 10.1515/crll.1985.357.138, [copy at the authors' institute](https://ir.cwi.nl/pub/1823/1823D.pdf). The proof that the walker crosses both fences, and the history from Stieltjes on: already in 1885 he claimed, in a letter to Hermite, to have a proof that M(x)/√x stays between two fixed bounds, probably +1 and −1; he never published it.
+2. H. J. J. te Riele, "The Mertens conjecture", in _The Legacy of Bernhard Riemann After One Hundred and Fifty Years_, volume II, International Press, 2016, 703-718, ISBN 978-1-57146-316-6, [copy at the author's institute](https://ir.cwi.nl/pub/24400/24400A.pdf). The tables from Mertens to our time, the week of Cohen and Dress, and the limits since Pintz.
 3. G. Hurst, "Computations of the Mertens function and improved bounds on the Mertens conjecture", _Mathematics of Computation_ 87 (2018) 1013-1028, [arXiv:1610.08551](https://arxiv.org/abs/1610.08551). Every step up to 10^16.
-4. S. Kim and P. Q. Nguyen, "On counterexamples to the Mertens conjecture", 2025, [arXiv:2502.21021](https://arxiv.org/abs/2502.21021). The fence falls before about e^(1.96 · 10^19).
+4. S. Kim and P. Q. Nguyen, "On counterexamples to the Mertens conjecture", 2025, [arXiv:2502.21021](https://arxiv.org/abs/2502.21021). The walker crosses before about step e^(1.96 · 10^19).
 5. OEIS [A084237](https://oeis.org/A084237): M(10^n). The published values to compare with.
 
 ## Our results
@@ -242,8 +310,6 @@ The whole command, one run of each, with its peak memory in MiB (2^20 bytes). Th
 | `mertens.py 8 --walk` | 35.9 s | 313 MiB |
 
 All twelve values M(10^1) to M(10^12) of the run at 12 equal those of the OEIS [[5](#references)]. The program does not hold them.
-
-A faster program in Rust follows. It will count further than this one.
 
 ## How to run it
 
