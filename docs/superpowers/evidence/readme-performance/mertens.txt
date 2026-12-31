@@ -1,7 +1,7 @@
 # mertens: raw output behind the times in mertens/README.md
 #
 # Procedure: the real program as a user runs it, one run at a time on claude, under
-# /usr/bin/time -f '%e s wall, %U s user, %M KiB'. Each run waited until the load of the last minute was
+# /usr/bin/time -f '%e s wall, %U s user, %M KiB'. Each quiet run waited until the load of the last minute was
 # below 3. measure.sh was not used, because it does not know mertens and --walk.
 # The README takes its times from "quiet runs". "first runs" were made just after other work, when the
 # load average was still high; they show the time of each row and the values, and give the limit of 12

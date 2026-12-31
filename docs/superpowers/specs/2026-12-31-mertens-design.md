@@ -278,6 +278,18 @@ The project gets a lesson (`README.md`) and a manual (`REFERENCE.md`) after ADR-
 ## Amendments
 
 - N4 -> No new dependency. The program `mertens.py` starts no threads and no processes. — the measuring program of the lesson starts one process for each run, as those of the other projects do.
+- finding R4 (2026-12-31, PR1, reviewer both): DIFFERS — Python's mertens(x), walk(lo, hi, before) and mobius(limit) match, but the requirement asks for both languages and the diff has no Rust code: no mertens(x) to 10^19, no walk to 10^13 and no mobius(lo, hi).
+- R4 reviewed: the Python functions are built as written; the Rust functions come with the second pull request.
+- finding R5 (2026-12-31, PR1, reviewer both): DIFFERS — Python flips signs for every prime up to the limit (mertens/mertens.py:48), but the Rust half, scores from signed products compared with n, is not in the diff.
+- R5 reviewed: Python flips signs as written; the signed products are the Rust half, in the second pull request.
+- finding R6 (2026-12-31, PR1, reviewer both): DIFFERS — Python uses the formula with u = floor(x^(2/3)) and tests pin u, the change from k to q, the block skip rule and the block length; there is no Rust version, and no tests for where a piece ends, its sieving primes, its number of tasks, the choice between all i and the pairs (i, k), or the number of pieces in a batch.
+- R6 reviewed: the formula, u and every choice that Python has are built and pinned; pieces, tasks and batches exist only in Rust, in the second pull request.
+- finding R10 (2026-12-31, PR1, reviewer both): DIFFERS — The Python range, --yes, prompt, argparse and Ctrl-C behaviour is there, but the Rust behaviour (exit 2 for a number too large for a signed 64-bit number, end by the signal on Ctrl-C) is not in the diff. Python also prints an empty line before 'Interrupted.', and the diff does not show primepi's prompt message to compare with.
+- R10 reviewed: every Python case is built and was run by hand; the two Rust cases come with the second pull request. The empty line before `Interrupted.` and the message at the prompt are those of `primepi`, compared in the review of Task 5.
+- finding R12 (2026-12-31, PR1, reviewer both): DIFFERS — Python has SMOKE_SIZE = 6, the prompt, --smoke, LARGE_RUN_THRESHOLD, a refusal test at its only limit, and cli_contract.py in make test, but the requirement says SMOKE_SIZE is 6 in both languages and the diff has no Rust program.
+- R12 reviewed: built in Python; "both languages" is complete with the second pull request.
+- finding R14 (2026-12-31, PR1, reviewer A): DIFFERS — The comparisons of mobius, mertens and walk, the tie and the short-block joins are tested as required, but the [PR2] test at x = 10^19 of three numbers of a piece is not in the diff.
+- R14 reviewed: the tests for Python are built; the sentence about 10^19 is marked `[PR2]`.
 
 ## Multi-Lens Review
 
@@ -366,3 +378,39 @@ Report: [round1.md](2026-12-31-mertens-design.external-review/round1.md)
 | F1.8 | Fixed | The windows are gone. The time at 10^17 is that of the design as it now stands. | unjudged | Addressed ("Yes to all") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2026-12-31, PR1)
+
+- spec: docs/superpowers/specs/2026-12-31-mertens-design.md
+- anchor: 686a5a4f66427642bd3a90ad0dd36f6699187599
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R10, R11, R12, R13, R14, R15, R18, R19, R20
+- out of scope: R9, R16, R17
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R4 | both | DIFFERS | Python's mertens(x), walk(lo, hi, before) and mobius(limit) match, but the requirement asks for both languages and the diff has no Rust code: no mertens(x) to 10^19, no walk to 10^13 and no mobius(lo, hi). | - R4 reviewed: the Python functions are built as written; the Rust functions come with the second pull request. |
+| R5 | both | DIFFERS | Python flips signs for every prime up to the limit (mertens/mertens.py:48), but the Rust half, scores from signed products compared with n, is not in the diff. | - R5 reviewed: Python flips signs as written; the signed products are the Rust half, in the second pull request. |
+| R6 | both | DIFFERS | Python uses the formula with u = floor(x^(2/3)) and tests pin u, the change from k to q, the block skip rule and the block length; there is no Rust version, and no tests for where a piece ends, its sieving primes, its number of tasks, the choice between all i and the pairs (i, k), or the number of pieces in a batch. | - R6 reviewed: the formula, u and every choice that Python has are built and pinned; pieces, tasks and batches exist only in Rust, in the second pull request. |
+| R10 | both | DIFFERS | The Python range, --yes, prompt, argparse and Ctrl-C behaviour is there, but the Rust behaviour (exit 2 for a number too large for a signed 64-bit number, end by the signal on Ctrl-C) is not in the diff. Python also prints an empty line before 'Interrupted.', and the diff does not show primepi's prompt message to compare with. | - R10 reviewed: every Python case is built and was run by hand; the two Rust cases come with the second pull request. The empty line before `Interrupted.` and the message at the prompt are those of `primepi`, compared in the review of Task 5. |
+| R12 | both | DIFFERS | Python has SMOKE_SIZE = 6, the prompt, --smoke, LARGE_RUN_THRESHOLD, a refusal test at its only limit, and cli_contract.py in make test, but the requirement says SMOKE_SIZE is 6 in both languages and the diff has no Rust program. | - R12 reviewed: built in Python; "both languages" is complete with the second pull request. |
+| R14 | A | DIFFERS | The comparisons of mobius, mertens and walk, the tie and the short-block joins are tested as required, but the [PR2] test at x = 10^19 of three numbers of a piece is not in the diff. | - R14 reviewed: the tests for Python are built; the sentence about 10^19 is marked `[PR2]`. |
+
+### Reviewed
+
+- R4 reviewed: the Python functions are built as written; the Rust functions come with the second pull request.
+- R5 reviewed: Python flips signs as written; the signed products are the Rust half, in the second pull request.
+- R6 reviewed: the formula, u and every choice that Python has are built and pinned; pieces, tasks and batches exist only in Rust, in the second pull request.
+- R10 reviewed: every Python case is built and was run by hand; the two Rust cases come with the second pull request. The empty line before `Interrupted.` and the message at the prompt are those of `primepi`, compared in the review of Task 5.
+- R12 reviewed: built in Python; "both languages" is complete with the second pull request.
+- R14 reviewed: the tests for Python are built; the sentence about 10^19 is marked `[PR2]`.
+
+### Verifications
+
+- V1: Python: 12 takes 70.6 s, 11 takes 14.3 s, and 8 with --walk 35.9 s, so the limit is 12 and none (docs/superpowers/evidence/readme-performance/mertens.txt). Rust: second pull request.
+- V2: Python: all 12 rows equal OEIS A084237. Rust: second pull request.
+- V3: Rust: second pull request.
+- V4: Python: coverage 99%, 967 mutants, 0 survivors, none declared equivalent. Rust: second pull request.
+- V5: Second pull request.
+- V6: docs/superpowers/evidence/readme-review/mertens.md, each statement with its source; two checkers opened the sources.
