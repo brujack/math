@@ -4,7 +4,7 @@ and not with the times of the program of the project.
 Date: 2026-12-31
 CPU: AMD Ryzen Threadripper 3960X 24-Core Processor, 48 threads; one thread is used
 Python 3.14.8, Linux
-Load at the start: 2.29
+Load at the start: 2.11
 
 Checked:
   known angles and areas of 3, 4, 5 and 1, 1, 1
@@ -175,10 +175,19 @@ The peak seen from Jirol (a flat Earth, the station at height 0)
   six heights: 28,991.6, 29,005.3, 29,001.8, 28,998.6, 29,026.1, 28,990.4
   their mean: 29,002.3 feet
 
+The same triangle worked out from its three sides, laid flat,
+with every step rounded to so many digits: the height that comes out
+digits  cosine rule: feet  off by  Kahan: feet  off by
+4                  26,599  -2,392       28,974     -18
+5                  29,007      15       28,993       1
+6                  29,007      15       28,992       0
+7                  28,990      -1       28,992      -0
+Sides 100, 100, 1 with four digits: cosine rule 0, Kahan 0.5730
+
 Time does not decide here. 1,000,000 calls on the sides 5, 6, 7,
 in one process for each run, median of three runs.
 way                    microseconds a call  peak MiB
-law of cosines                       0.271      19.8
-Kahan's half angle                   0.621      19.9
-Heron, school                        0.302      19.8
-Heron, Kahan                         0.664      19.8
+law of cosines                       0.270      20.0
+Kahan's half angle                   0.615      20.0
+Heron, school                        0.301      20.0
+Heron, Kahan                         0.658      20.0

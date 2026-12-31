@@ -135,44 +135,60 @@ def every_triple(n: int) -> tuple[list[int], dict[str, int]]:
         "found twice": twice,
         "remembered": len(seen),
         "longest list": longest,
+        "places": sum(hash(circle) for circle in seen),
     }
 
 
-# Way (b): walk the tree of reflections. Nothing is remembered.
+# Way (b): walk the tree of reflections. Nothing is remembered. The curvature
+# times the centre follows the same rule as the curvature, so both ways work out
+# the place of each circle, and their times can be compared.
+
+
+def reflections_of(quad: list[Circle], skipped: int) -> Iterator[tuple[int, Circle]]:
+    """Swap each circle but one for the other circle that touches the rest."""
+    (k1, x1, y1), (k2, x2, y2), (k3, x3, y3), (k4, x4, y4) = quad
+    k = 2 * (k1 + k2 + k3 + k4)
+    x = 2 * (x1 + x2 + x3 + x4)
+    y = 2 * (y1 + y2 + y3 + y4)
+    for i, (old, u, v) in enumerate(quad):
+        if i != skipped:  # It would undo the step.
+            yield i, (k - 3 * old, x - 3 * u, y - 3 * v)
 
 
 def tree(n: int) -> tuple[list[int], dict[str, int]]:
     """Depth first, keeping a reflection only if old < k, as descartes.py does."""
     tally = [0] * (n + 1)
-    for k in ROOT[1:]:
-        if k <= n:
-            tally[k] += 1
-    total = sum(ROOT)
+    root = [(k, x, y) for k, (x, y) in zip(ROOT, ROOT_CENTRES, strict=True)]
+    places = 0
+    for circle in root:
+        places += hash(circle)
+        if 0 < circle[0] <= n:
+            tally[circle[0]] += 1
     stack = []
-    for i in range(4):  # From the root all four reflections are taken.
-        k = 2 * (total - ROOT[i]) - ROOT[i]
-        if k <= n:
-            quad = list[int](ROOT)
-            quad[i] = k
+    # From the root all four reflections are taken.
+    for i, circle in reflections_of(root, skipped=-1):
+        if circle[0] <= n:
+            quad = root.copy()
+            quad[i] = circle
             stack.append((quad, i))
     reflections = 4
     longest = 0
     while stack:
         longest = max(longest, len(stack))
         quad, j = stack.pop()
-        tally[quad[j]] += 1
-        total = sum(quad)
-        for i in range(4):
-            if i == j:  # It would undo the step.
-                continue
-            old = quad[i]
-            k = 2 * (total - old) - old
+        tally[quad[j][0]] += 1
+        places += hash(quad[j])
+        for i, circle in reflections_of(quad, skipped=j):
             reflections += 1
-            if old < k <= n:
+            if quad[i][0] < circle[0] <= n:
                 child = quad.copy()
-                child[i] = k
+                child[i] = circle
                 stack.append((child, i))
-    return tally, {"reflections": reflections, "longest list": longest}
+    return tally, {
+        "reflections": reflections,
+        "longest list": longest,
+        "places": places,
+    }
 
 
 WAYS = {"every three": every_triple, "tree": tree}
@@ -239,6 +255,9 @@ def check_runs(way: str, k: int, runs: list[dict], answers: dict) -> None:
         )
         first = answers.setdefault(k, run)
         check(run["tally"] == first["tally"], f"{way}, K = {k}: other curvatures")
+        # A sum of hashes does not depend on the order.
+        same = run["counts"]["places"] == first["counts"]["places"]
+        check(same, f"{way}, K = {k}: other places")
 
 
 def program_listing(folder: Path) -> bytes:
@@ -303,7 +322,11 @@ def report(way: str, k: int, runs: list[dict]) -> None:
             f"{statistics.median(run['peak'] for run in runs):.1f}",
         )
     )
-    counts = ", ".join(f"{name} {value}" for name, value in runs[0]["counts"].items())
+    counts = ", ".join(
+        f"{name} {value}"
+        for name, value in runs[0]["counts"].items()
+        if name != "places"
+    )
     print(f"{'':<16}{counts}", flush=True)
 
 
@@ -330,7 +353,7 @@ def measure(sizes: list[int]) -> None:
             check_runs(way, k, runs, answers)
     print()
     print(f"Checked: each run finds the known number of circles, K = {sizes}.")
-    print("Checked: both ways give as many circles of each curvature.")
+    print("Checked: both ways give the same circles, each in the same place.")
     print("Checked in way (a): each square root is whole, each answer touches.")
     check_program_file(answers[COMPARED_K])
 

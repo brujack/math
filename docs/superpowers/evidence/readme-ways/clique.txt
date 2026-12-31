@@ -1,0 +1,138 @@
+Ways to find a largest clique
+Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
+Date: 2026-12-31
+Python: 3.14.8
+Files are written to: /var/tmp
+Load at the start: 2.50
+The ways are plain Python in one thread. Their times compare with each
+other, not with clique-rs, which is Rust and uses many threads.
+Each timed run has its own process. A time is the median of three runs,
+or of one run if it is stopped or takes over 2 s.
+
+The setting: the order of the vertices. 'core first' is the order of
+clique-rs: it removes a vertex of least degree, again and again, and
+numbers the last one removed first. Seed 1. The time includes the order.
+
+density n      way                 order                  groups    median s  result
+50      150    B-K with a bound    as given              114,436    0.077471  proven
+50      150    B-K with a bound    core first            106,357    0.078288  proven
+50      150    colours             as given                1,964    0.028175  proven
+50      150    colours             core first              1,541    0.027985  proven
+90      60     B-K with a bound    as given            1,449,406    0.920517  proven
+90      60     B-K with a bound    core first            941,732    0.574588  proven
+90      60     colours             as given                  298    0.005659  proven
+90      60     colours             core first                186    0.004068  proven
+50      200    colours             as given                7,255    0.113816  proven
+50      200    colours             core first              6,358    0.107384  proven
+90      80     colours             as given                3,414    0.082004  proven
+90      80     colours             core first                277    0.008798  proven
+Used in the tables: every group: as given, Bron-Kerbosch: core first, B-K with a bound: core first, colours: core first
+
+Random graphs. Each pair is joined with the probability 'density'.
+Seeds [1, 2, 3]: the same three graphs for all ways. Medians of the seeds.
+'groups' counts the groups that the way looked at.
+A way goes to the next size only if this one took at most 0.5 s.
+A run is stopped after 5 s. Then its clique is not proven.
+
+density n      way                 clique                 groups    median s  peak MiB  result
+50      16     every group         4/5/5                  65,536    0.017578      20.5  proven
+50      16     Bron-Kerbosch       4/5/5                     141    0.000175      20.5  proven
+50      16     B-K with a bound    4/5/5                      37    0.000144      20.5  proven
+50      16     colours             4/5/5                       7    0.000145      20.5  proven
+50      20     every group         6/5/6               1,048,576    0.283284      20.5  proven
+50      20     Bron-Kerbosch       6/5/6                     341    0.000292      20.5  proven
+50      20     B-K with a bound    6/5/6                      69    0.000207      20.5  proven
+50      20     colours             6/5/6                      13    0.000218      20.5  proven
+50      22     every group         5/6/6               4,194,304    1.166691      20.5  proven
+50      22     Bron-Kerbosch       5/6/6                     578    0.000417      20.5  proven
+50      22     B-K with a bound    5/6/6                      99    0.000245      20.5  proven
+50      22     colours             5/6/6                      10    0.000226      20.5  proven
+50      50     Bron-Kerbosch       8/8/8                  11,063    0.007147      20.5  proven
+50      50     B-K with a bound    8/8/8                   1,213    0.001560      20.5  proven
+50      50     colours             8/8/8                      38    0.001148      20.5  proven
+50      100    Bron-Kerbosch       9/9/9                 189,721    0.114316      20.5  proven
+50      100    B-K with a bound    9/9/9                  19,107    0.015690      20.5  proven
+50      100    colours             9/9/9                     344    0.006967      20.5  proven
+50      150    Bron-Kerbosch       11/10/10            1,383,579    0.826054      20.5  proven
+50      150    B-K with a bound    11/10/10              106,357    0.078056      20.5  proven
+50      150    colours             11/10/10                1,546    0.027932      20.5  proven
+50      200    B-K with a bound    11/11/11              478,105    0.332613      20.5  proven
+50      200    colours             11/11/11                6,093    0.103648      20.5  proven
+50      300    B-K with a bound    12/12/12            4,781,958    3.354508      20.5  proven
+50      300    colours             12/12/12               46,394    0.835846      20.6  proven
+90      16     every group         10/13/11               65,536    0.010139      20.5  proven
+90      16     Bron-Kerbosch       10/13/11                5,968    0.002361      20.4  proven
+90      16     B-K with a bound    10/13/11                   69    0.000170      20.5  proven
+90      16     colours             10/13/11                   12    0.000184      20.5  proven
+90      20     every group         12/12/12            1,048,576    0.205395      20.5  proven
+90      20     Bron-Kerbosch       12/12/12               26,944    0.010350      20.5  proven
+90      20     B-K with a bound    12/12/12                  328    0.000334      20.5  proven
+90      20     colours             12/12/12                   13    0.000244      20.5  proven
+90      22     every group         13/12/14            4,194,304    0.771164      20.5  proven
+90      22     Bron-Kerbosch       13/12/14               79,680    0.030488      20.5  proven
+90      22     B-K with a bound    13/12/14                  340    0.000372      20.5  proven
+90      22     colours             13/12/14                   22    0.000308      20.5  proven
+90      30     Bron-Kerbosch       16/15/15            1,008,844    0.384153      20.5  proven
+90      30     B-K with a bound    16/15/15                1,744    0.001172      20.5  proven
+90      30     colours             16/15/15                   28    0.000495      20.5  proven
+90      40     Bron-Kerbosch       19/18/17            8,892,416    5.001061      20.5  3 of 3 stopped
+90      40     B-K with a bound    19/18/17               53,770    0.033554      20.5  proven
+90      40     colours             19/18/17                   22    0.000878      20.5  proven
+90      60     B-K with a bound    24/24/24            2,074,559    1.252658      20.5  proven
+90      60     colours             24/24/24                  168    0.003906      20.5  proven
+90      80     colours             28/27/29                1,421    0.032191      20.5  proven
+90      100    colours             29/29/32                5,855    0.158369      20.5  proven
+90      125    colours             33/34/34               25,606    0.813431      20.5  proven
+
+The largest size that each way proved here:
+  density 50, B-K with a bound   n = 300  in 3.355 s
+  density 50, Bron-Kerbosch      n = 150  in 0.826 s
+  density 50, colours            n = 300  in 0.836 s
+  density 50, every group        n = 22   in 1.167 s
+  density 90, B-K with a bound   n = 60   in 1.253 s
+  density 90, Bron-Kerbosch      n = 30   in 0.384 s
+  density 90, colours            n = 125  in 0.813 s
+  density 90, every group        n = 22   in 0.771 s
+
+The graphs of Keller's dice: the words of n letters 0..3. Two words are
+joined if they differ in two places or more, and in one place or more
+the difference is 2 modulo 4. A run is stopped after 20 s.
+
+  n = 2: 16 vertices, 40 edges, each vertex has 5 neighbours, known largest clique 2
+  n = 3: 64 vertices, 1,088 edges, each vertex has 34 neighbours, known largest clique 5
+  n = 4: 256 vertices, 21,888 edges, each vertex has 171 neighbours, known largest clique 12
+  n = 5: 1024 vertices, 397,312 edges, each vertex has 776 neighbours, known largest clique 28
+
+n   way                   clique            groups    median s  peak MiB  result
+2   every group                2            65,536    0.017949      20.4  proven
+2   Bron-Kerbosch              2                57    0.000144      20.4  proven
+2   B-K with a bound           2                40    0.000140      20.4  proven
+2   colours                    2                10    0.000145      20.4  proven
+3   Bron-Kerbosch              5            14,833    0.010424      20.4  proven
+3   B-K with a bound           5             5,390    0.004925      20.3  proven
+3   colours                    5               335    0.003623      20.4  proven
+4   Bron-Kerbosch             12        33,096,704   20.022076      20.3  stopped, best found
+4   B-K with a bound          12        29,217,792   20.021905      20.4  stopped, best found
+4   colours                   12           748,344   12.474618      20.4  proven
+5   Bron-Kerbosch             22        28,867,584   20.434638      20.8  stopped, best found
+5   B-K with a bound          22        23,192,576   20.433147      20.8  stopped, best found
+5   colours                   27           544,768   20.448522      21.4  stopped, best found
+Every group is not tried for n = 3 and more: 4^3 = 64 vertices give 2^64
+groups.
+
+The project's program, clique-rs, on the same graphs as DIMACS files:
+a line 'p edge <n> <m>', then a line 'e <u> <v>' for each edge, from 1.
+Time limits for n = 4, 5, 6: [60, 10, 60] s. The time is that
+of the whole process, with the reading of the file.
+  random 100 90 1      100 vertices  file    0.03 MB  threads 48  median 0.005 s of 3 run(s)  Size: 29 (proven optimal)
+  keller 4             256 vertices  file    0.20 MB  threads 48  median 0.017 s of 3 run(s)  Size: 12 (proven optimal)
+  keller 5            1024 vertices  file    3.91 MB  threads 48  median 10.037 s of 1 run(s)  Size: 28 (best found, at most 256)
+  keller 6            4096 vertices  file   78.88 MB  threads 48  median 60.572 s of 1 run(s)  Size: 51 (best found, at most 1024)
+Known largest cliques of Keller's graphs for n = 6: 60 (from
+the literature, not proven here).
+
+Checked: 491 answers. In each, all pairs of the printed
+vertices are joined. All proven answers for one graph have one size, no
+stopped run is above it, and the Keller graphs for n = 2 to 5 agree with
+the known values 2, 5, 12, 28 where proven.
+All checks passed.

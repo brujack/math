@@ -4,7 +4,7 @@ This file provides guidance to Claude when working with clique-rs.
 
 ## Overview
 
-Rust CLI that finds a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly, in parallel. Spec: `docs/superpowers/specs/2026-11-30-clique-design.md`; plans: `docs/superpowers/plans/2026-11-30-clique-pr1.md`, `2026-12-01-clique-pr2.md` and `2026-12-01-clique-pr3.md`; ADRs: `docs/adr/0050-clique-bitset-branch-and-bound.md` and `docs/adr/0051-clique-folding-for-sparse-components.md`. Usage and output: `../README.md`.
+Rust CLI that finds a maximum clique, a maximum independent set or a minimum vertex cover of a graph exactly, in parallel. Spec: `docs/superpowers/specs/2026-11-30-clique-design.md`; plans: `docs/superpowers/plans/2026-11-30-clique-pr1.md`, `2026-12-01-clique-pr2.md` and `2026-12-01-clique-pr3.md`; ADRs: `docs/adr/0050-clique-bitset-branch-and-bound.md` and `docs/adr/0051-clique-folding-for-sparse-components.md`. Usage and output: `../REFERENCE.md`.
 
 Clique, independent set, vertex cover, `--svg`, the extended stopped result and Ctrl-C are built. A stopped search is made maximal before it is printed and says why it stopped: `docs/superpowers/specs/2026-12-01-clique-stopped-search-design.md` and `docs/adr/0052-clique-sigint-with-signal-hook.md`.
 

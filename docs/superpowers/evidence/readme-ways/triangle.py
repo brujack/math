@@ -429,6 +429,52 @@ def story() -> None:
 # Time. One timed run has a process to itself.
 
 
+def rounded(value: float, digits: int) -> float:
+    """The value as somebody writes it down who keeps so many digits."""
+    return float(f"{value:.{digits - 1}e}")
+
+
+def angle_by_hand(way: str, sides: Sides, digits: int) -> float:
+    """The angle opposite the first side, every step rounded, in degrees."""
+
+    def keep(value: float) -> float:
+        return rounded(value, digits)
+
+    r, q, p = (keep(side) for side in sides)  # p is the longest side
+    if way == "cosine":
+        squares = keep(keep(keep(p * p) + keep(q * q)) - keep(r * r))
+        cosine = keep(squares / keep(2 * keep(p * q)))
+        return math.degrees(math.acos(min(1.0, cosine)))
+    mu = keep(r - keep(p - q)) if q >= r else keep(q - keep(p - r))
+    above = keep(keep(keep(p - q) + r) * mu)
+    below = keep(keep(p + keep(q + r)) * keep(keep(p - r) + q))
+    return math.degrees(2 * math.atan(keep(math.sqrt(keep(above / below)))))
+
+
+def mountain_by_hand() -> None:
+    """The upright triangle of Jirol, from its three sides, with few digits."""
+    ground, height = 118.661 * 5280, 28991.6
+    sides = (height, ground, math.hypot(ground, height))
+    print("\nThe same triangle worked out from its three sides, laid flat,")
+    print("with every step rounded to so many digits: the height that comes out")
+    print("digits  cosine rule: feet  off by  Kahan: feet  off by")
+    for digits in (4, 5, 6, 7):
+        cells = []
+        for way in ("cosine", "kahan"):
+            angle = angle_by_hand(way, sides, digits)
+            got = ground * math.tan(math.radians(angle))
+            cells.append((got, got - height))
+        (school, miss), (kahan, slip) = cells
+        print(
+            f"{digits:<6}  {school:>17,.0f}  {miss:>6,.0f}  {kahan:>11,.0f}  {slip:>6,.0f}"
+        )
+        check(abs(slip) < 100, f"Kahan's way misses by {slip} with {digits} digits")
+    check(angle_by_hand("cosine", (1, 100, 100), 4) == 0, "100, 100, 1 is not 0")
+    pencil = angle_by_hand("kahan", (1, 100, 100), 4)
+    print(f"Sides 100, 100, 1 with four digits: cosine rule 0, Kahan {pencil:.4f}")
+    check(abs(pencil - 0.57296) < 0.0005, f"100, 100, 1 gives {pencil}")
+
+
 def peak_mib() -> float:
     """Peak memory of this process, Python itself included."""
     status = Path("/proc/self/status")
@@ -517,6 +563,7 @@ def main() -> int:
             tables()
             examples()
             story()
+        mountain_by_hand()
         timings(args.quick)
     except CheckFailed as failure:
         print(f"CHECK FAILED: {failure}", file=sys.stderr)
