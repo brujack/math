@@ -6,7 +6,9 @@ Full run: python3 fib.py > fib.txt, on a quiet machine. Short run: --quick.
 
 import argparse
 import datetime
+import decimal
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -25,6 +27,7 @@ PROGRAM = Path(__file__).resolve().parents[4] / "fib" / "fib.py"
 MAX_LOAD = 4.0
 F35 = 9_227_465
 FIRST_WRONG = 71
+FIRST_OVERFLOW = 1_475
 # How many numbers have at most 10^X digits.
 COUNTS = {3: 4_786, 4: 47_851}
 MODULUS = 10**9 + 7
@@ -82,18 +85,38 @@ def list_by_adding(digits: int) -> Iterator[int]:
 
 
 def list_by_doubling(digits: int) -> Iterator[int]:
-    """Start again from the beginning for each n."""
+    """Keep every number: one doubling step from the stored ones gives the next."""
     limit = 10**digits
-    n = 1
-    while (number := fast_doubling(n)) < limit:
+    numbers = [0, 1, 1]
+    yield from numbers[1:]
+    for n in itertools.count(3):
+        a, b = numbers[n // 2], numbers[n // 2 + 1]
+        number = a * a + b * b if n % 2 else a * (2 * b - a)
+        if number >= limit:
+            return
         yield number
-        n += 1
+        numbers.append(number)
 
 
-LISTINGS = {"adding up": list_by_adding, "fast doubling": list_by_doubling}
+def list_in_decimal(digits: int) -> Iterator[decimal.Decimal]:
+    """Adding up, but with numbers that are held as decimal digits."""
+    decimal.getcontext().prec = digits + 1
+    decimal.getcontext().traps[decimal.Inexact] = True
+    limit = decimal.Decimal(10) ** digits
+    a, b = decimal.Decimal(0), decimal.Decimal(1)
+    while b < limit:
+        yield b
+        a, b = b, a + b
 
 
-def write_listing(numbers: Iterator[int], path: Path) -> int:
+LISTINGS = {
+    "adding up": list_by_adding,
+    "fast doubling": list_by_doubling,
+    "adding decimals": list_in_decimal,
+}
+
+
+def write_listing(numbers: Iterator[int | decimal.Decimal], path: Path) -> int:
     """Write one number a line, as fib.py does, and return how many."""
     count = 0
     with open(path, "w", buffering=8 * 1024 * 1024) as file:
@@ -119,10 +142,10 @@ def peak_mib() -> float:
     return peak / (1024 * 1024 if sys.platform == "darwin" else 1024)
 
 
-def digest(numbers: Iterator[int]) -> str:
+def digest(numbers: Iterator[int | decimal.Decimal]) -> str:
     hasher = hashlib.sha256()
     for number in numbers:
-        hasher.update(f"{number:x}\n".encode())
+        hasher.update(f"{int(number):x}\n".encode())
     return hasher.hexdigest()
 
 
@@ -133,6 +156,8 @@ def one_run(question: str, way: str, size: int, path: Path) -> dict:
         result = ONE_NUMBER[way](size)
     elif question == "file":
         result = write_listing(LISTINGS[way](10**size), path)
+    elif question == "text":
+        result = sum(1 for number in LISTINGS[way](10**size) if str(number))
     else:
         result = sum(1 for _ in LISTINGS[way](10**size))
     seconds = time.perf_counter() - start
@@ -177,6 +202,21 @@ def check_closed_formula() -> None:
         f"Closed formula is first wrong at n = {wrong}: it gives "
         f"{closed_formula(wrong)}, F({wrong}) is {adding_up(wrong)}."
     )
+
+
+def check_overflow() -> None:
+    """Between the first wrong n and the overflow no answer is right."""
+    for n in range(FIRST_WRONG, FIRST_OVERFLOW):
+        check(closed_formula(n) != adding_up(n), f"closed formula is right at {n}")
+    try:
+        closed_formula(FIRST_OVERFLOW)
+    except OverflowError:
+        print(
+            f"It is wrong at every n from {FIRST_WRONG} to {FIRST_OVERFLOW - 1}, "
+            f"and gives no answer from n = {FIRST_OVERFLOW} on."
+        )
+    else:
+        check(False, f"closed formula gives an answer at n = {FIRST_OVERFLOW}")
 
 
 def check_against_adding_mod(n: int) -> None:
@@ -224,8 +264,9 @@ def plan(quick: bool) -> list[tuple[str, str, int]]:
         one["fast doubling"].remove(10**7)
     rows = [("one", way, n) for way, sizes in one.items() for n in sizes]
     for x in [3] if quick else [3, 4]:
+        rows += [("integers", way, x) for way in ("adding up", "fast doubling")]
+        rows += [("text", "adding up", x)]
         rows += [("file", way, x) for way in LISTINGS]
-    rows += [("integers", way, 3) for way in LISTINGS]
     return rows
 
 
@@ -247,6 +288,7 @@ def timed_runs(question: str, way: str, size: int, path: Path) -> list[dict]:
 QUESTIONS = {
     "one": "one F(n)",
     "file": "all, to a file",
+    "text": "all, to digits",
     "integers": "all, integers only",
 }
 ROW = "{:<20}{:<16}{:<14}{:<32}{:>12}{:>12}"
@@ -299,6 +341,8 @@ def measure(rows: list[tuple[str, str, int]], folder: Path) -> None:
         report(question, way, size, runs)
         check_runs(question, way, size, runs, answers)
     print()
+    for n in sorted({n for question, _, n in rows if question == "one"}):
+        print(f"F({n}) has {len(str(fast_doubling(n)))} digits.")
     for way in LISTINGS:
         check_program_file(folder / f"{way.replace(' ', '-')}-3.txt", folder)
     added = {n for _, way, n in rows if way == "adding up"}
@@ -343,6 +387,7 @@ def main() -> int:
     try:
         check_f35()
         check_closed_formula()
+        check_overflow()
         with tempfile.TemporaryDirectory() as folder:
             measure(plan(args.quick), Path(folder))
     except CheckFailed as failure:

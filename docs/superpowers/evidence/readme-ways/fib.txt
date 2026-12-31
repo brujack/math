@@ -2,36 +2,54 @@ Ways to get Fibonacci numbers
 Machine: claude, AMD Ryzen Threadripper 3960X 24-Core Processor
 Date: 2026-12-30
 Python: 3.15.3
-Load at the start: 1.74
+Load at the start: 0.82
 Closed formula is first wrong at n = 71: it gives 308061521170130, F(71) is 308061521170129.
-Peak memory of a run that computes nothing: 21.7 MiB
+It is wrong at every n from 71 to 1474, and gives no answer from n = 1475 on.
+Peak memory of a run that computes nothing: 21.8 MiB
 
 question            way             size          seconds of each run                 median s    peak MiB
-one F(n)            recursion       n = 20        0.000798 0.000770 0.000852          0.000798        21.7
-one F(n)            recursion       n = 25        0.008704 0.008694 0.008689          0.008694        21.7
-one F(n)            recursion       n = 30        0.094333 0.095826 0.095522          0.095522        21.7
-one F(n)            recursion       n = 35        1.074804 1.063091 1.046216          1.063091        21.7
-one F(n)            adding up       n = 35        0.000002 0.000003 0.000003          0.000003        21.7
-one F(n)            adding up       n = 1000      0.000061 0.000065 0.000063          0.000063        21.7
-one F(n)            adding up       n = 10000     0.001497 0.001484 0.001511          0.001497        21.7
-one F(n)            adding up       n = 100000    0.080083 0.080183 0.080726          0.080183        21.7
-one F(n)            adding up       n = 1000000   7.153351 7.114278 7.137986          7.137986        21.9
-one F(n)            fast doubling   n = 35        0.000004 0.000004 0.000004          0.000004        21.7
-one F(n)            fast doubling   n = 1000      0.000011 0.000011 0.000012          0.000011        21.7
-one F(n)            fast doubling   n = 10000     0.000053 0.000045 0.000045          0.000045        21.7
-one F(n)            fast doubling   n = 100000    0.001574 0.001558 0.001570          0.001570        21.7
-one F(n)            fast doubling   n = 1000000   0.059999 0.059911 0.059912          0.059912        22.1
-one F(n)            fast doubling   n = 10000000  2.331757 2.333230 2.325043          2.331757        26.4
-one F(n)            closed formula  n = 35        0.000005 0.000005 0.000005          0.000005        21.7
-one F(n)            closed formula  n = 70        0.000005 0.000004 0.000005          0.000005        21.7
-all, to a file      adding up       X = 3         0.025543 0.025136 0.025778          0.025543        24.2
-all, to a file      fast doubling   X = 3         0.062211 0.062577 0.062536          0.062536        24.3
-all, to a file      adding up       X = 4         15.387655 15.307102 15.522013      15.387655        31.3
-all, to a file      fast doubling   X = 4         23.990466 24.347164 24.370583      24.347164        31.4
-all, integers only  adding up       X = 3         0.000671 0.000674 0.000677          0.000674        21.7
-all, integers only  fast doubling   X = 3         0.036641 0.036869 0.036823          0.036823        21.7
+one F(n)            recursion       n = 20        0.000757 0.000767 0.000766          0.000766        21.8
+one F(n)            recursion       n = 25        0.008643 0.008545 0.008485          0.008545        21.8
+one F(n)            recursion       n = 30        0.095600 0.094876 0.095661          0.095600        21.8
+one F(n)            recursion       n = 35        1.030261 1.030632 1.039556          1.030632        21.8
+one F(n)            adding up       n = 35        0.000002 0.000002 0.000002          0.000002        21.8
+one F(n)            adding up       n = 1000      0.000059 0.000058 0.000063          0.000059        21.8
+one F(n)            adding up       n = 10000     0.001472 0.001491 0.001433          0.001472        21.8
+one F(n)            adding up       n = 100000    0.078670 0.077500 0.078481          0.078481        21.8
+one F(n)            adding up       n = 1000000   7.057533 7.047746 7.072055          7.057533        22.4
+one F(n)            fast doubling   n = 35        0.000004 0.000003 0.000003          0.000003        21.8
+one F(n)            fast doubling   n = 1000      0.000008 0.000008 0.000008          0.000008        21.8
+one F(n)            fast doubling   n = 10000     0.000046 0.000047 0.000046          0.000046        21.8
+one F(n)            fast doubling   n = 100000    0.001576 0.001562 0.001566          0.001566        21.8
+one F(n)            fast doubling   n = 1000000   0.059835 0.061058 0.060568          0.060568        22.2
+one F(n)            fast doubling   n = 10000000  2.325026 2.350200 2.370543          2.350200        26.9
+one F(n)            closed formula  n = 35        0.000006 0.000005 0.000005          0.000005        21.8
+one F(n)            closed formula  n = 70        0.000004 0.000005 0.000006          0.000005        21.8
+all, integers only  adding up       X = 3         0.000688 0.000700 0.000701          0.000700        21.8
+all, integers only  fast doubling   X = 3         0.009235 0.009296 0.009462          0.009296        23.0
+all, to digits      adding up       X = 3         0.022147 0.022151 0.022165          0.022151        21.8
+all, to a file      adding up       X = 3         0.025515 0.025653 0.025633          0.025633        24.2
+all, to a file      fast doubling   X = 3         0.033868 0.034128 0.034247          0.034128        25.4
+all, to a file      adding decimals X = 3         0.008811 0.009200 0.009176          0.009176        24.2
+all, integers only  adding up       X = 4         0.022462 0.022507 0.022249          0.022462        21.8
+all, integers only  fast doubling   X = 4         2.989556 2.973854 2.923057          2.973854       123.6
+all, to digits      adding up       X = 4         15.064052 15.134994 15.122980      15.122980        24.6
+all, to a file      adding up       X = 4         15.275239 15.304141 15.328862      15.304141        31.7
+all, to a file      fast doubling   X = 4         18.284279 18.303195 18.301465      18.301465       137.9
+all, to a file      adding decimals X = 4         0.531712 0.574589 0.574212          0.574212        29.9
 
+F(20) has 4 digits.
+F(25) has 5 digits.
+F(30) has 6 digits.
+F(35) has 7 digits.
+F(70) has 15 digits.
+F(1000) has 209 digits.
+F(10000) has 2090 digits.
+F(100000) has 20899 digits.
+F(1000000) has 208988 digits.
+F(10000000) has 2089877 digits.
 adding-up-3.txt is byte for byte the file that fib/fib.py 3 writes.
 fast-doubling-3.txt is byte for byte the file that fib/fib.py 3 writes.
+adding-decimals-3.txt is byte for byte the file that fib/fib.py 3 writes.
 n = 10000000: fast doubling agrees with adding up modulo 1000000007.
 All checks passed.
