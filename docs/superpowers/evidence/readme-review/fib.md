@@ -13,7 +13,7 @@ Every statement of the README before the teaching layout, from top to bottom. Wh
 | Head | Two implementations, Python built-in integers and Rust `rug`/GMP; part of the math repository | corrected | GMP is explained where the programs are compared | introduction; Why Python and Rust differ |
 | What it computes | 1, 1, 2, 3, 5, 8, 13; each is the sum of the two before | kept | - | What it computes |
 | What it computes | Every number with at most D = 10^X digits, increasing, one per line, to `fib_1eX.txt` | kept | the file name stands in the reference | What it computes; REFERENCE.md, Usage |
-| What it computes | Starts at F(1) = 1; F(0) not written; 1 appears twice | kept | F(n) is now introduced first | What it computes |
+| What it computes | Starts at F(1) = 1; F(0) not written; 1 appears twice | kept | F(n) is now introduced first | From math to code |
 | What it computes | Table: X, D, numbers written, last number, file size (five rows) | corrected | one table of results in place of two; exact sizes in the reference | Performance; REFERENCE.md, How we measured |
 | What it computes | Counts and sizes come from runs; X = 1 to 4 counted, X = 5 from the byte size of the Rust run, matching the derived count | corrected | only what was measured and what was derived is said | How big is F(n)? |
 | What it computes | Output size grows with D squared and limits X = 5 | kept | - | How big is F(n)?; Performance |
@@ -21,7 +21,7 @@ Every statement of the README before the teaching layout, from top to bottom. Wh
 | Quick start | Sample output, with `...` between the two runs and `...s` as the Rust time | corrected | replaced by the output of new runs; Rust time 0.01s | Quick start |
 | Quick start | Rust: `make fib`, then `./target/release/fib 3` | kept | - | Quick start |
 | Definitions | Recurrence F(0) = 0, F(1) = 1, F(n) = F(n-1) + F(n-2) | kept | the word recurrence is explained | How it works, Definitions |
-| Definitions | φ and ψ, their values, the two roots of x² = x + 1, φ + ψ = 1, φψ = -1, ψ = -1/φ | kept | "conjugate" is left out, "roots" is "solutions" | Closed form (Binet's formula) |
+| Definitions | φ and ψ, their values, the two roots of x² = x + 1, φ + ψ = 1, φψ = -1, ψ = -1/φ | kept | "conjugate" is left out, "roots" is "solutions" | Closed formula, Closed form (Binet's formula) |
 | Definitions | X, D = 10^X; writes F(n), n >= 1, with F(n) < 10^D; at most D digits exactly when below 10^D | kept | - | Definitions |
 | Definitions | λ = log10 φ and σ = log10 √5 with values | kept | moved to where first used; log10 is explained | How big is F(n)? |
 | Closed form | Identity F(n) = (φ^n - ψ^n)/√5 | kept | named statement | Closed form (Binet's formula) |
@@ -221,6 +221,21 @@ The operator passed on a review by another Claude session: the README was a less
 | The guess before the table came after all the answers | the question stands before the four ways |
 | No invitation to use the count formula | a "Try it first" with 20 digits |
 | Manual in the lesson: opening, sizes in bytes, Python's text limit, rows without code, `--smoke` | moved to `REFERENCE.md` or left out |
+
+### The last round
+
+A third reviewer checked the split version, and a fifth reader read it as a grade 10 student. This reader wrote 25 in binary, walked 0 → 1 → 3 → 6 → 12 → 25, and found that F(200) has 42 digits: all right. Asked what they would remember tomorrow, the reader said that making the mathematics faster barely mattered, because the time went into writing the numbers in decimal.
+
+| Finding | Answer |
+| --- | --- |
+| The hardest algebra stood first, and it gave away the answer to the question that followed | the mathematics of each way stands in the section of that way, after the question |
+| Doubling rule: why 2k − 1 stairs, and no check of the rule | the aim comes first, and the rule is tested with k = 3 |
+| Closed form: no reason for the difference of the two powers | given: it makes the list start with 0 and 1 |
+| Why the error grows, why each step costs 1.6 times, what division has to do with digits, where 4.8 comes from | reasons and small examples |
+| "Less than half of that tiny difference" without a reason | replaced by a trial on the calculator |
+| Answers stood directly under the questions | behind a click |
+| 32 MiB in one place and 30 MiB in another | said what each figure holds |
+| "They only add and compare" left out the conversion to digits | corrected |
 
 ## Links
 
