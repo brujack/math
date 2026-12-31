@@ -145,6 +145,14 @@ The answers:
 - `lmo` says that it is long and offers the way to the end. It has a puzzle before the three ways and a picture of two strips.
 - The reader counts π(60) in two ways. The end of the story says what is not known about Meissel's mistakes.
 
+### The final check
+
+| Finding | Answer |
+| --- | --- |
+| A strip holds 524,288 numbers, so the sheet for 10^9 is less than one strip, and each thread has its own | corrected in both places |
+| The 35 steps of `table` for 100 stood in the reference without the reason | given there too |
+| One letter y was left where z is meant; four reference numbers lost their brackets | corrected |
+
 ## Links
 
 | Link | What was looked at | Result |
@@ -153,4 +161,4 @@ The answers:
 | Lehmer 1959, DOI 10.1215/ijm/1255455259 | the paper itself, by question, and the citation at doi.org or Crossref | supports the claims: "It was in the φ(x, a) part of the calculation of π(10^9) … that Meissel made his mistake. His value of φ(10^9, 168) is 57 short of its true value 81 515 102. There is also a minor error of a unit"; the IBM 701 |
 | Peetre 1995, DOI 10.1006/hmat.1995.1015 | the paper itself, by question, and the citation at doi.org or Crossref | supports the claims: a school director from 1856 (in the abstract: for most of his active life); more than 70 years until Lehmer showed the error; "This has led Lehmer … to believe mistakenly that Meissel was an astronomer" |
 
-`git hash-object primepi/README.md`: `fc375edcc89571f4df5c6d4ccf7d16ea77498ead`
+`git hash-object primepi/README.md`: `5305c5f2cbd764a795e4ef24e06dda50c741d80c`

@@ -76,7 +76,7 @@ The file is `primepi_1eN_<method>.txt` or `primepi_1eN_compare.txt`, in the curr
 | `sieved to` | The largest number the method sieved. In the comparison it is the one of `meissel`.                 |
 | `steps`     | The steps of the method. The comparison has a column for each method in its place.                   |
 
-Beside each count stands x/ln x, where ln is the natural logarithm. The prime number theorem [2](README.md#references) says that π(x) divided by x/ln x comes as close to 1 as you like when x is large enough. The column `error` shows how slowly that happens: at 10^6 the estimate is still 7.79% too low. A minus sign means too low and a plus sign too high. The error belongs to the estimate before it is rounded: at 10 the estimate is 4.34, shown as 4.
+Beside each count stands x/ln x, where ln is the natural logarithm. The prime number theorem [[2](README.md#references)] says that π(x) divided by x/ln x comes as close to 1 as you like when x is large enough. The column `error` shows how slowly that happens: at 10^6 the estimate is still 7.79% too low. A minus sign means too low and a plus sign too high. The error belongs to the estimate before it is rounded: at 10 the estimate is 4.34, shown as 4.
 
 ### All four side by side
 
@@ -174,7 +174,7 @@ The Rust program takes `table` and `lmo` further. A dash marks a size above the 
 | 18 | —                | 25,122,989,130  |
 | 19 | —                | 111,344,698,652 |
 
-At N = 13 `table` has fewer steps than `legendre` and `meissel`, and not before. `lmo` has far fewer. The steps of `table` can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the list with v = ⌊x/k⌋, and r − p² + 1 cells of the list with v = 1, 2, …, r, if that is above 0. At x = 100 this gives 35 steps, the updates of the [example of `table`](README.md#table-fill-in-every-value-from-the-bottom).
+At N = 13 `table` has fewer steps than `legendre` and `meissel`, and not before. `lmo` has far fewer. The steps of `table` can be counted without running it: each prime p up to r = ⌊√x⌋ updates min(r, ⌊x/p²⌋) cells of the list with v = ⌊x/k⌋, and r − p² + 1 cells of the list with v = 1, 2, …, r, if that is above 0. At x = 100 this gives 35 steps: the 33 updates of the [example of `table`](README.md#table-fill-in-every-value-from-the-bottom), and two more, because the counter for 10 is kept twice.
 
 This also shows why they grow about 5 times with each digit. Split the primes at x^(1/4). There are about n/ln n primes up to n, so about 4 · x^(1/4)/ln x primes are at most x^(1/4). Each of them updates at least half of the about 2√x cells, and never more than all. So together they make some number times x^(3/4)/ln x steps. A larger prime p updates only x/p² cells. That falls so fast that all the larger primes together add less than 4 · x^(3/4)/ln x. So the total is also some number times x^(3/4)/ln x. The counted steps agree: divided by x^(3/4)/ln x they give 11.3 at N = 8, 11.4 at N = 10 and 11.4 at N = 12. One digit more makes x^(3/4) 5.6 times as large. It also makes ln x larger, from N = 10 to 11 by the factor 11/10. So the steps grow 5.6 · 10/11 = 5.1 times.
 
@@ -208,7 +208,7 @@ These are the 12 steps of `legendre` at x = 100: φ(100, 4), φ(50, 0), φ(33, 1
 
 ### Meissel's form with P2
 
-Books often give Meissel's formula [3](README.md#references) in another form. It uses the [lookup rule of `meissel`](README.md#meissel-look-settled-answers-up) only at the top of the recursion, where the terms divide x itself. Such a term has z = ⌊x/p_i⌋, and z is below p_i² exactly when p_i is above ∛x. So let a now be π(∛x): the terms after the first a are looked up. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
+Books often give Meissel's formula [[3](README.md#references)] in another form. It uses the [lookup rule of `meissel`](README.md#meissel-look-settled-answers-up) only at the top of the recursion, where the terms divide x itself. Such a term has z = ⌊x/p_i⌋, and z is below p_i² exactly when p_i is above ∛x. So let a now be π(∛x): the terms after the first a are looked up. Each looked-up term is φ(⌊x/p_i⌋, i − 1) = (π(⌊x/p_i⌋) − i + 1) + 1. By the recursion, φ(x, π(√x)) is φ(x, a) less the terms for i = a + 1, …, π(√x). Collect these terms. The "+ 1" at the end of each adds up to π(√x) − a. That turns the π(√x) − 1 of Legendre's formula into a − 1:
 
     π(x) = φ(x, a) + a − 1 − P2
 
@@ -386,7 +386,7 @@ A _thread_ is one line of work that the processor runs; with several threads, se
 
 ## Correctness
 
-The number of primes up to 10^k is sequence A006880 [1](README.md#references) of the OEIS, the On-Line Encyclopedia of Integer Sequences:
+The number of primes up to 10^k is sequence A006880 [[1](README.md#references)] of the OEIS, the On-Line Encyclopedia of Integer Sequences:
 
 | k     | 1   | 2   | 3   | 4     | 5     | 6      | 7       | 8         | 9          | 10          | 11            | 12             |
 | ----- | --- | --- | --- | ----- | ----- | ------ | ------- | --------- | ---------- | ----------- | ------------- | -------------- |
@@ -436,4 +436,4 @@ The counts and the steps do not depend on the number of threads.
 
 In the recursion, the terms that are 1 are taken away together. (Those primes are at most z: at the start all b primes are at most √x, and further down φ(w, i − 1) is only worked out when w ≥ p_i.)
 
-This is a plain form of the method. Deléglise and Rivat [5](README.md#references) describe a refined form. [primecount](https://github.com/kimwalisch/primecount), by K. Walisch, is a program built for speed, with LMO and later refinements.
+This is a plain form of the method. Deléglise and Rivat [[5](README.md#references)] describe a refined form. [primecount](https://github.com/kimwalisch/primecount), by K. Walisch, is a program built for speed, with LMO and later refinements.

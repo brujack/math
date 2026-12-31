@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 from types import ModuleType
 from typing import NamedTuple
 
@@ -347,9 +348,9 @@ def lmo_kinds(x: int) -> Kinds:
     return Kinds(sum(map(bool, mu)), one, looked_up, counted, pairs)
 
 
-def in_words(numbers: list[int]) -> str:
-    """The numbers as in a sentence: 1, 2 and 3."""
-    return ", ".join(map(str, numbers[:-1])) + f" and {numbers[-1]}"
+def in_words(items: Sequence[int | str]) -> str:
+    """The items as in a sentence: 1, 2 and 3."""
+    return ", ".join(map(str, items[:-1])) + f" and {items[-1]}"
 
 
 def split_question(z: int, b: int, n: int, y: int, primes: list[int]) -> list[str]:
@@ -613,8 +614,13 @@ def lesson_statements(program: ModuleType) -> list[Statement]:
 def trade_statements(program: ModuleType) -> list[Statement]:
     """The sheet and the work of each method at 10^9, and the newer puzzles."""
     big = 10**9
-    steps = dict(zip(("legendre", "meissel", "lmo"), PINNED_STEPS[9], strict=True))
-    steps["table"] = updates_by_the_rule(big)
+    legendre, meissel, lmo = PINNED_STEPS[9]
+    steps: dict[str, int] = {
+        "legendre": legendre,
+        "table": updates_by_the_rule(big),
+        "meissel": meissel,
+        "lmo": lmo,
+    }
     sheet = {name: program.sieved_to(name, big) for name in METHODS}
     found = [
         Statement(heading, f"{steps[name]:,} steps for 10^9")

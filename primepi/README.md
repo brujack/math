@@ -79,7 +79,7 @@ Now φ. Sort the numbers that are crossed out by their smallest prime factor. Th
 
 This is the recursion: each φ on the right is worked out in the same way.
 
-One rule makes it stop early. Write w = ⌊z/p_i⌋. Suppose w < p_i. Then every number from 2 to w has a prime factor below p_i, so it is crossed out. Only the 1 is left, and the term is 1. The later terms divide y by larger primes, so their w is no larger and they are 1 as well. The program takes all of them away at once.
+One rule makes it stop early. Write w = ⌊z/p_i⌋. Suppose w < p_i. Then every number from 2 to w has a prime factor below p_i, so it is crossed out. Only the 1 is left, and the term is 1. The later terms divide z by larger primes, so their w is no larger and they are 1 as well. The program takes all of them away at once.
 
 **By hand, for 100:** there are a = 4 primes. The four terms are:
 
@@ -198,7 +198,7 @@ _The sheet:_ 1,000,000 numbers for 10^9. That is much longer than that of `legen
 
 _The work:_ 763,463 steps for 10^9. It takes memory, and it still forgets: at 10^8 it asks each different question 4.1 times on average, and this number goes up with x.
 
-`meissel` bought less work with a long sheet. The next method gets both: little work, and a shorter sheet, of which the Rust program holds only one strip in memory.
+`meissel` bought less work with a long sheet. The next method gets both: little work, and a shorter sheet, which need never be in memory as a whole.
 
 ### lmo: stop the recursion early and answer the rest in one pass
 
@@ -287,7 +287,7 @@ A picture with two strips: x = 1,000 and the cut 10, so the sheet goes from 1 to
 | 5  | 11 | 18                 | 5 ≤ u < 25      | looked up: π(18) − 2 + 1 = 7 − 2 + 1 = 6            |
 | 5  | 7  | 28                 | u ≥ 25          | counted: 1, 5, 7, 11, 13, 17, 19, 23, 25, so 9      |
 
-_The sheet:_ 200,000 numbers for 10^9, and only one strip of it at a time in the Rust program.
+_The sheet:_ 200,000 numbers for 10^9. For larger x the Rust program reads it in strips, and each thread holds only one strip at a time.
 
 _The work:_ 79,044 steps for 10^9. It is the longest of the four to explain and to program. And the cut must be chosen: a larger y means more leaves and a shorter sieve, a smaller y fewer leaves and a longer sieve. [Where lmo cuts](REFERENCE.md#where-lmo-cuts) has the times.
 
