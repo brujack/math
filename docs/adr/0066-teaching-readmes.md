@@ -11,7 +11,11 @@ The operator asked on 2026-12-30 to rewrite all project READMEs "from a teaching
 
 ## Decision
 
-- **Seven `##` sections, in this order:** What it computes, How it works, Ways to solve it, How this program does it, Outside work, Our results, How to run it. Six old sections stay as `###` headings (Quick start, Usage, Performance, Correctness, Build and test, References), so links such as `#usage` keep working.
+- **Seven `##` sections, in this order:** What it computes, How it works, Ways to solve it, How this program does it, Outside work, Our results, How to run it. Quick start, Performance and References stay as `###` headings.
+- **The README is the lesson, and `REFERENCE.md` beside it is the manual.** Four sections stand in the manual: Usage (options, messages, exit codes), How we measured, Correctness (what the tests check), Build and test. The README keeps the table of results and a short way to run the program. The table From math to code stays too, because it leads from the formula to the line that uses it.
+- **The README says what the reader needs.** A paragraph "**What you need:**" before the first `##` names the school mathematics. The level differs between projects, so each names its own.
+- **The reader tries first.** At least one paragraph "**Try it first:**" asks a question before the text answers it, and one stands before the first table of times. Where a project's results hold a surprise, the introduction names it.
+- **What the program does not use is marked.** A method that is explained for its own sake says so, and says why it is worth knowing.
 - **Run instructions come last** because that is the order the operator gave: a reader learns the problem and the ways before the commands. A line above the first `##` links to them.
 - **The other ways are explained and measured.** Each project compares two to four natural ways, its own among them, in text and in a table. The table measures what separates them: time, memory, reach or error. Where a program has only one of the ways, a small throwaway Python program times them all. Where a program offers the ways as methods, those are measured. The throwaway program uses only the standard library, checks itself, and is kept with its output in `docs/superpowers/evidence/readme-ways/` as evidence for the figures.
 - **A comparison must be fair:**
@@ -35,6 +39,8 @@ The operator asked on 2026-12-30 to rewrite all project READMEs "from a teaching
 
 ## Rejected alternatives
 
+- **One file for the lesson and the manual.** The first version of `fib` was one. A learner who meets exit codes and the names of test tools stops reading.
+- **One level of mathematics for all projects.** `zeta` and `primepi` need more than `fib`, so one sentence for all would be wrong for some.
 - **Explain the other ways without measuring them.** The reader would have to take our word.
 - **Build every way into the programs.** That is a new feature with full tests in up to 16 projects.
 
