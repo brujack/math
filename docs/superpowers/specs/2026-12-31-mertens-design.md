@@ -411,6 +411,6 @@ Stopped: reviewer recommended stopping in round 1
 - V1: Python: 12 takes 70.6 s, 11 takes 14.3 s, and 8 with --walk 35.9 s, so the limit is 12 and none (docs/superpowers/evidence/readme-performance/mertens.txt). Rust: second pull request.
 - V2: Python: all 12 rows equal OEIS A084237. Rust: second pull request.
 - V3: Rust: second pull request.
-- V4: Python: coverage 99%, 967 mutants, 0 survivors, none declared equivalent. Rust: second pull request.
+- V4: Python: coverage 99%, 961 mutants, 0 survivors, none declared equivalent. Rust: second pull request.
 - V5: Second pull request.
 - V6: docs/superpowers/evidence/readme-review/mertens.md, each statement with its source; two checkers opened the sources.
