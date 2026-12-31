@@ -5,9 +5,20 @@
 ![python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/python.json)
 ![rust coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/brujack/math/coverage-data/primepi/rust.json)
 
-Counts the primes up to 10^N exactly, without listing them. It can do so by four methods, and it shows what each one costs. There are two programs, one in Python and one in Rust. They give the same counts, the same steps and the same files. They differ in speed and in how far they count. Part of the [math repository](../README.md).
+In 1885 the astronomer Ernst Meissel announced how many primes there are up to 1,000,000,000. He had no computer. After what a later paper calls "an enormous calculation" [[4](#references)] his answer was 50,847,478.
 
-**What you need:** school mathematics up to about grade 11: powers, square and cube roots, rounding down, and sums of many terms. The other notation is explained where you meet it.
+It is wrong. There are 56 more.
+
+He was in good company. In 1959 D. H. Lehmer counted up to 10^10 with a computer, an IBM 701, and got one prime too many. Later J. Bohman's computer count up to 10^13 was 941 too small [[4](#references)]. You cannot see from such a number that it is wrong.
+
+The Rust program here counts up to 10^10 in 0.003 seconds ([our results](#performance)). But fast and wrong is still wrong. So this README has two questions:
+
+1. How can you count primes without listing them?
+2. How do you know that your count is right?
+
+**What you need:** school mathematics up to about grade 11: powers, square and cube roots, and a steady hand with formulas. All other notation is explained where you meet it. Three of the four methods below are short. The last one, `lmo`, is long; take a pencil for it, or read only its first paragraphs and come back another day.
+
+There are two programs, one in Python and one in Rust. They give the same counts, the same steps and the same files. They differ in speed and in how far they count. They are part of the [math repository](../README.md).
 
 If you only want to run it, go to [How to run it](#how-to-run-it).
 
@@ -15,7 +26,9 @@ If you only want to run it, go to [How to run it](#how-to-run-it).
 
 A prime is a whole number above 1 that only 1 and itself divide: 2, 3, 5, 7, 11, … The number of primes up to x is written π(x). There are 4 primes up to 10, so π(10) = 4. (This π is only a name for the count. It has nothing to do with circles.)
 
-The plain way to find π(x) is to list the primes and count them. Up to 10^12 there are 37,607,912,018, so the list is long. The four methods here find the same number without the list. They are `legendre`, `table`, `meissel` and `lmo`. `lmo` is the default. If you only want the count, use it, in the Rust program if you can; [Usage](REFERENCE.md#usage) has the limits. To know why there are four, read [Ways to solve it](#ways-to-solve-it).
+The plain way to find π(x) is to list the primes and count them. Picture a sheet of paper with the numbers from 1 to 100 on it, ten rows of ten. Cross out every multiple of 2 except 2 itself, then of 3, of 5 and of 7, and the primes are left (and the 1, which is not a prime). For 100 that takes a few minutes. Up to 10^12 there are 37,607,912,018 primes, and the sheet would need 10^12 numbers.
+
+The four methods here find the same number without the sheet. They are `legendre`, `table`, `meissel` and `lmo`. `lmo` is the default. If you only want the count, use it, in the Rust program if you can; [Usage](REFERENCE.md#usage) has the limits. To know why there are four, read [Ways to solve it](#ways-to-solve-it).
 
 Beside each count stands x/ln x, where ln is the natural logarithm. The prime number theorem [2] says that π(x) divided by x/ln x comes as close to 1 as you like when x is large enough. The column `error` shows how slowly that happens: at 10^6 the estimate is still 7.79% too low. A minus sign means too low and a plus sign too high. The error belongs to the estimate before it is rounded: at 10 the estimate is 4.34, shown as 4.
 
@@ -56,7 +69,16 @@ All four rest on one idea: _cross out the multiples of the small primes, and cou
 
 The methods differ in how they answer the questions.
 
-**Try it first:** cross out every multiple of 2, 3, 5 and 7 from the numbers 1 to 100. How many numbers are left? Look for a way that does not write all 100 numbers down. The answer is in [One example by hand](#one-example-by-hand).
+**Try it first:** go back to the sheet with the numbers 1 to 100, and this time cross out every multiple of 2 and of 3, with 2 and 3 themselves. How many numbers are left? Find it with arithmetic only, and do not write the 100 numbers down.
+
+<details>
+<summary>The answer</summary>
+
+There are 50 multiples of 2 and 33 multiples of 3. But 100 − 50 − 33 = 17 takes the multiples of 6 away twice, and there are 16 of them. So 17 + 16 = 33 numbers are left. In the notation above, φ(100, 2) = 33.
+
+You have just done what all four methods do: you counted what is left, and you never saw the sheet.
+
+</details>
 
 ### legendre: count what survives crossing out
 
@@ -81,6 +103,8 @@ This is the recursion: each φ on the right is worked out in the same way.
 One rule makes it stop early. Write z = ⌊y/p_i⌋. Suppose z < p_i. Then every number from 2 to z has a prime factor below p_i, so it is crossed out. Only the 1 is left, and the term is 1. The later terms divide y by larger primes, so their z is no larger and they are 1 as well. The program takes all of them away at once. (Those primes are at most y: at the start all b primes are at most √x, and further down φ(z, i − 1) is only worked out when z ≥ p_i.)
 
 ### table: fill in every value from the bottom
+
+`legendre` is right, but it forgets. The same small question comes up again and again, and each time it starts anew. **Try it first:** how would you stop it from doing the same work twice?
 
 **`table` turns the recursion around.** It keeps one cell for each y that can turn up. It takes one prime after the other, and for each prime it updates every cell that is not settled yet. So each answer is there when it is needed.
 
@@ -118,6 +142,8 @@ because S does not count the 1 and keeps the i primes themselves. Put this into 
 
 ### meissel: look settled answers up
 
+`table` never repeats itself, but it fills in many cells that nobody asks for. There is another way to save work: go back to `legendre`, and see where its questions become easy. Meissel published his rule for this in 1870 [[3](#references)]. With his way of counting he reached 10^9 on paper.
+
 **`meissel` keeps the recursion and adds one rule.** When a question is settled, it reads the answer from a sieve and does not ask further.
 
 - _What it gains:_ fewer steps than `legendre` and `table` from N = 2 to N = 12.
@@ -150,6 +176,8 @@ P2 has a meaning. It counts the numbers up to x that are the product of two prim
 
 ### lmo: stop the recursion early and answer the rest in one pass
 
+`meissel` asks few questions, but its list of primes must reach far, and it needs much memory. In 1985, one hundred years after Meissel announced his count, J. C. Lagarias, V. S. Miller and A. M. Odlyzko showed how to keep the few questions and lose the long list [[4](#references)].
+
 **`lmo` cuts the recursion off early.** It opens a question only while the number that x has been divided by is small. It answers all the questions that are left while one sieve runs past.
 
 - _What it gains:_ the fewest steps of the four from N = 5 on, and they grow most slowly. In the Rust program it also needs very little memory, because for large x it never holds the whole sieve, only small pieces of it.
@@ -158,7 +186,7 @@ P2 has a meaning. It counts the numbers up to x that are the product of two prim
 
 In words: open Legendre's recursion only a little. Many questions are then left. Some need only a division, and some are known to be 1. One sieve answers all the others.
 
-LMO stands for Lagarias, Miller and Odlyzko, who described the method in 1985 [4].
+LMO stands for Lagarias, Miller and Odlyzko.
 
 **Cut the recursion off at y.** Look at Legendre's recursion one prime at a time. Take a question φ(z, b), and let p be the last of its b primes. First let the b − 1 smaller primes cross out. Then take away what p crosses out of the rest:
 
@@ -456,6 +484,19 @@ The code departs from the formulas in three places. `_phi` takes away all terms 
 5. M. Deléglise and J. Rivat, "Computing π(x): the Meissel, Lehmer, Lagarias, Miller, Odlyzko method", _Mathematics of Computation_ 65 (1996) 235-245, DOI 10.1090/S0025-5718-96-00674-6.
 
 ## Our results
+
+### Is the count right?
+
+Now the second question. Meissel, Lehmer and Bohman were careful people, and their numbers looked as good as ours. This is what we do so that we need not believe a number:
+
+- **Count in ways that differ.** All four methods cross out the multiples of the primes. But `legendre`, `meissel` and `lmo` also share the same recursion. A mistake in it could sit in all three, and they would agree on a wrong number. `table` goes the other way round, from the small counts up, and it needs no sieve. So the comparison that says most is `table` against the others. With `--compare` the program runs all four and stops with an error when two of them disagree.
+- **Write it twice.** The Rust program uses the same methods as the Python one, in another language, and gives the same counts. That finds slips in the writing. It does not find a mistake in a method, because both would have it.
+- **Check small cases the plain way.** Where the sheet is short, the tests list the primes and count them.
+- **Compare with the published list last.** Every count that we measured, up to 10^19, equals the one in the OEIS [[1](#references)]. The programs do not know these numbers. If they held them, a match would prove nothing.
+
+And Meissel's number? Run `python3 primepi.py 9` in `primepi/`. It says 50,847,534, and 50,847,534 − 50,847,478 = 56.
+
+None of this is a proof that our programs have no mistake. But a mistake would have to slip through all of these checks at once. [Correctness](REFERENCE.md#correctness) has the details.
 
 ### Performance
 
