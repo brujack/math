@@ -1,6 +1,6 @@
 # pi: reference
 
-For people who use the programs in a script, or who maintain them. The lesson is in the [README](README.md): what the programs compute, how, and why this way. A Python program (`pi.py`, processes) and a Rust program (`pi-rs/`, threads) implement the same algorithm: the Chudnovsky series, summed exactly by binary splitting and converted to decimal with GMP (the Python program uses MPFR for its preview). Both write the digits to `pi_<digits>_digits.txt`.
+For people who use the programs in a script, or who maintain them. The lesson is in the [README](README.md): what the programs compute, how, and why this way. A Python program (`pi.py`, processes) and a Rust program (`pi-rs/`, threads) implement the same algorithm: the Chudnovsky series, summed exactly by [binary splitting](README.md#adding-in-pairs-binary-splitting) and converted to decimal with GMP (the Python program uses MPFR for its preview). Both write the digits to `pi_<digits>_digits.txt`.
 
 ## Usage
 
@@ -46,7 +46,7 @@ When the system refuses to start threads, for example in a container with a low 
 
 ### How the two programs share the work
 
-Both programs compute N = ⌊d/14⌋ + 10, build (Q, T) for the range [0, N) by binary splitting with GMP integers, compute 426880 · √10005 · Q / T at w = ⌊3.3219280948873626 d⌋ + 100 bits in integer fixed point (whole numbers that stand for a value times 2^w), and convert to d + 1 significant digits, rounded toward zero. Integers, not MPFR, because MPFR's exponent stops at 2^30 − 1 here, and Q and T pass 2^30 bits near 127,000,000 digits. Until 2026-12-25 `pi.py` stopped there with an error and no file; until 2026-12-24 the Rust program wrote `NaN.000...` with exit code 0. The Python program still computes an MPFR value for its preview, from Q and T cut to the bits MPFR can hold.
+Both programs compute [N](README.md#adding-in-pairs-binary-splitting) = ⌊d/14⌋ + 10, build [(Q, T)](README.md#adding-in-pairs-binary-splitting) for the [range [0, N)](README.md#adding-in-pairs-binary-splitting) by binary splitting with GMP integers, compute [426880 · √10005](README.md#chudnovsky-14-digits-at-a-time) · Q / T at w = ⌊3.3219280948873626 d⌋ + 100 bits in integer fixed point (whole numbers that stand for a value times 2^w), and convert to d + 1 significant digits, rounded toward zero. Integers, not MPFR, because MPFR's exponent stops at 2^30 − 1 here, and Q and T pass 2^30 bits near 127,000,000 digits. Until 2026-12-25 `pi.py` stopped there with an error and no file; until 2026-12-24 the Rust program wrote `NaN.000...` with exit code 0. The Python program still computes an MPFR value for its preview, from Q and T cut to the bits MPFR can hold.
 
 Why the two programs differ:
 
@@ -62,6 +62,16 @@ These are differences read from the source; the [Performance](README.md#performa
 ### Performance
 
 Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 48 threads), 2026-12-03, one run at a time, 1-minute load between 1.04 and 2.07 at the start of each run, each run under a 64 GB memory-limited scope and a 10-minute time limit. Commands: `python3 pi/pi.py DIGITS` (with `--yes` from 10,000,000 digits) and `pi/pi-rs/target/release/pi DIGITS` (which now also needs `--yes` from 120,000,000 digits, and refuses more than 4,294,967,295). Runs shorter than 60 s were repeated three times and the median time is shown (Python at 10^7 digits, Rust at 10^7 and 10^8 digits, and every smaller size); longer runs ran once. Memory is the largest `anon_peak_bytes` sampled across the repeats. The sampler reads at the start of a run and then once per second, so a run under 1 s yields at most one early sample, not a peak; those rows show `— (run < 1 s)`. The figures are in the README under [Performance](README.md#performance).
+
+The table of the README starts at 1,000,000 digits. The small sizes of the same run:
+
+| Digits | Python time | Python memory | Rust time | Rust memory |
+| --- | --- | --- | --- | --- |
+| 10             | 0.39 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 100            | 0.38 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 1,000          | 0.38 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 10,000         | 0.39 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 100,000        | 0.48 s      | — (run < 1 s) | 0.01 s    | — (run < 1 s) |
 
 Stop reasons, verbatim from the measurement record: Python at 1,000,000,000 digits `> 10 min` (killed at 600.03 s); Rust at 10,000,000,000 digits `> 64 GB` (killed by the out-of-memory limit after 386.15 s with 68,122,976,256 bytes, 63.44 GiB, resident; the run had reached the series stage, `Series: 714,285,724 terms`, and produced no output file). Python at 10,000,000,000 digits was not run, because its ladder ended at the 1,000,000,000 timeout.
 
@@ -92,13 +102,13 @@ Three things bound the error: how many terms are summed, how many bits the final
 
 **Term count.** Both programs sum N = ⌊d/14⌋ + 10 terms (`N = digits // 14 + 10` in Python, `(digits / 14 + 10)` in Rust). The extra 10 terms are guard terms, worth about 140 digits.
 
-**Truncation bound.** The terms alternate in sign. Each ratio |u_k|/|u_(k−1)| is below 1.9e−14 for k ≥ 1 (for k = 1 it is 24 · 5 · (A+B)/A / C^3 = 1.9e−14; it is smaller afterwards), so |u_k| decreases and the tail of an alternating decreasing series is at most its first omitted term:
+**Truncation bound.** A, B and C are the [constants of the series](README.md#chudnovsky-14-digits-at-a-time). The terms alternate in sign. Each [ratio |u_k|/|u_(k−1)|](README.md#adding-in-pairs-binary-splitting) is below 1.9e−14 for k ≥ 1 (for k = 1 it is 24 · 5 · (A+B)/A / C^3 = 1.9e−14; it is smaller afterwards), so |u_k| decreases and the tail of an alternating decreasing series is at most its first omitted term:
 
 ```text
 |S − S_N| ≤ |u_N|
 ```
 
-Moreover p(k)/q(k) = 24 (6k−1)(2k−1)(6k−5) / (k^3 C^3) < 24 · 6 · 2 · 6 / C^3 = 1728 / C^3 = 1/R, where R = C^3 / 1728 = 151,931,373,056,000 (log10 R = 14.18165). Writing |u_N| = (A + B·N) · Π_{k=1..N} p(k)/q(k), this gives
+Moreover [p(k)/q(k)](README.md#adding-in-pairs-binary-splitting) = 24 (6k−1)(2k−1)(6k−5) / (k^3 C^3) < 24 · 6 · 2 · 6 / C^3 = 1728 / C^3 = 1/R, where R = C^3 / 1728 = 151,931,373,056,000 (log10 R = 14.18165). Writing |u_N| = (A + B·N) · Π_{k=1..N} p(k)/q(k), this gives
 
 ```text
 |u_N| < (A + B·N) / R^N
@@ -110,7 +120,7 @@ S exceeds A − |u_1| > 13,591,408, so the relative error of S, which equals the
 
 **Conversion to a string.** The value is turned into its first d + 1 significant decimal digits, that is d decimals, rounded toward zero (multiplying by 10^d and shifting right by w bits: `_gmpy2_str_from_QT` in Python, `fixed_to_decimal` in Rust). The result is the truncation of the computed value. It equals the truncation of π unless the 27 or so guard digits after decimal d are all nines or all zeros, which is the only way an error below 10^(−d−27) can change an earlier digit. The rounding mode matters: rounding to nearest, even a few places after decimal d, carries into the last digits kept wherever a run of nines follows. π has 999999 at decimals 762 to 767 (the "Feynman point"; the positions of the first runs of nines are tabulated in [OEIS A048940](https://oeis.org/A048940)), and until 2026-12-23 both programs rounded at decimal d + 4 and printed a wrong ending for d = 761, 762 and 763 (`...721135` for `...721134` at d = 761).
 
-**Fallback backend.** Without `gmpy2`, `pi.py` does not run this algorithm: it sets `mpmath.mp.dps = d + 50` (50 guard digits), takes `mpmath.pi`, and prints it with `mpmath.nstr(value, d + 1, strip_zeros=False, rnd=mpmath.libmp.round_down)`, so both backends print the same digits. Without `rnd`, `nstr` rounds the last one.
+**Fallback backend.** Without `gmpy2`, `pi.py` does not do this work itself: `mpmath` uses the same series, also added in pairs, on one core and, without `gmpy2`, with Python's own whole numbers: it sets `mpmath.mp.dps = d + 50` (50 guard digits), takes `mpmath.pi`, and prints it with `mpmath.nstr(value, d + 1, strip_zeros=False, rnd=mpmath.libmp.round_down)`, so both backends print the same digits. Without `rnd`, `nstr` rounds the last one.
 
 ### The proof of the series
 
@@ -130,6 +140,13 @@ The proof of the Chudnovsky identity ([[1](README.md#references)]) uses complex 
 | Truncation bound (analysis) | abs(S − S_N) ≤ abs(u_N) < (A + B·N) / R^N, R = C^3 / 1728 |
 | Digits per term (analysis) | log10 R = 14.18165 |
 | Binary-splitting cost (a cited theorem) | O((log N)^2 · M(N)) |
+
+### Departures from the textbook form
+
+- The textbook sum divides each term; the code keeps (P, Q, T) as exact integers and divides once, as derived in the [README](README.md#adding-in-pairs-binary-splitting). P at the top is computed and discarded.
+- The term count has 10 guard terms, which is far more than the truncation bound needs (the bound is 10^(−d−100) at that count); it is a safety margin rather than a derived minimum.
+- The result string is the truncation of π at d decimals, not the correctly rounded value.
+- Python's chunk boundaries do not coincide with Rust's recursion; both compute the same exact (Q, T) because binary splitting is associative over adjacent ranges, so the integers are identical and only the order of multiplications differs.
 
 ## Build and test
 

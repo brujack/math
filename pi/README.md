@@ -17,17 +17,19 @@ The number was honest. The program really did measure 0.00 seconds. It just had 
 
 **Try it first:** what do you think this line does, if it does not calculate π? Make a guess. The answer comes [at the end](#what-did-the-first-program-measure), when you know what the work is.
 
-Today the programs here work the digits out with a formula of their own. This README tells how one gets there: from a series that is beautiful and hopeless, through a formula that a schoolmaster used to fill 707 places by hand, to one that gives 14 new digits at every step.
+Today the programs here work the digits out with their own code. This README tells how one gets there: from a series that is beautiful and hopeless, through a formula that a schoolmaster used to fill 707 places by hand, to one that gives 14 new digits at every step.
 
-**What you need:** school mathematics up to about grade 11: fractions, powers, roots, and what a tangent is. One formula below cannot be proven with school mathematics. We say so when we get there, and show how you can trust it all the same.
+**What you need:** school mathematics up to about grade 11: fractions, powers, roots, and what a tangent is. Two things below are used without a proof, because each proof needs more than school mathematics: a series for angles, and the last and fastest formula. We say so there, and show how you can trust them all the same.
+
+This is one of three lessons that belong together: [factorial](../factorial/README.md), [e](../e/README.md) and pi, best in this order. Each can also be read alone.
 
 If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
 
-π is the distance around a circle divided by the distance across it: 3.14159265… Its digits never end, and they never fall into a pattern that repeats. You choose how many decimal places you want, and the programs write them into a file. We call that number d. There are two programs, one in Python and one in Rust. They are part of the [math repository](../README.md).
+π is the distance around a circle divided by the distance across it: 3.14159265… Its digits never end, and they never fall into a pattern that repeats. You choose how many decimal places you want, and the programs write them into a file. There are two programs, one in Python and one in Rust. They are part of the [math repository](../README.md).
 
-The digits are those of the list [OEIS A000796](https://oeis.org/A000796) [[4](#references)]. The last digit is cut off, not rounded: you always get the first d decimals of π.
+The digits are those of the list [OEIS A000796](https://oeis.org/A000796) [[4](#references)]. The last digit is cut off, not rounded: you always get the first decimals of π, as many as you asked for ([why this matters](REFERENCE.md#the-error-bound-in-full), [[5](#references)]).
 
 ## How it works
 
@@ -37,16 +39,7 @@ Nobody measures a circle to get a million digits. All the ways below do the same
 
 ### Precision
 
-A computer's usual numbers keep about 16 digits. That is not enough here. So the programs think in whole numbers. To get 1,000 decimal places of π by hand, you would work out π · 10^1000 as one long whole number. (The programs use a power of 2 in place of the power of 10, and change to decimal digits at the end.) Divisions are rounded down, and each one loses a little. **Try it first:** how many of the 1,000 digits do you expect to go wrong, if thousands of divisions each lose up to one unit in the last place?
-
-<details>
-<summary>The answer</summary>
-
-With Machin's formula below, the result for 1,000 places is off by 167 units in the last place. So the last three digits or so are wrong. The cure is cheap: work with a few digits more than you need, and drop them at the end. They are called _guard digits_.
-
-</details>
-
-**The cut.** The result is cut after d decimals, not rounded. Rounding would be wrong: π has 999999 at decimals 762 to 767 (the "Feynman point", see [[5](#references)]). Rounding there carries into the digits you keep. Until 2026-12-23 both programs rounded at decimal d + 4 and printed a wrong ending for d = 761, 762 and 763 (`...721135` for `...721134` at d = 761).
+A computer's usual numbers keep about 16 digits. That is not enough here. So the programs think in whole numbers. To get 1,000 decimal places of π by hand, you would work out π · 10^1000 as one long whole number. (The programs use a power of 2 in place of the power of 10, and change to decimal digits at the end.) Divisions are rounded down, and each one loses a little. So you work with a few digits more than you need, and drop them at the end. They are called _guard digits_. How much goes wrong without them, you can try [after Machin's formula](#machin-pieces-that-shrink-25-times).
 
 ## Ways to solve it
 
@@ -58,7 +51,7 @@ The most beautiful series for π is this one:
 
     π = 4 · (1 − 1/3 + 1/5 − 1/7 + 1/9 − …)
 
-It bears the name of Leibniz. You can use it with a pencil. The pieces are as simple as they can be. After a million of them we get this:
+It bears the name of Leibniz. You can use it with a pencil. The pieces are as simple as they can be. After a million of them we get this (we count the digits after the point):
 
     our sum:  3.14159165358979…
     π:        3.14159265358979…
@@ -68,33 +61,49 @@ It bears the name of Leibniz. You can use it with a pencil. The pieces are as si
 <details>
 <summary>The answer</summary>
 
-One digit is wrong, the sixth after the point, and the digits shown behind it are right again. The sum is too small by almost exactly 1/1,000,000. After N pieces the error is about 1/N.
+One digit is wrong, the sixth after the point, and the digits shown behind it are right again. The sum is too small by almost exactly 1/1,000,000. After N pieces the error is about 1/N. Why? The sums jump back and forth around π. Each piece carries the sum over to the other side, so π lies about in the middle of the last jump, and the jump after N pieces is about 2/N.
 
 </details>
 
-So for one more right digit you need ten times as many pieces. Ten right digits take about 10^10 pieces, and our small Python program would need 38 minutes for them. Twenty digits would take it more than 700,000 years. Simple pieces are not enough. They must shrink faster.
+So for one more right decimal you need ten times as many pieces. Ten right decimals take about 10^10 pieces, and our small Python program would need 38 minutes for them. Twenty decimals would take it more than 700,000 years. Simple pieces are not enough. They must shrink faster.
 
 ### Machin: pieces that shrink 25 times
 
-Where does Leibniz's series come from? The tangent of 45° is 1. We write arctan t for the angle whose tangent is t, measured so that 180° is π. So arctan 1 = π/4. For a number t from 0 to 1 there is a series for this angle:
+Where does Leibniz's series come from? The tangent of 45° is 1. We write arctan t for the angle whose tangent is t, and we measure angles so that 180° is π. Then 45° is π/4, and arctan 1 = π/4. For a number t from 0 to 1 there is a series for this angle:
 
     arctan t = t − t³/3 + t⁵/5 − t⁷/7 + …
 
-Put t = 1 into it, and you have Leibniz. Now you also see what is wrong with it: 1³, 1⁵ and 1⁷ do not shrink. With t = 1/5 each piece is at least 25 times smaller than the one before.
+This is the first of the two things that we use without a proof. You can try it with your calculator. Take t = 1/5 = 0.2. The calculator says arctan 0.2 = 0.19739556… (set it to radians, the measure in which 180° is π). The pieces 0.2 − 0.0026667 + 0.000064 − … come to the same number.
+
+Put t = 1 into the series, and you have Leibniz. Now you also see what is wrong with it: 1³, 1⁵ and 1⁷ do not shrink. With t = 1/5 each piece is at least 25 times smaller than the one before.
 
 But what has 1/5 to do with π? In 1706 John Machin found this [[6](#references)]:
 
     π/4 = 4 · arctan(1/5) − arctan(1/239)
 
-You can check it with a rule from school: tan 2α = 2 tan α / (1 − tan² α). Let α = arctan(1/5).
+You can check it with two rules from school. The first doubles an angle, the second takes one angle from another:
+
+    tan 2α = 2 · tan α / (1 − tan² α)
+    tan(α − β) = (tan α − tan β) / (1 + tan α · tan β)
+
+Let α = arctan(1/5), so tan α = 1/5.
 
 - tan 2α = (2/5) / (1 − 1/25) = 5/12.
-- tan 4α = (10/12) / (1 − 25/144) = 120/119. That is only a little more than 1, so the angle 4α is only a little more than 45°.
-- How much more? tan(4α − 45°) = (120/119 − 1) / (1 + 120/119) = 1/239.
+- tan 4α = (10/12) / (1 − 25/144) = 120/119. That is only a little more than 1, so the angle 4α is only a little more than π/4.
+- How much more? tan(4α − π/4) = (120/119 − 1) / (1 + 120/119) = 1/239.
 
 So 4α − π/4 = arctan(1/239), and that is Machin's formula.
 
 Both series together give a little more than one digit for each piece: 934 pieces for 1,000 places. This is a formula for people with a pencil.
+
+**Try it first:** a computer adds these pieces, more than 900 of them, with whole numbers and rounds every division down. We ask for 1,000 places and give it no digit to spare. How far off is the result, in units of the last place?
+
+<details>
+<summary>The answer</summary>
+
+It is off by 167 units. So the last three digits or so are wrong. Why not by thousands? Each rounding loses less than one unit. The pieces are added and taken away in turn, so many of these losses cancel each other. What is left is then multiplied by 16 or by 4. The cure is cheap: the guard digits.
+
+</details>
 
 **The man with the pencil** was William Shanks. He ran a boarding school in a small town in the north of England, and he calculated π in his spare time, with Machin's formula. In 1873 he published 707 decimal places [[6](#references)]. It was the record for more than 70 years.
 
@@ -105,42 +114,66 @@ Then D. F. Ferguson did the work again with a mechanical desk calculator, and hi
 <details>
 <summary>One answer</summary>
 
-By a second formula of the same kind. There are many, for example π/4 = arctan(1/2) + arctan(1/3). Two different sums that agree in 700 digits are hardly both wrong. But that is twice the work, all of it by hand.
+By a second formula of the same kind, for example π/4 = arctan(1/2) + arctan(1/3). Two different sums that agree in 700 digits are hardly both wrong. But this one needs about three times as many pieces as Machin's, all of them by hand.
 
 </details>
 
 ### Chudnovsky: 14 digits at a time
 
-In 1988 the brothers David and Gregory Chudnovsky published a series [[1](#references)] whose pieces look terrible:
+In 1988 the brothers David and Gregory Chudnovsky published a series [[1](#references)]. Look at what its first two pieces do:
+
+    1 piece:   3.1415926535897 3420…            13 places right
+    2 pieces:  3.141592653589793238462643383 58… 27 places right
+
+The series itself looks terrible:
 
     1/π = 12 · Σ (−1)^k (6k)! (A + B·k) / ( (3k)! (k!)^3 · C^(3k + 3/2) )
 
 Here Σ means: add this for k = 0, 1, 2 and so on, forever. The sign ! means: multiply all whole numbers from 1 up to this one, so 4! = 1·2·3·4, and 0! = 1. The three letters are fixed numbers: A = 13,591,409, B = 545,140,134 and C = 640,320.
 
-Each piece is about 151,931,373,056,000 times smaller than the one before. That is 14 digits. Look at what the first two pieces do:
+Far along the series, each piece is about 151,931,373,056,000 times smaller than the one before, and that is 14 digits. The first steps differ a little.
 
-    1 piece:   3.1415926535897 3420…            13 places right
-    2 pieces:  3.141592653589793238462643383 58… 27 places right
+The programs use the series in the form π = 426880 · √10005 / S, where S is the sum of the pieces after a constant factor is taken out.
 
-The programs first move the factor C^(3/2) out of the sum. What stays is a sum S of the pieces u_k:
+<details>
+<summary>How the form with 426880 comes out, and where the 14 comes from</summary>
+
+Move the factor C^(3/2) out of the sum. What stays is a sum S of the pieces u_k:
 
     u_k = (−1)^k · (6k)! · (A + B·k) / ( (3k)! (k!)^3 · C^(3k) )        S = u_0 + u_1 + u_2 + …
 
-Then π = C^(3/2) / (12·S). Since 640320 = 64 · 10005, this is
+Then π = C^(3/2) / (12·S). Since 640320 = 64 · 10005, this is π = 426880 · √10005 / S.
 
-    π = 426880 · √10005 / S
+The step from one piece to the next tends to C^3 / 1728 = 151,931,373,056,000. Its logarithm to the base 10 is 14.18, so each piece adds about 14.18 correct digits.
 
-The size of the step is C^3 / 1728 = 151,931,373,056,000. Its logarithm to the base 10 is 14.18, so each piece adds about 14.18 correct digits.
+</details>
 
-**Why should you believe it?** We cannot prove this formula here. The proof needs a branch of number theory far beyond school, called complex multiplication, and this README relies on it [[1](#references)]. But you need not believe it blindly. Machin's formula you have just checked yourself. Our two sums share nothing but the number π, and they agree in every digit up to 100,000, the most that we compared. For Shanks's last digits there was no second sum to compare with. We have one.
+**Why should you believe it?** We cannot prove this formula here. It is the second thing that we use without a proof. The proof needs a branch of number theory far beyond school, called complex multiplication [[1](#references)]. But you need not believe it blindly. Machin's formula you have just checked yourself, and our two sums agree in every digit up to 100,000, the most that we compared. That is no proof. It shows that the first 100,000 digits agree, and two sums that share nothing but π would hardly agree so far by chance. For Shanks's last digits there was no second sum to compare with. We have one.
 
 ### Adding in pairs: binary splitting
 
-One thing is still wasteful. For 100,000 places there are 7,052 pieces. If you add them one after the other, the sum has 100,000 digits from the first piece to the last, and almost every step works with a very long number. **Try it first:** think of adding 1/2 + 1/6 + 1/24 + 1/120 with fractions. When do the numbers get long, if you add from left to right? And if you first add the pairs?
+One thing is still wasteful. For 100,000 places there are 7,052 pieces. If you add them one after the other, the sum has 100,000 digits from the first piece to the last, and almost every step works with a very long number.
 
-The trick is to keep fractions, not decimals, and to add neighbours first: pieces 1 and 2, 3 and 4, and so on. Then the pairs, then the pairs of pairs. Most of these sums are between short numbers. Only the last few are long, and then _both_ numbers are long. For that case there is a way to multiply that is much faster than the one you learned at school; [factorial](../factorial/README.md) tells its story. Only at the very end do we need one long division and one root.
+The trick is to keep fractions, not decimals, and to add neighbours first: pieces 1 and 2, 3 and 4, and so on. Then the pairs, then the pairs of pairs. Most of these sums are between short numbers. Only the last few are long, and then _both_ numbers are long. For that case there is a way to multiply that is much faster than the one you learned at school; [factorial](../factorial/README.md) tells its story. The trick splits both numbers, so it needs two long ones. Only at the very end do we need one long division and one root.
 
-This is called _binary splitting_. It starts from the fact that one piece is the one before it times a simple fraction. Leave out the sign, which is written | |. For k ≥ 1:
+This is called _binary splitting_. [e](../e/README.md#adding-in-pairs-binary-splitting) does it step by step with small fractions. Here it gives two long whole numbers, Q and T, for the first N pieces: T/Q is their sum, and
+
+    π ≈ 426880 · √10005 · Q / T
+
+<details>
+<summary>The formulas, with their proof</summary>
+
+**Two pieces first.** Call the pieces of the sum S u_0, u_1, u_2 and so on. The first piece is u_0 = 13,591,409. The second is u_1 = −5 · (A + B) / 10,939,058,860,032,000 = −2,793,657,715 / 10,939,058,860,032,000. As one fraction:
+
+```text
+u_0 + u_1 = (10,939,058,860,032,000 · 13,591,409 − 2,793,657,715) / 10,939,058,860,032,000
+          = 148,677,223,041,765,871,430,285 / 10,939,058,860,032,000
+          = 13,591,408.99999974462…
+```
+
+Then 426880 · √10005 divided by this sum is 3.14159265358979323846264338358…. It agrees with π = 3.14159265358979323846264338327… through 27 decimal places.
+
+**The general rule** starts from the fact that one piece is the one before it times a simple fraction. Leave out the sign, which is written | |. For k ≥ 1:
 
     |u_k| / |u_(k−1)| = p(k) / q(k) · (A + B·k) / (A + B·(k−1))
     p(k) = (6k − 5)(2k − 1)(6k − 1)        q(k) = k^3 · C^3 / 24
@@ -170,16 +203,9 @@ Now take all of the first N pieces, the range [0, N). Because p(0)/q(0) = 1, the
 
     π ≈ 426880 · √10005 · Q(0,N) / T(0,N)
 
-**By hand, with two pieces:** take N = 2. The leaf for k = 1 is P = 5 (since 1 · 1 · 5), Q = 10,939,058,860,032,000 and T = −5 · (A + B) = −5 · 558,731,543 = −2,793,657,715. The leaf for k = 0 is P = Q = 1, T = 13,591,409. Merge them:
+With these names the two pieces are two leaves. The leaf for k = 1 is P = 5 (since 1 · 1 · 5), Q = 10,939,058,860,032,000 and T = −5 · (A + B) = −2,793,657,715. The leaf for k = 0 is P = Q = 1, T = 13,591,409. The rule for T merges them into the fraction above.
 
-```text
-Q(0,2) = 1 · 10,939,058,860,032,000
-T(0,2) = Q(1,2) · T(0,1) + P(0,1) · T(1,2)
-       = 10,939,058,860,032,000 · 13,591,409 − 2,793,657,715
-       = 148,677,223,041,765,871,430,285
-```
-
-So S_2 = T(0,2)/Q(0,2) = 13,591,409 − 0.00000025538… = 13,591,408.99999974462…. Then π ≈ 426880 · √10005 / S_2 = 3.14159265358979323846264338358…. It agrees with π = 3.14159265358979323846264338327… through 27 decimal places. One piece alone (N = 1, S_1 = 13,591,409) gives 3.14159265358973420…, right to 13 places.
+</details>
 
 ### Side by side
 
@@ -194,7 +220,7 @@ These are small programs in plain Python, each on one core, on the machine `clau
 
 A dash was not run. The whole job for 100,000 places, with the digits written to a file, takes 7.1 s, 1.26 s and 0.26 s, and at 1,000 places all three write the same file as our `pi.py`.
 
-What do you see? The better formula made it about 6 times as fast at 100,000 places. Adding in pairs, with the very same formula, made it 5 times as fast again. **A better formula is worth much, and a better order of the same work can be worth as much.**
+What do you see? The better formula made it about 6 times as fast at 100,000 places, and adding in pairs 5 times as fast again.
 
 ### What did the first program measure?
 
@@ -202,34 +228,31 @@ Back to January. The line was
 
     pi_value = mpmath.pi
 
-`mpmath` is a library for long numbers. What it hands out as `mpmath.pi` is not a number with a million digits. It is a promise: "I will work out π when you need it, with as many digits as you ask for then." To take a promise costs nothing. We ran the line again on `claude`, for a million places:
+`mpmath` is a library for long numbers. What it hands out as `mpmath.pi` is not a number with a million digits. It is a promise: "I will work out π when you need it, with as many digits as you ask for then." To take a promise costs nothing.
+
+Why did showing 100 digits cost the work of a million? The program had told the library to work with a million digits. So the promise was kept with a million digits, whatever one then wanted to see. We ran the line again on `claude`, for a million places:
 
     pi_value = mpmath.pi      0.0000005 seconds
     the first real use of it  0.43 seconds
 
-All the work happened a moment later, when the program showed the first 100 digits. No clock was running then. So the first program of this repository made the classic mistake of measuring: the clock was right, and it was held against the wrong thing. Before you believe a time, ask what was measured. Before you believe a digit, ask who checked it. Two months later, on 20 March 2026, `pi.py` got a formula of its own, the one with 14 digits at a time.
+All the work happened a moment later, when the program showed the first 100 digits. No clock was running then. So the first program of this repository made the classic mistake of measuring: the clock was right, and it was held against the wrong thing. (`mpmath` is faster here than our small Python program in the table, 0.43 s against 9.6 s, because it hands its long numbers to GMP, a much faster library than Python's own numbers.)
+
+There is one more surprise. Inside the library stands the same formula as on this page: Chudnovsky's, added in pairs (`mpmath` 1.4.1, file `libmp/libelefun.py`). So the first program had the best way from the first day, hidden behind one line. Two months later, on 20 March 2026, `pi.py` got its own code for it. Now the clock runs while the series is added, the digits have a clock of their own, and you can read every step.
+
+Before you believe a time, ask what was measured. Before you believe a digit, ask who checked it.
 
 ## How this program does it
 
-Both programs use the Chudnovsky series with binary splitting. They compute Q and T for the first N pieces as exact whole numbers, on all cores of the machine. Then they take one square root and one division, 426880 · √10005 · Q / T, and turn the result into decimal digits. Both write the digits to `pi_<d>_digits.txt` in the current directory. How the work is shared between the cores is in the [reference](REFERENCE.md#how-the-two-programs-share-the-work).
+Both programs use the Chudnovsky series with binary splitting. You ask for d decimal places. They compute Q and T for the first N = ⌊d/14⌋ + 10 pieces as exact whole numbers, on all cores of the machine (⌊ ⌋ means: round down). Then they take one square root and one division, 426880 · √10005 · Q / T, and turn the result into decimal digits. Both write the digits to `pi_<d>_digits.txt` in the current directory. How the work is shared between the cores is in the [reference](REFERENCE.md#how-the-two-programs-share-the-work). How many guard digits they carry, and why the printed digits are right, is in the [error bound](REFERENCE.md#the-error-bound-in-full).
 
-Without the library `gmpy2`, `pi.py` does not do any of this. It asks `mpmath` for π, which is slower and is not the method on this page.
-
-### How many pieces, and how many digits
-
-**How many pieces.** The programs add N = ⌊d/14⌋ + 10 pieces. ⌊ ⌋ means: round down. The 10 extra pieces are worth about 140 digits.
-
-**What is left out.** The pieces change sign from one to the next, and each is much smaller than the one before. For such a sum, all that is left out is smaller than the first piece left out:
-
-```text
-|S − S_N| ≤ |u_N|
-```
-
-**How many digits are carried.** The last step keeps w = ⌊d · log2 10⌋ + 100 binary places. That is d decimal places and about 30 more.
-
-The full error bound is in the [reference](REFERENCE.md#the-error-bound-in-full).
+Without the library `gmpy2`, `pi.py` does not do this work itself. It asks `mpmath` for π. That library uses the same series, also added in pairs, but on one core and, without `gmpy2`, with Python's own whole numbers, so it is slower.
 
 ### From math to code
+
+Each step of the method has its place in the code of both programs.
+
+<details>
+<summary>The table, for readers of code</summary>
 
 | Step                                       | Mathematics                                        | Python                              | Rust                                |
 | ------------------------------------------ | -------------------------------------------------- | ----------------------------------- | ----------------------------------- |
@@ -246,14 +269,9 @@ The full error bound is in the [reference](REFERENCE.md#the-error-bound-in-full)
 | Decimal digits, d + 1 significant, cut     | integers                                           | `pi.py:_gmpy2_str_from_QT`          | `pi-rs/src/lib.rs:fixed_to_decimal` |
 | Place the decimal point                    | one integer digit, then d decimals                 | `pi.py:_format_mantissa`            | `pi-rs/src/lib.rs:fixed_to_decimal` |
 | Fallback digits without gmpy2              | mpmath formatting, rounded down                    | `pi.py:_pi_to_str`                  | —                                   |
-| Fallback value without gmpy2               | not Chudnovsky: mpmath's `pi` at d + 50 digits     | `pi.py:calculate_pi_high_precision` | —                                   |
+| Fallback value without gmpy2               | mpmath's `pi` at d + 50 digits (the same series, inside the library)     | `pi.py:calculate_pi_high_precision` | —                                   |
 
-Departures from the textbook form:
-
-- The textbook sum divides each term; the code keeps (P, Q, T) as exact integers and divides once, as derived above. P at the top is computed and discarded.
-- The term count has 10 guard terms, which is far more than the truncation bound needs (the bound is 10^(−d−100) at that count); it is a safety margin rather than a derived minimum.
-- The result string is the truncation of π at d decimals, not the correctly rounded value.
-- Python's chunk boundaries do not coincide with Rust's recursion; both compute the same exact (Q, T) because binary splitting is associative over adjacent ranges, so the integers are identical and only the order of multiplications differs.
+</details>
 
 ## Outside work
 
@@ -274,18 +292,13 @@ The whole job on the machine `claude` (AMD Ryzen Threadripper 3960X, 24 cores, 4
 
 | Digits         | Python time | Python memory | Rust time | Rust memory  |
 | -------------- | ----------- | ------------- | --------- | ------------ |
-| 10             | 0.39 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
-| 100            | 0.38 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
-| 1,000          | 0.38 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
-| 10,000         | 0.39 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
-| 100,000        | 0.48 s      | — (run < 1 s) | 0.01 s    | — (run < 1 s) |
 | 1,000,000      | 0.69 s      | — (run < 1 s) | 0.22 s    | — (run < 1 s) |
 | 10,000,000     | 6.15 s      | 242.4 MiB     | 3.26 s    | 199.3 MiB    |
 | 100,000,000    | 87.35 s     | 1.75 GiB      | 48.85 s   | 1.84 GiB     |
 | 1,000,000,000  | > 10 min    | not reported  | 545.45 s (`workstation`) | 11.39 GiB RSS |
 | 10,000,000,000 | not run     | not run       | > 64 GB   | not reported |
 
-A row with `— (run < 1 s)` was too short to measure its memory. For a small size the Python time is mostly the start of Python itself. [How we measured](REFERENCE.md#how-we-measured) says how the figures were taken and why some runs stopped.
+A row with `— (run < 1 s)` was too short to measure its memory. At 1,000,000 digits about half of the Python time is the start of Python itself. Times for 100,000 digits and fewer, and [how we measured](REFERENCE.md#how-we-measured), are in the reference. It says how the figures were taken and why some runs stopped.
 
 ## How to run it
 
@@ -311,6 +324,8 @@ Generating preview of π (50 digits)...
 ...
 Full precision π saved to pi_50_digits.txt
 ```
+
+This time the 0.00 seconds are true: for so few digits the work takes less than a hundredth of a second, and the clock runs while it is done.
 
 Rust (build first with `make pi` in `pi-rs/`; `--show` also prints all the digits):
 

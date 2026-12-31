@@ -1,6 +1,6 @@
 # factorial: reference
 
-For people who use the program in a script, or who maintain it. The lesson is in the [README](README.md): what the program computes, how, and why this way.
+For people who use the program in a script, or who maintain it. The lesson is in the [README](README.md): what the program computes, how, and why this way. The letter `n`, or `N`, is the number whose [factorial](README.md#what-it-computes) is computed.
 
 ## Usage
 
@@ -39,7 +39,7 @@ factorial [--show] [--yes] [--smoke] [SIZE]
 
 With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (computes SIZE!, 0-4294967295): `; unlike the Python program it does not ask again after a bad answer.
 
-Output: progress goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <file> ...` and `<d> digits written to <file> in <t>s`. With `--show` the digits are printed before that last line. Standard output is empty unless `--show` or the prompt is used. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run, and written only after the calculation ends.
+Output: progress goes to standard error: the backend line with the rayon thread count, `Computing <N>! ...`, `Computed in <t>s`, `Writing <d> digits to <file> ...` and `<d> digits written to <file> in <t>s`. With `--show` the digits are printed before that last line. Standard output is empty unless `--show` or the prompt is used. The thread count is the machine's. The digits file is `factorial_<N>.txt` in the current directory, overwritten on each run, and written only after the calculation ends.
 
 N ≥ 37,000,000 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 37000000 is a large run; pass --yes to proceed.` The Python program has no such refusal. The upper limit is 2³² − 1 because `sieve` stores primes as `u32`.
 
@@ -53,7 +53,14 @@ When the system refuses to start threads, for example in a container with a low 
 
 Measured on host `claude` (AMD Ryzen Threadripper 3960X, 24 cores / 48 threads, 247 GiB), 2026-12-03, one run at a time, with the one-minute load average between 1.03 and 1.31 at the start of each run. Commands, from the repository root: `python3 factorial/factorial.py N` (Python 3.14.8, gmpy2 2.3.2) and `factorial/factorial-rs/target/release/factorial N` (factorial 0.2.0, release build). Time is wall-clock seconds as reported by the harness, rounded to 0.01 s; for runs under 60 s it is the median of three runs and memory the largest of the three, longer runs are a single run. Memory is the peak anonymous memory (`anon_peak_bytes`) of the run. The harness samples memory at the start and then once a second, so a run under 1 s records one early sample, not a peak; those cells show `— (run < 1 s)`. Source: `docs/superpowers/evidence/readme-performance/factorial.txt`, produced by `docs/superpowers/evidence/readme-performance/measure.sh`.
 
-The table is under [Performance](README.md#performance).
+The table is under [Performance](README.md#performance). Its rows for small N are here:
+
+| N             | Digits      | Python time | Python memory | Rust time | Rust memory |
+| ------------- | ----------- | ----------- | ------------- | --------- | ----------- |
+| 10            | 7           | 0.08 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 100           | 158         | 0.08 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 1,000         | 2,568       | 0.08 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
+| 10,000        | 35,660      | 0.17 s      | — (run < 1 s) | 0.00 s    | — (run < 1 s) |
 
 The digit counts are the sizes of the output files in the evidence file. The Python 10⁹ run was not attempted because the ladder stops at the first failure.
 
@@ -65,9 +72,13 @@ Practical limits on this machine under a 10-minute cap: Python reaches N = 10⁷
 
 The times and counts under [Side by side](README.md#side-by-side) come from [a measuring program](../docs/superpowers/evidence/readme-ways/factorial.py), not from `factorial`; its [output](../docs/superpowers/evidence/readme-ways/factorial.txt) is kept. Its counts of small multiplications come from a model of CPython's multiplication, which treats a square like any other product and does not count additions.
 
+The times for 52! are not in that output. Each is the best of 5 series of 10,000 calls in one process (Python 3.14.8, `claude`, 2026-12-31): `math.factorial` 0.6 µs, in order 5 µs, balanced 6 µs, prime swing 21 µs.
+
+The cost of the worker processes was measured the same day: `calculate_factorial(100000)` with gmpy2 took 0.31 s with 48 workers and 0.02 s on one core.
+
 ### Cost of the algorithm
 
-The program runs recursion (3).
+The program runs recursion (3) of the [README](README.md#prime-swing-multiply-less); swing, formulas (1) and (2) and the floor `⌊ ⌋` are explained there too.
 
 1. Sieve the primes up to N once (sieve of Eratosthenes) and reuse the list at every recursion level.
 2. Recurse on ⌊N/2⌋ first, then compute swing(N) from the primes up to N using (2), then return `swing · half · half`.
@@ -82,7 +93,7 @@ Cost, with N the input and `M(b)` the cost of multiplying two b-bit integers:
 ### Why Python and Rust differ
 
 - **Parallelism.** For each swing the primes up to m are split into as many equal chunks as there are CPUs, each chunk's product is computed independently, and the chunk products are multiplied together. Rust cuts the list into consecutive pieces; Python deals the primes out in turn. Rust always does this with rayon (`par_chunks`, then `reduce`). Python does it only when at least 1,000 primes are involved (`_MIN_PARALLEL_PRIMES`), through a `ProcessPoolExecutor` (`fork` on Linux, `spawn` on macOS); below that, or if the pool cannot start (`PermissionError` or `OSError`, for example no semaphore support), it computes serially. The serial path for fewer than 1,000 primes is silent; only the pool-failure fallback prints a message. Python's chunk products return as plain `int`, which keeps them picklable.
-- **Big-integer arithmetic.** Rust uses GMP through `rug`, whose multiplication switches to FFT-based algorithms for very large operands. Python uses GMP through `gmpy2`: `_compute_swing_chunk` and `_factorial_rec` start their products at `mpz(1)`, so the multiplications are GMP's. Without `gmpy2` they stay on built-in `int`, which CPython multiplies with Karatsuba (about O(b^1.58)). Turning the finished value into decimal text still goes through CPython's `int`, and at large N that conversion is most of the Python run.
+- **Big-integer arithmetic.** Rust uses GMP through `rug`, whose multiplication switches to FFT-based algorithms for very large operands. Python uses GMP through `gmpy2`: `_compute_swing_chunk` and `_factorial_rec` start their products at `mpz(1)`, so the multiplications are GMP's. Without `gmpy2` they stay on built-in `int`, which CPython multiplies with [Karatsuba](README.md#what-does-a-multiplication-cost) (about O(b^1.58)). Turning the finished value into decimal text still goes through CPython's `int`, and at large N that conversion is most of the Python run.
 - **Concurrency in practice.** The Python run at N = 10⁷ used about 102% of one CPU over its 267 s (`time -v` in the evidence file; measured before the Python program multiplied with GMP): the time goes into the large single-threaded multiplications and the final decimal conversion, not into the swing chunks.
 - **Memory.** Both keep the N-byte sieve and the prime list, the recursion's intermediate factorials, the result, and its decimal string. The measured peak at N = 10⁸ in Rust is 2.33 GiB, of which the sieve is about 0.1 GB; the rest was not broken down.
 
@@ -90,12 +101,24 @@ Cost, with N the input and `M(b)` the cost of multiplying two b-bit integers:
 
 ### What is proven and what is conjectured
 
-Everything in the mathematics of the [README](README.md#how-it-works) and of its formulas is proven: identity (1) is the definition, formula (2) is proved above from Legendre's formula, and recursion (3) follows from them. Nothing in this project depends on a conjecture. The complexity result cited under [Cost of the algorithm](#cost-of-the-algorithm) is a published theorem of Borwein [[5](README.md#references)]; this program does not claim to attain it.
+Everything in the mathematics of the [README](README.md#how-it-works) and of its formulas is proven: formula (1) follows from the definition of the swing, formula (2) is proved [there](README.md#prime-swing-multiply-less) from Legendre's formula, and recursion (3) follows from them. Nothing in this project depends on a conjecture. The complexity result cited under [Cost of the algorithm](#cost-of-the-algorithm) is a published theorem of Borwein [[5](README.md#references)]; this program does not claim to attain it.
+
+### Exact numbers
+
+Exact integer arithmetic, no rounding error. Every quantity the program forms is an integer: primes, exponents, prime powers, partial products, the swing and the factorial itself. Python's built-in `int` and Rust's `rug::Integer` (GMP) are arbitrary-precision integers, so each addition and multiplication returns the exact result at any size, and no floating-point number takes part in the calculation (only the elapsed time that the programs print is one). The only limits are time and memory.
+
+Two consequences follow. First, the order in which partial products are combined does not matter, because integer multiplication is associative and commutative; this is what makes the parallel chunking in [How this program does it](README.md#how-this-program-does-it) safe. Second, the answer can be checked bit for bit against known values (see [How it is checked](#how-it-is-checked)); there is no tolerance to choose.
+
+Python refuses to convert an integer with more than 4,300 digits to a string unless the limit is lifted; `main()` calls `sys.set_int_max_str_digits(0)` so large results can be written.
+
+### How many digits
+
+The decimal expansion of n! has ⌊log₁₀ n!⌋ + 1 digits (OEIS [A034886](https://oeis.org/A034886)). Here log₁₀ x is the power to which 10 must be raised to give x. Stirling's series, a proven formula for large n, gives ln n! = n ln n − n + ½ ln(2πn) + o(1). Here ln is the natural logarithm and o(1) is an error that goes to 0 as n grows. The formula is accurate enough to predict the digit count of the large runs in [Performance](README.md#performance): 5,565,709 for n = 10⁶, 65,657,060 for n = 10⁷ and 756,570,557 for n = 10⁸. These match the output files exactly. The program does not use Stirling's formula; it is only a check on size.
 
 ### How it is checked
 
 - **Known values.** The Python tests compare `calculate_factorial` with exact values for 0, 1, 2, 3, 4, 5, 10 and 20 (the table `FACTORIAL_REF`; OEIS [A000142](https://oeis.org/A000142)), and the Rust tests check 0!, 1!, 5!, 10! and 20!. The swing values are checked against hand-computed ones (for example swing(6) = 20, the central binomial coefficient 6!/(3!)², OEIS [A000984](https://oeis.org/A000984)), and the identity swing(6) · (3!)² = 6! = 720 is a test in both languages.
-- **Cross-check at scale.** The digit counts of the large Performance runs (10⁶, 10⁷, 10⁸) equal the counts Stirling's series predicts, as described in [How many digits](README.md#how-many-digits).
+- **Cross-check at scale.** The digit counts of the large Performance runs (10⁶, 10⁷, 10⁸) equal the counts Stirling's series predicts, as described in [How many digits](#how-many-digits).
 - **Tests.** Python: unit tests for the sieve, the chunk worker, the pairwise product, the swing, the CLI and its exit codes, the output file, and the serial fallback when the process pool is unavailable, plus Hypothesis property tests (the recurrence n! = n · (n−1)! for n up to 50). Rust: unit tests in `src/lib.rs` and `src/main.rs`, a CLI test file `tests/cli.rs`, and `proptest` properties.
 - **Coverage and mutation testing.** See the [Coverage](../README.md#coverage) and [Mutation](../README.md#mutation) sections of the root README. The figures live there, not here.
 

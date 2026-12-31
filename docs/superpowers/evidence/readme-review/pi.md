@@ -14,22 +14,22 @@ The statements of `pi/README.md` on `origin/master`, from top to bottom, grouped
 | Quick start | Python and Rust commands and output | corrected | real output of 2026-12-31 in place of `...` for CPU count and versions | README, Quick start |
 | Symbols | d, k, N, A, B, C, a_k, S, S_N, P, Q, T, p, q | corrected | each is explained where it first appears; a_k is now u_k because a starts a range | README, How it works and Ways to solve it |
 | Symbols | M(n) | kept | moved | REFERENCE, Time and memory in theory |
-| The series | Formula for 1/π, the factor C^(3/2), π = 426880·√10005/S, 14.18 digits | corrected | Σ and ! explained; u_k | README, Chudnovsky |
+| The series | Formula for 1/π, the factor C^(3/2), π = 426880·√10005/S, 14.18 digits | corrected | Σ and ! explained; u_k | README, Chudnovsky; the step to 426880 folded |
 | The series | Complex multiplication paragraph | corrected | one sentence in the lesson | README, Chudnovsky; REFERENCE, The proof of the series |
-| Binary splitting | Ratio, its proof, P, Q, T, leaf, merge, proof of the T rule | corrected | simpler words; u_k; the bars of an absolute value and Π explained | README, Adding in pairs |
-| Binary splitting | P(0,N) is never used at the top | kept | stands under Departures | README, From math to code |
-| Worked example | N = 2 | corrected | two error figures in e-notation left out; the decimal places say the same | README, Adding in pairs |
-| Precision | Three things bound the error; term count; truncation bound | corrected | the lesson keeps the count, the simple reason and abs(S − S_N) ≤ abs(u_N) | README, Precision and How many pieces; REFERENCE, The error bound in full |
+| Binary splitting | Ratio, its proof, P, Q, T, leaf, merge, proof of the T rule | corrected | simpler words; u_k; the bars of an absolute value and Π explained | README, Adding in pairs, folded |
+| Binary splitting | P(0,N) is never used at the top | kept | stands under Departures | REFERENCE, Departures from the textbook form |
+| Worked example | N = 2 | corrected | two error figures in e-notation left out; the decimal places say the same | README, Adding in pairs, folded |
+| Precision | Three things bound the error; term count; truncation bound | corrected | the lesson keeps the count, the simple reason and abs(S − S_N) ≤ abs(u_N) | REFERENCE, The error bound in full; README, How this program does it links it |
 | Precision | Working precision, bit level; conversion; fallback backend | corrected | p bits is now w bits, because p(k) is the ratio | REFERENCE, The error bound in full |
-| Precision | Rounding carries at the Feynman point; the bug until 2026-12-23 | kept | also in the lesson | README, Precision; REFERENCE, The error bound in full |
+| Precision | Rounding carries at the Feynman point; the bug until 2026-12-23 | kept | also in the lesson | REFERENCE, The error bound in full; README, What it computes links it |
 | Proven and conjectured | Three bullets | corrected | links follow the new places | REFERENCE, Proven and conjectured |
 | Algorithm | N, Q and T, integer fixed point, history of the MPFR limit | corrected | the lesson says it in short | README, How this program does it; REFERENCE, How the two programs share the work |
 | Algorithm | Time and memory in theory; measured peak | kept | moved | REFERENCE, Time and memory in theory |
 | Algorithm | How Python and Rust differ | corrected | the worker is forked on Linux only; one chunk up to N = 100 (d below 1,274), not d below about 1,260 | REFERENCE, How the two programs share the work |
-| From math to code | Rows with code; departures | corrected | p bits is now w bits | README, From math to code |
+| From math to code | Rows with code; departures | corrected | p bits is now w bits | README, From math to code, table folded; the departures in REFERENCE, Departures from the textbook form |
 | From math to code | Four rows without code | kept | moved | REFERENCE, Results without code |
 | Usage | Python and Rust arguments, behaviour, exit codes, output file | kept | moved | REFERENCE, Usage |
-| Performance | Table | corrected | 'see below' left out of one cell | README, Performance |
+| Performance | Table | corrected | 'see below' left out of one cell | README, Performance (from 1,000,000 digits); REFERENCE, How we measured (small sizes) |
 | Performance | Method, stop reasons, the workstation run, practical limits | kept | moved | REFERENCE, How we measured |
 | Correctness | Comparisons, tests, coverage | kept | moved | REFERENCE, Correctness |
 | Build and test | Dependencies and targets | kept | moved | REFERENCE, Build and test |
@@ -47,14 +47,43 @@ The statements of `pi/README.md` on `origin/master`, from top to bottom, grouped
 | Two sums agree up to 100,000 | `readme-ways/pi.py`, `check_runs` |
 | Each of 7,052 pieces has 100,000 digits | false: pieces shrink, the sum stays long (`chudnovsky_sum`): corrected |
 | Shanks: school at Houghton-le-Spring, 707 places 1873, Ferguson, desk calculator, 528th | Wikipedia, William Shanks |
-| The single omitted 0 | search excerpts of Hayes: term 248, and further errors: 'the mistake' is now 'the first of the mistakes'. The article's page refused the fetch |
-| Hayes: volume 102, page 342, DOI | Crossref; end page 345 not checked |
+| Machin 1706, the boarding school, 707 places in 1873, wrong from the 528th, Ferguson's desk calculator, the omitted 0 (position 530 in term 248, probably while copying) and later slips | the article of Hayes itself, in the web archive, read by the orchestrator and by the claim checker; the builder had only search excerpts | supports the text |
+| Hayes: volume 102, pages 342-345, DOI | Crossref (volume, first page, DOI); the pages from a published review, found by the claim checker | right |
 | Shanks had no second way | says more than known: now 'compared his sum with no second one' |
 | Quick start output | run on `claude`, 2026-12-31 |
 
 ## Readers
 
-{{round 1}}
+### Student and editor
+
+| Finding | Answer |
+| --- | --- |
+| Two things are used without proof, not one | both named under What you need and where they stand |
+| The puzzle on rounding came before any method | moved after Machin, with why the error is not in thousands |
+| Precision, the cut and the piece count were heavy this early | Precision is short; the rest is in the reference |
+| Why the error of Leibniz is about 1/N | the jump around π explained; decimals are counted after the point |
+| The arctan series came with no reason to trust it | a calculator check with t = 1/5 |
+| The tangent rules were used before they were stated; 45° and π/4 mixed | both rules stated first; π/4 throughout |
+| Chudnovsky opened with the hardest formula | the 13 and 27 places come first |
+| The proofs of binary splitting stopped the reader | folded, with two pieces as an example first; e has the small fractions |
+| The side-by-side moral belongs to factorial | removed |
+| Why does showing 100 digits cost a million? | answered |
+| The code table and small times are not for every reader | table folded; small sizes in the reference |
+| Three lessons that belong together were not named | named after What you need |
+
+### Claim checker
+
+| Finding | Answer |
+| --- | --- |
+| "Each piece is about 1.5 · 10^14 times smaller" is not true of the first steps | said for far along the series |
+| Agreement to 100,000 digits read as proof | says that it is no proof, and what it shows |
+| "A second formula is twice the work" | about three times Machin's pieces (computed: 1,915 against 655 for 707 places) |
+| mpmath uses the same series | read in mpmath 1.4.1, `libmp/libelefun.py`: `bs_chudnovsky`; the lesson says it |
+| Why the fallback is slower | one core, and without gmpy2 mpmath uses Python's own whole numbers |
+| "Now the clock runs while the work is done" | `pi.py` has one clock for the series and one for the digits: said so |
+| 934 pieces belong to the run with 10 guard digits | the puzzle says more than 900 |
+| 0.00 seconds in the quick start | a sentence says why it is true here |
+| Links for letters that only the lesson explains | added in the reference |
 
 ## Links
 
@@ -62,7 +91,7 @@ The statements of `pi/README.md` on `origin/master`, from top to bottom, grouped
 
 ## Version reviewed
 
-`git hash-object pi/README.md`: `ad8e055b491b9624551aed725af662c95d8bf3dc`
+`git hash-object pi/README.md`: `6b25a6fba7941943080481ab909c1cb89adee91d`
 
 ## Review of 2026-12-03 (the README before the teaching layout)
 

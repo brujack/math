@@ -11,20 +11,20 @@ Every statement of `e/README.md` on `origin/master`, from top to bottom, by sect
 | e | Back to the repository README | corrected | joined with What it computes | README, What it computes |
 | What it computes | First N places, truncated; Python and Rust agree; OEIS A001113; the fallback prints the same digits | corrected | the lesson says it shorter; the full text is for the maintainer | README, What it computes; REFERENCE, What is checked |
 | Quick start | The Python and Rust commands and their listings | kept | moved | README, Quick start |
-| The mathematics, Definitions | n!, e, N, S_N, D | corrected | n! has an example; "term" is called a piece first; the d/dx definition is named as the usual one of calculus | README, Definitions |
-| The series | Theorem 1 and its proof sketch | corrected | the sketch says that it uses first-year calculus | README, From the bank to a sum |
-| The series | S_N, Theorem 2 and its proof, what D digits need | kept | moved | README, From the bank to a sum |
+| The mathematics, Definitions | n!, e, N, S_N, D | corrected | no block of notation at the start: each letter stands where it is first needed | README, From the bank to a sum, The e of calculus, How close after N pieces, Precision |
+| The series | Theorem 1 and its proof sketch | corrected | the proof is folded and says that it uses first-year calculus | README, The e of calculus |
+| The series | S_N, Theorem 2 and its proof, what D digits need | corrected | a picture of the rest first, the proof folded, the rule for D places said by hand | README, How close after N pieces; README, Precision |
 | Binary splitting | A running fraction costs a long division per term; one exact fraction per range; sub-quadratic multiplication | corrected | said as the trick of adding neighbours first; the fast multiplication is a link to factorial | README, Adding in pairs |
-| Binary splitting | P, Q, Theorem 3, its proof, the leaf | kept | moved | README, Adding in pairs |
-| Worked example | N = 4 | kept | moved | README, Adding in pairs |
-| Proven and conjectured | Theorems 1 to 3 proven; nothing conjectured; normality open and unused | corrected | "normal" is explained; Theorem 3 stands further down | README, Proven and conjectured |
-| Precision | Terms: the formula for N and the spot checks | corrected | the lesson says the idea; the formula is for the maintainer | README, Precision; REFERENCE, Precision |
+| Binary splitting | P, Q, Theorem 3, its proof, the leaf | corrected | plain fractions first; the proof folded; the factor a! said | README, Adding in pairs |
+| Worked example | N = 4 | corrected | stands before the general statement, with the rule of a merge in words | README, Adding in pairs |
+| Proven and conjectured | Theorems 1 to 3 proven; nothing conjectured; normality open and unused | corrected | for the maintainer; normality said as blocks of the same length | REFERENCE, Proven and conjectured |
+| Precision | Terms: the formula for N and the spot checks | corrected | the lesson gives the rule by hand and the margin of 50 pieces | README, Precision; REFERENCE, Precision |
 | Precision | Digits from an integer division; why not MPFR; preview; limit; mpmath fallback | corrected | moved; links point to the README | REFERENCE, Precision |
 | Algorithm | Method, cost, how Python and Rust split the range | corrected | the lesson has a short form; the text moved | README, How this program does it; REFERENCE, Inner workings |
-| From math to code | The table and the departures | corrected | the two rows of theorems without code are dropped; the theorems stand under How it works | README, From math to code |
+| From math to code | The table and the departures | corrected | the table is folded without the two rows of theorems; the departures moved | README, From math to code; REFERENCE, Inner workings |
 | Usage | Python and Rust: arguments, exit codes, output file, threads | kept | moved | REFERENCE, Usage |
 | Performance | The way of measuring; the practical limits; the 10^9 row | corrected | moved; the lesson keeps one sentence on the machine and one on 10^9 | README, Performance; REFERENCE, Time and memory |
-| Performance | The table | corrected | three cells are worded without "see below" and `u32` | README, Performance |
+| Performance | The table | corrected | the lesson keeps 1,000, a million and above; all sizes stand in the reference | README, Performance; REFERENCE, Time and memory |
 | Correctness | Known values, the tests, coverage and mutation | kept | moved | REFERENCE, What is checked |
 | Build and test | Dependencies and targets | kept | moved | REFERENCE, Build and test |
 | References | OEIS A001113, OEIS A000142, Brent and Zimmermann | corrected | numbered 1 to 3 in the same order | README, References |
@@ -48,7 +48,35 @@ The step from the bank to the sum is proven in two steps: each piece of the bank
 
 ## Readers
 
-{{round 1}}
+One round: a student, an editor and a claim checker. Their findings reached the builder as one list that does not say who raised which, apart from the example of the student. The two tables split them by kind: how the lesson reads, and whether a statement holds.
+
+### Student and editor
+
+| Finding | Answer |
+| --- | --- |
+| The calculus definition stands before the reader needs it | it follows the bank and the sum, as The e of calculus |
+| Long proofs interrupt the lesson | the proofs of Theorems 1 to 3 are folded; each statement has a plain sentence and an example before it |
+| Theorem 2 comes without a picture of the rest | the pieces after 1/4! stand first |
+| Binary splitting starts with P and Q | plain fractions first; P and Q name what was done |
+| The fast multiplication does not say why pairs help | "it needs two long ones" |
+| The short cut of squaring is not shown; why n errors become large | x^8 as three squarings; the power repeats one error n times |
+| The column of right digits is explained after its first table | the sentence stands at the first table |
+| The question on the ways has no answer at its place | a folded answer: 13 pieces against 10^10 payments |
+| The lesson does not return to the bank | Back to the bank, with 50 % for one and two years |
+| Table of code, proven and conjectured, small sizes are not for the lesson | folded, or in the reference |
+| The three lessons do not know each other | one paragraph links them |
+
+### Claim checker
+
+| Finding | Answer |
+| --- | --- |
+| That the bank reaches the sum was not proven | two steps of a proof |
+| A book was cited that nobody had read | removed; the web source is a link in the text |
+| "As many digits in N! as in 10^D" is not enough by hand | the rule asks for more; 9 and 10 pieces for 5 places |
+| "About 14 pieces" for ten digits, in the list of findings | 13 pieces give ten digits, 12 give nine |
+| "The wall for 100 % is the wall for every bank", in the list of findings | said for 50 % only: at another rate the wall is another number |
+| Q/P of a range in the middle is not the sum of its pieces | it is a! times the sum, shown for [2, 4) and [4, 6) |
+| The reference says N where it means D | D |
 
 ## Links
 
@@ -58,4 +86,4 @@ The step from the bank to the sum is proven in two steps: each piece of the bank
 | OEIS A001113, A000142 | the HTTP status | 200 for both; the sequences are those of today's README |
 | Brent and Zimmermann, ISBN 978-0-521-19469-3 | not looked at again | unchanged |
 
-`git hash-object e/README.md`: `d38a284121d57f6c064b346cfb57a87c3974f207`
+`git hash-object e/README.md`: `f9c0385b56d3dae757d490bad6d31094ab3948cd`

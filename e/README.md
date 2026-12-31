@@ -32,6 +32,8 @@ The programs here work out e to as many digits as you like. This README asks: **
 
 **What you need:** school mathematics up to about grade 11: powers, fractions, and formulas with a letter that counts. One proof uses a theorem from first-year calculus, and says so.
 
+This is one of three lessons that belong together: [factorial](../factorial/README.md), e and [pi](../pi/README.md), best in this order. Each can also be read alone.
+
 If you only want to run it, go to [How to run it](#how-to-run-it).
 
 ## What it computes
@@ -39,13 +41,6 @@ If you only want to run it, go to [How to run it](#how-to-run-it).
 You choose a number of decimal places, and the programs write e with that many places after the point into a file. The digits are cut off after the last place, not rounded. There are two programs, one in Python and one in Rust. They are part of the [math repository](../README.md).
 
 ## How it works
-
-### Definitions
-
-- n! is the factorial: 4! = 1 · 2 · 3 · 4 = 24. In general n! = 1 · 2 · ... · n, with 0! = 1 (OEIS [A000142](https://oeis.org/A000142)).
-- e is the unique number with d/dx e^x = e^x and e^0 = 1, evaluated at x = 1. This is the usual definition in calculus.
-- N is the number of pieces that are added (the pieces of a series are also called its terms); S_N is the partial sum of the first N terms.
-- D is the number of decimal places requested.
 
 ### From the bank to a sum
 
@@ -60,50 +55,77 @@ What is in this power? Multiply it out for n = 2: (1 + 1/2) · (1 + 1/2) = 1 + 2
 - The 1/n from two brackets: there are n(n − 1)/2 choices, so this piece is n(n − 1)/2 · 1/n² = 1/2 · (1 − 1/n). That is a little less than 1/2. It is the interest on the interest.
 - The 1/n from three brackets: there are n(n − 1)(n − 2)/6 choices, so this piece is 1/6 · (1 − 1/n) · (1 − 2/n). That is a little less than 1/6. And so on.
 
-The more often the bank adds the interest, the closer the factors such as 1 − 1/n come to 1. So the pieces come closer to 1, 1, 1/2, 1/6, 1/24, … The numbers under the fraction lines are 1, 1, 2, 6, 24, and that is 0!, 1!, 2!, 3!, 4!. So the wall should be
+The more often the bank adds the interest, the closer the factors such as 1 − 1/n come to 1. So the pieces come closer to 1, 1, 1/2, 1/6, 1/24, … The numbers under the fraction lines are 1, 1, 2, 6, 24. These are factorials, written with the sign !: 4! = 1 · 2 · 3 · 4 = 24, and 0! = 1 (OEIS [A000142](https://oeis.org/A000142)). So the wall should be
 
     e = 1/0! + 1/1! + 1/2! + 1/3! + 1/4! + …
 
 **Is that really so?** A larger n also brings more pieces, so let us be careful. Two steps are enough:
 
-- _The bank never gets above the sum._ Each of its pieces is at most as large as the piece of the sum in the same place, and the sum has more pieces.
-- _The bank gets as close as you like._ Take only the first ten pieces. When n grows, they come as close as you like to 1/0! + 1/1! + … + 1/9!, and the bank has all of these and more. The same is true for the first hundred pieces, or for any number of them.
+- _The bank never gets above the sum._ Each of its pieces is the piece of the sum in the same place times factors such as 1 − 1/n, and none of these is above 1. And the sum has more pieces.
+- _The bank gets as close as you like._ Take only the first ten pieces. When n grows, they come as close as you like to 1/0! + 1/1! + … + 1/9!, and the bank has all of these and more. The same is true for the first hundred pieces, or for any number of them. And the first pieces of the sum, if you take enough of them, come as close as you like to the whole sum; [Theorem 2](#how-close-after-n-pieces) below says how close.
 
-So the wall is exactly the sum. Theorem 1 says that this sum is also the e of calculus (see [Definitions](#definitions)).
+So the wall is exactly the sum.
+
+### The e of calculus
+
+People who know calculus meet the same number in another place: e^x is the only function that is its own derivative and is 1 at x = 0, and e is its value at x = 1. You do not need this for what follows. Theorem 1 says that it is the same number.
+
+Five pieces of the sum give 1 + 1 + 1/2 + 1/6 + 1/24 = 2.708…, and more pieces come closer to e.
 
 **Theorem 1.** e = sum over k ≥ 0 of 1/k!.
 
-_Proof sketch._ This step uses a theorem from first-year calculus. Taylor's theorem for e^x about 0 with the Lagrange remainder gives e^x = sum_{k<N} x^k/k! + e^t x^N/N! for some t between 0 and x. At x = 1 the remainder is below e/N!, which tends to 0. The coefficients are 1/k! because every derivative of e^x at 0 equals 1.
+In words: add 1/k! for k = 0, 1, 2 and so on without end, and you get the e of calculus.
 
-Write S_N = 1/0! + 1/1! + ... + 1/(N-1)!, the sum of the first N terms.
+<details>
+<summary>The proof</summary>
+
+_Proof sketch._ This step uses a theorem from first-year calculus. Taylor's theorem for e^x about 0 with the Lagrange remainder gives e^x = (the sum of x^k/k! for k below N) + e^t x^N/N! for some t between 0 and x, where N is any whole number above 0. At x = 1 the remainder is below e/N!, which tends to 0. The coefficients are 1/k! because every derivative of e^x at 0 equals 1.
+
+</details>
+
+### How close after N pieces
+
+Stop after 1/4!. What is missing is 1/5! + 1/6! + 1/7! + … Each of these is at least 5 times smaller than the one before it. So the whole rest is only a little more than its first piece.
+
+Write S_N for the sum of the first N pieces (the pieces of a series are also called its terms): S_N = 1/0! + 1/1! + ... + 1/(N−1)!.
 
 **Theorem 2 (truncation error).** For N ≥ 1, 0 < e − S_N < (N+1) / (N · N!).
 
-_Proof._ The tail is 1/N! · (1 + 1/(N+1) + 1/((N+1)(N+2)) + ...). Each later factor is at most 1/(N+1), so the bracket is below the geometric series 1 + r + r² + ... with r = 1/(N+1), which sums to (N+1)/N. ∎
+In words: what is left out after N pieces is only a little more than the first piece that is left out, 1/N!.
 
-To get D correct decimals the program needs the tail below 10^−D, so it needs N! ≥ about 10^D: N is chosen so that log10(N!) exceeds D (see [Precision](#precision)).
+<details>
+<summary>The proof</summary>
+
+_Proof._ The tail is 1/N! · (1 + 1/(N+1) + 1/((N+1)(N+2)) + ...). Each later factor is at most 1/(N+1), so the bracket is below the geometric series 1 + r + r² + ... = 1/(1 − r) with r = 1/(N+1), which is (N+1)/N. ∎
+
+</details>
 
 ### Precision
 
-How many pieces are enough? Theorem 2 answers. For D right places the part that is left out must be below about 10^−D, so N! must be about 10^D or more. The program picks N so that log10(N!) is above D, with a safety margin of extra pieces. (log10 of a number says about how many digits it has.) For a million places it takes 205,414 pieces.
+How many pieces are enough for D places after the point? For D places take pieces until N! has a few digits more than 10^D, not just as many. Take 5 places. With 9 pieces, 9! = 362,880 has as many digits as 10^5, and the sum is 2.71827877: the last of the 5 places is wrong. With 10 pieces the sum is 2.71828152, and all 5 are right.
 
-The program then divides two whole numbers and cuts after place D, so nothing is rounded on the way. The sum S_N is a little below e. So its digits could differ from those of e only if e had a long run of zeros just after place D. The details are in the [reference](REFERENCE.md#precision).
-
-### Proven and conjectured
-
-Theorems 1 and 2 stand above, and Theorem 3 stands under [Adding in pairs](#adding-in-pairs-binary-splitting). All three are proven here (standard results; for binary splitting see Brent and Zimmermann [[3](#references)]). Nothing here is conjectured. It is an open question whether e is normal in base 10, that is, whether every block of digits comes equally often. The program does not rely on it.
+The programs pick N by a formula and add 50 pieces as a margin. For a million places they take 205,414 pieces. The [reference](REFERENCE.md#precision) has the formula, and why the digits are cut off and not rounded.
 
 ## Ways to solve it
 
 **Try it first:** you now know two ways to e: be the bank and add the interest very often, or add the pieces 1, 1, 1/2, 1/6 and so on. Which one gives you ten digits sooner? And how many steps does the better one take?
 
+<details>
+<summary>The answer</summary>
+
+The sum, by far. It needs 13 pieces. The bank needs about 10^10 payments.
+
+</details>
+
 ### The bank: more and more often
 
-- _How good is it?_ Take n = 10, 100, 1,000 and so on. Each extra zero gives about one more right digit, and not more. For ten digits the bank must add the interest about 10^10 times. A computer can take a short cut and square again and again, and still it needs 5.9 s for 3,000 places. The series below needs 0.0018 s.
+- _How good is it?_ Take n = 10, 100, 1,000 and so on. Each extra zero gives about one more right digit, and not more. For ten digits the bank must add the interest about 10^10 times. A computer can take a short cut and square again and again: with x = 1 + 1/n, the power x^8 is ((x²)²)², three squarings instead of seven multiplications. Still it needs 5.9 s for 3,000 places. The series below needs 0.0018 s.
 - _And a trap._ Let the computer use its ordinary 64-bit numbers, which keep about 16 digits. **Try it first:** what happens when you take n larger and larger?
 
 <details>
 <summary>The answer</summary>
+
+The right digits count the 2 before the point.
 
 | n     | (1 + 1/n)^n in 64-bit numbers | Right digits |
 | ----- | ----------------------------- | ------------ |
@@ -114,13 +136,13 @@ Theorems 1 and 2 stand above, and Theorem 3 stands under [Adding in pairs](#addi
 | 10^15 | 3.03503520654…                | 0            |
 | 10^16 | 1.0                           | 0            |
 
-It gets better, then worse, and at last your dollar has not grown at all. The reason stands in the bracket: 1 + 1/n. Only the first few digits of 1/n fit beside the 1, and the power repeats that error n times. With n = 10^16 nothing of 1/n is left. So the computer adds nothing, and 1 to any power is 1. More work made the answer wrong.
+It gets better, then worse, and at last your dollar has not grown at all. The reason stands in the bracket: 1 + 1/n. Only the first few digits of 1/n fit beside the 1. One error of the size 1/10^16 is nothing, but the power repeats it n times. With n = 10^16 nothing of 1/n is left. So the computer adds nothing, and 1 to any power is 1. More work made the answer wrong.
 
 </details>
 
 ### The series: one piece after the other
 
-The pieces of the series shrink faster and faster, because each one is divided by the next number: by 2, by 3, by 4, … The right digits count the 2 before the point.
+The pieces of the series shrink faster and faster, because each one is divided by the next number: by 2, by 3, by 4, …
 
 | Pieces | Sum                       | Right digits |
 | ------ | ------------------------- | ------------ |
@@ -136,17 +158,13 @@ Twenty pieces, and you have 18 digits. You can do that with a pencil. For a mill
 
 **Try it first:** add 1/0! + 1/1! + 1/2! + 1/3! as fractions. When do the numbers get long, if you go from left to right? And if you add neighbours first?
 
-The trick: do not write decimals, keep fractions, and add neighbours first, then the pairs, then the pairs of pairs. Most of these sums are between short numbers. Only the last few are long, and then both numbers are long. For that case there is a faster way to multiply than the one from school; [factorial](../factorial/README.md) tells its story. At the end there is one single long division.
+With plain fractions, from left to right you get 2, then 5/2, then 16/6. In pairs: 1/0! + 1/1! = 2/1 and 1/2! + 1/3! = 4/6, and together 16/6. Both give 8/3. With four pieces nothing is long. With a thousand, from left to right every step adds to a long fraction.
 
-For a range [a, b) define the integers P(a, b) = b! / a! (the product of j+1 for j from a to b−1) and Q(a, b) = sum over k from a to b−1 of b!/k!.
+The trick: do not write decimals, keep fractions, and add neighbours first, then the pairs, then the pairs of pairs. Most of these sums are between short numbers. Only the last few are long, and then both numbers are long. For that case there is a faster way to multiply than the one from school. The trick splits both numbers, so it needs two long ones; [factorial](../factorial/README.md) tells its story. At the end there is one single long division.
 
-**Theorem 3 (merge rule).** For a < m < b: P(a, b) = P(a, m) · P(m, b) and Q(a, b) = Q(a, m) · P(m, b) + Q(m, b). The full range gives S_N = Q(0, N) / P(0, N).
+**P and Q are only names for what you have just done.** Number the pieces from 0: piece k is 1/k!. A range [a, b) holds the pieces from a up to b, with a but not b. P is the bottom of its fraction, and Q is the top.
 
-_Proof._ P is a product over j, so it splits at m. For Q, split the sum at m: the terms k < m are b!/k! = (m!/k!) · (b!/m!), which sum to Q(a, m) · P(m, b); the terms k ≥ m are Q(m, b) directly. For [0, N) the quotient is the sum of N!/k! divided by N!, which is S_N. ∎
-
-A single index k is a leaf: P(k, k+1) = Q(k, k+1) = k+1 (for k = 0 that is 1 and 1).
-
-**By hand, with four pieces:**
+A single piece is a range of its own, called a leaf. To merge two neighbouring ranges, that is to join them, multiply the two bottoms; then multiply the left top by the right bottom and add the right top.
 
 Leaves: [0,1) = (1,1), [1,2) = (2,2), [2,3) = (3,3), [3,4) = (4,4), each as (P, Q).
 
@@ -155,6 +173,23 @@ Leaves: [0,1) = (1,1), [1,2) = (2,2), [2,3) = (3,3), [3,4) = (4,4), each as (P, 
 - Merge the two halves: P = 2·12 = 24, Q = 4·12 + 16 = 64.
 
 Q / P = 64 / 24 = 8/3, and 1/0! + 1/1! + 1/2! + 1/3! = 1 + 1 + 1/2 + 1/6 = 8/3. The error bound of Theorem 2 gives 5/(4 · 24) ≈ 0.052 against the real gap e − 8/3 ≈ 0.0516.
+
+In the middle, Q/P is not the plain sum of the pieces. It is that sum times a!. For [2, 4), Q/P = 16/12, which is 2! · (1/2! + 1/3!). For [4, 6), with the pieces 1/4! and 1/5!, P = 5 · 6 = 30 and Q = 30 + 6 = 36, and 36/30 = 4! · (1/4! + 1/5!). For a = 0 the factor is 1.
+
+In general, P(a, b) = b! / a! (the product of j+1 for j from a to b−1), and Q(a, b) = sum over k from a to b−1 of b!/k!. Both are whole numbers.
+
+**Theorem 3 (merge rule).** For a < m < b: P(a, b) = P(a, m) · P(m, b) and Q(a, b) = Q(a, m) · P(m, b) + Q(m, b). The full range gives S_N = Q(0, N) / P(0, N).
+
+In words: two neighbouring ranges become one with three multiplications and one addition of whole numbers.
+
+<details>
+<summary>The proof</summary>
+
+_Proof._ P is a product over j, so it splits at m. For Q, split the sum at m: the terms k < m are b!/k! = (m!/k!) · (b!/m!), which sum to Q(a, m) · P(m, b); the terms k ≥ m are Q(m, b) directly. For [0, N) the quotient is the sum of N!/k! divided by N!, which is S_N. ∎
+
+</details>
+
+The leaf of piece k is the range [k, k+1): P = Q = k+1. Take care: its Q/P is 1, not 1/k!, because of the factor a!.
 
 ### Side by side
 
@@ -168,7 +203,24 @@ Small programs in plain Python on one core, on the machine `claude` (AMD Threadr
 
 A dash was not run. The whole job for a million places, with the digits written to a file, takes 98.3 s in order and 3.3 s in pairs. At 1,000 places the last two give the same digits as our `e.py`.
 
-In order and in pairs is the same sum with the same pieces. Only the order of the work is different, and at a million places it is about 30 times as fast. That is the lesson of this README: **first find a sum that comes near fast, and then add it in the right order.**
+The way of adding is different: not decimals one after the other, but fractions in pairs, with one long division at the end. At a million places that is about 30 times as fast.
+
+### Back to the bank
+
+The bank needed ten billion payments for ten digits. The sum needs 13 pieces.
+
+**Try it first:** no bank pays 100 %. Suppose that it pays 50 % a year and adds the interest every second. How much do you have after one year? And after two?
+
+<details>
+<summary>The answer</summary>
+
+After two years you have e again, $2.71. In one year there are n payments of 0.5/n each, which is 1/(2n). In two years there are 2n such payments, so you have (1 + 1/(2n))^(2n), and that goes to e. One year is half of that way, and the two halves multiply your money by the same factor. So after one year you have √e = 1.6487…, the number that times itself gives e. That is $1.64.
+
+In the same way 10 % a year needs ten years to reach e. Every rate has its wall, and each of these walls is a power of e. One number stands behind all the banks.
+
+</details>
+
+**First find a sum that comes near fast. Then add it in the right order.**
 
 ## How this program does it
 
@@ -176,7 +228,10 @@ The programs add the series in pairs, as above. For large sizes they use all cor
 
 ### From math to code
 
-Paths are relative to this directory.
+The table shows where each step of the mathematics stands in the two programs, with paths relative to this directory.
+
+<details>
+<summary>The table, for readers of code</summary>
 
 | Step                                      | Mathematics                              | Python                    | Rust                          |
 | ----------------------------------------- | ---------------------------------------- | ------------------------- | ----------------------------- |
@@ -190,13 +245,7 @@ Paths are relative to this directory.
 | Preview value (Python only)               | Q / P with both shifted to at most 2^30 − 2 bits | `e.py:_calculate_e_gmpy2` | — |
 | Fallback value without gmpy2 | not the series: mpmath's e at D + 50 digits (cut to D places later, by `_e_to_str`) | `e.py:calculate_e` | — |
 
-Departures from the textbook form:
-
-- The textbook sum adds 1/k! one term at a time; here every k is a leaf and the sum is never formed term by term.
-- The leaf for k = 0 is (1, 1) and for k > 0 is (k+1, k+1), so that P(0, N) = N!; the sum includes the k = 0 term 1/0!.
-- Python pickles (P, Q) as ints between processes and merges chunks by a pairwise tree; Rust never leaves the address space.
-- The final value is an exact integer quotient, not an MPFR float; see [Precision](REFERENCE.md#precision) for why.
-- The split point is the midpoint: `(a + b) >> 1` in Python, `a + (b - a) / 2` in Rust; the two agree for non-negative a and b.
+</details>
 
 ## Outside work
 
@@ -210,20 +259,15 @@ Departures from the textbook form:
 
 ### Performance
 
-Whole runs of the two programs on `claude` (AMD Threadripper 3960X, 24 cores). The time is from start to finish, and the memory is the largest seen. A dash means that the run was too short to measure its memory. [How we measured](REFERENCE.md#how-we-measured) has the details.
+Whole runs of the two programs on `claude` (AMD Threadripper 3960X, 24 cores). The time is from start to finish, and the memory is the largest seen. A dash means that the run was too short to measure its memory. [How we measured](REFERENCE.md#how-we-measured) has the details and the other sizes.
 
 | Digits         | Python time (s)                 | Python memory | Rust time (s) | Rust memory |
 | -------------- | ------------------------------- | ------------- | ------------- | ----------- |
-| 10             | 0.38                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 100            | 0.38                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
 | 1,000          | 0.39                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 10,000         | 0.43                            | — (run < 1 s) | 0.00          | — (run < 1 s) |
-| 100,000        | 0.47                            | — (run < 1 s) | 0.01          | — (run < 1 s) |
 | 1,000,000      | 0.54                            | — (run < 1 s) | 0.13          | — (run < 1 s) |
 | 10,000,000     | 3.12                            | 161.2 MiB     | 1.91          | 98.5 MiB    |
 | 100,000,000    | 40.71                           | 966.2 MiB     | 28.21         | 994.6 MiB   |
 | 1,000,000,000  | 558.05 (after a fix)   | 7.59 GiB RSS  | 392.70 (after a fix) | 8.36 GiB RSS |
-| 10,000,000,000 | not run                         |               | cannot run (above the size limit) |             |
 
 A billion places (10^9) take 558 s in Python and 393 s in Rust, each with about 8 GiB of memory, and both write the same digits.
 
