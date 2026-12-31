@@ -203,3 +203,35 @@ Report: [round1.md](2026-12-30-teaching-readmes-design.external-review/round1.md
 | F1.9 | Fixed | Component 1 says six and names them. | unjudged | Addressed ("Approved") |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Amendments
+
+- finding R8 (2026-12-30, trial, reviewer B): DIFFERS — Fast doubling is timed at n = 10,000,000, but there check_against_adding_mod (docs/superpowers/evidence/readme-ways/fib.py:222) compares it with adding up only modulo 1,000,000,007, so full agreement is not required at every size timed as the requirement says; every other part of R8 is met.
+- R8 -> `[trial]` `docs/superpowers/evidence/readme-ways/fib.py` measures these ways with the standard library only. It stops with an error unless recursion, adding up and fast doubling give F(35) = 9,227,465, unless the last two agree at every size at which both are timed, and modulo 1,000,000,007 at the sizes at which only fast doubling is timed, unless their listings have 4,786 numbers at X = 3 and 47,851 at X = 4 and at X = 3 are the same file as that of `fib.py`, and unless the closed formula is first wrong at n = 71. It prints that n. It says in its first lines that it is not part of the program. Its output is committed as `fib.txt` with the machine, the date and the Python version, and every figure in the README's table is in that file. — adding up takes about 12 minutes at n = 10,000,000, and the comparison of remainders takes seconds.
+
+## Spec alignment (2026-12-30, trial)
+
+- spec: docs/superpowers/specs/2026-12-30-teaching-readmes-design.md
+- anchor: 652c98d40aa6c2f6cd8c699237aade1c9becd4c1
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10
+- out of scope: R11, R12
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R8 | B | DIFFERS | Fast doubling is timed at n = 10,000,000, but there check_against_adding_mod (docs/superpowers/evidence/readme-ways/fib.py:222) compares it with adding up only modulo 1,000,000,007, so full agreement is not required at every size timed as the requirement says; every other part of R8 is met. | - R8 -> `[trial]` `docs/superpowers/evidence/readme-ways/fib.py` measures these ways with the standard library only. It stops with an error unless recursion, adding up and fast doubling give F(35) = 9,227,465, unless the last two agree at every size at which both are timed, and modulo 1,000,000,007 at the sizes at which only fast doubling is timed, unless their listings have 4,786 numbers at X = 3 and 47,851 at X = 4 and at X = 3 are the same file as that of `fib.py`, and unless the closed formula is first wrong at n = 71. It prints that n. It says in its first lines that it is not part of the program. Its output is committed as `fib.txt` with the machine, the date and the Python version, and every figure in the README's table is in that file. — adding up takes about 12 minutes at n = 10,000,000, and the comparison of remainders takes seconds. |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: no evidence recorded
+- V4: no evidence recorded
+- V5: no evidence recorded
+- V6: no evidence recorded
+- V7: no evidence recorded
