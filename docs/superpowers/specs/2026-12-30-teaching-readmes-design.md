@@ -130,7 +130,7 @@ First the checker, the ADR and `fib`. Their pull request stays a draft until the
 - **R6.** `[trial]` Tests show each new rule failing on a README that breaks only that rule, among them: a reference without an identifier under `### References`, a `### References` with no entry, a missing subsection, a `###` heading under `## Outside work` other than References and Other programs, and a dead anchor. Other tests show that right anchors pass: a heading with punctuation (`How big is F(n)?`), with backticks, with letters outside ASCII, and one that stands twice.
 - **R7.** `[trial]` `fib/README.md` follows the new order. `## Ways to solve it` covers plain recursion, adding up, fast doubling and the closed formula, for two questions: one Fibonacci number F(n), and all of them up to a number of digits, the second one at the program's sizes X = 3 and X = 4 with the output written to a file, and once as integers only to show where the time goes. It says which way is best for each question and why, and that the closed formula in 64-bit floating point, rounded to the nearest whole number, is first wrong at n = 71.
 - **R8.** `[trial]` `docs/superpowers/evidence/readme-ways/fib.py` measures these ways with the standard library only. It stops with an error unless recursion, adding up and fast doubling give F(35) = 9,227,465, unless the last two agree at every size timed, unless their listings have 4,786 numbers at X = 3 and 47,851 at X = 4 and at X = 3 are the same file as that of `fib.py`, and unless the closed formula is first wrong at n = 71. It prints that n. It says in its first lines that it is not part of the program. Its output is committed as `fib.txt` with the machine, the date and the Python version, and every figure in the README's table is in that file.
-- **R9.** `[trial]` The named statements of `fib/README.md` keep their names: Closed form (Binet's formula), Identity, Consequence (rounding), Count of numbers written.
+- **R9.** `[trial]` The named statements of `fib/README.md` keep their names: Closed form (Binet's formula), Identity, Consequence (rounding), Count of numbers written, Output size.
 - **R10.** `[trial]` ADR-0066 records the new standard, and ADR-0054 names it as the successor of its section list.
 - **R11.** `[rest]` Each further README meets R1 to R3 and R5, has its ways measured as in R8 or by the program's own methods, with known results of its own and with the output of the program at one small size as the test that all ways answer the same question, and keeps its named statements as in R9.
 - **R12.** `[rest]` When the last project is rewritten, the set of R4 and the old headings are deleted from the checker.
@@ -198,7 +198,7 @@ Report: [round1.md](2026-12-30-teaching-readmes-design.external-review/round1.md
 | F1.5 | Fixed | R8: the program finds and prints the first wrong n. | unjudged | |
 | F1.6 | Fixed | V5 refers to the old procedure and its bound. | unjudged | |
 | F1.7 | Fixed | Component 4, R5 and R6 give GitHub's rule and tests for it; the sentence on broken links is gone. | unjudged | |
-| F1.8 | Fixed | V6 and R9; R9 lists the four names of `fib`. | unjudged | |
+| F1.8 | Fixed | V6 and R9; R9 lists the five names of `fib`. | unjudged | |
 | F1.9 | Fixed | Component 1 says six and names them. | unjudged | |
 
 Stopped: reviewer recommended stopping in round 1
