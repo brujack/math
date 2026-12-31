@@ -1,6 +1,6 @@
 # amicable: reference
 
-The manual for the person who maintains the programs. The lesson is [README.md](README.md). N and the limit L = 10^N are explained in [What it computes](README.md#what-it-computes).
+The manual for the person who maintains the programs. The lesson is [README.md](README.md). N is the number that you give the program, and L = 10^N is the limit.md#what-it-computes).
 
 ## Usage
 

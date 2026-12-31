@@ -98,9 +98,9 @@ A good rule is a lamp. It shows you the place where it shines, and it is easy to
 
 ### Without a lamp
 
-There is a way that needs no idea at all. Take every number, 1, 2, 3, and so on. Look for its divisors, add them up, and see whether you get back. It is enough to look for divisors up to the square root, because they come in pairs. Even so, for the numbers up to a million that makes 788,504,492 divisions. Nobody in 1866 would have begun.
+There is a way that needs no idea at all. Take every number, 1, 2, 3, and so on. Look for its divisors, add them up, and see whether you get back. It is enough to look for divisors up to the square root, because they come in pairs. Even so, for the numbers up to a million that makes 788,504,492 divisions. Nobody in 1866 could have finished.
 
-A computer begins, and after 36 seconds our small program has all 40 pairs. But for ten million it would sit there for half an hour or so. Six times out of seven it asks a number "does 7 divide you?" and the answer is no.
+A computer can, and after 36 seconds our small program has all 40 pairs. But for ten million it would sit there for half an hour or so. Six times out of seven it asks a number "does 7 divide you?" and the answer is no.
 
 **Try it first:** the 7 knows very well which numbers it divides. How could you use that?
 

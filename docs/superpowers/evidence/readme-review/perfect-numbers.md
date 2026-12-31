@@ -1,6 +1,6 @@
 # Review of the lesson and reference of perfect-numbers
 
-- `perfect-numbers/README.md`: `bcbb688e7bc3905c5ee032a12191074c5df56bb1`
+- `perfect-numbers/README.md`: `b95ce9944420629d73326f69387e2fa20597f898`
 - `perfect-numbers/REFERENCE.md`: `ef7d8dcbec7fb2fe036d8c839cc33e56e4ce6afe`
 
 ## Old statements: where they stand now
@@ -49,7 +49,6 @@
 - "add up 6,751-digit parts" reads "add up the parts of a number of 6,751 digits".
 - "a thousandth of a second" for 2^31 - 1 reads "less than two thousandths" (0.0015 s).
 - "Lehmer had made simple" reads "had completed".
-- "Euclid's reaches" reads "Euclid's proof reaches".
 - The line about Christmas postmarks is left out: no source.
 - The ten-second table gives Euclid with division 19 digits: the 37-digit number needs the test of p = 61, which takes 77 s.
 

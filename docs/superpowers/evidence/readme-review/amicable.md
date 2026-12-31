@@ -7,7 +7,7 @@ Every statement of `amicable/README.md` on `origin/master`, by section. "Moved" 
 | Old section | Statement | Mark | Reason | Stands now |
 | --- | --- | --- | --- | --- |
 | amicable | Title and badges | kept | text unchanged | README, above the first `##` |
-| amicable | Finds all pairs with a sieve, Python and Rust | corrected | the lesson opens with the story; the sieve is one way of the lesson | README, opening, Let the divisors do the walking, How this program does it |
+| amicable | Finds all pairs with a sieve, Python and Rust | corrected | the lesson opens with the story; the sieve is one way of the lesson | README, opening, Without a lamp, How this program does it |
 | What it computes | Output form; the smallest pair; counts for N = 3 to 7 | corrected | the lesson says it shorter; counts moved | README, What it computes; REFERENCE, Proven and open |
 | Quick start | Commands and listings | corrected | run again, real output | README, Quick start |
 | Definitions | divisor, proper divisor, s(n), amicable pair, N, L | corrected | each stands where first needed; σ and s(1) = 0 in the reference | README, Two friends, What it computes; REFERENCE, Proven and open |
@@ -43,7 +43,7 @@ Every statement of `amicable/README.md` on `origin/master`, by section. "Moved" 
 - "Seven hundred years" is now "More than seven hundred years".
 - "You fall down to 1 and stay there" was false (s(1) = 0).
 - One sentence added on Euler: he chose a form first. Without it the opening question was not answered for him.
-- "Ten million ... half an hour" is called a guess.
+- "Ten million ... half an hour" says "half an hour or so".
 
 ## Readers
 
@@ -76,4 +76,4 @@ One round on 2026-12-31: a student at the level of the lesson, an editor of popu
 
 ## Links and blobs
 
-`scripts/check_project_readmes.py amicable` exits 0; `tests.test_project_readmes` passes. `amicable/README.md`: `58edd335bb8bb42a8328cb929606b1d81f802b06`, `amicable/REFERENCE.md`: `65de3702cdc4e78291e2acb0981b0524f15c9b4e`.
+`scripts/check_project_readmes.py amicable` exits 0; `tests.test_project_readmes` passes. `amicable/README.md`: `671e602cedb5e7ea9f44d5a8799556f3aa2297f8`, `amicable/REFERENCE.md`: `65de3702cdc4e78291e2acb0981b0524f15c9b4e`.

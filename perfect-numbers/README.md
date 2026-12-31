@@ -119,7 +119,7 @@ Take p = 5, that is 31. Start: 4. Then 4 · 4 − 2 = 14. Then 14 · 14 − 2 = 
 
 </details>
 
-Why does a 0 prove it? That is the one thing here that you must take on trust, unless you know university algebra. But it is not a rule of thumb. It has been proven, in both directions: a 0 comes for every prime of this kind, and for nothing else.
+Why does a 0 prove it? That is the one thing here that you must take on trust, unless you know university algebra. But it is not a rule of thumb. It has been proven, in both directions: a 0 comes for every prime of this kind after 3, and for nothing else.
 
 <details>
 <summary>Why a 0 proves a prime, for readers with university algebra</summary>
@@ -151,7 +151,7 @@ In the last row are 11,211 rounds, with numbers of 3,376 digits. In 1963 Donald 
 
 ### The envelope
 
-So this is what was printed on it. Not that somebody had tried everything: nobody could. Two proofs stood behind that line, one from Lucas and Lehmer, which says that the 0 can be trusted, and one more than two thousand years old, which makes a perfect number of 6,751 digits out of it. Neither of them had to know the number. They were made for all numbers of this kind at once, those that people knew, the one of 1963, and those that nobody has found yet.
+So this is what was printed on it. Not that somebody had tried everything: nobody could. Two proofs belong to that line, one from Lucas and Lehmer, which says that the 0 can be trusted, and one more than two thousand years old, which makes a perfect number of 6,751 digits out of it. Neither of them had to know the number. They were made for all numbers of this kind at once, those that people knew, the one of 1963, and those that nobody has found yet.
 
 [Fifty-two of them](https://www.mersenne.org/primes/) are known today. Nobody has shown whether they ever end. An odd perfect number has never been seen, and nobody has proved that there is none.
 
