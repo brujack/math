@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2026-12-31-mertens-design.md
 scope: PR1
 
+> **Status: DONE** — merged as math#405 on 2026-12-31.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `mertens/mertens.py` prints M(10^k) for k up to 12, and with `--walk` the highest and lowest M(n)/√n of each power of ten up to 10^8, with a lesson, a manual and the project registered.
