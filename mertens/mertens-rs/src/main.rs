@@ -289,27 +289,10 @@ mod tests {
     use std::io::Cursor;
     use std::thread;
 
-    // The independent copy of these texts is in mertens/test_mertens.py.
-    const EXPECTED_DEFAULT: &str = "\
-x                 M(x)   M(x)/sqrt(x)
-10^1                -1      -0.316228
-10^2                 1       0.100000
-10^3                 2       0.063246
-10^4               -23      -0.230000
-10^5               -48      -0.151789
-10^6               212       0.212000
-";
-
-    const EXPECTED_WALK: &str = "\
-walk: highest and lowest M(n)/sqrt(n) for n after the previous row up to x, from n = 2
-x                 M(x)        highest                 at n           M(n)         lowest                 at n           M(n)
-10^1                -1       0.000000                    2              0      -0.894427                    5             -2
-10^2                 1       0.205196                   95              2      -0.832050                   13             -3
-10^3                 2       0.336336                  221              5      -0.567105                  199             -8
-10^4               -23       0.400682                3,295             23      -0.472203                2,803            -25
-10^5               -48       0.436215               48,433             96      -0.462977               24,185            -72
-10^6               212       0.437776              300,551            240      -0.432571              355,733           -258
-";
+    // mertens/test_mertens.py holds the same texts, and tests/test_mertens_fixtures_sync.py
+    // keeps the two alike.
+    const EXPECTED_DEFAULT: &str = include_str!("../tests/fixtures/default.txt");
+    const EXPECTED_WALK: &str = include_str!("../tests/fixtures/walk.txt");
 
     const STRETCH: &str = "For 10^5 < n <= 10^6, M(n)/sqrt(n) goes from -0.432571 (n = 355,733) to 0.437776 (n = 300,551)";
 

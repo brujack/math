@@ -65,3 +65,76 @@ setup() {
     [ -z "${output}" ]
     [[ "${stderr}" == *"unrecognized arguments"* ]]
 }
+
+need_rust() {
+    local crate="${REPO_ROOT}/mertens/mertens-rs"
+    RUST_BIN="${crate}/target/debug/mertens"
+    [[ -x "${RUST_BIN}" ]] || skip "mertens binary not built (run make test in mertens/mertens-rs)"
+    local src
+    for src in "${crate}"/src/*.rs "${crate}/Cargo.toml"; do
+        [[ "${RUST_BIN}" -nt "${src}" ]] || skip "mertens binary is older than ${src##*/}; rebuild"
+    done
+}
+
+@test "Rust: no argument exits 2 with the usage" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"Usage: mertens"* ]]
+}
+
+@test "Rust: a word as N exits 2" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" ten </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"invalid value 'ten'"* ]]
+}
+
+# 0, not a size above the range: if the range check broke, that size would add up for a very
+# long time instead of failing.
+@test "Rust: 0 exits 1 with the range and writes no file" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" 0 </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [ "${stderr}" = "Error: N must be between 1 and 19." ]
+    [ -z "$(ls -A "${WORK_DIR}")" ]
+}
+
+@test "Rust: a negative N with --walk exits 1 with the range of the walk" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" -1 --walk </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [ "${stderr}" = "Error: N must be between 1 and 13 with --walk." ]
+    [ -z "$(ls -A "${WORK_DIR}")" ]
+}
+
+# timeout stops the run if the refusal broke.
+@test "Rust: 17 without --yes exits 1 naming --yes and writes no file" {
+    need_rust
+    command -v timeout >/dev/null || skip "no timeout command to stop a run that was not refused"
+    run --separate-stderr timeout 20 "${RUST_BIN}" 17 </dev/null
+    [ "${status}" -eq 1 ]
+    [ -z "${output}" ]
+    [ "${stderr}" = "Error: 17 is a large run; pass --yes to proceed." ]
+    [ -z "$(ls -A "${WORK_DIR}")" ]
+}
+
+@test "Rust: --smoke with --walk exits 2" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" --smoke --walk </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"cannot be used with"* ]]
+}
+
+@test "Rust: an unknown option exits 2" {
+    need_rust
+    run --separate-stderr "${RUST_BIN}" 2 --method lmo </dev/null
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"unexpected argument '--method'"* ]]
+}

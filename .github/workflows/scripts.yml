@@ -50,6 +50,10 @@ on:
       # the fixtures of primepi-rs.
       - "primepi/primepi-rs/tests/fixtures/**"
       - "primepi/test_primepi.py"
+      # tests/test_mertens_fixtures_sync.py compares the expected files in test_mertens.py with
+      # the fixtures of mertens-rs.
+      - "mertens/mertens-rs/tests/fixtures/**"
+      - "mertens/test_mertens.py"
       # tests/test_primepi_readme.py checks the numbers in primepi/README.md and REFERENCE.md.
       - "primepi/README.md"
       - "primepi/REFERENCE.md"
