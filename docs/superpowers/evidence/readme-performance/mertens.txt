@@ -438,15 +438,29 @@ x                 M(x)   M(x)/sqrt(x)
 10^15       -3,216,373      -0.101711
 10^16       -3,195,437      -0.031954
 
-=== Rust: threads, mertens 15, idle machine, RAYON_NUM_THREADS (figures as recorded; no raw log was kept)
-32: 5.85 s, 59544 KiB
-16: 6.62 s, 31560 KiB
-8: 10.82 s, 17116 KiB
-4: 20.83 s, 10508 KiB
-1: 78.23 s, 5536 KiB
+=== Rust: threads, RAYON_NUM_THREADS=t mertens 15, load 0.13 before the first run
+threads=32 5.85 s wall 168.54 s user 59544 KiB
+threads=16 6.62 s wall 100.59 s user 31560 KiB
+threads=8 10.82 s wall 84.77 s user 17116 KiB
+threads=4 20.83 s wall 82.54 s user 10508 KiB
+threads=1 78.23 s wall 78.21 s user 5536 KiB
+each run printed M(10^15) = -3,216,373
 
-=== Rust: pieces in a batch, idle machine, two rounds, seconds for 15 and for 11 --walk (as recorded; no raw log was kept)
-64:   6.64, 6.64 / 31.20, 31.31
-256:  5.91, 5.93 / 26.44, 26.29
-512:  5.86, 5.98 / 25.57, 25.47
-4096: 5.68, 5.67 / 25.15, 25.39
+=== Rust: pieces in a batch, two rounds, load 1.33 before the first run
+(256 is the program as it is; the others are copies with only the constant BATCH changed)
+batch=64 default15 6.64 s 59096 KiB
+batch=64 walk11 31.20 s 95136 KiB
+batch=256 default15 5.91 s 58952 KiB
+batch=256 walk11 26.44 s 95156 KiB
+batch=512 default15 5.86 s 59524 KiB
+batch=512 walk11 25.57 s 95196 KiB
+batch=4096 default15 5.68 s 60728 KiB
+batch=4096 walk11 25.15 s 96224 KiB
+batch=64 default15 6.64 s 59324 KiB
+batch=64 walk11 31.31 s 95384 KiB
+batch=256 default15 5.93 s 58960 KiB
+batch=256 walk11 26.29 s 95684 KiB
+batch=512 default15 5.98 s 60000 KiB
+batch=512 walk11 25.47 s 95692 KiB
+batch=4096 default15 5.67 s 59904 KiB
+batch=4096 walk11 25.39 s 96968 KiB
