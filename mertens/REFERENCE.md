@@ -1,6 +1,6 @@
 # mertens: reference
 
-For people who use the program in a script, or who maintain it. The lesson is in the [README](README.md): what the program computes, how, and why this way.
+For people who use the programs in a script, or who maintain them. The lesson is in the [README](README.md): what the programs compute, how, and why this way.
 
 ## Usage
 
@@ -82,7 +82,7 @@ Exit code 0 is success. The table shows the messages of the Python program, with
 | a bad answer at the prompt | `error: invalid value '<text>' for '[N]': <reason>`, exit 1 |
 | an N that is not a whole number, or `--smoke` with N or `--walk` | the message of its argument parser, exit 2 |
 | no N when standard input is not a terminal | `Usage: mertens [OPTIONS] [N]`, exit 2 |
-| a number that does not fit in a signed 64-bit number | exit 2; Python says that N is outside the range and exits 1 |
+| an argument N that does not fit in a signed 64-bit number | exit 2; Python says that N is outside the range and exits 1 |
 | Ctrl-C | the signal ends the program, with no message; no file is written if the run had not yet saved it |
 
 ## How we measured
@@ -128,7 +128,16 @@ The Rust figures are from `workstation` (AMD Ryzen 9 7950X, 16 cores, 32 threads
 | 16 | 6.62 s | 31560 KiB |
 | 32 | 5.85 s | 59544 KiB |
 
-The pieces of a batch are 256. A trial on the idle machine, two rounds of each, with 64, 256, 512 and 4096 pieces took 6.64, 5.91 to 5.93, 5.86 to 5.98 and 5.67 to 5.68 s for `15`, and 31.20 to 31.31, 26.29 to 26.44, 25.47 to 25.57 and 25.15 to 25.39 s for `11 --walk`: a larger batch gains at most 5%, so 256 stays.
+How many pieces should a batch have? Two runs of each on the idle machine:
+
+| Pieces | `15` | `11 --walk` |
+| --- | --- | --- |
+| 64 | 6.64 s, 6.64 s | 31.20 s, 31.31 s |
+| 256 | 5.91 s, 5.93 s | 26.44 s, 26.29 s |
+| 512 | 5.86 s, 5.98 s | 25.57 s, 25.47 s |
+| 4096 | 5.68 s, 5.67 s | 25.15 s, 25.39 s |
+
+A batch has 256 pieces. Larger batches gain at most 5%.
 
 ## Correctness
 
@@ -176,7 +185,7 @@ A piece returns the sum of its scores, inside and asked, none of which needs B. 
 
 For whole numbers, lo ≤ ⌊x/(ik)⌋ holds exactly when ik · lo ≤ x, that is when ik ≤ ⌊x/lo⌋. And ⌊x/(ik)⌋ ≤ hi holds exactly when x/(ik) < hi + 1, that is when ik > x/(hi+1), that is when ik > ⌊x/(hi+1)⌋. Every such pair has k ≥ 2, as said above.
 
-**Pieces up to √x: through the i.** A piece with lo ≤ ⌊√x⌋ goes through every i ≤ I with μ(i) ≠ 0, and takes of S(⌊x/i⌋) the terms that fall in the piece: the k one by one up to ⌊√y⌋, where y = ⌊x/i⌋, and above that each q once with its weight, as in "One S(y) in few steps". Small q are shared by very many k, so this saves most of the work. These pieces hold much of the work, because every S asks for the small q. So each is split into 64 tasks, each with every 64th i, and a thread sieves the piece once for all the tasks that it takes.
+**Pieces up to √x: through the i.** A piece with lo ≤ ⌊√x⌋ goes through every i ≤ I with μ(i) ≠ 0, and takes of S(⌊x/i⌋) the terms that fall in the piece: the k one by one up to ⌊√y⌋, where y = ⌊x/i⌋, and above that each q once with its weight, as in "One S(y) in few steps". Small q are shared by very many k, so this saves most of the work. These pieces hold much of the work, because every S asks for the small q. So each is split into 64 tasks, each with every 64th i, and a thread that takes several tasks of a piece one after the other sieves it only once.
 
 **Pieces above √x: through the pairs.** Going through every i would cost at least I steps for each of the u / 2^17 pieces, about x / 2^17 in all, ten times more for each digit of x, although most i have no k in the piece. Instead the program goes through the pairs themselves. Put T = ⌊x/lo⌋, b = ⌊x/(hi+1)⌋ and r = min(⌊√T⌋, I).
 
@@ -191,7 +200,7 @@ Both steps list only pairs with b < ik ≤ T and i ≤ I. No pair comes twice, b
 
 **Which is nearer to its fence.** Ratios are a/√m and b/√n. The function t → t · |t| is strictly increasing, so a/√m > b/√n exactly when a·|a|/m > b·|b|/n, which is a·|a|·n > b·|b|·m. All four are whole numbers. Python's whole numbers do not overflow. Rust uses 128 bits: `higher` needs |M|² · n below 2^127, which holds for every |M| up to 10^12 and n up to 10^13, and M(n) is far smaller than that. No rounding takes part.
 
-**Skipping a block (Python).** The walk takes the n in blocks of 65,536, in order. Let the highest ratio so far be at (m, T). Every n of a later block is above m. Suppose T ≥ 0 and no M(n) in the block is above T. If M(n) ≤ 0, then M(n)/√n ≤ 0 ≤ T/√m. If 0 < M(n) ≤ T, then M(n)/√n ≤ T/√n < T/√m, when n > m. So no n of the block beats the record, and the block is skipped. If T < 0, a larger n with the same M has a higher ratio, so no block is skipped. In the first block of a stretch the record is its first n, and no point is strictly higher than itself. The lowest ratio is the same rule on −M.
+**Skipping a block (Python).** The walk takes the n in blocks of 65,536, in order. (The README calls them pieces, like those of the Rust program.) Let the highest ratio so far be at (m, T). Every n of a later block is above m. Suppose T ≥ 0 and no M(n) in the block is above T. If M(n) ≤ 0, then M(n)/√n ≤ 0 ≤ T/√m. If 0 < M(n) ≤ T, then M(n)/√n ≤ T/√n < T/√m, when n > m. So no n of the block beats the record, and the block is skipped. If T < 0, a larger n with the same M has a higher ratio, so no block is skipped. In the first block of a stretch the record is its first n, and no point is strictly higher than itself. The lowest ratio is the same rule on −M.
 
 **The second look (Rust).** The walk takes the n in pieces of 2^17, in batches of 256. The first look at a piece lo to hi needs no M from before it: it finds the sum of the scores and the highest and lowest sum on the way. Once the pieces before it are known, so is B = M(lo − 1), and with it T, the largest M(n) in the piece. Let the record be the ratio R. If T ≥ 0, every n of the piece has M(n)/√n ≤ T/√lo: when M(n) ≤ 0 the ratio is at most 0, and when M(n) > 0 it is at most T/√n ≤ T/√lo. If T < 0, every M(n) is at most T < 0, so M(n)/√n ≤ T/√n, and T/√n is largest for the largest n: at most T/√hi. So when this bound is not strictly above R, no n of the piece is strictly above R, and the piece is not walked again. R is the record at the start of the batch. It can be lower than the record at the piece, so at worst a piece is walked that did not need it. The lowest ratio is the same rule on −M. A piece that may hold a record is sieved again and walked number by number.
 

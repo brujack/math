@@ -102,7 +102,7 @@ Today the walk itself is quick. The program in Rust needs less than three second
 | 100,000,000,001 to 1,000,000,000,000 | **0.516178 at step 108,924,543,546** | **−0.512814 at step 330,508,686,218** |
 | 1,000,000,000,001 to 10,000,000,000,000 | 0.425137 at step 1,653,435,193,541 | −0.433060 at step 2,087,416,003,490 |
 
-In bold you see the walker beyond half of the way. On the lower side the law held even longer. François Dress followed the walk up to 10^12, and in 1993 he reported the first step after number 200 that lies beyond half there: step 330,486,258,610 [[2](#references)]. You can look at that place too. It takes the Python program less than half a minute:
+In bold you see the walker beyond half of the way. On the lower side the law held even longer. François Dress followed the walk up to 10^12, and in 1993 he reported the first step after number 200 that lies beyond half there: step 330,486,258,610 [[2](#references)]. (The table shows a later step, where he came even nearer.) You can look at that place too. It takes the Python program less than half a minute:
 
 ```console
 $ python3 -c "import mertens; print(mertens.mertens(330_486_258_610))"
@@ -236,7 +236,7 @@ How far should the sieve go? A longer sieve costs more itself, but it leaves few
 
 ### The three ways, measured
 
-**Try it first:** the fast way needs 2 seconds for 10^10. Going to 10^11, does it take 10 times as long?
+**Try it first:** the fast way in Python needs 2 seconds for 10^10. Going to 10^11, does it take 10 times as long?
 
 <details>
 <summary>The answer</summary>
@@ -273,18 +273,18 @@ At least 76. He is 77 away from the fence, and one step moves him by at most 1. 
 
 So you can jump. From each place, leap to the first step that is not safe, ask the fast way where the walker stands there, and leap again. To clear all steps up to 100 million you need only [23,600 leaps](../docs/superpowers/evidence/readme-ways/mertens_jumps.txt).
 
-But count the cost. A walk 100 times as long has fences 10 times as far away, so the leaps get about 10 times longer, and you need 10 times as many. For 10^10 they are about 236,000, and near the end each landing costs the fast way in Python two seconds. That takes days. The plain walk with a sieve needs less than half a millionth of a second for a step, in Python. At that speed 10^10 steps take about an hour. (The Rust program takes them in less than three seconds.) To learn where the walker has been, it is cheapest to walk with him.
+But count the cost. A walk 100 times as long has fences 10 times as far away, so the leaps get about 10 times longer, and you need 10 times as many. For 10^10 they are about 236,000, and near the end each landing costs the fast way in Python two seconds. That takes days. The plain walk with a sieve needs less than half a millionth of a second for a step, in Python. At that speed 10^10 steps take about an hour. To learn where the walker has been, it is cheapest to walk with him.
 
-So here are the answers to both questions from the beginning. After a million million steps the walker stands at 62,366, and the fence at 1,000,000. The programs know it without taking the steps. The one in Rust goes ten million times further: after 10^19 steps he stands at 899,990,187, and the fence at 3,162,277,660. And somewhere, further out than anybody has walked, he crosses the fence. We know that it happens. We do not know where.
+So here are the answers to both questions from the beginning. After a million million steps the walker stands at 62,366, and the fence at 1,000,000. The fast way finds this without taking the steps. And somewhere, further out than anybody has walked, he crosses the fence. We know that it happens. We do not know where.
 
 ## How this program does it
 
-There are two programs, one in Python and one in Rust. They write the same files. Both have both ways: `N` alone uses the fast way for x = 10, 100, …, 10^N, and with `--walk` they sieve every step up to 10^N and keep the walker's nearest approach to each fence, stretch by stretch. Python is there to read and to try things. Rust is there to go far.
+There are two programs, one in Python and one in Rust. They write the same files. Each can jump and walk. Given only `N`, it uses the fast way for x = 10, 100, …, 10^N. With `--walk` it sieves every step up to 10^N and keeps the walker's nearest approach to each fence, stretch by stretch. Python is there to read and to try things. Rust is there to go far.
 
 Three things in them are worth a look:
 
 - **No rounding decides anything.** Which of two places is nearer to its fence, a after m steps or b after n? The ratios a/√m and b/√n are seldom whole numbers, but a² · n and b² · m always are. Both programs compare those, and keep the signs of a and b. They round only what they print.
-- **It skips what cannot matter.** The steps come in blocks, which the Rust program calls pieces. If the record is not below 0 and no place in a block is above it, no step in that block can beat that record, because the fence has only moved outwards. The Rust program has a finer rule, which also skips pieces when the record is below 0. (The [reference](REFERENCE.md#the-walk) has the exact rules.)
+- **They skip what cannot matter.** The steps come in pieces. Take the upper fence, and a record that is not below 0. If no place in a piece is above the place of the record, no step in that piece can beat it, because the fence has only moved outwards. The lower fence has the same rule, turned over. (The [reference](REFERENCE.md#the-walk) has the exact rules.)
 - **The two ways check each other.** After each stretch the walk knows M(10^k) from its steps. The fast way must give the same number, or the program stops with an error and writes nothing.
 
 ### Many walkers at once
@@ -302,7 +302,11 @@ Add the places where the first two friends ended. That is where the third one sh
 
 That is all there is to it. A thread takes a piece of 131,072 numbers, sieves it, and counts from 0. For the walk it writes down only where it ended and the highest and lowest place that it saw. When the pieces are put in order, everybody learns where he should have started. Then one look shows whether a piece can hold a record at all. Only such a piece is walked again, step by step. Between 10^10 and 10^11 these are 2,778 of 686,646 pieces.
 
-The fast way uses the same trick. There a piece is asked again and again: where does the walker stand after step q? The thread answers with its own count, and only notes how often somebody asked. The missing start is added at the end, as many times as it was asked for. So nobody has to keep a table of all the places. For 10^17 the Rust program needs 62 MiB. The Python program keeps the table, and needs 555 MiB for 10^12.
+The fast way uses the same trick. Its short lines need to know where the walker stands at very many steps, and each of these steps lies in some piece. So each piece gets many questions: where does he stand after this step? The thread answers with its own count, and every answer lacks the same number, the start.
+
+But the formula adds some answers and takes others away. Say it adds the answers to three questions and takes away the answer to a fourth. Then the start is missing 1 + 1 + 1 − 1 = 2 times. So the thread does not keep the answers. It keeps their sum, and this one small number beside it. As soon as the start is known, it is added that many times.
+
+So nobody has to keep a table of all the places. For 10^17 the Rust program needs 62 MiB. The Python program keeps the table, and needs 555 MiB for 10^12.
 
 ### From math to code
 
@@ -319,12 +323,12 @@ The fast way uses the same trick. There a piece is asked again and again: where 
 | The small terms of one line | S(y) = 1 − Σ M(⌊y/k⌋) over ⌊y/k⌋ ≤ u | `mertens.py:_rest` | `mertens-rs/src/fast.rs:inside_part` |
 | The fast way | M(x) = Σ μ(i) · S(⌊x/i⌋) | `mertens.py:mertens` | `mertens-rs/src/fast.rs:mertens` |
 | Which of two places is nearer to its fence | a · \|a\| · n > b · \|b\| · m | `mertens.py:higher` | `mertens-rs/src/walk.rs:higher` |
-| When a block can be skipped | no M in it above the record, record ≥ 0 | `mertens.py:may_be_higher` | — |
+| When a piece can be skipped | no M in it above the record, record ≥ 0 | `mertens.py:may_be_higher` | — |
 | The walk over one stretch | M(n) = M(n − 1) + μ(n) | `mertens.py:walk` | `mertens-rs/src/walk.rs:walk` |
 | The check between the two ways | walk M(10^k) = fast M(10^k) | `mertens.py:walk_lines` | `mertens-rs/src/main.rs:walk_report` |
-| The pairs (i, k) that a piece answers | ⌊x/(hi+1)⌋ < ik ≤ ⌊x/lo⌋ | — | `mertens-rs/src/fast.rs:by_pairs` |
-| The join of the pieces | inside + B · asked | — | `mertens-rs/src/fast.rs:join` |
-| When a piece is walked again | T/√lo above the record, T/√hi for T < 0 | — | `mertens-rs/src/walk.rs:may_hold_higher` |
+| The pairs (i, k) that a piece from lo to hi answers | ⌊x/(hi+1)⌋ < ik ≤ ⌊x/lo⌋ | — | `mertens-rs/src/fast.rs:by_pairs` |
+| The join of the pieces; B is the start, M(lo − 1) | inside + B · asked | — | `mertens-rs/src/fast.rs:join` |
+| When a piece is walked again; T is its highest place | T/√lo above the record, T/√hi for T < 0 | — | `mertens-rs/src/walk.rs:may_hold_higher` |
 
 </details>
 
@@ -342,9 +346,9 @@ The fast way uses the same trick. There a piece is asked again and again: where 
 
 ### Performance
 
-The two programs were measured on different machines, so do not compare the two tables cell by cell.
+Each row is one run of the whole command, with its peak memory in MiB (2^20 bytes). Without `--walk` it computes every row from 10^1 to 10^N. The two programs were measured on different machines, so do not compare the two tables cell by cell.
 
-**Python.** The whole command, one run of each, with its peak memory in MiB (2^20 bytes). The run without `--walk` computes every row from 10^1 to 10^N. Measured on `claude` (AMD Ryzen Threadripper 3960X), one thread, Python 3.14.8, on 2026-12-31, with a load below 3 before each run.
+**Python.** Measured on `claude` (AMD Ryzen Threadripper 3960X), one thread, Python 3.14.8, on 2026-12-31, with a load below 3 before each run.
 
 | Command | Time | Peak memory |
 | --- | --- | --- |
@@ -356,7 +360,7 @@ The two programs were measured on different machines, so do not compare the two 
 
 All twelve values M(10^1) to M(10^12) of the run at 12 equal those of the OEIS [[5](#references)].
 
-**Rust.** The whole command, one run of each, with its peak memory in MiB. The run without `--walk` computes every row from 10^1 to 10^N, and the run with `--walk` visits every step up to 10^N. Measured on `workstation` (AMD Ryzen 9 7950X, 16 cores, 32 threads), all threads, on 2026-12-31. Other programs ran beside them, and the runs of `18`, `19` and `13 --walk` had a lower priority, so the times are upper limits.
+**Rust.** Measured on `workstation` (AMD Ryzen 9 7950X, 16 cores, 32 threads), all threads, on 2026-12-31. Other programs ran beside them, and the runs of `18`, `19` and `13 --walk` had a lower priority, so the times are upper limits.
 
 | Command | Time | Peak memory |
 | --- | --- | --- |
@@ -369,11 +373,13 @@ All twelve values M(10^1) to M(10^12) of the run at 12 equal those of the OEIS [
 | `mertens 12 --walk --yes` | 333 s | 95 MiB |
 | `mertens 13 --walk --yes` | 5,845 s | 99 MiB |
 
-All nineteen values M(10^1) to M(10^19) equal those of the OEIS [[5](#references)], and so do the thirteen totals of the walk. The programs do not hold them.
+The last walk has 10 times the steps of the one before, but it took 17 times as long. It had more primes to sieve with, and it shared the machine for longer. We did not measure how much each of these costs.
+
+After 10^19 steps the walker stands at 899,990,187, and the fence at 3,162,277,660. All nineteen values M(10^1) to M(10^19) equal those of the OEIS [[5](#references)], and so do the thirteen totals of the walk. No published value is in the programs.
 
 ## How to run it
 
-The programs are part of the [math repository](../README.md). All options, limits, messages and exit codes are in the [reference](REFERENCE.md#usage), and so is how to [build and test](REFERENCE.md#build-and-test) it.
+The programs are part of the [math repository](../README.md). All options, limits, messages and exit codes are in the [reference](REFERENCE.md#usage), and so is how to [build and test](REFERENCE.md#build-and-test) them.
 
 ### Quick start
 
@@ -411,4 +417,4 @@ For 10^5 < n <= 10^6, M(n)/sqrt(n) goes from -0.432571 (n = 355,733) to 0.437776
 
 Both programs also print the time of each row on standard error, a second output that programs use for messages. It is not shown here.
 
-Rust: run `bash install_deps.sh` in `mertens-rs/` once, then `make mertens` there. The command `./target/release/mertens 6 --show` prints the same lines, and with `--walk` too.
+Rust: run `bash install_deps.sh` in `mertens-rs/` once, then `make mertens` there. Then `./target/release/mertens 6 --show` prints the same lines as above. Add `--walk` for the second table.

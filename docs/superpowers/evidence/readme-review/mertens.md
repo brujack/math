@@ -58,7 +58,7 @@ The checker resolves every relative link and anchor. The outside links of the re
 
 ## The Rust part
 
-Added on 2026-12-31. S2 is the survey of the list above. No reader has read this text yet.
+Added on 2026-12-31. S2 is the survey of the list above.
 
 | Statement | Source or command |
 | --- | --- |
@@ -74,3 +74,9 @@ Added on 2026-12-31. S2 is the survey of the list above. No reader has read this
 | 19 values and the 13 totals of the walk equal A084237 | the files of the runs compared with https://oeis.org/A084237/b084237.txt |
 | From math to code names real functions | `python3 scripts/check_project_readmes.py mertens` |
 | The proofs of the pieces, the pairs and the second look | derived again from `fast.rs` and `walk.rs`, and checked by a throwaway Python script on small x |
+
+Three readers then read the lesson with both programs:
+
+- **A student** (an agent in the part of a grade 10 student) answered every "Try it first" and could say why the Rust program needs no table and why some pieces are walked again. One paragraph lost the student: how the fast way asks the pieces. It also called a sum of signs a count. It is written anew, with an example.
+- **An editor** found the same paragraph, one word for two things (block and piece), the value at 10^19 in the middle of the closing answer, and four clumsy sentences. All are changed.
+- **A checker** compared every number with the raw output, redid the proofs (7,028 cases of the fast way and 6,000 ranges of the walk by brute force), counted the second looks again (2,778 of 686,646 and 1,683 of 68,665) and ran the commands and error cases in both languages. Two sentences of the manual said a little too much; both are corrected.
