@@ -2,7 +2,7 @@
 
 Builds a throwaway git repo from `git archive HEAD sq scripts`, commits a change,
 then runs the gate's own scripts unmodified: plan, `make mutants-diff` for shard
-0/1, verdict. Green case: a trailing space on sq.py line 18 keeps 13 of 164
+0/1, verdict. Green case: a trailing space on one line of sq.py keeps 13 of 164
 mutants and all are killed. Red case: an untested branch whose mutants survive.
 
 Real cosmic-ray runs take minutes, so this runs only when CI=true. Under CI=true
@@ -25,8 +25,8 @@ GIT_ENV_UNSET = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE")
 IN_CI = os.environ.get("CI") == "true"
 SKIP_REASON = "needs CI=true (real cosmic-ray runs take minutes; requires cosmic-ray)"
 
-# Line 18 of sq.py is `    limit = 10**max_digits`; the red case inserts after it.
-SQ_LIMIT_LINE = 18
+# The line of sq.py that the green case changes and the red case inserts after.
+SQ_LIMIT = "    limit = 10**max_digits\n"
 RED_INSERT = ("    if max_digits == 123457:\n", "        return 0\n")
 # A verdict survivor block is the status file indented four spaces.
 SURVIVOR_RE = re.compile(
@@ -132,10 +132,12 @@ class MutationPrPythonE2E(unittest.TestCase):
     def _edit_sq(self, edit: str) -> None:
         sq = self.repo / "sq" / "sq.py"
         lines = sq.read_text().splitlines(keepends=True)
+        self.assertEqual(lines.count(SQ_LIMIT), 1)
+        at = lines.index(SQ_LIMIT)
         if edit == "green":
-            lines[SQ_LIMIT_LINE - 1] = lines[SQ_LIMIT_LINE - 1].rstrip("\n") + " \n"
+            lines[at] = SQ_LIMIT.rstrip("\n") + " \n"
         else:
-            lines[SQ_LIMIT_LINE:SQ_LIMIT_LINE] = list(RED_INSERT)
+            lines[at + 1 : at + 1] = list(RED_INSERT)
         sq.write_text("".join(lines))
         self.git("add", "sq/sq.py")
         self.git("commit", "-q", "-m", edit)
