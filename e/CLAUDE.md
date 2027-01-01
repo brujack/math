@@ -10,6 +10,7 @@ Current structure:
 
 - `e.py`: interactive calculator script (Python, gmpy2/GMP + mpmath fallback)
 - `e-rs/`: Rust implementation -- Taylor series + Rayon + rug/GMP
+- `save_file.py`: `whole_file` and `CannotWrite`, which keep the earlier result file when a run fails or is stopped (ADR-0068). Rendered: edit `scripts/crate_templates/python/save_file.py`, then run `python3 scripts/render_crate_files.py --write`.
 - `install_deps.sh`: rendered from `scripts/crate_templates/python/install_deps.sh`: GMP + MPFR (Homebrew, apt or dnf/yum) and every pinned Python package
 - `test_e.py`: unit tests
 
@@ -134,7 +135,7 @@ Module-level constants / state:
 - **mpmath fallback**: sets precision to `digits + 50` and uses `mpmath.e`. Large runs are dominated by converting the `mpmath` value to a string, not by the calculation itself.
 - **gmpy2.mpfr is a C extension type** and does not support arbitrary attribute assignment. The `(P_int, Q_int)` accumulator ints are stored in `_gmpy2_PQ_cache` (module-level) and passed as plain Python ints to the subprocess worker, avoiding any gmpy2 pickling uncertainty.
 - String conversion runs in a `ProcessPoolExecutor` subprocess (1 worker) to bypass the GIL; the main thread polls `future.done()` to drive the progress display -- no background thread is used.
-- File writing uses `ThreadPoolExecutor` (`_IO_WORKERS` threads) with `os.pwrite(2)` so multiple threads can write non-overlapping chunks concurrently. The file is pre-allocated with `os.ftruncate()` before any writes. A `threading.Lock` (`_progress_lock`) guards `completed_chunks` increments and the progress print.
+- File writing uses `ThreadPoolExecutor` (`_IO_WORKERS` threads) with `os.pwrite(2)` so multiple threads can write non-overlapping chunks concurrently. The file is opened with `whole_file`, so the chunks go to a working file that gets the final name when all are written. It is pre-allocated with `os.ftruncate()` before any writes. A failed write ends the run with exit code 1 and `Error: cannot write <name>: <reason>` on stderr. A `threading.Lock` (`_progress_lock`) guards `completed_chunks` increments and the progress print.
 - **Ctrl-C and the pool:** while a pool exists, a Ctrl-C raises nothing. `_pool_futures` installs a handler that stops the workers, so the futures fail at an ordinary point, and raises `KeyboardInterrupt` once the pool is shut down and freed. An exception raised at a random point was discarded by Python inside callbacks and destructors, or left one of the pool's locks held, so the run went on or hung. The workers start with SIGINT blocked and then ignore it. (With `spawn`, Python 3.11, 3.12.3 and 3.13.0 lift that block when the pool is created, so there a starting worker can print a traceback on Ctrl-C; the run still ends. 3.12.12, 3.13.11 and 3.14 keep it.) Stopping them also closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait for the rest of a large result. The body must call `result()` on every future. Do not create a `ProcessPoolExecutor` directly.
 - **Another Ctrl-C while the program ends:** `main` answers the first one, then `_ignore_ctrl_c` drops every later one until Python has exited. Call it as `main` does, once more when it raises: a Ctrl-C that arrived while Python was freeing large numbers is raised only there. Do not set `SIG_IGN` alone: for a Ctrl-C that Python has noted but not handled, that prints a traceback.
 - **Ctrl-C while gmpy2 starts:** SIGINT is blocked around the import, because gmpy2 discards an exception raised while it registers its types and would be left unable to pickle. `mpmath` imports gmpy2 too, so the block covers both. The Ctrl-C arrives when the import is done. One during another import can still be lost, in Python's own import code; the next one works.
@@ -231,7 +232,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestMissingGmpy2`                   | 1     | mpmath path used when `_gmpy2` is patched to None                       |
 | `TestRequireGmpy2`                   | 3     | `_require_gmpy2` raises without gmpy2, returns the module with it       |
 | `TestSaveEToFileWithoutGmpy2`        | 2     | `save_e_to_file` takes the mpmath path when `_gmpy2` is None (incl. spawn-context precision)|
-| `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when creating output file         |
+| `TestFileWriteFailure`               | 3     | a folder without write permission, a full disk and Ctrl-C while the chunks are written: the earlier file stays, no working file |
 | `TestStdoutThatGoesAway`             | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |
 | `TestPoolCtrlC`                      | 17    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
@@ -242,7 +243,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestGuardDigits`                    | 1     | `_e_to_str` asks MPFR for 4 significant digits more than it keeps |
 | `TestStartMethod`                    | 1     | fork on Linux, spawn anywhere else, for both pools |
 | `TestPwriteAllPartial`               | 3     | `_pwrite_all` when `os.pwrite` writes less or reports more |
-| `TestRunOutput`                      | 8     | exact output of a calculation and a save with fake clocks; the file's size, flags and mode |
+| `TestRunOutput`                      | 8     | exact output of a calculation and a save with fake clocks; the size and permissions of the saved file |
 | `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
 | `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |
 | `TestEntryPointNames`                | 3     | module and process names that do and do not start `main()` |

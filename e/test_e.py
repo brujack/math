@@ -11,6 +11,7 @@ gmpy2-dependent tests are skipped automatically when gmpy2 is not installed.
 
 import concurrent.futures
 import contextlib
+import errno
 import io
 import itertools
 import multiprocessing
@@ -19,6 +20,7 @@ import pathlib
 import re
 import runpy
 import signal
+import stat
 import struct
 import subprocess
 import sys
@@ -1421,37 +1423,84 @@ class TestSaveEToFileWithoutGmpy2(unittest.TestCase):
         self.assertNotIn("Parallel mode unavailable", out.getvalue())
 
 
-class TestFileWritePermissionError(unittest.TestCase):
-    """main() handles PermissionError when the output file cannot be created."""
+class TestFileWriteFailure(unittest.TestCase):
+    """A save that fails or is stopped leaves the earlier result file as it was."""
+
+    NAME = "e_10_digits.txt"
 
     def setUp(self):
-        self._cwd = os.getcwd()
-        self._tmp = tempfile.mkdtemp()
-        os.chdir(self._tmp)
+        self.addCleanup(os.chdir, os.getcwd())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        os.chdir(tmp.name)
+        with open(self.NAME, "w", encoding="utf-8") as fh:
+            fh.write("the earlier result")
 
-    def tearDown(self):
-        os.chdir(self._cwd)
-        for f in os.listdir(self._tmp):
-            os.unlink(os.path.join(self._tmp, f))
-        os.rmdir(self._tmp)
-
-    def test_exits_nonzero_on_permission_error(self):
+    def _main(self) -> tuple[int | str | None, str, str]:
         from e import main
 
-        buf = io.StringIO()
+        out, err = io.StringIO(), io.StringIO()
         with (
-            unittest.mock.patch(
-                "e.os.open",
-                side_effect=PermissionError(
-                    "[Errno 13] Permission denied: 'e_10_digits.txt'"
-                ),
-            ),
-            redirect_stdout(buf),
+            redirect_stdout(out),
+            redirect_stderr(err),
             self.assertRaises(SystemExit) as cm,
         ):
             main(["10"])
-        self.assertEqual(cm.exception.code, 1)
-        self.assertIn("Error", buf.getvalue())
+        return cm.exception.code, out.getvalue(), err.getvalue()
+
+    def _assert_earlier_file_only(self) -> None:
+        self.assertEqual(os.listdir("."), [self.NAME])
+        with open(self.NAME, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), "the earlier result")
+
+    def test_a_folder_that_may_not_be_written_to(self):
+        os.chmod(".", 0o500)
+        self.addCleanup(os.chmod, os.getcwd(), 0o700)
+        code, out, err = self._main()
+        self.assertEqual(code, 1)
+        # The new line ends the line before, which on a terminal can be a progress line.
+        self.assertEqual(err, f"\nError: cannot write {self.NAME}: Permission denied\n")
+        self.assertNotIn("Error", out)
+        self._assert_earlier_file_only()
+
+    def _stopped_in_a_chunk(self, stop: BaseException) -> tuple[int | str | None, str]:
+        """Run main with *stop* raised by the write of the digits."""
+        real = e_module._pwrite_all
+        names: list[str] = []
+
+        def fail_on_the_digits(fd: int, data: bytes, offset: int) -> int:
+            if data.startswith(b"2.71"):
+                names.extend(sorted(os.listdir(".")))
+                raise stop
+            return real(fd, data, offset)
+
+        with (
+            unittest.mock.patch.object(
+                e_module, "_pwrite_all", side_effect=fail_on_the_digits
+            ),
+            unittest.mock.patch.object(e_module, "_ignore_ctrl_c"),
+        ):
+            code, out, err = self._main()
+        # The failure came while the working file was there.
+        self.assertEqual(names, ["e_10_digits.tmp.txt", self.NAME])
+        self.assertNotIn("Traceback", out + err)
+        return code, err if isinstance(stop, OSError) else out
+
+    def test_a_full_disk_while_the_chunks_are_written(self):
+        code, err = self._stopped_in_a_chunk(
+            OSError(errno.ENOSPC, "No space left on device")
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            err, f"\nError: cannot write {self.NAME}: No space left on device\n"
+        )
+        self._assert_earlier_file_only()
+
+    def test_ctrl_c_while_the_chunks_are_written(self):
+        code, out = self._stopped_in_a_chunk(KeyboardInterrupt())
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("\n\nCalculation interrupted by user.\n"), out)
+        self._assert_earlier_file_only()
 
 
 class TestGetTargetDigitsInteractive(unittest.TestCase):
@@ -2721,16 +2770,14 @@ class TestRunOutput(unittest.TestCase):
     def test_the_file_is_sized_once_and_replaces_a_longer_one(self) -> None:
         with open(self.path, "wb") as fh:
             fh.write(b"x" * 1000)
-        with (
-            unittest.mock.patch("os.ftruncate", wraps=os.ftruncate) as sized,
-            unittest.mock.patch("os.open", wraps=os.open) as opened,
-        ):
+        os.chmod(self.path, 0o600)
+        self.addCleanup(os.umask, os.umask(0o002))
+        with unittest.mock.patch("os.ftruncate", wraps=os.ftruncate) as sized:
             self._save(1, 1)
-        opened.assert_called_once_with(
-            self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644
-        )
+        # The permissions of a new file, not those of the file that was there.
+        self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o664)
         size = os.path.getsize(self.path)
-        self.assertEqual([call.args[1] for call in sized.call_args_list], [size])
+        self.assertEqual([call.args[1] for call in sized.call_args_list], [0, size])
         with open(self.path, encoding="utf-8") as fh:
             self.assertEqual(
                 fh.read(),
@@ -2738,15 +2785,16 @@ class TestRunOutput(unittest.TestCase):
                 f"{self.DIGITS}\n\nTotal decimal places: 30",
             )
 
-    def test_the_open_flags_are_combined_bit_by_bit(self) -> None:
-        # The real flags share no bit, so adding them would look the same.
-        with (
-            unittest.mock.patch.multiple(os, O_WRONLY=3, O_CREAT=5, O_TRUNC=6),
-            unittest.mock.patch("os.open", side_effect=LookupError) as opened,
-            self.assertRaises(LookupError),
-        ):
-            self._save(1, 1)
-        opened.assert_called_once_with(self.path, 7, 0o644)
+    def test_a_new_file_gets_the_size_and_the_permissions_of_a_new_file(self) -> None:
+        self.addCleanup(os.umask, os.umask(0o027))
+        self._save(1, 1)
+        found = os.stat(self.path)
+        self.assertEqual(stat.S_IMODE(found.st_mode), 0o640)
+        header = f"e calculated to 30 decimal places using mpmath\n{'=' * 60}\n\n"
+        footer = "\n\nTotal decimal places: 30"
+        self.assertEqual(
+            found.st_size, len((header + self.DIGITS + footer).encode("utf-8"))
+        )
 
     def test_an_error_in_a_write_thread_reaches_the_caller(self) -> None:
         def fail_on_the_second_chunk(_fd: int, data: bytes, _offset: int) -> int:
