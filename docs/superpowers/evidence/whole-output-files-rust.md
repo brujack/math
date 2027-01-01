@@ -1,6 +1,6 @@
 # Whole output files, Rust: the runs
 
-Measured on `claude` (Linux, 48 threads) on 2027-01-01. "Old" is a release build of master `ec481d43`, "new" one of `69be4b5c`. Spec: [whole output files](../specs/2027-01-01-whole-output-files-design.md), V1 and V2.
+Measured on `claude` (Linux, 48 threads) on 2027-01-01. "Old" is a release build of master `ec481d43`, "new" one of the branch that made the change. Spec: [whole output files](../specs/2027-01-01-whole-output-files-design.md), V1 and V2.
 
 ## A write that fails, and Ctrl-C (V1)
 
@@ -20,11 +20,11 @@ Then another text was put under the final name, and `prime` 9, `twin-primes` 9, 
 
 ## A disk that fills up in the header or the footer of `pi` and `e`
 
-These two wrote their header and footer with `write_at`, which may write less than it is given. Commit `a486c403` changed it to `write_all_at`. On a disk of 8 KB, with 3,700 to 4,100 digits in steps of 2 and an earlier file under the final name:
+These two wrote their header and footer with `write_at`, which may write less than it is given. The same branch changed it to `write_all_at`. On a disk of 8 KB, with 3,700 to 4,100 digits in steps of 2 and an earlier file under the final name:
 
 | Program | Whole new file | Earlier file kept | Cut file with exit 0 |
 | --------------------- | --- | -- | -- |
-| `pi`, before `a486c403` | 122 | 65 | 14 |
+| `pi`, before | 122 | 65 | 14 |
 | `pi`, after | 122 | 79 | 0 |
 | `e`, before | 124 | 63 | 14 |
 | `e`, after | 124 | 77 | 0 |
