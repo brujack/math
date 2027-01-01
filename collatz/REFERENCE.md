@@ -20,7 +20,7 @@ python3 collatz.py [-h] [--show] [--yes] [--smoke] [N]
 
 Output file: `collatz_1eN.txt` in the current directory, one line per record, `<n> <chain_length>`. Stdout ends with `Saved <k> records to collatz_1eN.txt`.
 
-Exit codes: 0 success; 1 N outside 1..12, end of input at the prompt, `KeyboardInterrupt` or a `PermissionError` writing the file; 2 argument error (non-integer `N`, `--smoke` with `N`, no `N` with stdin not a terminal).
+Exit codes: 0 success; 1 N outside 1..12, end of input at the prompt, `KeyboardInterrupt` or a result file that cannot be written (`Error: cannot write <file>: <reason>` on standard error); 2 argument error (non-integer `N`, `--smoke` with `N`, no `N` with stdin not a terminal).
 
 Warnings depend on how N is given. With N as an argument, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow in Python.` to stderr. At the interactive prompt, N > 7 prints `Warning: N=<n> requires ~<MB> MB and may be very slow.` to stdout instead. The figure is the table, 4 bytes per entry; the interpreter adds a few MB (see [Time and memory](#time-and-memory)).
 
@@ -41,7 +41,7 @@ collatz [--show] [--yes] [--smoke] [SIZE]
 
 With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (scans 1..10^N for Collatz records, 1-12): `; unlike the Python program it does not ask again after a bad answer. When the scan ends it writes `collatz_1eN.txt` in the current directory, one line per record, and prints `Saved <k> records to collatz_1eN.txt`, as the Python program does.
 
-The Rust program writes the result to `collatz_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `collatz_1eN.txt`. So a run that fails or that you stop leaves an earlier `collatz_1eN.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `collatz_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `collatz_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `collatz_1eN.txt` is a link, the program writes straight through it.
+Both programs, Rust and Python, write the result to `collatz_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `collatz_1eN.txt`. So a run that fails or that you stop leaves an earlier `collatz_1eN.txt` as it was. If you stop the Rust program while it writes, the `.tmp.txt` file stays. The Python program removes it after Ctrl-C. It stays when the system ends the Python program in another way, for example with `kill`. The next run of that size, in Python or Rust, empties a file that stayed and uses it again. If another run is using it, the program takes `collatz_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `collatz_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `collatz_1eN.txt` is a link, the program writes straight through it.
 
 N ≥ 10 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 10 is a large run; pass --yes to proceed.` With `--yes` it prints `Warning: N=<n> may require significant time and memory.` to standard error and proceeds. The Python program has no such refusal.
 

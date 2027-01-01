@@ -20,7 +20,7 @@ usage: perfect_numbers.py [-h] [--show] [--yes] [--smoke] [N]
 
 With no N at a terminal the program prompts `Enter N (finds perfect numbers up to 10^N, max 54): ` and repeats until it gets a number from 1 to 54; end of input at the prompt exits 1. With no N and stdin not a terminal it prints usage and exits 2.
 
-Exit codes: 0 success; 1 N outside 1 to 54 (`Error: N must be between 1 and 54.` on stderr), end of input at the prompt, interrupt (`Generation interrupted.`), an output-file error (`Error: ...` on stdout), or a stdout that goes away mid-run, as with `| head` (the file is saved first); 2 usage errors (non-integer N, `--smoke` with N, no N on a non-terminal).
+Exit codes: 0 success; 1 N outside 1 to 54 (`Error: N must be between 1 and 54.` on stderr), end of input at the prompt, interrupt (`Generation interrupted.`), a result file that cannot be written (`Error: cannot write <file>: <reason>` on standard error), or a stdout that goes away mid-run, as with `| head` (the file is saved first); 2 usage errors (non-integer N, `--smoke` with N, no N on a non-terminal).
 
 Output: the report on stdout and the file `perfect-numbers_1eN.txt` in the current directory, one perfect number per line in decimal.
 
@@ -45,7 +45,7 @@ Exit codes: 0 success; 1 for N outside 1 to 54, negative included (`Error: N mus
 
 Output: the report on stdout, ending with `Saved to perfect-numbers_1eN.txt`, and that file in the current directory, one perfect number per line. The file is written after the scan ends.
 
-The Rust program writes the result to `perfect-numbers_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `perfect-numbers_1eN.txt`. So a run that fails or that you stop leaves an earlier `perfect-numbers_1eN.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `perfect-numbers_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `perfect-numbers_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `perfect-numbers_1eN.txt` is a link, the program writes straight through it.
+Both programs, Rust and Python, write the result to `perfect-numbers_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `perfect-numbers_1eN.txt`. So a run that fails or that you stop leaves an earlier `perfect-numbers_1eN.txt` as it was. If you stop the Rust program while it writes, the `.tmp.txt` file stays. The Python program removes it after Ctrl-C. It stays when the system ends the Python program in another way, for example with `kill`. The next run of that size, in Python or Rust, empties a file that stayed and uses it again. If another run is using it, the program takes `perfect-numbers_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `perfect-numbers_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `perfect-numbers_1eN.txt` is a link, the program writes straight through it.
 
 ## How we measured
 

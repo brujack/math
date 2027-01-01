@@ -311,6 +311,12 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
                 with self.subTest(crate=crate, stem=stem):
                     self.assertIn(f"`{stem}.tmp.txt`", manual)
 
+    def test_the_manual_says_that_python_removes_its_working_file(self):
+        for project in rcf.PYTHON_SAVE_PROJECTS:
+            with self.subTest(project=project):
+                manual = (REPO_ROOT / project / "REFERENCE.md").read_text()
+                self.assertIn("The Python program removes it after Ctrl-C.", manual)
+
     def test_working_files_of_every_program_are_ignored(self):
         stems = [
             "amicable_1e3",
