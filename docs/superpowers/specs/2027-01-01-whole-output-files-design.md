@@ -217,3 +217,26 @@ Report: [round1.md](2027-01-01-whole-output-files-design.external-review/round1.
 | F1.2 | Fixed | R9 says that the limit is set in a small process that then becomes the program. | unjudged | Addressed |
 
 Stopped: reviewer recommended stopping in round 1
+
+## Spec alignment (2027-01-01, PR1)
+
+- spec: docs/superpowers/specs/2027-01-01-whole-output-files-design.md
+- anchor: 50e94564429fcb31c607a87eab2127ca5b1d1f03
+- in scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13
+- out of scope: R14, R15, R16, R17, R18
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+
+### Reviewed
+
+- none
+
+### Verifications
+
+- V1: docs/superpowers/evidence/whole-output-files-rust.md: prime, twin-primes, goldbach and fib keep the good file after a failed write (exit 1) and after Ctrl-C with a working file that is not empty; the next run gives the right file and leaves no working file.
+- V2: Same file: median prime 9 1.782 s old, 1.731 s new; pi 10,000,000 3.174 s old, 3.162 s new. Two prime 9 runs at once used .tmp and .tmp.2, both ended with exit 0 and the file was right.
+- V3: no evidence recorded
+- V4: no evidence recorded
