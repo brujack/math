@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 /// disk with empty files.
 const WORKING_NAMES: u32 = 99;
 
-/// An open result file. `finish` gives it its final name; dropped before that, it is removed.
+/// An open result file. `finish` gives it its final name; dropped before that, its working file
+/// is removed.
 #[derive(Debug)]
 pub struct Output {
     file: File,
@@ -24,7 +25,8 @@ pub struct Output {
 }
 
 impl Output {
-    /// Opens the output for `path`. A file that is there keeps its content until `finish`.
+    /// Opens the output for `path`. An ordinary file that is there keeps its content until
+    /// `finish`; a link or a device is written directly.
     pub fn open(path: &Path) -> io::Result<Output> {
         let path = path.to_path_buf();
         if let Ok(found) = fs::symlink_metadata(&path) {
@@ -254,6 +256,30 @@ mod tests {
         assert_eq!(read(&dir.path().join("out.tmp.txt")), "first");
         first.finish().unwrap();
         assert_eq!(read(&path), "first");
+        assert_eq!(names(&dir), ["out.txt"]);
+    }
+
+    /// Fails when a run uses a file whose name is gone, or closes the file, and with it gives up
+    /// the lock, before it renames or removes it.
+    #[test]
+    fn many_runs_at_once_never_harm_each_other() {
+        let (dir, path) = folder();
+        std::thread::scope(|scope| {
+            for run in 0..8 {
+                let path = &path;
+                scope.spawn(move || {
+                    for turn in 0..500 {
+                        let output = Output::open(path).unwrap();
+                        output.file().write_all(b"ne").unwrap();
+                        output.file().write_all(b"w").unwrap();
+                        if (run + turn) % 2 == 0 {
+                            output.finish().unwrap();
+                            assert_eq!(read(path), "new");
+                        }
+                    }
+                });
+            }
+        });
         assert_eq!(names(&dir), ["out.txt"]);
     }
 
