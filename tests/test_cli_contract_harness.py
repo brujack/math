@@ -1123,7 +1123,25 @@ class TestRunRustMatrix(_FakeCrate):
         )
         stub = _saving_stub((_WHOLE_WRITE, early + _WHOLE_WRITE))
         self.assertEqual(
-            self._run_saving(stub), _case_7("stderr lacks 'cannot write out.txt'")
+            self._run_saving(stub),
+            _case_7(
+                "stderr lacks 'cannot write out.txt', it ends with 'out.txt exists'"
+            ),
+        )
+
+    def test_naming_another_file_in_the_error_fails(self):
+        # The error also shows the size, so this pins the size that the case runs.
+        other = (
+            '    if os.path.exists("out.txt"):\n'
+            '        sys.exit(f"cannot write other.txt: size {args.size}")\n'
+        )
+        stub = _saving_stub((_WHOLE_WRITE, other + _WHOLE_WRITE))
+        self.assertEqual(
+            self._run_saving(stub),
+            _case_7(
+                "stderr lacks 'cannot write out.txt', "
+                "it ends with 'cannot write other.txt: size 2'"
+            ),
         )
 
     def test_exiting_0_after_a_failed_write_fails(self):

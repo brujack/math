@@ -618,7 +618,8 @@ def _failed_write_problems(result: CaseResult, name: str) -> list[str]:
     if result.returncode != 1:
         problems.append(f"exit {result.returncode}, expected 1")
     if f"cannot write {name}" not in result.stderr:
-        problems.append(f"stderr lacks 'cannot write {name}'")
+        end = result.stderr.strip()[-200:]
+        problems.append(f"stderr lacks 'cannot write {name}', it ends with {end!r}")
     if name not in result.files:
         problems.append(f"the earlier {name} is gone")
     elif result.files[name] != _EARLIER:
