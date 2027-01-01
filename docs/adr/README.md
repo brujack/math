@@ -71,3 +71,4 @@ Repo-specific decisions for the `math` repository. Cross-cutting decisions (CI t
 | [0065](0065-primepi-lmo-default.md) | primepi adds LMO as a fourth method and makes it the default | 2026-12-30 | Accepted |
 | [0066](0066-teaching-readmes.md) | Project READMEs teach, in seven tested sections | 2026-12-30 | Accepted |
 | [0067](0067-mertens-one-sum-and-a-sieve-in-pieces.md)                     | mertens uses one sum with S(y) and a sieve, and checks its own walk | 2026-12-31 | Accepted               |
+| [0068](0068-results-are-saved-whole.md) | A result file is saved whole, through a working file | 2027-01-01 | Accepted |

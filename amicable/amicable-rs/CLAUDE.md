@@ -20,7 +20,8 @@ make test      # lint, then cargo nextest and the CLI contract check
 
 - `proper_divisor_sum_sieve(limit)` — returns Vec<u32>, length limit+1
 - `SMOKE_SIZE` (5) / `LARGE_RUN_THRESHOLD` (None: no large-run confirmation) — contract constants in `lib.rs`, pinned by a test there
-- `write_pairs(limit, path, show, out)` — builds sieve, writes pairs to the file (and to out with `--show`), returns the count
+- `write_pairs(limit, path, show, out)` — builds sieve, writes pairs to a working file that then gets the final name (and to out with `--show`), returns the count
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 - `prompt_size(input, out, err)` — the one terminal prompt
 - `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold (inert here)
 - `run(...)` — resolves SIZE, checks the range, writes the file and summary; I/O errors print `Error: <e>` and return 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`

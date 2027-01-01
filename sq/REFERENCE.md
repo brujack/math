@@ -39,6 +39,8 @@ Exit codes: 0 success; 1 for an N other than 1, negative included (`Error: N mus
 
 Both write `sq_1e1.txt` in the current directory, overwriting any existing file: one `square | root` line per square, 99,999 lines, 1,842,635 bytes.
 
+The Rust program writes the result to `sq_1e1.tmp.txt` in the same folder. When the result is complete, that file gets the name `sq_1e1.txt`. So a run that fails or that you stop leaves an earlier `sq_1e1.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `sq_1e1.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `sq_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `sq_1e1.txt` is a link, the program writes straight through it.
+
 ### Why N=1 is the only size
 
 [D](#where-the-list-ends) = 10^N means N=2 asks for squares of up to 100 digits, so the root [k](#where-the-list-ends) runs to 10^50 and the output would hold 10^50 lines. That is not finishable by any machine, and the Rust `u64` limit (10^100 does not fit) would overflow before then. The programs refuse any other N, so N=1 is a practical limit rather than a mathematical one. The performance ladder therefore has a single size.

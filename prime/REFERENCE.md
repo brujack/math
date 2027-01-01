@@ -25,7 +25,9 @@ From N = 11 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Erro
 
 Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 18.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
-Output file: `primes_1e<N>.txt` in the current directory, one prime per line in increasing order, newline-terminated. It is written during the run and overwritten if it exists, so a run that fails, for example on a full disk, can leave it incomplete.
+Output file: `primes_1e<N>.txt` in the current directory, one prime per line in increasing order, newline-terminated. It replaces an earlier file of that name.
+
+The program writes the result to `primes_1e<N>.tmp.txt` in the same folder. When the result is complete, that file gets the name `primes_1e<N>.txt`. So a run that fails or that you stop leaves an earlier `primes_1e<N>.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `primes_1e<N>.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `primes_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `primes_1e<N>.txt` is a link, the program writes straight through it.
 
 When the system refuses to start threads, for example in a container with a low process limit, the program prints `Parallel mode unavailable (<reason>); falling back to serial.` on stderr and writes the same file on one thread, more slowly. `RAYON_NUM_THREADS=<n>` sets the number of threads.
 

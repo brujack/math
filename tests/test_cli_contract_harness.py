@@ -10,6 +10,7 @@ import io
 import json
 import os
 import pathlib
+import resource
 import signal
 import subprocess
 import sys
@@ -1044,11 +1045,156 @@ def _stub_source(name: str) -> str:
     return (FIXTURES / name).read_text()
 
 
+# The write of conforming.py, and the same write through a working file.
+_DIRECT_WRITE = """\
+    with open("out.txt", "w") as handle:
+        handle.write("".join(line + "\\n" for line in lines))
+"""
+_WHOLE_WRITE = """\
+    try:
+        with open("out.txt.part", "w") as handle:
+            handle.write("".join(line + "\\n" for line in lines))
+        os.rename("out.txt.part", "out.txt")
+    except OSError as error:
+        os.remove("out.txt.part")
+        print(f"cannot write out.txt: {error}", file=sys.stderr)
+        sys.exit(1)
+"""
+_REMOVE_PART = '        os.remove("out.txt.part")\n'
+
+
+def _saving_stub(*edits: tuple[str, str]) -> str:
+    """conforming.py saving through a working file, then changed by each edit."""
+    source = _stub_source("conforming.py")
+    for old, new in [
+        ("import sys\n", "import os\nimport sys\nimport time\n"),
+        (_DIRECT_WRITE, _WHOLE_WRITE),
+        *edits,
+    ]:
+        assert source.count(old) == 1, old
+        source = source.replace(old, new)
+    return source
+
+
+def _direct_stub() -> str:
+    """A program that writes the final file itself and reports the failure."""
+    return _saving_stub(
+        ('open("out.txt.part", "w")', 'open("out.txt", "w")'),
+        ('        os.rename("out.txt.part", "out.txt")\n', ""),
+        (_REMOVE_PART, ""),
+    )
+
+
+def _case_7(*problems: str) -> list[str]:
+    return [f"case 7 (failed write): {problem}" for problem in problems]
+
+
 class TestRunRustMatrix(_FakeCrate):
     def _run(self, stub: str, lib: str = SIZE_LIB) -> list[str]:
         (self.crate / "src" / "lib.rs").write_text(lib)
         self._install(stub)
         return cli_contract.run_rust_matrix(self.crate)
+
+    def _run_saving(self, stub: str, lib: str = SIZE_LIB) -> list[str]:
+        (self.crate / "src" / "save.rs").write_text("")
+        return self._run(stub, lib)
+
+    def test_saving_through_a_working_file_passes(self):
+        self.assertEqual(self._run_saving(_saving_stub()), [])
+
+    def test_writing_the_final_file_directly_fails(self):
+        self.assertEqual(
+            self._run_saving(_direct_stub()),
+            _case_7("the earlier out.txt was changed"),
+        )
+
+    def test_removing_the_earlier_file_fails(self):
+        remove_both = _REMOVE_PART + _REMOVE_PART.replace(".part", "")
+        self.assertEqual(
+            self._run_saving(_saving_stub((_REMOVE_PART, remove_both))),
+            _case_7("the earlier out.txt is gone"),
+        )
+
+    def test_exiting_before_the_write_fails(self):
+        early = (
+            '    if os.path.exists("out.txt"):\n'
+            '        print("out.txt exists", file=sys.stderr)\n'
+            "        sys.exit(1)\n"
+        )
+        stub = _saving_stub((_WHOLE_WRITE, early + _WHOLE_WRITE))
+        self.assertEqual(
+            self._run_saving(stub),
+            _case_7(
+                "stderr lacks 'cannot write out.txt', it ends with 'out.txt exists'"
+            ),
+        )
+
+    def test_naming_another_file_in_the_error_fails(self):
+        # The error also shows the size, so this pins the size that the case runs.
+        other = (
+            '    if os.path.exists("out.txt"):\n'
+            '        sys.exit(f"cannot write other.txt: size {args.size}")\n'
+        )
+        stub = _saving_stub((_WHOLE_WRITE, other + _WHOLE_WRITE))
+        self.assertEqual(
+            self._run_saving(stub),
+            _case_7(
+                "stderr lacks 'cannot write out.txt', "
+                "it ends with 'cannot write other.txt: size 2'"
+            ),
+        )
+
+    def test_exiting_0_after_a_failed_write_fails(self):
+        stub = _saving_stub(
+            ("        sys.exit(1)\n    if args.show", "    if args.show")
+        )
+        self.assertEqual(self._run_saving(stub), _case_7("exit 0, expected 1"))
+
+    def test_leaving_a_working_file_fails(self):
+        self.assertEqual(
+            self._run_saving(_saving_stub((_REMOVE_PART, ""))),
+            _case_7("left other files: ['out.txt.part']"),
+        )
+
+    def test_hanging_in_the_failed_write_run_fails_by_timeout(self):
+        hang = '    if os.path.exists("out.txt"):\n        time.sleep(60)\n'
+        stub = _saving_stub((_WHOLE_WRITE, hang + _WHOLE_WRITE))
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", 5):
+            failures = self._run_saving(stub)
+        self.assertEqual(failures, _case_7("timed out"))
+
+    def test_saving_no_file_in_case_1_fails_case_7(self):
+        stub = _saving_stub((_WHOLE_WRITE, ""))
+        self.assertEqual(
+            _failures_naming(self._run_saving(stub), 7),
+            _case_7("case 1 saved [], expected one file"),
+        )
+
+    def test_saving_two_files_in_case_1_fails_case_7(self):
+        second = '    open("extra.txt", "w").close()\n'
+        stub = _saving_stub((_WHOLE_WRITE, second + _WHOLE_WRITE))
+        self.assertEqual(
+            _failures_naming(self._run_saving(stub), 7),
+            _case_7("case 1 saved ['extra.txt', 'out.txt'], expected one file"),
+        )
+
+    def test_crate_without_save_rs_is_not_given_case_7(self):
+        self.assertEqual(self._run(_direct_stub()), [])
+
+    def test_closed_form_crate_is_not_given_case_7(self):
+        stub = _stub_source("closed_form_ok.py")
+        self.assertEqual(self._run_saving(stub, CLOSED_LIB), [])
+
+    def test_file_size_limit_holds_only_in_the_program_of_case_7(self):
+        before = resource.getrlimit(resource.RLIMIT_FSIZE)
+        self.assertTrue(self._run_saving(_direct_stub()))
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_FSIZE), before)
+
+    def test_run_case_writes_the_given_files_before_the_start(self):
+        program = [sys.executable, "-c", "print(open('in.txt').read(), end='')"]
+        result = cli_contract.run_case(program, [], files={"in.txt": "earlier\n"})
+        self.assertEqual(result.stdout, "earlier\n")
+        self.assertEqual(result.files, {"in.txt": "earlier\n"})
 
     def test_conforming_size_stub_passes(self):
         self.assertEqual(self._run(_stub_source("conforming.py")), [])

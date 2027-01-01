@@ -243,7 +243,7 @@ class TestCheckAndWrite(unittest.TestCase):
 
 
 class TestRepoCratesMatchTemplates(unittest.TestCase):
-    def test_every_kind_covers_all_17_crates(self):
+    def test_every_kind_covers_its_crates(self):
         self.assertEqual(len(rcf.CRATES), 17)
         self.assertEqual(
             set(rcf.KINDS),
@@ -254,8 +254,83 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
                 "ci.yml",
                 "nextest.toml",
                 "install_deps.sh",
+                "save.rs.tmpl",
             },
         )
+        self.assertEqual(rcf.CRATES_OF, {"save.rs.tmpl": rcf.SAVE_CRATES})
+        no_save = {"clique", "pfactor", "zeta"}
+        self.assertEqual(rcf.SAVE_CRATES, [c for c in rcf.CRATES if c not in no_save])
+
+    def test_only_the_crates_that_save_a_result_have_save_rs(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        out = subprocess.run(
+            ["git", "ls-files", "*/*-rs/src/save.rs"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        self.assertEqual(
+            sorted(out), sorted(f"{c}/{c}-rs/src/save.rs" for c in rcf.SAVE_CRATES)
+        )
+
+    def test_the_manual_of_each_program_names_its_working_file(self):
+        names = {
+            "amicable": ["amicable_1eN"],
+            "collatz": ["collatz_1eN"],
+            "descartes": ["descartes_1e<K>"],
+            "e": ["e_<SIZE>_digits"],
+            "factorial": ["factorial_<N>"],
+            "fib": ["fib_1eX"],
+            "goldbach": ["goldbach_1e<N>"],
+            "mertens": ["mertens_1eN", "mertens_1eN_walk"],
+            "perfect-numbers": ["perfect-numbers_1eN"],
+            "pi": ["pi_<SIZE>_digits"],
+            "primepi": ["primepi_1eN_<method>"],
+            "prime": ["primes_1e<N>"],
+            "sq": ["sq_1e1"],
+            "twin-primes": ["twin-primes_1e<N>"],
+        }
+        self.assertEqual(sorted(names), sorted(rcf.SAVE_CRATES))
+        for crate, stems in names.items():
+            manual = (REPO_ROOT / crate / "REFERENCE.md").read_text()
+            for stem in stems:
+                with self.subTest(crate=crate, stem=stem):
+                    self.assertIn(f"`{stem}.tmp.txt`", manual)
+
+    def test_working_files_of_every_program_are_ignored(self):
+        stems = [
+            "amicable_1e3",
+            "collatz_1e3",
+            "descartes_1e3",
+            "descartes_1e3_root_1_2_3_4",
+            "e_10_digits",
+            "factorial_10",
+            "fib_1e3",
+            "goldbach_1e3",
+            "mertens_1e3",
+            "mertens_1e3_walk",
+            "perfect-numbers_1e3",
+            "pi_10_digits",
+            "primepi_1e3_lmo",
+            "primes_1e3",
+            "sq_1e3",
+            "twin-primes_1e3",
+        ]
+        names = [f"{s}{ext}" for s in stems for ext in (".tmp.txt", ".tmp.2.txt")]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        # Without the user's own exclude file, which could hide a missing pattern.
+        # check-ignore exits 1 when it ignores none of them, so the list is the test.
+        out = subprocess.run(
+            ["git", "-c", "core.excludesFile=/dev/null", "check-ignore", *names],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.split()
+        self.assertEqual(sorted(set(names) - set(out)), [])
 
     def test_rust_crates_are_the_dirs_with_a_tracked_crate_makefile(self):
         # git, not rcf.CRATES, decides which crates exist: a tracked
@@ -312,7 +387,7 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
         rendered = [
             (kind, pattern.format(crate=crate))
             for kind, pattern in rcf.KINDS.items()
-            for crate in rcf.CRATES
+            for crate in rcf.CRATES_OF.get(kind, rcf.CRATES)
         ] + [
             (kind, pattern.format(project=project))
             for kind, pattern in rcf.PYTHON_KINDS.items()

@@ -45,6 +45,8 @@ Exit codes: 0 success; 1 for N outside 1 to 54, negative included (`Error: N mus
 
 Output: the report on stdout, ending with `Saved to perfect-numbers_1eN.txt`, and that file in the current directory, one perfect number per line. The file is written after the scan ends.
 
+The Rust program writes the result to `perfect-numbers_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `perfect-numbers_1eN.txt`. So a run that fails or that you stop leaves an earlier `perfect-numbers_1eN.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `perfect-numbers_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `perfect-numbers_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `perfect-numbers_1eN.txt` is a link, the program writes straight through it.
+
 ## How we measured
 
 ### The ways

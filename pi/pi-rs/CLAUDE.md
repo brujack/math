@@ -44,6 +44,7 @@ A `Makefile` is provided in `pi-rs/`:
 
 `lib.rs` holds the computation, the constants and `print_progress`; `main.rs` holds the command line, prompting and file output.
 
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 - `pool_or_serial(built, err)`: the rayon pool that does the parallel work, or the current thread alone (one worker, nothing started) with a note on stderr when the system refuses the threads (ADR-0060). `main` runs `run` inside it; the progress threads use `thread::Builder`, so a refused one costs only the progress line.
 - `BS_PAR_THRESHOLD`: switch from `rayon::join()` to serial recursion below this range size (512 terms); rayon work-stealing handles load-balancing
 - `BS_LEAF_COUNT` (`static AtomicU64`): counts completed leaf nodes during `bs()`; read every 200 ms by the series progress thread to display percentage
@@ -64,7 +65,7 @@ A `Makefile` is provided in `pi-rs/`:
 - `fn format_write_done(total_bytes, elapsed)`: pure formatter for the final write summary line (caller prints the leading `\r`)
 - `fn shows_preview(d)` (`d <= 1_000_000`)
 - `fn write_pi_file(dir, pi_str, digits)`: `#[cfg(unix)]` — delegates to `write_pi_file_sized` with `WRITE_MIN_CHUNK` (4 MiB)
-- `fn write_pi_file_sized(dir, pi_str, digits, min_chunk)`: `#[cfg(unix)]` — builds `dir/pi_<digits>_digits.txt`, pre-allocates with `file.set_len()`, spawns a progress thread reporting write % and MB/s every 200 ms, parallel pwrite via rayon `par_chunks` (each chunk updates an `Arc<AtomicU64>` byte counter), joins thread and prints final MB/s; returns the written `PathBuf`
+- `fn write_pi_file_sized(dir, pi_str, digits, min_chunk)`: `#[cfg(unix)]` — opens `dir/pi_<digits>_digits.txt` with `save::Output::open`, pre-allocates its working file with `file.set_len()`, spawns a progress thread reporting write % and MB/s every 200 ms, parallel pwrite via rayon `par_chunks` (each chunk updates an `Arc<AtomicU64>` byte counter), joins thread, gives the file its final name with `output.finish()` and prints final MB/s; returns the written `PathBuf`
 - `fn save_pi(dir, pi_str, digits, out)`: `#[cfg(unix)]`: prints `Saving to <name>...` then delegates to `write_pi_file`
 - `fn fmt_int(n)`: formats with thousands separators
 - `fn refuse_large_run(size, yes, threshold, err)`, `fn warn_large_run(size, threshold, err)` (a failed write is dropped): the large-run rules

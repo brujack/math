@@ -40,6 +40,8 @@ Output.
 - Files: `descartes_1e<K>.txt` in the current directory, one distinct curvature per line; with a non-default root the name carries the root (`descartes_1e3_root_-11_21_24_28.txt`). It is opened before the computation, so a path or permission error exits 1 before any work.
 - The braille drawing shows circles up to `min(10^K, 2 x canvas width in braille dots)`; piped output uses a 60 x 24 canvas, a terminal's size is clamped to 1000 x 500, so the set depends on terminal width.
 
+The Rust program writes the result to `descartes_1e<K>.tmp.txt` in the same folder. When the result is complete, that file gets the name `descartes_1e<K>.txt`. So a run that fails or that you stop leaves an earlier `descartes_1e<K>.txt` as it was. If you stop a run, the `.tmp.txt` file stays; the next run of that size and root empties it and uses it again. If another run is using it, the program takes `descartes_1e<K>.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `descartes_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `descartes_1e<K>.txt` is a link, the program writes straight through it. With a root other than the default, the working file has the root in its name too (`descartes_1e3_root_-11_21_24_28.tmp.txt`). Do not give `--svg` the name of the result file or of a working file: one of the two results is then lost.
+
 Exit codes:
 
 | Code | Meaning                                                                                                                                                                                                                                     |

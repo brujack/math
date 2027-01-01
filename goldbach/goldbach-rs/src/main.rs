@@ -1,3 +1,5 @@
+mod save;
+
 use std::fs::File;
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -138,11 +140,13 @@ fn calculate(n: u32, show: bool, out: &mut impl Write, dir: &Path) -> io::Result
     let name = format!("goldbach_1e{n}.txt");
     let path = dir.join(&name);
     writeln!(held, "Writing pairs to {name}...")?;
-    let count = File::create(&path)
-        .and_then(|file| {
-            let mut writer = BufWriter::new(file);
+    let count = save::Output::open(&path)
+        .and_then(|output| {
+            let mut writer = BufWriter::new(output.file());
             let count = goldbach_pairs(limit, &sieve, &mut writer)?;
             writer.flush()?;
+            drop(writer);
+            output.finish()?;
             Ok(count)
         })
         .map_err(|e| cannot_write(&path, e))?;

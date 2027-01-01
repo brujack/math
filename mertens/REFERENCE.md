@@ -56,7 +56,9 @@ The walk file starts with a title line, `walk: highest and lowest M(n)/sqrt(n) f
 - The row for 10^k of the walk covers the n above 10^(k−1) up to 10^k. The first starts at n = 2, because M(1) = 1 = √1.
 - When two n of a stretch have exactly the same ratio, the smaller n is given.
 - The files hold no time, date or machine name, so the same command writes the same bytes.
-- A file is written in place. If that fails half way, as on a full disk, the program says so and exits 1, and the file can be left empty or cut. An older file of that name is then lost.
+- The Python program writes straight into the final file. If that fails half way, as on a full disk, the program says so and exits 1, and the file can be left empty or cut. An older file of that name is then lost.
+
+The Rust program writes the result to `mertens_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `mertens_1eN.txt`. So a run that fails or that you stop leaves an earlier `mertens_1eN.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size and mode empties it and uses it again. If another run is using it, the program takes `mertens_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `mertens_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `mertens_1eN.txt` is a link, the program writes straight through it. With `--walk` the working file is `mertens_1eN_walk.tmp.txt`.
 
 ### Output and messages
 

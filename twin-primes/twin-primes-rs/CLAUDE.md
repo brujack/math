@@ -44,8 +44,8 @@ twin-primes [SIZE] [--show] [--yes] [--smoke]
   11 about three minutes). There is no large-run warning.
 - `--smoke` runs `SIZE = 3` (`SMOKE_SIZE`), ignores `--show` and conflicts with `SIZE`.
 - The pairs are always written to `twin-primes_1e<N>.txt` in the current directory.
-- A result file that cannot be created or written prints `Error: cannot write <file>: <e>`; any other I/O error prints `Error: <e>`; both exit 1. If it happens while the file is
-  being written, the file left behind is partial.
+- A result file that cannot be created or written prints `Error: cannot write <file>: <e>`; any other I/O error prints `Error: <e>`; both exit 1. An earlier ordinary file of that
+  name stays as it was.
 
 ## Build
 
@@ -75,10 +75,11 @@ make test          # lint, then cargo nextest and the CLI contract check
 - `struct Cli`: `size: Option<i64>`, `--show`, `--yes`, `--smoke`.
 - `fn refuse_large_run(size, yes, threshold, err)` → `bool`: the only large-run gate.
 - `fn prompt_size(input, out, err)` → `io::Result<Option<i64>>`: asks once.
-- `fn calculate(n, show, out, dir)` → `io::Result<()>`: header, writes and flushes the file, echoes it for `--show` by streaming it back, summary.
+- `fn calculate(n, show, out, dir)` → `io::Result<()>`: header, writes and flushes a working file, renames it to the final name (`save::Output`), echoes it for `--show` by streaming it back, summary.
 - `fn try_run(cli, stdin_is_tty, input, out, err, dir)` → `io::Result<i32>`: resolves SIZE, range check, `refuse_large_run`, `calculate`.
 - `fn run(cli, stdin_is_tty, input, out, err, dir)` → `i32`: calls `try_run` and reports an I/O error.
 - `fn main()`: parses the CLI and calls `run`. Never lock stdout or stderr.
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 
 ## Important Implementation Details
 

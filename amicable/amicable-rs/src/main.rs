@@ -1,5 +1,6 @@
+mod save;
+
 use clap::{CommandFactory, Parser};
-use std::fs::File;
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -45,9 +46,9 @@ fn write_pairs(limit: usize, path: &Path, show: bool, out: &mut impl Write) -> i
     let mut out = KeepFirstError::new(out);
     let s = proper_divisor_sum_sieve(limit);
     let mut count = 0;
-    File::create(path)
-        .and_then(|file| {
-            let mut file = BufWriter::new(file);
+    save::Output::open(path)
+        .and_then(|output| {
+            let mut file = BufWriter::new(output.file());
             for a in 2..=limit {
                 let b = s[a] as usize;
                 if b > a && b <= limit && s[b] as usize == a {
@@ -58,7 +59,9 @@ fn write_pairs(limit: usize, path: &Path, show: bool, out: &mut impl Write) -> i
                     count += 1;
                 }
             }
-            file.flush()
+            file.flush()?;
+            drop(file);
+            output.finish()
         })
         .map_err(|e| cannot_write(path, e))?;
     out.finish()?;

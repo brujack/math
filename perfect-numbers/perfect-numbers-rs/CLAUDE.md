@@ -34,16 +34,17 @@ make test             # lint, then cargo nextest and the CLI contract check
 `src/main.rs`:
 
 - `scan(n, out)` — takes the exponent, writes one line per prime p tested, returns the perfect numbers up to 10^n
-- `write_numbers(n, path, show, out)` — scans, then creates the file and writes the numbers (and to out with `--show`), returns the count
+- `write_numbers(n, path, show, out)` — scans, then writes the numbers to a working file that gets the final name (and to out with `--show`), returns the count
 - `prompt_size(input, out, err)` — the one terminal prompt
 - `refuse_large_run(size, yes, threshold, err)` — true, naming `--yes`, at or above the threshold (inert here)
 - `run(...)` — resolves SIZE, checks the range, writes the header, file and summary; I/O errors print `Error: <e>` and return 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`
 - `main()` — clap arg parse; excluded from tarpaulin via `#[cfg(not(tarpaulin_include))]`
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 
 ## Important Behavior
 
 - **Valid N range:** 1–54 (`run` checks it; out of range, negatives included, exits 1).
-- **Output file:** `perfect-numbers_1eN.txt` in the current directory, one number per line, created only after the scan finishes. The bare numbers reach stdout only with `--show`; the per-p lines always do.
+- **Output file:** `perfect-numbers_1eN.txt` in the current directory, one number per line, written only after the scan finishes, through `src/save.rs`. The bare numbers reach stdout only with `--show`; the per-p lines always do.
 - **Stdout that fails mid-run:** once the scan starts, output goes through `KeepFirstError`. A stdout that goes away, as with `| head`, no longer stops the run: the file is saved whole, then the run exits 1 with the first error.
 - **`--smoke`:** runs N = 6, ignores `--show`, conflicts with SIZE.
 - **No SIZE:** at a terminal, one prompt; end of input or an unusable answer exits 1. Otherwise usage and exit 2.

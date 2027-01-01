@@ -1,3 +1,5 @@
+mod save;
+
 use clap::{CommandFactory, Parser};
 use primepi::{Method, Mode, SMOKE_SIZE, legendre, lmo, meissel, needs_yes, sieved_to, table};
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -228,7 +230,12 @@ fn count_and_save(
     let (n, mode) = (job.n, job.mode.name());
     let name = format!("primepi_1e{n}_{mode}.txt");
     let text: String = report.lines.iter().map(|line| format!("{line}\n")).collect();
-    std::fs::write(dir.join(&name), &text).map_err(|e| cannot_write(&name, e))?;
+    save::Output::open(&dir.join(&name))
+        .and_then(|output| {
+            output.file().write_all(text.as_bytes())?;
+            output.finish()
+        })
+        .map_err(|e| cannot_write(&name, e))?;
     if job.show {
         write!(out, "{text}")?;
     }

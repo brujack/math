@@ -68,12 +68,13 @@ This pattern appears in `factorial_rec` where the squared half-factorial is mate
 
 - `fn fmt_int(n: u64) -> String` — formats an integer with thousands-separator commas (e.g. `1234567` → `"1,234,567"`).
 
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 - `struct Cli` — clap `Parser`: optional `size: Option<i64>` (signed, so a negative reaches the range check), `--show`, `--yes`, `--smoke`; adds `--help` and `--version`.
 
 - `fn refuse_large_run(size, yes, threshold, err) -> bool` — prints the refusal and returns true when `size` reaches `threshold` without `--yes`.
 
 - `fn status(err, line)` — writes one progress line to `err`; a failed write is dropped.
-- `fn write_digits(digits, path, show, out, err) -> io::Result<()>` — writes the finished digits to `path`, echoes them to `out` when `show` is set, then writes the summary line to `err`. The file comes first, so a failing stdout never costs it.
+- `fn write_digits(digits, path, show, out, err) -> io::Result<()>` — writes the finished digits to a working file, which `save::Output` then renames to `path`, echoes them to `out` when `show` is set, then writes the summary line to `err`. The file comes first, so a failing stdout never costs it.
 
 - `fn compute_digits(n, err) -> String` — computes `n!`, reports progress on `err`, returns the decimal string.
 

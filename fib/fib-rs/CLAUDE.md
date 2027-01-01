@@ -49,10 +49,11 @@ Or directly:
 
 `src/main.rs`:
 
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 - `struct Cli` — `SIZE` (`Option<i64>`, signed so a negative gets the range error), `--show`, `--yes`, `--smoke` (conflicts with `SIZE`).
 - `fn refuse_large_run(size, yes, threshold, err) -> bool` — prints the refusal when SIZE is at or above the threshold without `--yes`.
 - `fn warn_large_run(size, threshold, err)` — the two-line large-output warning on `err`, from the threshold up; a failed write is dropped.
-- `fn write_numbers(max_digits, path, show, out) -> io::Result<u64>` — streams to `path` through an 8 MiB `BufWriter`, flushes, then with `show` copies the finished file to `out` (`io::copy`, never held in memory). Takes the raw digit limit.
+- `fn write_numbers(max_digits, path, show, out) -> io::Result<u64>` — streams to the working file of `path` (`save::Output`) through an 8 MiB `BufWriter`, flushes, renames it to `path`, then with `show` copies the finished file to `out` (`io::copy`, never held in memory). Takes the raw digit limit.
 - `fn prompt_size(input, out, err) -> io::Result<Option<i64>>` — asks once; `None` means the problem was already reported.
 - `fn try_run(..) -> io::Result<i32>` — resolves SIZE, range check, `refuse_large_run`, warning, header, `write_numbers`, summary.
 - `fn run(cli, stdin_is_tty, input, out, err, dir) -> i32` — calls `try_run`; an I/O error prints `Error: <e>` and returns 1; a result file that cannot be created or written gives `Error: cannot write <file>: <e>`.
@@ -79,7 +80,7 @@ limit.pow_assign(max_digits as u32);
 
 ## Important Behavior
 
-- **Output:** every SIZE streams to `fib_1e<X>.txt` in the current directory. Numbers reach stdout only with `--show`, before the summary. A stdout failure during `--show` leaves the file complete.
+- **Output:** every SIZE streams to a working file that becomes `fib_1e<X>.txt` in the current directory when it is complete. Numbers reach stdout only with `--show`, before the summary. A stdout failure during `--show` leaves the file complete.
 - **Range:** X outside 1-5 (negatives too) prints `Error: X must be between 1 and 5.` and exits 1. A non-integer is a clap error (exit 2).
 - **Large runs:** X = 5 without `--yes` is refused (exit 1) before any file is created. With `--yes` the warning goes to stderr, for a prompted SIZE too. X = 5 writes about 24 GB, so a test may pass `--yes` there only through `run`, with a writer that fails at the header or earlier (`BrokenPipe` and `AcceptOnly` in the `main.rs` tests); that stops the run before the file is created. A closed stdout (`>&-`) does not stop it: Rust reports those writes as successful.
 - **No SIZE:** without a terminal on stdin, prints usage and exits 2. At a terminal, one prompt; end of input prints `Error: no input; pass SIZE as an argument (e.g. fib 3).` and exits 1, and a bad answer exits 1 without asking again.

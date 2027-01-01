@@ -10,7 +10,7 @@ exclude_re = [
     "^src/lib\\.rs:42:14: replace <= with > in bs$",
     "^src/lib\\.rs:42:10: replace - with \\+ in bs$",
     # Preallocation: set_len(total) only sizes the file up front; the footer
-    # write_at extends it to the same final length, so the output is identical.
+    # write_all_at extends it to the same final length, so the output is identical.
     "^src/main\\.rs:138:44: replace \\+ with - in write_e_file_sized$",
     # Partition arithmetic e_bytes.len() / n_threads: every mutated chunk size
     # stays positive (max with min_chunk) and the chunks stay non-overlapping

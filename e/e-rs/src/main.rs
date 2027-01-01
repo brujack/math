@@ -20,7 +20,7 @@ Algorithm:
   Final digits: floor(Q * 10^D / P), see pq_to_decimal.
 */
 
-use std::fs::File;
+mod save;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -139,11 +139,11 @@ fn write_e_file_sized(
     let e_offset = hdr.len() as u64;
     let e_total = e_bytes.len() as u64;
 
-    let file = File::create(&path)?;
+    let output = save::Output::open(&path)?;
+    let file = output.file();
     file.set_len(total)?;
-
-    file.write_at(hdr, 0)?;
-    file.write_at(ftr, e_offset + e_total)?;
+    file.write_all_at(hdr, 0)?;
+    file.write_all_at(ftr, e_offset + e_total)?;
 
     let n_threads = rayon::current_num_threads();
     let chunk_size = min_chunk.max(e_bytes.len() / n_threads);
@@ -180,6 +180,7 @@ fn write_e_file_sized(
     if let Ok(thread) = progress_thread {
         thread.join().unwrap();
     }
+    output.finish()?;
 
     let elapsed = t_write.elapsed().as_secs_f64();
     print_progress(format_args!("\r{}\n", format_write_done(e_total, elapsed)));

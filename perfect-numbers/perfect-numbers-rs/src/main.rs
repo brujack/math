@@ -6,8 +6,8 @@ perfect numbers of the form 2^(p-1) * (2^p - 1), and verifies each with
 the multiplicative sigma formula: sigma(n) = (2^p - 1) * 2^p = 2n.
 */
 
+mod save;
 use clap::{CommandFactory, Parser};
-use std::fs::File;
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -98,16 +98,18 @@ fn cannot_write(path: &Path, e: io::Error) -> io::Error {
 fn write_numbers(n: u32, path: &Path, show: bool, out: &mut impl Write) -> io::Result<usize> {
     let mut out = KeepFirstError::new(out);
     let results = scan(n, &mut out)?;
-    File::create(path)
-        .and_then(|file| {
-            let mut file = BufWriter::new(file);
+    save::Output::open(path)
+        .and_then(|output| {
+            let mut file = BufWriter::new(output.file());
             for pn in &results {
                 writeln!(file, "{pn}")?;
                 if show {
                     writeln!(out, "{pn}")?;
                 }
             }
-            file.flush()
+            file.flush()?;
+            drop(file);
+            output.finish()
         })
         .map_err(|e| cannot_write(path, e))?;
     out.finish()?;

@@ -63,11 +63,12 @@ make mutants   # cargo-mutants
 
 `src/main.rs`:
 
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 - `Cli`: the arguments
 - `x_over_ln`: the estimate x/ln x in whole numbers, with `LN_10_E18`
 - `fmt_int`, `method_row`, `value`, `line_of`, `file_lines`: the text of the files
 - `status`, `timed`, `method_rows`, `compare_row`, `report`, `summary`: count and build the rows
-- `cannot_write`, `count_and_save`: write the file, then show it
+- `cannot_write`, `count_and_save`: write the file through `save::Output`, then show it
 - `in_range`, `prompt_size`, `try_run`, `run`: arguments, prompt, range and errors
 - `pool_or_serial`, `pool_for`, `main`: the thread pool. `pool_or_serial` is the same in every crate that has it (ADR-0060, `tests/test_crate_uniformity.py`).
 
