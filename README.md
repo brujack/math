@@ -335,7 +335,7 @@ Every Rust program that takes a size shares the same command line:
 <bin>                         # asks once at a terminal; exit 2 with usage if stdin is not one
 ```
 
-The 14 programs that save a result file write it to a `.tmp.txt` working file and give it the final name only when it is complete, so a run that fails or is stopped leaves an earlier result as it was; a final name that is a link is written directly ([ADR-0068](docs/adr/0068-results-are-saved-whole.md)).
+14 programs write their result to a `.tmp.txt` working file (`zeta` does so in its own way) and give it the final name only when it is complete, so a run that fails or is stopped leaves an earlier result as it was; a final name that is a link is written directly ([ADR-0068](docs/adr/0068-results-are-saved-whole.md)).
 
 From these sizes on, a run takes about a minute or more on the development machine, or more than 8 GiB, and needs `--yes` (otherwise exit 1 naming `--yes`):
 
