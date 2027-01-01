@@ -2862,6 +2862,16 @@ _weak_make() {
     [[ " $(cat "${BATS_TEST_TMPDIR}/ls")" == *" save_file.py "* ]]
 }
 
+# The sandbox has its own baseline, which passes here, so this pins the check of the head session.
+@test "python mutants-weakening is red and runs no mutant when the unchanged tests fail in the head session" {
+    _weak_setup
+    STUB_UNIT_RC=1 run _weak_make MUTANT_SHARD=0/2
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"error: the unchanged tests fail in the copied folder; is a local file missing there?"* ]]
+    _assert_no_call '^cosmic-ray init'
+    _assert_no_call '^cosmic-ray exec'
+}
+
 @test "python mutants-weakening cleans up when a second TERM lands as cleanup starts" {
     _skip_under_coverage_tracer
     _weak_setup

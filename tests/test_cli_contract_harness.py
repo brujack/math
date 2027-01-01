@@ -1371,6 +1371,12 @@ class TestImportProgram(_ProgramFolders):
         sizes = [cli_contract.load_constants(p)[0] for p in (first, second)]
         self.assertEqual(sizes, [7, 8])
 
+    def test_the_program_s_folder_comes_before_the_rest_of_the_search_path(self):
+        other = self._program("other", _LOADS_LOCAL, "SIZE = 99\n")
+        sys.path.insert(0, str(other.parent))
+        program = self._program("one", _LOADS_LOCAL, "SIZE = 7\n")
+        self.assertEqual(cli_contract.load_constants(program), (7, None))
+
     def test_a_module_loaded_earlier_is_not_handed_to_the_program(self):
         stale = types.ModuleType("save_file")
         vars(stale)["SIZE"] = 99
