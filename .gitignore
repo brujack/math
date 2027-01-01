@@ -46,7 +46,7 @@ mutants.out.old/
 target/
 
 # Generated output files — can be very large
-pi_*_digits.txt
+pi_*_digits*.txt
 primes_1e*.txt
 primepi_1e*.txt
 mertens_1e*.txt
@@ -60,7 +60,7 @@ sq_1e*.txt
 twin-primes_1e*.txt
 zeta_1e*.txt
 !tests/fixtures/zeta_results/**/zeta_1e3.txt
-e_*_digits.txt
+e_*_digits*.txt
 factorial_*.txt
 perfect-numbers_1e*.txt
 

@@ -3,13 +3,14 @@
 
 Usage: render_crate_files.py (--check | --write) [--root DIR] [--kind NAME ...]
 
-Each template in scripts/crate_templates/ is the single source for one file kind;
+Each template in scripts/crate_templates/ is the single source for one file kind,
+rendered for every crate unless CRATES_OF names fewer;
 @CRATE@ is replaced with the project's directory name and nothing else varies,
 except that templates under python/ may also use @MODULE@ (the directory name with
 "-" replaced by "_", the Python module and test file stem).
 Operator rule (2026-10-24): all crates and every Python project are treated the
 same, all of the time, so a per-project difference is a template change applied to
-every project.
+every project it goes to.
 
 --check  exit 1 and list every rendered file that differs from its template
 --write  rewrite the files that differ; print each one written
@@ -38,6 +39,25 @@ CRATES = [
     "sq",
     "twin-primes",
     "zeta",
+]
+
+# The crates that save a result file. clique and pfactor save none, and zeta saves
+# its results its own way.
+SAVE_CRATES = [
+    "amicable",
+    "collatz",
+    "descartes",
+    "e",
+    "factorial",
+    "fib",
+    "goldbach",
+    "mertens",
+    "perfect-numbers",
+    "pi",
+    "prime",
+    "primepi",
+    "sq",
+    "twin-primes",
 ]
 
 # The Python sub-projects; each directory holds <module>.py.
@@ -75,7 +95,11 @@ KINDS = {
     "ci.yml": ".github/workflows/{crate}-rs.yml",
     "nextest.toml": "{crate}/{crate}-rs/.config/nextest.toml",
     "install_deps.sh": "{crate}/{crate}-rs/install_deps.sh",
+    "save.rs.tmpl": "{crate}/{crate}-rs/src/save.rs",
 }
+
+# The kinds that go to fewer than all crates; every other kind goes to all of them.
+CRATES_OF = {"save.rs.tmpl": SAVE_CRATES}
 
 PLACEHOLDER = "@CRATE@"
 MODULE_PLACEHOLDER = "@MODULE@"
@@ -111,7 +135,7 @@ def _expected(root, kinds, python_kinds):
     """Yield (relative path, rendered text) for every file of every kind."""
     for kind, pattern in kinds.items():
         template = (root / TEMPLATE_DIR / kind).read_text()
-        for crate in CRATES:
+        for crate in CRATES_OF.get(kind, CRATES):
             yield pattern.format(crate=crate), render(template, crate)
     for kind, pattern in python_kinds.items():
         template = (root / TEMPLATE_DIR / kind).read_text()
