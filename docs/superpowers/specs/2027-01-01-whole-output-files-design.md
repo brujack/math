@@ -167,6 +167,8 @@ Run on the final commit of each PR:
 ## Amendments
 
 - N1 -> No change to the programs `zeta`, `clique`, `pfactor` and `triangle` or to how they save, nor to the `--svg PATH` files of `descartes`. The build files that all projects share may change. — R18 changes the one template from which the Makefiles of all 13 Python projects are rendered, `pfactor` and `triangle` included.
+- finding R18 (2027-01-01, PR2, reviewer both): DIFFERS — All three recipes copy save_file.py, and mutants and mutants-diff run the unchanged tests first and go red, but for mutants-weakening the diff adds only the copy line (scripts/crate_templates/python/Makefile:214) and no run of the unchanged tests in the copied folder; its new test shows only that the run is red with 'No module named', through a check that the diff does not show.
+- R18 reviewed: `mutants-weakening` has run the unchanged tests in its copy since before this change (`cosmic-ray baseline` in `WEAKENING_BODY`, outside the diff), and its head session goes through `MUTANTS_BODY` with the new run. Both are pinned: `test_mutants_weakening_is_red_when_the_copy_lacks_a_local_file`, and the bats test "is red and runs no mutant when the unchanged tests fail in the head session".
 
 ## Multi-Lens Review
 
@@ -244,3 +246,27 @@ Stopped: reviewer recommended stopping in round 1
 - V2: Same file: median prime 9 1.782 s old, 1.731 s new; pi 10,000,000 3.174 s old, 3.162 s new. Two prime 9 runs at once used .tmp and .tmp.2, both ended with exit 0 and the file was right.
 - V3: no evidence recorded
 - V4: no evidence recorded
+
+## Spec alignment (2027-01-01, PR2)
+
+- spec: docs/superpowers/specs/2027-01-01-whole-output-files-design.md
+- anchor: 50e94564429fcb31c607a87eab2127ca5b1d1f03
+- in scope: R14, R15, R16, R17, R18
+- out of scope: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R18 | both | DIFFERS | All three recipes copy save_file.py, and mutants and mutants-diff run the unchanged tests first and go red, but for mutants-weakening the diff adds only the copy line (scripts/crate_templates/python/Makefile:214) and no run of the unchanged tests in the copied folder; its new test shows only that the run is red with 'No module named', through a check that the diff does not show. | - R18 reviewed: `mutants-weakening` has run the unchanged tests in its copy since before this change (`cosmic-ray baseline` in `WEAKENING_BODY`, outside the diff), and its head session goes through `MUTANTS_BODY` with the new run. Both are pinned: `test_mutants_weakening_is_red_when_the_copy_lacks_a_local_file`, and the bats test "is red and runs no mutant when the unchanged tests fail in the head session". |
+
+### Reviewed
+
+- R18 reviewed: `mutants-weakening` has run the unchanged tests in its copy since before this change (`cosmic-ray baseline` in `WEAKENING_BODY`, outside the diff), and its head session goes through `MUTANTS_BODY` with the new run. Both are pinned: `test_mutants_weakening_is_red_when_the_copy_lacks_a_local_file`, and the bats test "is red and runs no mutant when the unchanged tests fail in the head session".
+
+### Verifications
+
+- V1: no evidence recorded
+- V2: no evidence recorded
+- V3: docs/superpowers/evidence/whole-output-files-python.md: fib.py, pi.py and e.py (slowed down) keep the earlier file after Ctrl-C while the working file is there, and leave no working file; fib.py 3 and the Rust fib 3 at once in one folder, 10 of 10 rounds right.
+- V4: Same file: 18 faults made by hand in save_file.py, each caught by tests/test_save_file.py.
