@@ -41,6 +41,7 @@ Measured on `claude` (Linux) on 2027-01-01 with release builds of master `83b9b3
 - If a user deletes the working file in the instant between the last check and the rename, and another run takes the name in that instant, a partial file gets the final name. It is whole once that other run ends, and stays cut if that run is stopped.
 - A final name that turns into a link or a write-protected file during the run is replaced.
 - A lock that a network folder grants to two machines at once protects nothing. This was not tested.
+- `descartes --svg` with the name of the result file or of its working file loses one of the two results. With the name of the result file it did so before; the `--svg` file was left as it is, and the manual warns.
 - The data is not forced to disk before the rename, so a power cut soon after a run can still cost the file.
 - The new file gets the default permissions, and another hard link to the old file keeps the old content.
 - A folder in which the user may not create files, with a file in it that they may write to, worked before and now gives `Permission denied`.
