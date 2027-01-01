@@ -20,6 +20,11 @@ Then `cargo build` runs in the crate, and the cases run the executable it
 reports for the bin target named after <crate-dir> without -rs. Constants inside
 a comment or a string literal do not count.
 
+A crate with src/save.rs and a size gets case 7 (failed write) after the others.
+The file that case 1 saved is put back with known text, and the smoke size runs
+with a file size limit of 1 byte. The program must exit 1 with
+`cannot write <name>` on stderr, keep the known text and leave no other file.
+
 Each case runs the program as a subprocess in a fresh temporary directory with
 an open, never-closed stdin pipe, so a program that reads stdin blocks and fails
 on the timeout instead of reading end of input as "no".
@@ -386,10 +391,12 @@ def run_case(
     args: list[str],
     stdin_text: str = "",
     timeout: float | None = None,
+    files: dict[str, str] | None = None,
 ) -> CaseResult:
     """Run the program once in a fresh directory with an open stdin pipe.
 
-    program is the argv prefix; its paths must be absolute.
+    program is the argv prefix; its paths must be absolute. files maps a name to
+    the text that it has in that directory before the program starts.
 
     stdin_text must stay under the pipe buffer (4096 bytes is always safe): it
     is written before the process starts, so a larger text would block here.
@@ -401,6 +408,8 @@ def run_case(
         # hand a stdin reader end of input, which is the defect being detected.
         os.write(write_end, stdin_text.encode())
         with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (files or {}).items():
+                pathlib.Path(tmp, name).write_text(text)
             # Own session: workers the program spawns inherit its pipes, so a
             # timeout must kill the group or the drain below waits forever.
             try:
@@ -588,22 +597,77 @@ def _build_closed_form_cases(args: list[str], expect: str = "") -> list[_Case]:
     ]
 
 
+# What stood under the final name before the run whose write fails.
+_EARLIER = "a good result of an earlier run\n"
+
+# Runs as a small process that then becomes the program: the harness runs its cases in
+# threads, where a limit would hold for all of them. The system sends SIGXFSZ for a write
+# past the limit; ignored, the write fails with an error, as on a full disk.
+_ONE_BYTE_FILES = """\
+import os, resource, signal, sys
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+resource.setrlimit(resource.RLIMIT_FSIZE, (1, 1))
+os.execv(sys.argv[1], sys.argv[1:])
+"""
+
+
+def _failed_write_problems(result: CaseResult, name: str) -> list[str]:
+    if result.timed_out:
+        return ["timed out"]
+    problems = []
+    if result.returncode != 1:
+        problems.append(f"exit {result.returncode}, expected 1")
+    if f"cannot write {name}" not in result.stderr:
+        problems.append(f"stderr lacks 'cannot write {name}'")
+    if name not in result.files:
+        problems.append(f"the earlier {name} is gone")
+    elif result.files[name] != _EARLIER:
+        problems.append(f"the earlier {name} was changed")
+    others = sorted(set(result.files) - {name})
+    if others:
+        problems.append(f"left other files: {others}")
+    return problems
+
+
+def _check_failed_write(
+    program: list[str], size: str, saved: dict[str, str]
+) -> list[str]:
+    """Run size with an earlier result in place and every write failing.
+
+    saved is what case 1 left behind; its one name is the file under test.
+    """
+    if len(saved) != 1:
+        return [f"case 1 saved {sorted(saved)}, expected one file"]
+    (name,) = saved
+    limited = [sys.executable, "-c", _ONE_BYTE_FILES, *program]
+    result = run_case(limited, [size], files={name: _EARLIER})
+    return _failed_write_problems(result, name)
+
+
 def run_matrix(path: pathlib.Path) -> list[str]:
     """Run every case of the declared kind; return failures (empty when conforming)."""
     contract = load_contract(path)
-    return _run_contract(python_argv(path), contract)
+    failures, _ = _run_contract(python_argv(path), contract)
+    return failures
 
 
 def run_rust_matrix(crate_dir: pathlib.Path) -> list[str]:
     """run_matrix for a crate: constants from src/lib.rs, cases on its debug binary."""
     # Constants first: a crate that declares none needs no build to say so.
     contract = load_rust_contract(crate_dir.resolve() / "src" / "lib.rs")
-    return _run_contract([str(build_rust_binary(crate_dir))], contract)
+    program = [str(build_rust_binary(crate_dir))]
+    failures, saved = _run_contract(program, contract)
+    saves = (crate_dir / "src" / "save.rs").is_file()
+    if saves and isinstance(contract, SizeContract):
+        problems = _check_failed_write(program, str(contract.smoke), saved)
+        failures += [f"case 7 (failed write): {problem}" for problem in problems]
+    return failures
 
 
 def _run_contract(
     program: list[str], contract: SizeContract | ClosedFormContract
-) -> list[str]:
+) -> tuple[list[str], dict[str, str]]:
+    """Run the matrix; return its failures and the files that case 1 saved."""
     if isinstance(contract, ClosedFormContract):
         cases = _build_closed_form_cases(contract.args, contract.expect)
     else:
@@ -616,11 +680,12 @@ def _run_contract(
     # that times out on every case from costing one timeout per case in a row.
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(cases)) as pool:
         results = list(pool.map(execute, cases))
-    return [
+    failures = [
         f"case {case.number} ({case.label}): {problem}"
         for case, result in zip(cases, results, strict=True)
         for problem in case.check(result)
     ]
+    return failures, results[0].files
 
 
 def _report(name: str, run: Callable[[], list[str]]) -> int:
