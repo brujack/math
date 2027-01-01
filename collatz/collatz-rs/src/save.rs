@@ -73,7 +73,7 @@ impl Drop for Output {
 fn working_file(path: &Path) -> io::Result<(File, PathBuf)> {
     for number in 1..=WORKING_NAMES {
         let working = working_path(path, number);
-        if let Some(file) = take(&working)? {
+        if let Some(file) = take(&working, File::try_lock)? {
             return Ok((file, working));
         }
     }
@@ -89,8 +89,9 @@ fn working_path(path: &Path, number: u32) -> PathBuf {
     }
 }
 
-/// The empty, locked file at `working`, or None when this run must not use that name.
-fn take(working: &Path) -> io::Result<Option<File>> {
+/// The empty, locked file at `working`, or None when this run must not use that name. `lock` is
+/// `File::try_lock`; a test puts a folder without locks in its place.
+fn take(working: &Path, lock: fn(&File) -> Result<(), TryLockError>) -> io::Result<Option<File>> {
     let (file, created) = match OpenOptions::new().write(true).create_new(true).open(working) {
         Ok(file) => (file, true),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => match left_over(working) {
@@ -100,7 +101,7 @@ fn take(working: &Path) -> io::Result<Option<File>> {
         Err(e) => return Err(e),
     };
     // Another run can rename or remove the file before the lock is ours, so look again.
-    if !may_use(file.try_lock(), created) || !leads_to(working, &file) {
+    if !may_use(lock(&file), created) || !leads_to(working, &file) {
         return Ok(None);
     }
     file.set_len(0)?;
@@ -311,6 +312,18 @@ mod tests {
         assert!(dir.path().join("out.tmp.txt").is_dir());
     }
 
+    /// Without a reader, a run that opened the pipe to write would wait for ever. This test has
+    /// one, so that such a fault fails at once.
+    #[test]
+    fn a_pipe_at_the_working_name_is_left_alone() {
+        let (dir, path) = folder();
+        let pipe = dir.path().join("out.tmp.txt");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        let _reader = OpenOptions::new().read(true).write(true).open(&pipe).unwrap();
+        save_past(&dir, &path);
+        assert!(pipe.exists());
+    }
+
     #[test]
     fn a_working_file_that_may_not_be_written_is_left_alone() {
         let (dir, path) = folder();
@@ -330,6 +343,17 @@ mod tests {
         assert!(!may_use(Err(TryLockError::WouldBlock), false));
         assert!(may_use(unsupported(), true));
         assert!(!may_use(unsupported(), false));
+    }
+
+    #[test]
+    fn without_locks_only_a_new_working_file_is_used() {
+        let (dir, _) = folder();
+        let working = dir.path().join("out.tmp.txt");
+        let no_locks = |_: &File| Err(TryLockError::Error(ErrorKind::Unsupported.into()));
+        assert!(take(&working, no_locks).unwrap().is_some());
+        fs::write(&working, "kept").unwrap();
+        assert!(take(&working, no_locks).unwrap().is_none());
+        assert_eq!(read(&working), "kept");
     }
 
     #[test]
