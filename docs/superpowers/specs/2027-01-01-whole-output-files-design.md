@@ -2,6 +2,7 @@
 
 - **Date:** 2027-01-01
 - **Design approved:** 2027-01-01, operator: "Yes"
+- **Approved:** 2027-01-01, operator: "Yes"
 - **Scope:** the 14 Rust programs that save a result file (PR1), then the 11 Python programs that do (PR2)
 
 ## Purpose
@@ -106,7 +107,6 @@ Four things are special here:
 - **Worker processes.** `descartes.py` opens its file before it starts its pool, and the workers inherit the open file with its lock. If the main process is killed, the workers can live on and hold the lock. The next run then takes the next name, so nothing is blocked.
 - **Error lines.** With a failed write, `fib.py` and `factorial.py` now end in a traceback, and `pi.py` and `e.py` do not name the file. All 11 get one line, `cannot write <name>: <reason>`, in the form each program has for its errors.
 - **Loading.** The harness and `tests/test_primepi_readme.py` load a program from its path, without its folder on `sys.path`. `import save_file` fails there, so both loaders must add the folder for the time of the import, and forget the loaded `save_file` afterwards.
-
 - **Mutation runs.** `make mutants` copies the main module and its test file into a folder of its own, without `save_file.py`. There the import fails, so every mutant counts as killed and the run is green with nothing tested. Measured with `sq` and a test file that checks nothing: 0 of 14 mutants survive with the import, 14 of 14 without it. So the recipes must copy `save_file.py` too, and must first run the tests unchanged in that folder.
 
 The mutation runs of Python change the project's main module only. `save_file.py` is therefore tested once, in `tests/test_save_file.py`, and the evidence holds hand-made faults that those tests catch.
@@ -172,32 +172,32 @@ Reviewed at commit: `ddaad661` (self-reviewed spec). Each finding that led to a 
 
 Finding: worth building; the working file with a rename is nearly all of the value, and no mechanism is decoration. Workers of a killed `descartes.py` keep the lock, so later runs would be refused (R4 takes the next name; R16 tests it). The harness case passes for a program that never writes (R9). The fault runs pass when nothing happened (V1, V3). Lock errors other than "held" were open (R4). The speed runs must write over a file that is there (V2).
 Assumption: "the lock ends with the program". Refuted for Python, where workers inherit it. Confirmed for Rust: none of the 14 crates starts a child process (`git grep -nE 'Command::new|fork' -- '*-rs/src/*.rs'`).
-Disposition:
+Disposition: Addressed (operator, 2027-01-01: "Yes" to recording all findings as addressed)
 
 ### Ergonomics
 
 Finding: a busy lock would throw away the result of a long calculation in the programs that open their file last (R4). `import save_file` breaks the harness in all 11 Python projects (R17). A template that ends in `.rs` is red in the mutation gate (R7). "Cannot be looked at" as a case of its own gives a mutant that no test can kill (R5). The harness case can pass for the wrong reason (R9). Several Python programs end a failed write in a traceback (R15). The pattern `primes_1e*.txt` matches working files too (R11).
 Assumption: locks work in every folder in use. Not tested on a network folder; R4 removes the dependence.
-Disposition:
+Disposition: Addressed (operator, 2027-01-01: "Yes" to recording all findings as addressed)
 
 ### Risk
 
 Finding: the overlap rules held in 13,461 runs of a prototype, three at a time, with random pauses, failures, panics and kills: no bad final file. `finish` could rename the partial file of another run after a user deleted the working file (R13). The order of remove and unlock was not stated, and the wrong one loses data (R13). File systems without locks were not covered (R4). A failed rename threw away a complete result (R13). A link at the working name could lose the good file (R4). The harness case can pass for the wrong reason (R9). Some error texts misled (R4).
 Assumption: output folders support `flock`. Not tested on a network folder; R4 removes the dependence.
-Disposition:
+Disposition: Addressed (operator, 2027-01-01: "Yes" to recording all findings as addressed)
 
 ### Round 2
 
 Reviewed at commit: `14adf962`, by three new reviewers with the same lenses.
 
 Goal-Fit: no mechanism to cut, nothing blocks. Two runs that create one name at the same moment gave a false error (R3, R4). "Goes on without a lock" had no test (R8). The `pi.py` check could not be met (V3). Assumption: device and inode number of an open file equal those of its name in every folder in use; not tested on a network folder. If false, the limit of R4 gives an error and not an endless search.
-Disposition:
+Disposition: Addressed (operator, 2027-01-01: "Yes" to recording all findings as addressed)
 
 Ergonomics: a literal prototype had 108 lines of code and 215 lines of tests, and no mutant that tests cannot kill. The search for a name could run forever and made ten million empty files in a mutation run (R4, limit of 99). The next run destroys a result that was kept after a failed rename (R13 tells the user). Three checks could pass when nothing is written (V1, V2).
-Disposition:
+Disposition: Addressed (operator, 2027-01-01: "Yes" to recording all findings as addressed)
 
 Risk: in about 43,000 overlapping runs with locks, Rust and Python mixed, the good file was never lost. Without locks, sharing a working file was worse than today (R4: only files that this run created). An error while looking at a name could give an endless search (R3 creates first, R4 reports). Ctrl-C in Python can leave the working file at a few instructions (R15). The remaining instant between check and rename is listed under "Costs and limits".
-Disposition:
+Disposition: Addressed (operator, 2027-01-01: "Yes" to recording all findings as addressed)
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -213,7 +213,7 @@ Report: [round1.md](2027-01-01-whole-output-files-design.external-review/round1.
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | Confirmed with the real recipe on a copy of `sq` (Linux, cosmic-ray of the repository's `.venv`): `MUTANT_SHARD=1/12 make mutants` with a test that checks nothing gives `0 surviving, green` when `sq.py` imports `save_file`, and `14 surviving, red` when it does not. R18 is new and "Mutation runs" is in part 6. | unjudged | |
-| F1.2 | Fixed | R9 says that the limit is set in a small process that then becomes the program. | unjudged | |
+| F1.1 | Fixed | Confirmed with the real recipe on a copy of `sq` (Linux, cosmic-ray of the repository's `.venv`): `MUTANT_SHARD=1/12 make mutants` with a test that checks nothing gives `0 surviving, green` when `sq.py` imports `save_file`, and `14 surviving, red` when it does not. R18 is new and "Mutation runs" is in part 6. | unjudged | Addressed |
+| F1.2 | Fixed | R9 says that the limit is set in a small process that then becomes the program. | unjudged | Addressed |
 
 Stopped: reviewer recommended stopping in round 1
