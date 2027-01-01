@@ -164,6 +164,10 @@ Run on the final commit of each PR:
 - **N4.** No signal handler is added.
 - **N5.** The content and the final name of every result file stay as they are.
 
+## Amendments
+
+- N1 -> No change to the programs `zeta`, `clique`, `pfactor` and `triangle` or to how they save, nor to the `--svg PATH` files of `descartes`. The build files that all projects share may change. — R18 changes the one template from which the Makefiles of all 13 Python projects are rendered, `pfactor` and `triangle` included.
+
 ## Multi-Lens Review
 
 Reviewed at commit: `ddaad661` (self-reviewed spec). Each finding that led to a change names the requirement that now covers it.
