@@ -70,7 +70,7 @@ Then came Euler, more than a hundred years later. He took the old rule and made 
 <details>
 <summary>Euler's wider rule</summary>
 
-Thābit's three primes come from one number n; Euler allowed a second, smaller number m, and took (2^(n−m) + 1) · 2^m − 1, (2^(n−m) + 1) · 2^n − 1 and (2^(n−m) + 1)² · 2^(m+n) − 1. With m = n − 1 this is Thābit's rule. The first new pair that it gives has ten digits.
+Thābit's three primes come from one number n; Euler allowed a second number m, at least 1 and smaller than n, and took (2^(n−m) + 1) · 2^m − 1, (2^(n−m) + 1) · 2^n − 1 and (2^(n−m) + 1)² · 2^(m+n) − 1. With m = n − 1 this is Thābit's rule. The first new pair that it gives has ten digits.
 
 </details>
 
