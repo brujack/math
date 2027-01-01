@@ -96,6 +96,18 @@ class TestPythonKinds(unittest.TestCase):
         self.assertEqual(len(first), 13)
         self.assertEqual(second, [])
 
+    def test_a_kind_with_fewer_projects_is_written_to_those_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "scripts" / "crate_templates" / "python").mkdir(parents=True)
+            (root / "scripts/crate_templates/python/save_file.py").write_text("x\n")
+            written = rcf.write(
+                root, {}, {"python/save_file.py": "{project}/save_file.py"}
+            )
+        self.assertEqual(
+            written, [f"{p}/save_file.py" for p in rcf.PYTHON_SAVE_PROJECTS]
+        )
+
     def test_rust_kind_with_module_placeholder_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -373,6 +385,34 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
         self.assertEqual(len(rcf.PYTHON_PROJECTS), 13)
         self.assertEqual(sorted(rcf.PYTHON_PROJECTS), derived)
 
+    def test_python_kinds_and_the_projects_that_save_a_result(self):
+        self.assertIn("python/save_file.py", rcf.PYTHON_KINDS)
+        self.assertEqual(
+            rcf.PROJECTS_OF, {"python/save_file.py": rcf.PYTHON_SAVE_PROJECTS}
+        )
+        no_save = {"pfactor", "triangle"}
+        self.assertEqual(
+            rcf.PYTHON_SAVE_PROJECTS,
+            [p for p in rcf.PYTHON_PROJECTS if p not in no_save],
+        )
+
+    def test_only_the_projects_that_save_a_result_have_save_file(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        out = subprocess.run(
+            ["git", "ls-files", "*/save_file.py"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        # git's "*" crosses "/", so the template is listed too.
+        projects = [f for f in out if not f.startswith("scripts/")]
+        self.assertEqual(
+            sorted(projects),
+            sorted(f"{p}/save_file.py" for p in rcf.PYTHON_SAVE_PROJECTS),
+        )
+
     def test_scripts_workflow_runs_on_every_rendered_file(self):
         # The check runs in scripts.yml, which is paths-filtered: a PR touching only
         # one crate's Makefile must still trigger it, or drift merges unchecked.
@@ -391,7 +431,7 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
         ] + [
             (kind, pattern.format(project=project))
             for kind, pattern in rcf.PYTHON_KINDS.items()
-            for project in rcf.PYTHON_PROJECTS
+            for project in rcf.PROJECTS_OF.get(kind, rcf.PYTHON_PROJECTS)
         ]
         # The templates themselves are inputs to the render, so they must trigger too.
         rendered += [
