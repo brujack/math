@@ -101,13 +101,15 @@ The 11 Python programs get the same behaviour from one file, `save_file.py`, ren
 
 Python turns Ctrl-C into an exception, so the working file is removed then too. In the few instructions in which the file is opened or closed, a Ctrl-C can leave it; the next run uses it again. `SIGTERM` and `SIGKILL` leave it, as in Rust.
 
-Three things are special here:
+Four things are special here:
 
 - **Worker processes.** `descartes.py` opens its file before it starts its pool, and the workers inherit the open file with its lock. If the main process is killed, the workers can live on and hold the lock. The next run then takes the next name, so nothing is blocked.
 - **Error lines.** With a failed write, `fib.py` and `factorial.py` now end in a traceback, and `pi.py` and `e.py` do not name the file. All 11 get one line, `cannot write <name>: <reason>`, in the form each program has for its errors.
 - **Loading.** The harness and `tests/test_primepi_readme.py` load a program from its path, without its folder on `sys.path`. `import save_file` fails there, so both loaders must add the folder for the time of the import, and forget the loaded `save_file` afterwards.
 
-The mutation runs of Python look at the project's main module only. `save_file.py` is therefore tested once, in `tests/test_save_file.py`, and the evidence holds hand-made faults that those tests catch.
+- **Mutation runs.** `make mutants` copies the main module and its test file into a folder of its own, without `save_file.py`. There the import fails, so every mutant counts as killed and the run is green with nothing tested. Measured with `sq` and a test file that checks nothing: 0 of 14 mutants survive with the import, 14 of 14 without it. So the recipes must copy `save_file.py` too, and must first run the tests unchanged in that folder.
+
+The mutation runs of Python change the project's main module only. `save_file.py` is therefore tested once, in `tests/test_save_file.py`, and the evidence holds hand-made faults that those tests catch.
 
 ## Costs and limits
 
@@ -141,7 +143,7 @@ Run on the final commit of each PR:
 - **R6.** `[PR1]` Each program opens its output at the same point of the run as before.
 - **R7.** `[PR1]` The Rust code is one template, `scripts/crate_templates/save.rs.tmpl`, with its tests in it, rendered to `src/save.rs` of exactly the 14 crates of R1; `tests/test_crate_uniformity.py` fails when a copy differs or is missing.
 - **R8.** `[PR1]` The tests in the template cover: success; a failed write; a drop without `finish`; a left-over working file that is longer than the new content; a working name that is locked, a link, a folder, cannot be opened for writing, or has a second hard link; a working name that leads to another file, at the start and at the end; a working name that is gone at the end; a lock that fails for another reason, for a file that the run created and for one that was there; the limit of 99 names; a folder in which nothing can be created; a rename that fails; an existing final file that may not be written to; a link and a folder at the final name. What cannot be produced through `open` is a small function of its own that the tests call.
-- **R9.** `[PR1]` `scripts/cli_contract.py --rust` has a case that puts known text under the name that the smoke run writes, runs the smoke size with `RLIMIT_FSIZE` at 1 byte and `SIGXFSZ` ignored in that run only, and fails unless the exit code is 1, stderr has `cannot write <final name>`, the known text is unchanged and no working file is left. It applies to the 14 crates of R1, and tests show that it reports a program which writes directly and one which exits 1 before it writes.
+- **R9.** `[PR1]` `scripts/cli_contract.py --rust` has a case that puts known text under the name that the smoke run writes, runs the smoke size with `RLIMIT_FSIZE` at 1 byte and `SIGXFSZ` ignored in that run only, and fails unless the exit code is 1, stderr has `cannot write <final name>`, the known text is unchanged and no working file is left. It applies to the 14 crates of R1, and tests show that it reports a program which writes directly and one which exits 1 before it writes. The limit is set in a small process that then becomes the program (`os.execv`), not in the harness, which runs its cases in threads.
 - **R10.** `[PR1]` `.gitignore` covers the working files of every program in R1.
 - **R11.** `[PR1]` The `REFERENCE.md` of each program in R1 says what a `.tmp.txt` file is, that a pattern such as `primes_1e*.txt` matches it, that the next run of that size empties `.tmp.txt` and uses it again, and that working files can be deleted when no run is active. Text in the repository that describes the old behaviour is corrected.
 - **R12.** `[PR1]` An ADR records the decision, with the rejected shared crate and the difference from `zeta`.
@@ -150,6 +152,7 @@ Run on the final commit of each PR:
 - **R15.** `[PR2]` On a failed write, a failed calculation and Ctrl-C, the Python programs remove the working file, and a file that had the final name keeps its content. A Ctrl-C during the few instructions that open or close the file may leave the working file, never a changed final file. A failed write gives exit code 1 and one line with `cannot write <final name>: <reason>`, without a traceback.
 - **R16.** `[PR2]` The Python code is one template rendered as `save_file.py` into the 11 project folders, tested in `tests/test_save_file.py`, with the same drift check as R7. One test forks a child that holds the working file, and shows that a new run finishes.
 - **R17.** `[PR2]` The harness case of R9 applies to the 11 Python programs, their `REFERENCE.md` covers Python too, and the harness and `tests/test_primepi_readme.py` can load a program that imports `save_file` from its folder.
+- **R18.** `[PR2]` The Python mutation recipes (`mutants`, `mutants-diff` and `mutants-weakening` in `scripts/crate_templates/python/Makefile`) copy `save_file.py` with the program where the project has one, and run the unchanged tests once in the copied folder before the mutants; if these fail, the run is red. A test shows that a local file which the copy lacks makes the run red.
 
 - **V1.** `[PR1]` Repeat the runs of the table under Purpose with the new programs. Each fault is shown to have happened (exit 1 with the error line, or an end by the signal with a working file that is not empty), and every final file equals the good one. Then a run without a fault, over another text, gives the right file and leaves no working file.
 - **V2.** `[PR1]` Compare the time of `prime` 9 and `pi` 10,000,000 between the old and the new build, over an existing file with another text, five runs each, and compare the files. Run `prime` 9 twice at the same time: `primes_1e9.tmp.2.txt` is seen, both succeed, the file is right.
@@ -199,3 +202,18 @@ Disposition:
 ### Adversarial Spec Review (comparison/judge designs only)
 
 N/A — spec has no comparison, evaluator or ambiguous-criteria trigger.
+
+## External Review
+
+### Round 1 (reviewed at `f63c6fca4d7dba0dc8a11a2ac94974dd6317703f`)
+
+Report: [round1.md](2027-01-01-whole-output-files-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | Confirmed with the real recipe on a copy of `sq` (Linux, cosmic-ray of the repository's `.venv`): `MUTANT_SHARD=1/12 make mutants` with a test that checks nothing gives `0 surviving, green` when `sq.py` imports `save_file`, and `14 surviving, red` when it does not. R18 is new and "Mutation runs" is in part 6. | unjudged | |
+| F1.2 | Fixed | R9 says that the limit is set in a small process that then becomes the program. | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
