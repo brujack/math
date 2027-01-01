@@ -33,9 +33,11 @@ python3 primepi.py --smoke             # lmo at N=6
 - `method_rows`, `compare_rows`, `file_lines`: the rows and the text of the files
 - `LIMITS`: the largest N and the `--yes` limit of each method and of `--compare`; `LARGE_RUN_THRESHOLD` is the one of `lmo`
 - `main` and the functions before it: arguments, prompt, range, saving, failed writes
+- `save_file.py`: `whole_file`, which saves a result whole (ADR-0068); rendered, edit `scripts/crate_templates/python/save_file.py`, never this copy
 
 ## Important Behavior
 
+- **Saving:** `whole_file` opens it: the result goes to a working file (`primepi_1e<N>_<mode>.tmp.txt`), which gets the final name only when it is complete. A failed write exits 1 with `Error: cannot write <name>: <reason>`; a failed write, an error or Ctrl-C removes the working file and keeps an earlier result.
 - **Largest N:** lmo 13, table 12, meissel 11, legendre 10, `--compare` 10. No size needs `--yes`.
 - **Exit codes:** 0 success, 1 range, prompt or write error or Ctrl-C, 2 argument error, 3 the methods disagree.
 - **A step** is one φ(y, b) worked out or looked up, or one update of a cell. In `lmo` it is one ordinary leaf, one special leaf with u ≥ p_b, or one prime q of P2. A change of the counting code that moves a step count is a change of the documented figures.

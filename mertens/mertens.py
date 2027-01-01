@@ -14,6 +14,8 @@ from operator import neg
 from time import perf_counter
 from typing import NamedTuple, TextIO, cast
 
+from save_file import CannotWrite, whole_file
+
 SMOKE_SIZE = 6
 LARGE_RUN_THRESHOLD: int | None = 12
 # The largest N of each mode, and the smallest N that needs --yes.
@@ -335,11 +337,10 @@ def _say_time(k: int, seconds: float) -> None:
 def _save(filename: str, lines: list[str]) -> None:
     """Write the lines, or exit 1 saying why not."""
     try:
-        with open(filename, "w") as f:
+        with whole_file(filename) as f:
             f.write("".join(f"{line}\n" for line in lines))
-    except OSError as err:
-        # strerror, not the whole error: after an open it names the file again.
-        _say(f"Error: cannot write {filename}: {err.strerror or err}")
+    except CannotWrite as err:
+        _say(f"Error: {err}")
         sys.exit(1)
 
 

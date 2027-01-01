@@ -7,6 +7,7 @@ import itertools
 import math
 import os
 import pathlib
+import resource
 import runpy
 import signal
 import subprocess
@@ -707,6 +708,39 @@ class DisagreementTest(CommandLine):
         )
 
 
+@contextlib.contextmanager
+def no_room_for_a_file():
+    """Every write to a file fails with "File too large", as on a full disk."""
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, limits[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+        signal.signal(signal.SIGXFSZ, handler)
+
+
+def stopped_while_writing(module, error):
+    """The module's whole_file, whose first write stops after one character."""
+    real = module.whole_file
+
+    @contextlib.contextmanager
+    def stopped(path, buffering=-1):
+        with real(path, buffering) as file:
+            write = file.write
+
+            def partial(text):
+                write(text[:1])
+                file.flush()
+                raise error
+
+            with mock.patch.object(file, "write", partial):
+                yield file
+
+    return mock.patch.object(module, "whole_file", stopped)
+
+
 class FailedWritesTest(CommandLine):
     def test_a_file_that_cannot_be_written_exits_1_and_shows_nothing(self):
         (self.folder / "mertens_1e2.txt").mkdir()
@@ -717,23 +751,43 @@ class FailedWritesTest(CommandLine):
             "Error: cannot write mertens_1e2.txt: Is a directory",
         )
 
-    def test_a_write_that_fails_names_the_file_too(self):
-        opener = mock.mock_open()
-        full = OSError(errno.ENOSPC, "No space left on device")
-        opener.return_value.write.side_effect = full
-        with mock.patch("builtins.open", opener):
+    def test_a_write_that_fails_keeps_the_earlier_file(self):
+        (self.folder / "mertens_1e2.txt").write_text("earlier\n")
+        with no_room_for_a_file():
             code, out, err = self.run_main("2")
         self.assertEqual((code, out), (1, ""))
+        self.assertNotIn("Traceback", err)
         self.assertEqual(
-            err.splitlines()[-1],
-            "Error: cannot write mertens_1e2.txt: No space left on device",
+            [line for line in err.splitlines() if "Error" in line],
+            ["Error: cannot write mertens_1e2.txt: File too large"],
         )
+        self.assertEqual(self.files(), {"mertens_1e2.txt": b"earlier\n"})
+
+    def test_an_error_or_ctrl_c_while_writing_keeps_the_earlier_file(self):
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+        full = OSError(errno.ENOSPC, "No space left on device")
+        for error, last in (
+            (full, "Error: cannot write mertens_1e2.txt: No space left on device"),
+            (KeyboardInterrupt(), "Interrupted."),
+        ):
+            with self.subTest(error=type(error).__name__):
+                (self.folder / "mertens_1e2.txt").write_text("earlier\n")
+                with stopped_while_writing(mertens, error):
+                    code, out, err = self.run_main("2")
+                self.assertEqual((code, out), (1, ""))
+                self.assertEqual(err.splitlines()[-1], last)
+                self.assertEqual(self.files(), {"mertens_1e2.txt": b"earlier\n"})
 
     def test_an_error_without_a_reason_text_is_shown_whole(self):
-        with mock.patch("builtins.open", side_effect=OSError("odd failure")):
-            _, _, err = self.run_main("2")
+        (self.folder / "mertens_1e2.tmp.txt").mkdir()
+        for number in range(2, 100):
+            (self.folder / f"mertens_1e2.tmp.{number}.txt").mkdir()
+        code, _, err = self.run_main("2")
+        self.assertEqual(code, 1)
         self.assertEqual(
-            err.splitlines()[-1], "Error: cannot write mertens_1e2.txt: odd failure"
+            err.splitlines()[-1],
+            "Error: cannot write mertens_1e2.txt: no free working file up to "
+            "mertens_1e2.tmp.99.txt; delete the old ones",
         )
 
     def test_a_failed_stdout_exits_1_after_the_whole_file(self):

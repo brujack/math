@@ -26,6 +26,8 @@ from collections.abc import Callable, Iterable, Iterator
 from multiprocessing.context import BaseContext
 from typing import Any, TextIO, TypeVar, cast
 
+from save_file import CannotWrite, whole_file
+
 # A Ctrl-C during gmpy2's start-up is discarded and can leave gmpy2 half set up, so it waits
 # until the import is done.
 _old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
@@ -261,7 +263,7 @@ def _write_factorial_file(
     if show:
         print(digits_str)
     start = time.time()
-    with open(filename, "w") as f:
+    with whole_file(filename) as f:
         f.write(digits_str)
     elapsed = time.time() - start
     digit_count = len(digits_str)
@@ -422,8 +424,8 @@ def main(argv: list[str] | None = None) -> None:
             _ignore_ctrl_c()
         print("\nComputation interrupted.")
         sys.exit(1)
-    except PermissionError as err:
-        print(f"Error: {err}")
+    except CannotWrite as err:
+        print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
 

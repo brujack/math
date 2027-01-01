@@ -8,6 +8,7 @@ Descartes theorem, so it checks the integer recurrence against geometry.
 import argparse
 import cmath
 import contextlib
+import errno
 import functools
 import inspect
 import io
@@ -16,6 +17,7 @@ import multiprocessing
 import os
 import pathlib
 import re
+import resource
 import signal
 import struct
 import subprocess
@@ -2951,10 +2953,72 @@ class TestPackingCli(CliTestCase):
         self.assertEqual(self.read("descartes_1e1.txt"), "2\n3\n6\n")
 
     def test_unwritable_file_exits_1_without_a_summary(self) -> None:
-        with mock.patch("builtins.open", side_effect=PermissionError("denied")):
+        self.addCleanup(self.cwd.chmod, 0o700)
+        self.cwd.chmod(0o500)
+        code, out, err = self.run_main("1")
+        self.assertEqual((code, out), (1, ""))
+        self.assertEqual(
+            err, "Error: cannot write descartes_1e1.txt: Permission denied\n"
+        )
+
+
+@contextlib.contextmanager
+def no_room_for_a_file() -> Iterator[None]:
+    """Every write to a file fails with "File too large", as on a full disk."""
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, limits[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+        signal.signal(signal.SIGXFSZ, handler)
+
+
+def stopped_while_writing(module: typing.Any, error: BaseException) -> typing.Any:
+    """The module's whole_file, whose first write stops after one character."""
+    real = module.whole_file
+
+    @contextlib.contextmanager
+    def stopped(path, buffering=-1):
+        with real(path, buffering) as file:
+            write = file.write
+
+            def partial(text):
+                write(text[:1])
+                file.flush()
+                raise error
+
+            with mock.patch.object(file, "write", partial):
+                yield file
+
+    return mock.patch.object(module, "whole_file", stopped)
+
+
+class TestEarlierFileIsKept(CliTestCase):
+    def files(self) -> dict[str, str]:
+        return {path.name: path.read_text() for path in self.cwd.iterdir()}
+
+    def test_a_write_that_fails_exits_1_with_one_line(self) -> None:
+        (self.cwd / "descartes_1e1.txt").write_text("earlier\n")
+        with no_room_for_a_file():
             code, out, err = self.run_main("1")
         self.assertEqual((code, out), (1, ""))
-        self.assertEqual(err, "Error: cannot write descartes_1e1.txt: denied\n")
+        self.assertEqual(err, "Error: cannot write descartes_1e1.txt: File too large\n")
+        self.assertEqual(self.files(), {"descartes_1e1.txt": "earlier\n"})
+
+    def test_an_error_or_ctrl_c_while_writing(self) -> None:
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+        full = OSError(errno.ENOSPC, "No space left on device")
+        for error, message in (
+            (full, "Error: cannot write descartes_1e1.txt: No space left on device\n"),
+            (KeyboardInterrupt(), "\nInterrupted.\n"),
+        ):
+            with self.subTest(error=type(error).__name__):
+                (self.cwd / "descartes_1e1.txt").write_text("earlier\n")
+                with stopped_while_writing(descartes, error):
+                    self.assertEqual(self.run_main("1"), (1, "", message))
+                self.assertEqual(self.files(), {"descartes_1e1.txt": "earlier\n"})
 
 
 class TestOutputOpenedFirst(CliTestCase):

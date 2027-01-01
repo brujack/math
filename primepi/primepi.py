@@ -21,6 +21,8 @@ from array import array
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import NamedTuple, TextIO, cast
 
+from save_file import CannotWrite, whole_file
+
 SMOKE_SIZE = 6
 LARGE_RUN_THRESHOLD: int | None = None  # The --yes limit of lmo, the default.
 
@@ -528,11 +530,10 @@ def _summary(mode: str, n: int, last: dict[str, str]) -> str:
 def _save(filename: str, lines: list[str]) -> None:
     """Write the lines, or exit 1 saying why not."""
     try:
-        with open(filename, "w") as f:
+        with whole_file(filename) as f:
             f.write("".join(f"{line}\n" for line in lines))
-    except OSError as err:
-        # strerror, not the whole error: after an open it names the file again.
-        _say(f"Error: cannot write {filename}: {err.strerror or err}")
+    except CannotWrite as err:
+        _say(f"Error: {err}")
         sys.exit(1)
 
 
