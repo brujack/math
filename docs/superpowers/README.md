@@ -101,6 +101,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-31 | [Teaching READMEs of triangle, descartes, clique and zeta](plans/2026-12-31-teaching-readmes-last.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#404) |
 | 2026-12-31 | [mertens, Python](plans/2026-12-31-mertens-python.md) | [mertens](specs/2026-12-31-mertens-design.md) | Done (math#405) |
 | 2026-12-31 | [mertens, Rust](plans/2026-12-31-mertens-rust.md) | [mertens](specs/2026-12-31-mertens-design.md) | Done (math#406) |
+| 2027-01-01 | [Whole output files, Rust](plans/2027-01-01-whole-output-files-rust.md) | [whole output files](specs/2027-01-01-whole-output-files-design.md) | In progress |
 
 ---
 
