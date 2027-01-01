@@ -1,4 +1,5 @@
 mod lines;
+mod save;
 
 use clap::{CommandFactory, Parser};
 use lines::{default_header, default_line, signed, stretch_line, walk_header, walk_line};
@@ -138,7 +139,12 @@ fn count_and_save(
         }
     };
     let text: String = report.lines.iter().map(|line| format!("{line}\n")).collect();
-    std::fs::write(dir.join(&name), &text).map_err(|e| cannot_write(&name, e))?;
+    save::Output::open(&dir.join(&name))
+        .and_then(|output| {
+            output.file().write_all(text.as_bytes())?;
+            output.finish()
+        })
+        .map_err(|e| cannot_write(&name, e))?;
     if job.show {
         write!(out, "{text}")?;
     }

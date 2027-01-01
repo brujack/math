@@ -23,7 +23,7 @@ Key difference from the Python version:
   for the series computation and removes the per-chunk startup overhead.
 */
 
-use std::fs::File;
+mod save;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -153,9 +153,9 @@ fn write_pi_file_sized(
     let pi_offset = hdr.len() as u64;
     let pi_total = pi.len() as u64;
 
-    let file = File::create(&path)?;
+    let output = save::Output::open(&path)?;
+    let file = output.file();
     file.set_len(total)?;
-
     file.write_at(hdr, 0)?;
     file.write_at(ftr, pi_offset + pi_total)?;
 
@@ -194,6 +194,7 @@ fn write_pi_file_sized(
     if let Ok(thread) = progress_thread {
         thread.join().unwrap();
     }
+    output.finish()?;
 
     let elapsed = t_write.elapsed().as_secs_f64();
     print_progress(format_args!("\r{}\n", format_write_done(pi_total, elapsed)));
