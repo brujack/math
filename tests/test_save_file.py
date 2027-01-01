@@ -305,6 +305,38 @@ class TestTheEnd(SaveFileCase):
         self.assertEqual(str(caught.exception), GONE)
         self.assertEqual(self.path.read_text(), "earlier")
 
+    def test_a_link_in_place_of_the_working_file_is_not_renamed(self) -> None:
+        """Even when it leads to the file that was written."""
+        moved = self.dir / "moved"
+        with (
+            self.assertRaises(save_file.CannotWrite) as caught,
+            save_file.whole_file(str(self.path)),
+        ):
+            self.working.rename(moved)
+            self.working.symlink_to(moved)
+        self.assertEqual(str(caught.exception), GONE)
+        self.assertEqual(self.path.read_text(), "earlier")
+        self.assertTrue(self.working.is_symlink())
+
+    def test_an_error_of_the_last_close_is_reported(self) -> None:
+        """A network folder can report a failed write as late as that."""
+        with (
+            self.assertRaises(save_file.CannotWrite) as caught,
+            save_file.whole_file(str(self.path)) as file,
+        ):
+            replace, number = os.replace, file.fileno()
+
+            def replace_and_break(source: str, target: str) -> None:
+                replace(source, target)
+                os.close(number)
+
+            patcher = mock.patch.object(save_file.os, "replace", replace_and_break)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.assertEqual(
+            str(caught.exception), "cannot write out.txt: Bad file descriptor"
+        )
+
     def test_a_working_file_that_goes_at_the_last_moment_is_reported(self) -> None:
         with mock.patch.object(save_file.os, "replace", side_effect=FileNotFoundError):
             self.assertEqual(self.refusal(), GONE)

@@ -46,12 +46,13 @@ def whole_file(path: str, buffering: int = -1) -> Iterator[TextIO]:
     try:
         # Renamed before it is closed: closing gives up the lock, and another run could
         # then take the name.
-        if working is not None:
-            _rename(file, working, path)
+        try:
+            if working is not None:
+                _rename(file, working, path)
+        finally:
+            file.close()
     except OSError as error:
         raise _cannot_write(path, error) from error
-    finally:
-        file.close()
 
 
 def _cannot_write(path: str, error: OSError) -> CannotWrite:
