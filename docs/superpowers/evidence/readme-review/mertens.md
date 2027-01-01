@@ -55,3 +55,28 @@ Left as it is: the student's question what the zeta function has to do with prim
 ## Links
 
 The checker resolves every relative link and anchor. The outside links of the references are the sources above and the DOI and OEIS pages.
+
+## The Rust part
+
+Added on 2026-12-31. S2 is the survey of the list above.
+
+| Statement | Source or command |
+| --- | --- |
+| The five new rows of stretches, and which ratios are beyond one half | the file of `mertens 13 --walk --yes`; the rows of 10 to 12 agree with the run at 12 |
+| The Rust program takes 10^10 steps in less than three seconds | `10 --walk`, 2.59 s in the raw output |
+| Dress 1993, followed to 10^12, first step after 200 beyond half on the lower side is 330,486,258,610 with M = −287,440 | S2 and its reference [9] |
+| The Python look at that step, −287440, less than half a minute | the command of the README on `claude`: 24 s |
+| Kotnik and van de Lune to 10^14, never beyond 0.571 after step 200 | S2 |
+| 62,366 after 10^12; 899,990,187 and the fence 3,162,277,660 after 10^19 | the files of the runs at 12 and 19; ⌊√(10^19)⌋ |
+| 2,778 of 686,646 pieces between 10^10 and 10^11 are walked again (1,683 of 68,665 between 10^9 and 10^10) | a throwaway count in a copy of the program; the program does not print it |
+| 62 MiB for 10^17, 555 MiB for Python at 10^12 | the raw output of both programs |
+| The times and memory of the Rust table; threads; pieces in a batch | `../readme-performance/mertens.txt` |
+| 19 values and the 13 totals of the walk equal A084237 | the files of the runs compared with https://oeis.org/A084237/b084237.txt |
+| From math to code names real functions | `python3 scripts/check_project_readmes.py mertens` |
+| The proofs of the pieces, the pairs and the second look | derived again from `fast.rs` and `walk.rs`, and checked by a throwaway Python script on small x |
+
+Three readers then read the lesson with both programs:
+
+- **A student** (an agent in the part of a grade 10 student) answered every "Try it first" and could say why the Rust program needs no table and why some pieces are walked again. One paragraph lost the student: how the fast way asks the pieces. It also called a sum of signs a count. It is written anew, with an example.
+- **An editor** found the same paragraph, one word for two things (block and piece), the value at 10^19 in the middle of the closing answer, and four clumsy sentences. All are changed.
+- **A checker** compared every number with the raw output, redid the proofs (7,028 cases of the fast way and 6,000 ranges of the walk by brute force), counted the second looks again (2,778 of 686,646 and 1,683 of 68,665) and ran the commands and error cases in both languages. Two sentences of the manual said a little too much; both are corrected.

@@ -15,7 +15,7 @@ _tracked_projects() {
 @test "the tracked project list holds crates and Python projects" {
     run _tracked_projects
     [ "${status}" -eq 0 ]
-    [ "$(grep -c -- '-rs$' <<< "${output}")" -eq 16 ]
+    [ "$(grep -c -- '-rs$' <<< "${output}")" -eq 17 ]
     [ "$(grep -vc -- '-rs$' <<< "${output}")" -eq 13 ]
 }
 

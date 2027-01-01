@@ -63,7 +63,7 @@ A piece that holds √x goes through the i: the pairs are used only when lo > �
 
 ### The walk
 
-The walk adds up all scores and compares ratios without rounding. a/√m > b/√n is decided by the signs of a and b and by a²·n against b²·m, in 128-bit whole numbers in Rust. Most n need no such comparison. The walk takes the numbers in blocks and first finds the largest total in the block. Let b be the total at the highest ratio so far. If b ≥ 0, a later n can beat it only with M(n) > b, so a block whose largest total is not above b is skipped. If b < 0, no block is skipped. The lowest ratio is the mirror image. This saves no time against a test for each number. Its use is that the rule becomes one small function, whose values a test can pin.
+The walk adds up all scores and compares ratios without rounding. a/√m > b/√n is decided by the signs of a and b and by a²·n against b²·m, in 128-bit whole numbers in Rust. Most n need no such comparison. The walk takes the numbers in blocks and first finds the largest total in the block. Let b be the total at the highest ratio so far. If b ≥ 0, a later n can beat it only with M(n) > b, so a block whose largest total is not above b is skipped. If b < 0, no block is skipped. The lowest ratio is the mirror image. Rust uses a tighter rule, found while it was built: with T the largest total of the block, no ratio in it is above T/√lo for T ≥ 0, or above T/√hi for T < 0. This saves no time against a test for each number. Its use is that the rule becomes one small function, whose values a test can pin.
 
 ## What was measured
 
@@ -290,6 +290,20 @@ The project gets a lesson (`README.md`) and a manual (`REFERENCE.md`) after ADR-
 - R12 reviewed: built in Python; "both languages" is complete with the second pull request.
 - finding R14 (2026-12-31, PR1, reviewer A): DIFFERS — The comparisons of mobius, mertens and walk, the tie and the short-block joins are tested as required, but the [PR2] test at x = 10^19 of three numbers of a piece is not in the diff.
 - R14 reviewed: the tests for Python are built; the sentence about 10^19 is marked `[PR2]`.
+- finding R4 (2027-01-01, PR2, reviewer A): NOT-BUILT — The Rust half is there (fast.rs:234 mertens with mertens(0) = 0, walk.rs:146 walk, sieve.rs:29 mobius(lo, hi) inclusive), but I looked for Python's mobius(limit) with 0 at index 0 and found neither that code nor a statement of it: mertens.py is not in this diff.
+- R4 reviewed: the missing half is Python's `mobius(limit)`, which is on master since math#405 (`mertens/mertens.py:39`), so it is not in this diff.
+- finding R10 (2027-01-01, PR2, reviewer A): NOT-BUILT — All the Rust behaviour is there (main.rs:222-236 range and --yes messages, clap exit 2, prompt error exit 1, no signal handler), but I looked for Python printing 'Interrupted.' on stderr and did not find that text anywhere in the diff. That the prompt message equals primepi's cannot be seen here either.
+- R10 reviewed: Python prints `Interrupted.` since math#405 (`mertens/mertens.py:410`), so it is not in this diff.
+- finding R14 (2027-01-01, PR2, reviewer both): DIFFERS — The Rust tests compare walk with the slow exact walk only for the stretches up to 10^4 (short_pieces_over_the_stretches_to_10_000, digits 1..=4); the stretch from 10^4 to 10^5 is compared only with literal values in the_published_stretches, where the requirement says each stretch up to 10^5. The other Rust tests it names are there; the Python tests are not in the diff.
+- R14 reviewed: fixed by "test(mertens-rs): see lost threads and ignored settings", which compares every published stretch to 10^6 with the slow walk.
+- finding R19 (2027-01-01, PR2, reviewer both): NOT-BUILT — The crate is registered in hooks, workflows, render_crate_files.py, README tables and root tests, but I looked for mertens_1e*.txt in .gitignore and for the root README sentence naming the Python programs that need --yes, and the diff contains neither. Passing root suites and the size of CLAUDE.md are not shown.
+- R19 reviewed: both are on master since math#405: `.gitignore:52` and the sentence "Large runs need `--yes`" in the root README.
+- finding R4 (2027-01-01, PR2, reviewer both): NOT-BUILT — The Rust half is there (fast.rs mertens with mertens(0) = 0, walk.rs walk, sieve.rs mobius(lo, hi) inclusive), but I looked for Python's mobius(limit) with 0 at index 0 and found only a one-line mention in mertens/CLAUDE.md, not the code: mertens.py is not in this diff.
+- R4 reviewed: Python's `mobius(limit)` is on master since math#405 (`mertens/mertens.py:39`); this pull request adds the Rust half.
+- finding R10 (2027-01-01, PR2, reviewer both): NOT-BUILT — The Rust behaviour is there (range and --yes messages with exit 1, parser errors with exit 2, prompt error with exit 1, no signal handler), but I looked for the Python code that prints 'Interrupted.' on stderr and exits 1 and found only a note in the spec that it exists elsewhere. That the prompt message equals primepi's is not shown either.
+- R10 reviewed: Python's `Interrupted.` is on master since math#405 (`mertens/mertens.py:410`); this pull request adds the Rust half.
+- finding R19 (2027-01-01, PR2, reviewer both): NOT-BUILT — The crate is registered in the hooks, workflows, render_crate_files.py, README tables and root tests, but I looked for mertens_1e*.txt in .gitignore and for the root README sentence naming the Python programs that need --yes, and the diff contains neither. Passing root suites and the size of CLAUDE.md are not shown.
+- R19 reviewed: `.gitignore:52` and the `--yes` sentence of the root README are on master since math#405.
 
 ## Multi-Lens Review
 
@@ -414,3 +428,43 @@ Stopped: reviewer recommended stopping in round 1
 - V4: Python: coverage 99%, 961 mutants, 0 survivors, none declared equivalent. Rust: second pull request.
 - V5: Second pull request.
 - V6: docs/superpowers/evidence/readme-review/mertens.md, each statement with its source; two checkers opened the sources.
+
+## Spec alignment (2027-01-01, PR2)
+
+- spec: docs/superpowers/specs/2026-12-31-mertens-design.md
+- anchor: 686a5a4f66427642bd3a90ad0dd36f6699187599
+- in scope: R1, R2, R3, R4, R5, R6, R7, R9, R10, R11, R12, R13, R14, R16, R17, R18, R19, R20
+- out of scope: R8, R15
+
+### Findings
+
+| ID | Reviewer | Verdict | Reason | Amendment |
+| --- | --- | --- | --- | --- |
+| R4 | both | NOT-BUILT | The Rust half is there (fast.rs mertens with mertens(0) = 0, walk.rs walk, sieve.rs mobius(lo, hi) inclusive), but I looked for Python's mobius(limit) with 0 at index 0 and found only a one-line mention in mertens/CLAUDE.md, not the code: mertens.py is not in this diff. | - R4 reviewed: Python's `mobius(limit)` is on master since math#405 (`mertens/mertens.py:39`); this pull request adds the Rust half. |
+| R10 | both | NOT-BUILT | The Rust behaviour is there (range and --yes messages with exit 1, parser errors with exit 2, prompt error with exit 1, no signal handler), but I looked for the Python code that prints 'Interrupted.' on stderr and exits 1 and found only a note in the spec that it exists elsewhere. That the prompt message equals primepi's is not shown either. | - R10 reviewed: Python's `Interrupted.` is on master since math#405 (`mertens/mertens.py:410`); this pull request adds the Rust half. |
+| R19 | both | NOT-BUILT | The crate is registered in the hooks, workflows, render_crate_files.py, README tables and root tests, but I looked for mertens_1e*.txt in .gitignore and for the root README sentence naming the Python programs that need --yes, and the diff contains neither. Passing root suites and the size of CLAUDE.md are not shown. | - R19 reviewed: `.gitignore:52` and the `--yes` sentence of the root README are on master since math#405. |
+
+### Reviewed
+
+- R4 reviewed: the Python functions are built as written; the Rust functions come with the second pull request.
+- R5 reviewed: Python flips signs as written; the signed products are the Rust half, in the second pull request.
+- R6 reviewed: the formula, u and every choice that Python has are built and pinned; pieces, tasks and batches exist only in Rust, in the second pull request.
+- R10 reviewed: every Python case is built and was run by hand; the two Rust cases come with the second pull request. The empty line before `Interrupted.` and the message at the prompt are those of `primepi`, compared in the review of Task 5.
+- R12 reviewed: built in Python; "both languages" is complete with the second pull request.
+- R14 reviewed: the tests for Python are built; the sentence about 10^19 is marked `[PR2]`.
+- R4 reviewed: the missing half is Python's `mobius(limit)`, which is on master since math#405 (`mertens/mertens.py:39`), so it is not in this diff.
+- R10 reviewed: Python prints `Interrupted.` since math#405 (`mertens/mertens.py:410`), so it is not in this diff.
+- R14 reviewed: fixed by "test(mertens-rs): see lost threads and ignored settings", which compares every published stretch to 10^6 with the slow walk.
+- R19 reviewed: both are on master since math#405: `.gitignore:52` and the sentence "Large runs need `--yes`" in the root README.
+- R4 reviewed: Python's `mobius(limit)` is on master since math#405 (`mertens/mertens.py:39`); this pull request adds the Rust half.
+- R10 reviewed: Python's `Interrupted.` is on master since math#405 (`mertens/mertens.py:410`); this pull request adds the Rust half.
+- R19 reviewed: `.gitignore:52` and the `--yes` sentence of the root README are on master since math#405.
+
+### Verifications
+
+- V1: Timed on `workstation`, whole command, one run at a time: 16 takes 28.1 s and 17 takes 142 s; `11 --walk` 27.5 s and `12 --walk` 333 s. So `--yes` from 17 and from 12. Raw output in docs/superpowers/evidence/readme-performance/mertens.txt.
+- V2: All 19 rows equal OEIS A084237; 10^18 took 703 s and 10^19 took 4,204 s on `workstation`, with the program of commit 70946c6a.
+- V3: The walk to 10^13 took 5,845 s on `workstation`, with the program of commit 70946c6a. Row 10 shows 0.570591 at 7,766,842,813 with 50,286, and all 13 totals equal OEIS A084237.
+- V4: Rust, commit 9b26554c: 365 mutants, 0 missed, 9 timeouts, 26 that do not compile, none excluded; coverage 99.74% (385 of 386 lines). Code that the tool cannot see was changed by hand, ten faults, all caught. The final program runs as fast as that of 70946c6a, within about 3%, and writes the same files for 15 and for 11 --walk.
+- V5: The files of both programs are the same bytes for N = 1 to 11 and for --walk 1 to 8.
+- V6: Every added historical statement was checked against the survey of te Riele; see docs/superpowers/evidence/readme-review/mertens.md.

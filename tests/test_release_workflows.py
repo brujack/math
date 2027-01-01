@@ -312,12 +312,12 @@ class TestHelperBoundaries(unittest.TestCase):
 
 
 class TestReleaseWorkflowDiscovery(unittest.TestCase):
-    def test_sixteen_release_workflows_exist(self):
+    def test_seventeen_release_workflows_exist(self):
         workflows = discover_release_workflows()
         self.assertEqual(
             len(workflows),
-            16,
-            f"expected 16 release-*-rs.yml workflows, found {len(workflows)}: {workflows}",
+            17,
+            f"expected 17 release-*-rs.yml workflows, found {len(workflows)}: {workflows}",
         )
 
 
@@ -492,7 +492,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
         # action's inputs or from scripts/sbom-sign.sh's output filenames would be circular --
         # the test would agree with whatever those produce.
         # INVALIDATING CONDITION: a fifth artifact (an attestation, a second signature format)
-        # added to the sixteen workflows leaves this test green while asserting an incomplete set.
+        # added to the seventeen workflows leaves this test green while asserting an incomplete set.
         for path in self.workflows:
             with self.subTest(workflow=path.name):
                 steps = release_steps(load_workflow(path))
@@ -519,7 +519,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
                 )
 
     def test_sbom_sign_inputs_match_this_workflows_binary(self):
-        # A drift-detector for the copy-paste class sixteen near-identical files
+        # A drift-detector for the copy-paste class seventeen near-identical files
         # invite: binary_path/binary_name are the only per-file-varying values the
         # sbom-sign step introduces. Cross-checked against TWO independent sources
         # -- the filename (binary_name_from_filename) and the pre-existing SHA256
@@ -681,7 +681,7 @@ class TestReleaseWorkflowContract(unittest.TestCase):
                 if "links no LGPL components" in text:
                     no_lgpl.add(crate)
         self.assertEqual(lgpl, gmp_crates)
-        self.assertEqual(len(no_lgpl), 9)
+        self.assertEqual(len(no_lgpl), 10)
         self.assertEqual(lgpl & no_lgpl, set())
 
     def test_no_step_continues_on_error(self):

@@ -5,7 +5,7 @@
 
 ## Context
 
-`mertens` answers two questions about the Mertens function M(x): what M(10^k) is, and how close M(n) comes to ±√n when every n is visited. The design is in [the spec](../superpowers/specs/2026-12-31-mertens-design.md). Python comes first and Rust second, one pull request each. The points about Rust below are decisions taken in the spec; the Rust program is not yet written.
+`mertens` answers two questions about the Mertens function M(x): what M(10^k) is, and how close M(n) comes to ±√n when every n is visited. The design is in [the spec](../superpowers/specs/2026-12-31-mertens-design.md). Python comes first and Rust second, one pull request each. The points about Rust below are decisions taken in the spec; the Rust program, written second, follows them.
 
 ## Decision
 
@@ -29,6 +29,21 @@ The fast way in Rust, u = x^(2/3), pieces of 2^17. The first program went throug
 
 Without the rule for the piece that holds √x, the pairs would take 31 s instead of 0.02 s at 10^9. The measured figures of the Python program are in the [README](../../mertens/README.md#performance).
 
+## Measured (the finished program, `workstation`, 2026-12-31, 32 threads)
+
+The throwaway figures above are from `claude` with 24 threads, so the two tables are not a comparison of the two programs. The finished program is the whole command, built from commit 70946c6a, one run each, beside other programs; 18, 19 and the walk at 13 ran at lower priority. [Raw output](../superpowers/evidence/readme-performance/mertens.txt).
+
+| N  | Fast way, throwaway (`claude`) | Fast way, finished (`workstation`) | Peak memory, finished |
+| -- | ------------------------------ | ---------------------------------- | --------------------- |
+| 14 | 1.7 s                          | 1.28 s                             | 57 MiB                |
+| 15 | 8.4 s                          | 6.11 s                             | 58 MiB                |
+| 16 | 42 s                           | 28.10 s                            | 59 MiB                |
+| 17 | 207 s                          | 141.88 s                           | 62 MiB                |
+| 18 |                                | 702.79 s                           | 67 MiB                |
+| 19 |                                | 4204.30 s                          | 79 MiB                |
+
+The walk took 2.59 s to 10^10, 27.45 s to 10^11, 333.22 s to 10^12 and 5845.43 s to 10^13, with at most 99 MiB. All 19 values and the 13 totals of the walk equal OEIS A084237.
+
 ## Rejected alternatives
 
 - **The leaves of LMO.** They are for counting primes with a recursion on φ. M(x) needs only the sieve in pieces.
@@ -42,6 +57,7 @@ Without the rule for the piece that holds √x, the pairs would take 31 s instea
 ## Consequences
 
 - Python counts to 10^12 and walks to 10^8; the run at 12 needs `--yes`.
+- Rust counts to 10^19 and walks to 10^13; `--yes` is needed from 17 and from 12.
 - The Rust program adds a second way through a piece and, at 10^19, sums that need 128 bits; both need their own tests.
 - The check inside the walk does not look at the highest and lowest points; the tests do.
 
