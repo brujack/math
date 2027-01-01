@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2026-12-31-mertens-design.md
 scope: PR2
 
+> **Status: DONE** — merged as math#406 on 2027-01-01.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `mertens/mertens-rs` gives the same files as `mertens/mertens.py`, for M(10^k) up to 10^19 and the walk up to 10^13, on all cores and with little memory.
