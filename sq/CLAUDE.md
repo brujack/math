@@ -37,7 +37,7 @@ python3 sq.py --smoke    # quick check at SMOKE_SIZE (1)
 - `SMOKE_SIZE = 1`, `LARGE_RUN_THRESHOLD = None` — CLI contract constants read by `scripts/cli_contract.py` (pinned by `TestCliContractConstants`).
 - `parse_args(argv=None)` — `argparse` with optional `size`, `--show`, `--yes`, `--smoke`; `--smoke` takes no SIZE and forces `size=SMOKE_SIZE`, `show=False`; a bare run on a non-TTY exits 2.
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` when `size >= LARGE_RUN_THRESHOLD` without `--yes`; a no-op here because there is no threshold.
-- `get_exponent(args)` — returns validated `args.size`, or prompts interactively. Valid value: 1 only. Calls `sys.exit(1)` for any other value; EOF at the prompt exits 1 with a message to pass SIZE as an argument.
+- `get_exponent(args)` — returns validated `args.size`, or prompts interactively. Valid value: 1 only. Calls `sys.exit(1)` for any other value; EOF at the prompt exits 1 with a message to pass SIZE as an argument. An answer that is not text is a non-integer and asks again. Closed stdin counts as not a terminal.
 - `main(argv=None)` — top-level entry: parses args, validates, buffers output, saves to `sq_1e1.txt` through `whole_file`, prints the buffer only with `--show`.
 - `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 
@@ -85,6 +85,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestRefuseLargeRun`           | 4 — no threshold never refuses; refuses at and above the boundary; allows one below and with `--yes`                                                  |
 | `TestEarlierFileSurvives` | 4 | failed write, folder without write permission, Ctrl-C and error while writing all keep the earlier file and leave no working file |
 | `TestKeyboardInterrupt`        | 1 — `main()` exits 1 on KeyboardInterrupt during generation                                                                            |
+| `TestWithoutUsableInput`       | 2: closed stdin: a usage error without SIZE, parses with it                                                                            |
 
 ## Mutation testing
 

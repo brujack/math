@@ -1317,6 +1317,52 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertTrue(err.getvalue().strip())
 
+    def test_closed_stdin_without_values_is_a_usage_error(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), mock.patch("sys.stdin", None):
+            rc = main([])
+        self.assertEqual(rc, 2)
+        self.assertTrue(err.getvalue().startswith("usage: "), err.getvalue())
+
+    def test_closed_stdin_with_values_solves(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch("sys.stdin", None):
+            rc = main(["-a", "3", "-b", "4", "-c", "5"])
+        self.assertEqual(rc, 0)
+        self.assertIn("perimeter", out.getvalue())
+
+    def test_prompt_answer_that_is_not_text_asks_the_same_again(self):
+        not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        rc, _, err, fake_input = _run(
+            [], stdin_tty=True, answers=[not_text, "3", "4", "5", "", "", ""]
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(err, "Invalid input: the answer is not text.\n")
+        labels = [c.args[0] for c in fake_input.call_args_list]
+        self.assertEqual(labels[:3], ["a: ", "a: ", "b: "])
+
+    def test_prompt_at_a_real_terminal_survives_bytes_that_are_not_text(self):
+        main_end, side = os.openpty()
+        self.addCleanup(os.close, main_end)
+        os.write(main_end, b"\xff\xfe\n\x04")
+        try:
+            run = subprocess.run(
+                [sys.executable, triangle.__file__],
+                stdin=side,
+                capture_output=True,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8:strict"},
+                timeout=30,
+                check=False,
+            )
+        finally:
+            os.close(side)
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(
+            run.stderr.decode(),
+            "Invalid input: the answer is not text.\n"
+            "input ended before the values were read\n",
+        )
+
     def test_prompt_fewer_than_three_exits_2(self):
         rc, _, err, _ = _run([], stdin_tty=True, answers=["3", "4", "", "", "", ""])
         self.assertEqual(rc, 2)

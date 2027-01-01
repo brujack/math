@@ -75,7 +75,7 @@ python3 e.py --smoke         # quick check at SMOKE_SIZE (10000)
 python3 e.py 2000000 --yes   # sizes >= LARGE_RUN_THRESHOLD (1,000,001) are refused (exit 1) without --yes
 ```
 
-With no arguments at a terminal it prompts for the number of decimal places (a size >= `LARGE_RUN_THRESHOLD` asks `Continue with N digits? (y/n)`; EOF there reads as no and exits 0). EOF at the number prompt exits 1; a bare run with stdin not a terminal exits 2. The output file `e_<digits>_digits.txt` is always written; there is no "display all" prompt.
+With no arguments at a terminal it prompts for the number of decimal places (a size >= `LARGE_RUN_THRESHOLD` asks `Continue with N digits? (y/n)`; EOF there reads as no and exits 0). EOF at the number prompt exits 1; a bare run with stdin not a terminal exits 2. The output file `e_<digits>_digits.txt` is always written; there is no "display all" prompt. An answer that is not text prints `Invalid input: the answer is not text.`; the number prompt asks again and the confirmation reads it as no and asks for another size. Closed stdin counts as not a terminal.
 
 ## Code Layout
 
@@ -247,6 +247,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
 | `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |
 | `TestEntryPointNames`                | 3     | module and process names that do and do not start `main()` |
+| `TestWithoutUsableInput`             | 4     | Closed stdin, and an answer that is not text at both prompts |
 
 #### Type checking
 

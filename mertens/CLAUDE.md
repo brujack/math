@@ -38,7 +38,7 @@ Python (`mertens.py`); the Rust modules are in `mertens-rs/CLAUDE.md`.
 
 - **Saving:** `whole_file` opens it: the result goes to a working file (`mertens_1e<N>.tmp.txt`), which gets the final name only when it is complete. A failed write exits 1 with `Error: cannot write <name>: <reason>`; a failed write, an error or Ctrl-C removes the working file and keeps an earlier result.
 - **Largest N:** Python 12, and 8 with `--walk`; `--yes` is needed at 12 without `--walk`. Rust 19 and 13; `--yes` from 17 and 12.
-- **Exit codes:** 0 success, 1 range, prompt, `--yes` or write error or Ctrl-C (in Rust, Ctrl-C ends by the signal), 2 argument error, 3 the walk and the fast way disagree (no file written).
+- **Exit codes:** 0 success, 1 range, prompt, `--yes` or write error or Ctrl-C (in Rust, Ctrl-C ends by the signal), 2 argument error, 3 the walk and the fast way disagree (no file written). At the prompt an answer that is not text prints `Invalid input: the answer is not text.` to stderr and exits 1. Closed stdin counts as not a terminal.
 - **No published value in the program** (ADR-0067). They are in tests and documentation only.
 - **No rounding decides anything.** Ratios are compared as whole numbers; `ratio_text` is for reading.
 - **The walk starts from the literal M(1) = 1**, so scores that are all 0 disagree with the fast way.

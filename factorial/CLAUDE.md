@@ -85,7 +85,7 @@ CLI:
 
 - `parse_args(argv)`: `argparse`-based parser; optional positional `size` (int) plus `--show`, `--yes`, `--smoke`. Returns namespace.
 - `refuse_large_run(size, yes)`: exits 1 naming `--yes` when `LARGE_RUN_THRESHOLD` is set and reached (never, since it is `None`).
-- `get_target_n(args)`: returns `args.size` if provided (raises `ValueError` for negative); otherwise loops on interactive stdin input, retrying on non-integer or negative input; EOF exits 1.
+- `get_target_n(args)`: returns `args.size` if provided (raises `ValueError` for negative); otherwise loops on interactive stdin input, retrying on non-integer or negative input; EOF exits 1. An answer that is not text prints `Invalid input: the answer is not text.` and asks again. Closed stdin counts as not a terminal.
 
 Output:
 
@@ -195,6 +195,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |
 | `TestPoolCtrlC`                      | 16    | Ctrl-C while the pool starts, runs, is locked and is taken down; worker signal state; half-sent result; worker counts |
 | `TestCtrlCWhileGmpy2Starts`          | 2     | a Ctrl-C while gmpy2 registers its types arrives after the import, and gmpy2 still pickles; a blocked SIGINT stays blocked |
+| `TestWithoutUsableInput`             | 3     | Closed stdin, and an answer that is not text at the prompt                                                                 |
 
 #### Adding new tests
 

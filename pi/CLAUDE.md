@@ -59,7 +59,7 @@ python3 pi.py
 CLI contract: `python3 pi.py [DIGITS] [--show] [--yes] [--smoke]`.
 
 - With `DIGITS` it never prompts. `DIGITS >= LARGE_RUN_THRESHOLD` (1,000,001) exits 1 naming `--yes` unless `--yes` is passed.
-- With no `DIGITS` at a terminal it prompts for the digit count (and a `(y/n)` confirmation at or above the threshold, EOF reading as no with exit 0). On a non-TTY stdin with no `DIGITS` it exits 2; EOF at the number prompt exits 1.
+- With no `DIGITS` at a terminal it prompts for the digit count (and a `(y/n)` confirmation at or above the threshold, EOF reading as no with exit 0). On a non-TTY stdin with no `DIGITS` it exits 2; EOF at the number prompt exits 1. An answer that is not text prints `Invalid input: the answer is not text.`; the number prompt asks again and the confirmation reads it as no and asks for another size. Closed stdin counts as not a terminal.
 - The result is always written to `pi_<digits>_digits.txt`; `--show` additionally prints the digit string (the file's digit line) on its own line.
 - `--smoke` runs at `SMOKE_SIZE` (10000) and takes no `DIGITS`.
 - `make test` also runs `python3 ../scripts/cli_contract.py pi.py`.
@@ -239,6 +239,7 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestMainSteps`                      | 4     | preview limit, large-run limit, smallest size at the prompt |
 | `TestAnnotations`                    | 1     | optional `argv` resolves to `list[str] or None` |
 | `TestEntryPointNames`                | 3     | module and process names that do and do not start `main()` |
+| `TestWithoutUsableInput`             | 4     | Closed stdin, and an answer that is not text at both prompts |
 
 #### Type checking
 

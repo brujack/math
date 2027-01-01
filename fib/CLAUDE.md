@@ -40,7 +40,7 @@ python3 fib.py --smoke        # quick check at X=3
 - `parse_args(argv: list[str] | None = None)` — `size` (X), `--show`, `--yes`, `--smoke`; bare non-TTY run exits 2; `--smoke` with a size exits 2.
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` when `size >= LARGE_RUN_THRESHOLD` and `--yes` is absent.
 - `get_exponent(args)` — returns validated exponent from `args.size`, or prompts interactively. Valid range: 1–5. Calls `sys.exit(1)` for out-of-range args and calls `refuse_large_run` on the argument path.
-- `ask_yes(prompt)` — y/n prompt; returns `True` only for `y`/`yes` (any case, trimmed). End of input prints a newline and reads as no.
+- `ask_yes(prompt)` — y/n prompt; returns `True` only for `y`/`yes` (any case, trimmed). End of input prints a newline and reads as no. An answer that is not text prints `Invalid input: the answer is not text.` and reads as no; at the X prompt it is a non-integer and asks again. Closed stdin counts as not a terminal.
 - `main(argv: list[str] | None = None)` — top-level entry: parses args, validates, always writes `fib_1eX.txt`, `--show` prints each number.
 - `_generate_and_save()`: the work and the save, called by `main` after the header; it runs inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 - `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
@@ -93,6 +93,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestEarlierFileSurvives` | 4 | failed write, folder without write permission, Ctrl-C and error while writing all keep the earlier file and leave no working file |
 | `TestKeyboardInterrupt`        | 1 — `main()` exits 1 on KeyboardInterrupt during generation                                                     |
 | `TestStdoutThatGoesAway`       | 6 — the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, small and streamed sizes |
+| `TestWithoutUsableInput`       | 3: closed stdin, and an answer that is not text at the yes-or-no question                                                                                                            |
 
 ## Mutation testing
 
