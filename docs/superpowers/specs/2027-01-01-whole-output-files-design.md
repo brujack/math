@@ -12,16 +12,16 @@ Today it can hold a part of them. Each program opens the final file name and emp
 
 Measured on `claude` (Linux) on 2027-01-01, with release builds of master `83b9b3bf`. Each program first wrote a good file, then ran again over it. The write failed because of a file size limit of 20 KiB (`ulimit -f 20`, with `SIGXFSZ` ignored); Ctrl-C was `timeout -s INT 0.3`.
 
-| Program            | Good file (bytes) | After the failed write | After Ctrl-C at 0.3 s |
+| Program | Good file (bytes) | After the failed write | After Ctrl-C at 0.3 s |
 | ------------------ | ----------------- | ---------------------- | --------------------- |
-| `prime` 10^9       | 501,959,790       | 20,480                 | 83,886,030            |
-| `twin-primes` 10^9 | 74,321,262        | 20,480                 | 14,123,774            |
-| `goldbach` 10^4    | 6,147,913         | 20,480                 | not tried             |
-| `fib` 10^3         | 2,399,521         | 20,480                 | not tried             |
+| `prime` 10^9 | 501,959,790 | 20,480 | 83,886,030 |
+| `twin-primes` 10^9 | 74,321,262 | 20,480 | 14,123,774 |
+| `goldbach` 10^4 | 6,147,913 | 20,480 | not tried |
+| `fib` 10^3 | 2,399,521 | 20,480 | not tried |
 
 After a failed write the program exits 1 and says so. After Ctrl-C it says nothing, and the cut file ends like a good one: the last line of `primes_1e9.txt` was `161238989`.
 
-The other ten Rust programs were read, not run. They all empty the final name before they write it. They differ in how long it stays cut:
+The first review ran all 14 programs at their smoke size with a limit of 1 byte: each exited 1 with `cannot write <name>: File too large`, and each lost the earlier file. They all empty the final name before they write it. They differ in how long it stays cut:
 
 - `prime`, `twin-primes`, `goldbach`, `fib`, `sq`: for the whole calculation, because they write while they calculate.
 - `descartes`: for the whole calculation, because it opens the file first and writes at the end.
@@ -35,42 +35,54 @@ The other ten Rust programs were read, not run. They all empty the final name be
 
 The program writes to a **working file** in the same folder and renames it to the final name when it is complete. The working name is the final name with `.tmp` before its extension: `primes_1e9.tmp.txt` for `primes_1e9.txt`. A rename in one folder is a single step, so a reader sees the old file or the complete new one.
 
-| What happens                                    | Final name        | Working file                             |
+| What happens | Final name | Working file |
 | ----------------------------------------------- | ----------------- | ---------------------------------------- |
-| The run succeeds                                | the new file      | renamed away                             |
-| The write fails                                 | as before the run | removed                                  |
-| The calculation fails after the file was opened | as before the run | removed                                  |
-| Ctrl-C, or the system ends the program          | as before the run | stays (Rust); removed on Ctrl-C (Python) |
+| The run succeeds | the new file | renamed away |
+| The write is complete, but the rename fails | as before the run | stays, and the error names it |
+| The write fails | as before the run | removed |
+| The calculation fails after the file was opened | as before the run | removed |
+| Ctrl-C, or the system ends the program | as before the run | stays (Rust); removed on Ctrl-C (Python) |
 
 The error text and the exit code of a failed write do not change. The text names the final file, as today.
 
-### 2. A working file that is already there
+### 2. Which working file
 
-A stopped run leaves its working file. The next run of the same size uses it again and empties it, so at most one is left for each output name.
+A stopped run leaves its working file. The next run of the same size uses it again and empties it.
 
-Two runs of the same size in one folder must not write to one working file: the first to finish would rename a file that the second is still filling. So the program takes a lock on the working file before it empties it (`File::try_lock`, `flock` on Linux and macOS). The system drops the lock when the program ends, for whatever reason, so a stopped run never blocks the next one. When another run holds the lock, the program exits 1:
+Two runs of the same size in one folder must not write to one working file: the first to finish would rename a file that the second is still filling. Both must be able to finish, as they can today, because `pi` and others open their file only after the whole calculation. So each run locks its working file, and a run that finds a locked one takes the next name: `primes_1e9.tmp.txt`, then `primes_1e9.tmp.2.txt`, `primes_1e9.tmp.3.txt` and so on. The lock is `File::try_lock`, which is `flock` on Linux and macOS. The system drops it when the last process that holds the file ends, so a stopped run leaves a file that the next run can use.
 
-`Error: cannot write primes_1e9.txt: another run is writing primes_1e9.tmp.txt`
+For each name in turn, without following a link:
 
-One gap is left to close. The second run can open the working file just before the first run renames it, and get the lock just after. It would then hold the finished file. So after it has the lock, the program checks that the working name still leads to the file it holds (same device and inode number). If not, it reports the same error.
+1. **Nothing there:** create it. If that fails, report the error.
+2. **Not an ordinary file, a file with a second hard link, or one that cannot be opened for writing:** take the next name.
+3. **Open it without emptying it, and ask for the lock.** If another process holds it, take the next name.
+4. **The folder does not support locks** (some network folders): go on without one. Two runs at once are then as unsafe as they are today.
+5. **Check that the name still leads to the open file** (same device and inode number). Another run can rename or remove the file between steps 3 and 4. If it does not match, take the next name.
+6. **Empty it and use it.**
 
-`zeta` handles this differently: it takes the next free name (`zeta_1eN.tmp.2.txt`), so working files of stopped runs pile up. `zeta` stays as it is.
+The search ends, because every name that is passed over belongs to something that is there.
+
+At the end the order matters. The program renames or removes the working file first, and only then closes it, which drops the lock. In the other order it could remove a file that the next run has just taken. Before it renames or removes, it repeats check 5, because a user may have deleted the working file during the run. If the check fails at the end, it renames and removes nothing and reports `cannot write primes_1e9.txt: primes_1e9.tmp.txt was removed or replaced during the run`.
+
+If only the rename fails, the result is complete, and the program keeps it: `cannot write primes_1e9.txt: <reason>; the complete result is in primes_1e9.tmp.txt`.
+
+`zeta` takes the next name whenever a working file is there, also one of a stopped run, so they pile up. `zeta` stays as it is.
 
 ### 3. When the final name is not an ordinary file
 
 The program looks at the final name without following a link:
 
-- **Nothing there:** work on the second file.
-- **An ordinary file:** open it for writing without emptying it, and close it. If that fails, report the error, as today. A rename alone would replace a file that the user may not write to. Then work on the second file.
-- **Anything else** (a link, a device, a pipe, a folder, or a name that cannot be looked at): open the final name directly, as today. A rename would replace the link and not the file it leads to. Runs through a link can still be cut. The tests that link the final name to `/dev/full` keep their meaning.
+- **Nothing there, or the look fails:** use a working file. If the folder is at fault, creating the working file reports it.
+- **An ordinary file:** open it for writing without emptying it, and close it. If that fails, report the error, as today. A rename alone would replace a file that the user may not write to. Then use a working file.
+- **Anything else** (a link, a device, a pipe or a folder): open the final name directly, as today. A rename would replace the link and not the file it leads to. Runs through a link can still be cut. The tests that link the final name to `/dev/full` keep their meaning.
 
 Every program opens its file at the same moment as today, so these refusals come when they come now.
 
 ### 4. One source file, copied by the renderer
 
-The code is one Rust file, `scripts/crate_templates/save.rs`, which `scripts/render_crate_files.py` copies to `src/save.rs` in the 14 crates. It holds its own tests, so each crate's mutation run covers its copy. `tests/test_crate_uniformity.py` fails on a copy that differs. The renderer needs one addition: a kind that goes to a list of crates and not to all 17 (`clique` and `pfactor` save no result file, `zeta` has its own way).
+The code is one Rust file, `scripts/crate_templates/save.rs.tmpl`, which `scripts/render_crate_files.py` copies to `src/save.rs` in the 14 crates. It holds its own tests, so each crate's mutation run covers its copy. `tests/test_crate_uniformity.py` fails on a copy that differs. The template does not end in `.rs`, because `scripts/mutation-gate-items.sh` holds every `.rs` file outside a crate; the 14 copies are under the gate like all other code. The renderer needs one addition: a kind that goes to a list of crates and not to all 17 (`clique` and `pfactor` save no result file, `zeta` has its own way).
 
-Rejected: a shared library crate. Each program is now built, released, checked and tested alone; a path dependency would change the release, audit and mutation steps of all of them for about 60 lines.
+Rejected: a shared library crate. Each program is now built, released, checked and tested alone; a path dependency would change the release, audit and mutation steps of all of them for about 100 lines.
 
 Rejected: different code in each `main.rs`. All crates are treated identically.
 
@@ -82,7 +94,7 @@ The shape is two steps, because `descartes` opens its file before it calculates:
 
 ### 5. The check that every program does this
 
-`scripts/cli_contract.py` runs every program in `make test`. It gets one more case for a program that takes a size and saves a file. It puts a file with known text under the name that the smoke run writes, limits the size of a file to 1 byte (`RLIMIT_FSIZE`, with `SIGXFSZ` ignored), and runs the smoke size. The program must exit 1, the known text must still be there, and no working file may be left. A program that is not converted fails this case.
+`scripts/cli_contract.py` runs every program in `make test`. It gets one more case for a program that takes a size and saves a file. It puts a file with known text under the name that the smoke run writes, limits the size of a file to 1 byte for that run (`RLIMIT_FSIZE`, with `SIGXFSZ` ignored), and runs the smoke size. The program must exit 1 with `cannot write <final name>` on stderr, the known text must still be there, and no working file may be left. The text on stderr shows that the program reached the write and did not stop earlier. A program that is not converted fails this case.
 
 ### 6. Python
 
@@ -90,11 +102,19 @@ The 11 Python programs get the same behaviour from one file, `save_file.py`, ren
 
 Python turns Ctrl-C into an exception, so the working file is removed then too. `SIGTERM` and `SIGKILL` leave it, as in Rust.
 
+Three things are special here:
+
+- **Worker processes.** `descartes.py` opens its file before it starts its pool, and the workers inherit the open file with its lock. If the main process is killed, the workers can live on and hold the lock. The next run then takes the next name, so nothing is blocked.
+- **Error lines.** With a failed write, `fib.py` and `factorial.py` now end in a traceback, and `pi.py` and `e.py` do not name the file. All 11 get one line, `cannot write <name>: <reason>`, in the form each program has for its errors.
+- **Loading.** The harness and `tests/test_primepi_readme.py` load a program from its path, without its folder on `sys.path`. `import save_file` fails there, so both loaders must add the folder for the time of the import, and forget the loaded `save_file` afterwards.
+
 The mutation runs of Python look at the project's main module only. `save_file.py` is therefore tested once, in `tests/test_save_file.py`, and the evidence holds hand-made faults that those tests catch.
 
 ## Costs and limits
 
 - To replace a file, the disk must hold the old and the new one during the run. `primes_1e9.txt` is 0.5 GB.
+- Someone who watches `primes_1e9.txt` grow now has to watch `primes_1e9.tmp.txt`. The pattern `primes_1e*.txt` matches both.
+- A run through a link, or in a folder without locks when two runs are active, is no safer than today.
 - The data is not forced to disk before the rename, so a power cut soon after a run can still cost the file. `zeta` does force it. For files of many gigabytes this adds time to each run, and the fault to repair here is a failed or stopped run.
 - The new file gets the default permissions, and another hard link to the old file keeps the old content.
 - A folder in which the user may not create files, with a file in it that they may write to, worked before and now gives `Permission denied`.
@@ -105,33 +125,62 @@ The mutation runs of Python look at the project's main module only. `save_file.p
 Run on the final commit of each PR:
 
 1. `make test` in each changed project; the new harness case passes. On the old programs it fails (shown once, for evidence).
-2. The table under Purpose again: after both faults, each final file equals the good one (`cmp`).
-3. Speed: `prime` 9 and `pi` 10,000,000, old and new build, five runs each on a quiet machine. No difference above the spread of the runs.
+2. The two faults of the table under Purpose again. For each: the fault really happened (exit 1 with the error line, or an end by the signal with a working file that is not empty), and the final file equals the good one (`cmp`). Then one more run without a fault: exit 0, the right content, no working file left.
+3. Two runs of `prime` 9 at once in one folder: both exit 0, the file is right, no working file is left.
+4. Speed: `prime` 9 and `pi` 10,000,000, old and new build, over a file that is already there, five runs each on a quiet machine; the new file is compared with the old one. The times go into the PR. A slower median of more than 10% goes to the operator.
 
 ## Requirements
 
-- **R1.** `[PR1]` The 14 Rust programs `amicable`, `collatz`, `descartes`, `e`, `factorial`, `fib`, `goldbach`, `mertens`, `perfect-numbers`, `pi`, `primepi`, `prime`, `sq` and `twin-primes` write their result to a working file in the same folder, named as the final file with `.tmp` before its extension (`primes_1e9.tmp.txt` for `primes_1e9.txt`), and rename it to the final name only when all of it is written.
-- **R2.** `[PR1]` When a write fails, or the calculation fails after the file was opened, the working file is removed and a file that had the final name before the run keeps its content. The exit code stays 1 and the text stays `cannot write <final name>: <reason>` in the form each program has today.
-- **R3.** `[PR1]` A working file left by a stopped run is used again and emptied; no second name is tried.
-- **R4.** `[PR1]` The program takes an exclusive lock on the working file before it empties it. If another process holds the lock, or the working name no longer leads to the locked file (device and inode number), it exits 1 with the reason `another run is writing <working name>` and leaves that file as it is.
-- **R5.** `[PR1]` If the final name is an ordinary file, the program first opens it for writing without emptying it, and reports the error if that fails. If the final name exists and is not an ordinary file, or cannot be looked at, the program opens it directly and makes no working file.
+- **R1.** `[PR1]` The 14 Rust programs `amicable`, `collatz`, `descartes`, `e`, `factorial`, `fib`, `goldbach`, `mertens`, `perfect-numbers`, `pi`, `primepi`, `prime`, `sq` and `twin-primes` write their result to a working file in the same folder, named as the final file with `.tmp` before its extension (`primes_1e9.tmp.txt` for `primes_1e9.txt`), then `.tmp.2`, `.tmp.3` and so on, and rename it to the final name only when all of it is written.
+- **R2.** `[PR1]` When a write fails, or the calculation fails or panics after the file was opened, the working file is removed and a file that had the final name before the run keeps its content. The exit code of a failed write stays 1 and the text stays `cannot write <final name>: <reason>` in the form each program has today.
+- **R3.** `[PR1]` The program opens a working file that is already there without emptying it, takes an exclusive lock on it, checks that the name still leads to the open file (device and inode number, no link followed), and only then empties and uses it. So a working file left by a stopped run is used again.
+- **R4.** `[PR1]` The program takes the next working name when the present one is locked by another process, is not an ordinary file, has more than one hard link, cannot be opened for writing, or fails the check of R3. It reports an error when a name that is free cannot be created. It goes on without a lock when asking for it fails for another reason than that another process holds it.
+- **R5.** `[PR1]` If the final name is an ordinary file, the program first opens it for writing without emptying it, and reports the error if that fails. If the final name is something else (a link, a device, a pipe, a folder), the program opens it directly and makes no working file. No link is followed for this decision. If the final name cannot be looked at, the program goes on with a working file.
 - **R6.** `[PR1]` Each program opens its output at the same point of the run as before.
-- **R7.** `[PR1]` The Rust code is one template, `scripts/crate_templates/save.rs`, with its tests in it, rendered to `src/save.rs` of exactly the 14 crates of R1; `tests/test_crate_uniformity.py` fails when a copy differs or is missing.
-- **R8.** `[PR1]` The tests in `save.rs` cover: success, a failed write, a drop without `finish`, a left-over working file that is longer than the new content, a lock that is held, a working name that leads to another file, an existing file that may not be written to, a link, and a folder at the final name.
-- **R9.** `[PR1]` `scripts/cli_contract.py --rust` has a case that puts known text under the name that the smoke run writes, runs the smoke size with `RLIMIT_FSIZE` at 1 byte and `SIGXFSZ` ignored, and fails unless the exit code is 1, the known text is unchanged and no working file is left. It applies to the 14 crates of R1, and a test shows that it reports a program which writes directly.
-- **R10.** `[PR1]` `.gitignore` covers the working file of every program in R1.
-- **R11.** `[PR1]` The `REFERENCE.md` of each program in R1 says what a `.tmp.txt` file is, that the next run of that size uses it again, and that it can be deleted when no run is active. Text in the repository that describes the old behaviour is corrected.
+- **R7.** `[PR1]` The Rust code is one template, `scripts/crate_templates/save.rs.tmpl`, with its tests in it, rendered to `src/save.rs` of exactly the 14 crates of R1; `tests/test_crate_uniformity.py` fails when a copy differs or is missing.
+- **R8.** `[PR1]` The tests in the template cover: success; a failed write; a drop without `finish`; a left-over working file that is longer than the new content; a working name that is locked, a link, a folder, or has a second hard link; a working name that leads to another file, at the start and at the end; a rename that fails; an existing final file that may not be written to; a link and a folder at the final name.
+- **R9.** `[PR1]` `scripts/cli_contract.py --rust` has a case that puts known text under the name that the smoke run writes, runs the smoke size with `RLIMIT_FSIZE` at 1 byte and `SIGXFSZ` ignored in that run only, and fails unless the exit code is 1, stderr has `cannot write <final name>`, the known text is unchanged and no working file is left. It applies to the 14 crates of R1, and tests show that it reports a program which writes directly and one which exits 1 before it writes.
+- **R10.** `[PR1]` `.gitignore` covers the working files of every program in R1.
+- **R11.** `[PR1]` The `REFERENCE.md` of each program in R1 says what a `.tmp.txt` file is, that a pattern such as `primes_1e*.txt` matches it, that the next run of that size uses it again, and that it can be deleted when no run is active. Text in the repository that describes the old behaviour is corrected.
 - **R12.** `[PR1]` An ADR records the decision, with the rejected shared crate and the difference from `zeta`.
-- **R13.** `[PR2]` The 11 Python programs `amicable`, `collatz`, `descartes`, `e`, `factorial`, `fib`, `mertens`, `perfect_numbers`, `pi`, `primepi` and `sq` write their result to a working file, lock it, check the final name and rename, with the same names, reasons and exit code as the Rust programs: the working file is the final name with `.tmp` before its extension; a left-over one is used again; a held lock or a working name that leads to another file gives `another run is writing <working name>`; an ordinary final file is opened for writing first; any other final name is opened directly.
-- **R14.** `[PR2]` On a failed write, a failed calculation and Ctrl-C, the Python programs remove the working file, and a file that had the final name keeps its content.
-- **R15.** `[PR2]` The Python code is one template rendered as `save_file.py` into the 11 project folders, tested in `tests/test_save_file.py`, with the same drift check as R7.
-- **R16.** `[PR2]` The harness case of R9 applies to the 11 Python programs, and their `REFERENCE.md` covers Python too.
-- **V1.** `[PR1]` Repeat the runs of the table under Purpose with the new programs; every final file equals the good one.
-- **V2.** `[PR1]` Compare the time of `prime` 9 and `pi` 10,000,000 between the old and the new build, five runs each.
-- **V3.** `[PR2]` Stop `fib.py` and `pi.py` with Ctrl-C while they write over a good file; the file is unchanged and no working file is left.
+- **R13.** `[PR1]` The program renames or removes the working file while it still holds the lock, and first repeats the check of R3. If that check fails, it renames and removes nothing and reports `cannot write <final name>: <working name> was removed or replaced during the run`. If only the rename fails, it keeps the working file and reports `cannot write <final name>: <reason>; the complete result is in <working name>`.
+- **R14.** `[PR2]` The 11 Python programs `amicable`, `collatz`, `descartes`, `e`, `factorial`, `fib`, `mertens`, `perfect_numbers`, `pi`, `primepi` and `sq` choose, lock, check, rename and remove working files by the rules of R1 to R6 and R13.
+- **R15.** `[PR2]` On a failed write, a failed calculation and Ctrl-C, the Python programs remove the working file, and a file that had the final name keeps its content. A failed write gives exit code 1 and one line with `cannot write <final name>: <reason>`, without a traceback.
+- **R16.** `[PR2]` The Python code is one template rendered as `save_file.py` into the 11 project folders, tested in `tests/test_save_file.py`, with the same drift check as R7. One test forks a child that holds the working file, and shows that a new run finishes.
+- **R17.** `[PR2]` The harness case of R9 applies to the 11 Python programs, their `REFERENCE.md` covers Python too, and the harness and `tests/test_primepi_readme.py` can load a program that imports `save_file` from its folder.
+
+- **V1.** `[PR1]` Repeat the runs of the table under Purpose with the new programs. Each fault is shown to have happened, every final file equals the good one, and a later run without a fault succeeds and leaves no working file.
+- **V2.** `[PR1]` Compare the time of `prime` 9 and `pi` 10,000,000 between the old and the new build, over an existing file, five runs each, and compare the files. Run `prime` 9 twice at the same time: both succeed.
+- **V3.** `[PR2]` Stop `fib.py` and `pi.py` with Ctrl-C while they write over a good file; the working file was seen to grow before the signal, the final file is unchanged and no working file is left.
 - **V4.** `[PR2]` Record hand-made faults in `save_file.py`, each caught by a test.
 - **N1.** No change to `zeta`, `clique`, `pfactor` and `triangle`, nor to the `--svg PATH` files of `descartes`.
 - **N2.** No new dependency and no shared library crate.
 - **N3.** No data is forced to disk before the rename.
 - **N4.** No signal handler is added.
 - **N5.** The content and the final name of every result file stay as they are.
+
+## Multi-Lens Review
+
+Reviewed at commit: `ddaad661` (self-reviewed spec). Each finding that led to a change names the requirement that now covers it.
+
+### Goal-Fit
+
+Finding: worth building; the working file with a rename is nearly all of the value, and no mechanism is decoration. Workers of a killed `descartes.py` keep the lock, so later runs would be refused (R4 takes the next name; R16 tests it). The harness case passes for a program that never writes (R9). The fault runs pass when nothing happened (V1, V3). Lock errors other than "held" were open (R4). The speed runs must write over a file that is there (V2).
+Assumption: "the lock ends with the program". Refuted for Python, where workers inherit it. Confirmed for Rust: none of the 14 crates starts a child process (`git grep -nE 'Command::new|fork' -- '*-rs/src/*.rs'`).
+Disposition:
+
+### Ergonomics
+
+Finding: a busy lock would throw away the result of a long calculation in the programs that open their file last (R4). `import save_file` breaks the harness in all 11 Python projects (R17). A template that ends in `.rs` is red in the mutation gate (R7). "Cannot be looked at" as a case of its own gives a mutant that no test can kill (R5). The harness case can pass for the wrong reason (R9). Several Python programs end a failed write in a traceback (R15). The pattern `primes_1e*.txt` matches working files too (R11).
+Assumption: locks work in every folder in use. Not tested on a network folder; R4 removes the dependence.
+Disposition:
+
+### Risk
+
+Finding: the overlap rules held in 13,461 runs of a prototype, three at a time, with random pauses, failures, panics and kills: no bad final file. `finish` could rename the partial file of another run after a user deleted the working file (R13). The order of remove and unlock was not stated, and the wrong one loses data (R13). File systems without locks were not covered (R4). A failed rename threw away a complete result (R13). A link at the working name could lose the good file (R4). The harness case can pass for the wrong reason (R9). Some error texts misled (R4).
+Assumption: output folders support `flock`. Not tested on a network folder; R4 removes the dependence.
+Disposition:
+
+### Adversarial Spec Review (comparison/judge designs only)
+
+N/A — spec has no comparison, evaluator or ambiguous-criteria trigger.
