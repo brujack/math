@@ -1,5 +1,5 @@
 //! Add up the Möbius function: the Mertens function M(x) and its walk.
-//! The same scores and steps as `mertens.py`.
+//! The same scores and the same files as `mertens.py`.
 
 mod fast;
 mod pieces;
@@ -8,8 +8,8 @@ mod walk;
 
 pub use fast::mertens;
 
-pub use sieve::{mobius, primes_up_to, sieving_primes};
-pub use walk::{Point, higher, walk};
+pub use sieve::mobius;
+pub use walk::{Point, walk};
 
 /// The size that `--smoke` runs.
 pub const SMOKE_SIZE: u64 = 6;

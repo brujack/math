@@ -674,6 +674,14 @@ mod tests {
     }
 
     #[test]
+    fn a_pool_that_was_built_is_kept_and_nothing_is_said() {
+        let mut err = Vec::new();
+        let built = rayon::ThreadPoolBuilder::new().num_threads(3).build();
+        assert_eq!(pool_or_serial(built, &mut err).current_num_threads(), 3);
+        assert!(err.is_empty());
+    }
+
+    #[test]
     fn a_refused_pool_becomes_this_thread_alone_even_if_that_cannot_be_said() {
         let refused = || {
             rayon::ThreadPoolBuilder::new()

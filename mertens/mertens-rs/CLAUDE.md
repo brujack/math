@@ -41,10 +41,10 @@ make mutants   # cargo-mutants
 
 ## Modules
 
-- `src/lib.rs`: `Mode` (`largest`, `yes_from`), `needs_yes`; re-exports `mertens`, `mobius`, `primes_up_to`, `sieving_primes`, `walk`, `higher`, `Point`
+- `src/lib.rs`: `Mode` (`largest`, `yes_from`), `needs_yes`; re-exports `mertens`, `mobius`, `walk`, `Point`
 - `src/sieve.rs`: `primes_up_to`, `sieving_primes`, `mobius`, `scores_into`: the scores of any piece, from signed products
 - `src/fast.rs`: M(x) without a table. `Sum` (`task`, `by_i`, `by_pairs`), `inside_part`, `join`; `mertens`
-- `src/walk.rs`: `look` (first look, needs no total from before), `needs_second_look`, `second_look`, `higher`, `walk`
+- `src/walk.rs`: `look` (first look, needs no total from before), `needs_second_look`, `second_look`, `first_looks`, `second_looks`, `higher`, `walk`
 - `src/pieces.rs`: `piece_end`, `in_parallel` (every job can be taken by a thread on its own); `fast` and `walk` use it
 - `src/lines.rs`: the text of the two files and of the screen
 - `src/main.rs`: `Cli`, `Ways`, the two reports, `count_and_save`, arguments, prompt and errors, `pool_or_serial` (the same in every crate that has it, ADR-0060, `tests/test_crate_uniformity.py`)
@@ -57,7 +57,7 @@ make mutants   # cargo-mutants
 
 ## Rules for a change
 
-- **Every choice that changes only the speed is a function or constant with a test of its value, and a test of its use:** u (`sieve_limit`), where S(y) changes from k to q (`last_k_and_q`), where a piece ends (`piece_end`), its sieving primes (`sieving_primes`), its number of tasks (`tasks`), all i or pairs (`goes_by_pairs`, `split_i`), whether a piece of the walk needs a second look (`needs_second_look`), `PIECE` and `BATCH`.
+- **Every choice that changes only the speed is a function or constant with a test of its value, and a test of its use:** u (`sieve_limit`), where S(y) changes from k to q (`last_k_and_q`), where a piece ends (`piece_end`), its sieving primes (`sieving_primes`), its number of tasks (`tasks`), all i or pairs (`goes_by_pairs`, `split_i`), whether a piece of the walk needs a second look (`needs_second_look`), `PIECE` and `BATCH`. That `mertens` and `walk` pass them on is seen through `USED`, a value that only the test build keeps.
 - **No published value in the program.** They are in tests and documentation only.
 - **No logarithm and no floating point decides a score, u or a comparison.** `ratio_text` is for reading.
 - **`x` is `u64`, and sums with weights are `i128`.** A signed 64-bit number does not hold 10^19.

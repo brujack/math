@@ -140,6 +140,27 @@ thread_local! {
     static BUFFERS: RefCell<Buffers> = RefCell::default();
 }
 
+/// The first look at each of the pieces, on the threads of the pool.
+fn first_looks(pieces: &[Piece], primes: &[u64]) -> Vec<Look> {
+    in_parallel(pieces, |&piece| {
+        BUFFERS.with_borrow_mut(|buffers| look(buffers.sieve(piece, primes)))
+    })
+}
+
+/// The second look at each of these pieces, on the threads of the pool.
+fn second_looks(again: &[Again], best: Ends, primes: &[u64]) -> Vec<Ends> {
+    in_parallel(again, |&again| {
+        BUFFERS.with_borrow_mut(|buffers| second_look(again, best, primes, buffers))
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The piece and batch of the last walk on this thread, for the test that
+    /// walk uses SETTINGS.
+    static USED: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+}
+
 /// M(hi), and where M(n) / root(n) is highest and lowest from lo to hi, for
 /// 2 <= lo <= hi <= 10^13. before is M(lo - 1). Of equal ratios the smallest n
 /// is given.
@@ -153,6 +174,8 @@ const SETTINGS: (u64, u64) = (PIECE, BATCH);
 
 /// walk with its settings given.
 fn walk_with(lo: u64, hi: u64, before: i64, (piece, batch): (u64, u64)) -> (i64, Point, Point) {
+    #[cfg(test)]
+    USED.set(Some((piece, batch)));
     let primes = primes_up_to(hi.isqrt());
     // The first record is the point at lo.
     let first = Point { n: lo, total: before + i64::from(mobius(lo, lo)[0]) };
@@ -164,13 +187,9 @@ fn walk_with(lo: u64, hi: u64, before: i64, (piece, batch): (u64, u64)) -> (i64,
             .take(batch as usize)
             .map(|lo| (lo, piece_end(lo, piece, hi)))
             .collect();
-        let looks = in_parallel(&pieces, |&piece| {
-            BUFFERS.with_borrow_mut(|buffers| look(buffers.sieve(piece, &primes)))
-        });
+        let looks = first_looks(&pieces, &primes);
         let again = to_look_again(&pieces, &looks, &mut total, best);
-        let found = in_parallel(&again, |&again| {
-            BUFFERS.with_borrow_mut(|buffers| second_look(again, best, &primes, buffers))
-        });
+        let found = second_looks(&again, best, &primes);
         // In order of n, so that the smaller n wins a tie.
         best = found.into_iter().fold(best, join);
     }
@@ -246,7 +265,10 @@ mod tests {
         for (digits, (total, highest, lowest)) in (1..).zip(rows) {
             let lo = 2.max(10u64.pow(digits - 1) + 1);
             let expected = (total, point(highest.0, highest.1), point(lowest.0, lowest.1));
-            assert_eq!(walk(lo, 10u64.pow(digits), before), expected, "{digits}");
+            let hi = 10u64.pow(digits);
+            assert_eq!(walk(lo, hi, before), expected, "{digits}");
+            // walk and the slow walk are held to the same values.
+            assert_eq!(walk_slowly(lo, hi, before), expected, "slowly {digits}");
             before = total;
         }
     }
@@ -304,12 +326,46 @@ mod tests {
 
     #[test]
     fn walk_runs_on_more_than_one_thread() {
+        // As many numbers as many_pieces.
+        let threads = threads_that_sieved(|| walk(2, 64 * PIECE, 1));
+        assert!(threads > 1, "{threads}");
+    }
+
+    /// The number of threads, of a new pool of 4, that sieved a piece during run.
+    fn threads_that_sieved<T: Send>(run: impl FnOnce() -> T + Send) -> usize {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
-        // 64 pieces take far longer than a system needs to run a second thread,
-        // also with 2 cores that are busy.
-        pool.install(|| walk(2, 64 * PIECE, 1));
+        pool.install(run);
         let used = pool.broadcast(|_| BUFFERS.with_borrow(|buffers| !buffers.scores.is_empty()));
-        assert!(used.iter().filter(|&&used| used).count() > 1, "{used:?}");
+        used.into_iter().filter(|&used| used).count()
+    }
+
+    /// 64 pieces, which take far longer than a system needs to run a second
+    /// thread, also with 2 cores that are busy.
+    fn many_pieces() -> Vec<Piece> {
+        (0..64).map(|i| (i * PIECE + 2, (i + 1) * PIECE + 1)).collect()
+    }
+
+    #[test]
+    fn the_first_looks_run_on_more_than_one_thread() {
+        let (pieces, primes) = (many_pieces(), primes_up_to(3000));
+        let threads = threads_that_sieved(|| first_looks(&pieces, &primes));
+        assert!(threads > 1, "{threads}");
+    }
+
+    #[test]
+    fn the_second_looks_run_on_more_than_one_thread() {
+        let primes = primes_up_to(3000);
+        let again: Vec<Again> =
+            many_pieces().into_iter().map(|piece| Again { piece, before: 0 }).collect();
+        let best = [point(2, 0), turned(point(2, 0))];
+        let threads = threads_that_sieved(|| second_looks(&again, best, &primes));
+        assert!(threads > 1, "{threads}");
+    }
+
+    #[test]
+    fn walk_uses_its_settings() {
+        walk(2, 10, 1);
+        assert_eq!(USED.get(), Some(SETTINGS));
     }
 
     #[test]

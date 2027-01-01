@@ -296,8 +296,17 @@ fn join(mut before: i64, mut inside: i128, parts: &[(u64, PieceSum)]) -> (i64, i
     (before, inside)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The settings of the last sum on this thread, for the test that mertens
+    /// uses settings.
+    static USED: std::cell::Cell<Option<Settings>> = const { std::cell::Cell::new(None) };
+}
+
 /// mertens with its settings given, for any x from 1.
 fn mertens_with(x: u64, settings: Settings) -> i64 {
+    #[cfg(test)]
+    USED.set(Some(settings));
     let Settings { u, piece, batch, tasks: most_tasks } = settings;
     let sum = Sum::new(x, u);
     // M before the next piece, and the inside parts of all pieces so far.
@@ -436,6 +445,12 @@ mod tests {
     fn the_settings_of_mertens() {
         let expected = Settings { u: 100_000_000, piece: 131_072, batch: 256, tasks: 64 };
         assert_eq!(settings(1_000_000_000_000), expected);
+    }
+
+    #[test]
+    fn mertens_uses_its_settings() {
+        mertens(10_000_000);
+        assert_eq!(USED.get(), Some(settings(10_000_000)));
     }
 
     #[test]
@@ -583,6 +598,18 @@ mod tests {
         // The 64 tasks of the first piece and 35 more pieces take far longer than
         // a system needs to run a second thread, also with 2 cores that are busy.
         pool.install(|| mertens(10_000_000_000));
+        let used = pool.broadcast(|_| BUFFERS.with_borrow(|buffers| !buffers.totals.is_empty()));
+        assert!(used.iter().filter(|&&used| used).count() > 1, "{used:?}");
+    }
+
+    #[test]
+    fn the_tasks_of_one_piece_run_on_more_than_one_thread() {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
+        // One piece holds all numbers up to u, so only its tasks can be shared.
+        // Each thread that takes a task first sieves the whole piece, which takes
+        // far longer than a system needs to run a second thread.
+        let one_piece = Settings { u: 1 << 20, piece: 1 << 20, batch: 1, tasks: TASKS };
+        assert_eq!(pool.install(|| mertens_with(1_000_000_000, one_piece)), -222);
         let used = pool.broadcast(|_| BUFFERS.with_borrow(|buffers| !buffers.totals.is_empty()));
         assert!(used.iter().filter(|&&used| used).count() > 1, "{used:?}");
     }

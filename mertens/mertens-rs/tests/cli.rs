@@ -67,6 +67,58 @@ fn cli_one_thread_writes_the_same_file() {
     }
 }
 
+/// A child that is killed at the end of the test, also when the test fails.
+#[cfg(target_os = "linux")]
+struct Killed(std::process::Child);
+
+#[cfg(target_os = "linux")]
+impl Drop for Killed {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// The threads of a run with RAYON_NUM_THREADS set to workers, counted when its
+/// first row is done. The pool is complete then, and N = 16 is far from its end.
+#[cfg(target_os = "linux")]
+fn threads_with(workers: &str) -> usize {
+    let dir = tempfile::tempdir().unwrap();
+    let mut command = command(dir.path(), &["16"]);
+    command.env("RAYON_NUM_THREADS", workers).stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut child = Killed(command.spawn().unwrap());
+    let err = child.0.stderr.take().unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    // Read on a thread of its own, so that the wait has a limit.
+    std::thread::spawn(move || {
+        let mut first = String::new();
+        let read = BufReader::new(err).read_line(&mut first).map(|_| first);
+        tell.send(read)
+    });
+    let first = told.recv_timeout(std::time::Duration::from_secs(60)).unwrap().unwrap();
+    assert!(first.starts_with("10^1: "), "{first}");
+    let count = file_count(Path::new(&format!("/proc/{}/task", child.0.id())));
+    assert!(child.0.try_wait().unwrap().is_none(), "the run ended before the count");
+    count
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_rayon_num_threads_sets_the_number_of_threads() {
+    // The main thread waits for the workers of the pool.
+    for (workers, threads) in [("1", 2), ("5", 6)] {
+        assert_eq!(threads_with(workers), threads, "{workers}");
+    }
+}
+
+#[test]
+fn cli_version_is_that_of_the_package() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = run_in(dir.path(), &["--version"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(text(&out.stdout), format!("mertens {}\n", env!("CARGO_PKG_VERSION")));
+}
+
 #[test]
 fn cli_show_prints_the_file_before_the_summary() {
     for (args, name, expected, stretch) in RUNS {
@@ -173,6 +225,19 @@ fn cli_a_full_stdout_exits_1_and_keeps_the_file() {
     assert!(err.contains("\nError: "), "{err}");
     assert!(!err.contains("panicked"), "{err}");
     assert_eq!(saved(dir.path(), "mertens_1e6.txt"), DEFAULT);
+}
+
+/// The file opens and the write to it fails.
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_a_failed_write_of_the_file_exits_1_and_says_nothing_was_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink("/dev/full", dir.path().join("mertens_1e6.txt")).unwrap();
+    let out = run_in(dir.path(), &["6"]);
+    assert_eq!(out.status.code(), Some(1));
+    let err = text(&out.stderr);
+    assert!(err.contains("\nError: cannot write mertens_1e6.txt: "), "{err}");
+    assert!(!text(&out.stdout).contains("Saved"), "{}", text(&out.stdout));
 }
 
 /// A run of N = 6 writes a progress line for each row. A log on a full disk must not
