@@ -156,8 +156,8 @@ fn write_pi_file_sized(
     let output = save::Output::open(&path)?;
     let file = output.file();
     file.set_len(total)?;
-    file.write_at(hdr, 0)?;
-    file.write_at(ftr, pi_offset + pi_total)?;
+    file.write_all_at(hdr, 0)?;
+    file.write_all_at(ftr, pi_offset + pi_total)?;
 
     let n_threads = rayon::current_num_threads();
     let chunk_size = min_chunk.max(pi.len() / n_threads);
