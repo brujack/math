@@ -1,3 +1,5 @@
+mod save;
+
 use clap::error::ErrorKind;
 use clap::{ArgAction, CommandFactory, Parser};
 use std::env;
@@ -320,7 +322,7 @@ fn write_svg<E: Write>(
 }
 
 /// One curvature per line, flushed so a full disk fails here and not unseen at drop.
-fn write_table(file: File, curvatures: &[impl Display]) -> io::Result<()> {
+fn write_table(file: impl Write, curvatures: &[impl Display]) -> io::Result<()> {
     let mut writer = BufWriter::new(file);
     for curvature in curvatures {
         writeln!(writer, "{curvature}")?;
@@ -471,7 +473,7 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
     // Open both files first (SVG before .txt, so a failed SVG leaves no .txt): a path or
     // permission error must not cost a computation.
     let svg_file = args.svg.as_deref().map(|p| open_svg(p, stderr)).transpose()?;
-    let file = File::create(out_dir.join(&filename))
+    let output = save::Output::open(&out_dir.join(&filename))
         .map_err(|e| fail(stderr, format!("cannot write {filename}: {e}"), 1))?;
     let start = Instant::now();
     let Packing { count, bitmap, workers, fallback } =
@@ -488,7 +490,8 @@ fn run_packing_with_pool<R: BufRead, W: Write, E: Write>(
         );
     }
     let curvatures = distinct(&bitmap);
-    write_table(file, &curvatures)
+    write_table(output.file(), &curvatures)
+        .and_then(|()| output.finish())
         .map_err(|e| fail(stderr, format!("cannot write {filename}: {e}"), 1))?;
     // The SVG is written before any result line, as in Python, so a failed write prints none of them.
     let mut svg_shown = None;

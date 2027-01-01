@@ -1,3 +1,5 @@
+mod save;
+
 use clap::{CommandFactory, Parser};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -72,7 +74,12 @@ fn write_digits(
     let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
     status(err, format_args!("Writing {count} digits to {name} ..."));
     let start = Instant::now();
-    std::fs::write(path, digits).map_err(|e| cannot_write(path, e))?;
+    save::Output::open(path)
+        .and_then(|output| {
+            output.file().write_all(digits.as_bytes())?;
+            output.finish()
+        })
+        .map_err(|e| cannot_write(path, e))?;
     let seconds = start.elapsed().as_secs_f64();
     if show {
         writeln!(out, "{digits}")?;

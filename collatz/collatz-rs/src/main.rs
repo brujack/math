@@ -1,5 +1,6 @@
+mod save;
+
 use clap::{CommandFactory, Parser};
-use std::fs::File;
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -48,8 +49,8 @@ fn cannot_write(path: &Path, e: io::Error) -> io::Error {
 }
 
 /// Writes every record up to limit to path, echoes each to out when show is set,
-/// and returns how many there were. The file is created only after the scan, so an
-/// interrupted scan never truncates an earlier result.
+/// and returns how many there were. The file is opened only after the scan and gets its
+/// name only when complete, so a run that fails or is stopped keeps an earlier result.
 fn write_records(limit: u64, path: &Path, show: bool, out: &mut impl Write) -> io::Result<usize> {
     let mut out = KeepFirstError::new(out);
     let records = if show {
@@ -57,13 +58,15 @@ fn write_records(limit: u64, path: &Path, show: bool, out: &mut impl Write) -> i
     } else {
         generate_records(limit, &mut io::sink())?
     };
-    File::create(path)
-        .and_then(|file| {
-            let mut file = BufWriter::new(file);
+    save::Output::open(path)
+        .and_then(|output| {
+            let mut file = BufWriter::new(output.file());
             for (n, length) in &records {
                 writeln!(file, "{n} {length}")?;
             }
-            file.flush()
+            file.flush()?;
+            drop(file);
+            output.finish()
         })
         .map_err(|e| cannot_write(path, e))?;
     out.finish()?;
