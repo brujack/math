@@ -20,7 +20,7 @@ Then another text was put under the final name, and `prime` 9, `twin-primes` 9, 
 
 ## A disk that fills up in the header or the footer of `pi` and `e`
 
-These two write their header and footer with a call that may write less than it is given. On a disk of 8 KB, with 3,700 to 4,100 digits in steps of 2 and an earlier file under the final name:
+These two wrote their header and footer with `write_at`, which may write less than it is given. Commit `a486c403` changed it to `write_all_at`. On a disk of 8 KB, with 3,700 to 4,100 digits in steps of 2 and an earlier file under the final name:
 
 | Program | Whole new file | Earlier file kept | Cut file with exit 0 |
 | --------------------- | --- | -- | -- |
