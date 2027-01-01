@@ -1707,7 +1707,7 @@ PY
         if [ -n "${STUB_EXEC_LEAK}" ]; then mkdir "${TMPDIR}/tmpLEAK" && printf x > "${TMPDIR}/tmpLEAK/fib_1e5.txt"; fi
         [ -n "${STUB_EXEC_MUTATE}" ] && printf 'MUTATED\n' >> fib.py
         [ -n "${STUB_EXEC_SESSION}" ] && printf 'S' > cosmic-ray-session.sqlite
-        [ -n "${STUB_EXEC_LS}" ] && ls -A | grep -v '^cosmic-ray-session' | tr '\n' ' ' > "${BATS_TEST_TMPDIR}/ls"
+        [ -n "${STUB_EXEC_LS}" ] && ls -A | grep -vE '^cosmic-ray-(diff-)?session' | tr '\n' ' ' > "${BATS_TEST_TMPDIR}/ls"
         # A report in scratch whose project-side destination is a dangling symlink: copy-back must fail.
         if [ -n "${STUB_EXEC_DANGLE}" ]; then
             printf 'R' > mutants-report.txt
@@ -1809,6 +1809,11 @@ PY
         # The helper must be reachable from the scratch copy, as the real recipe needs it.
         [ -f "$1" ] || exit 2
         exit "${STUB_SHARD_RC:-0}" ;;
+    "-m unittest "*)
+        # The unchanged tests run in the scratch copy (and, on a failed baseline, in the project).
+        printf '%s dontwrite=%s\n' "${PWD}" "${PYTHONDONTWRITEBYTECODE}" >> "${CALLS}.unit"
+        [ -n "${STUB_UNIT_RC}" ] && printf 'UNITTEST OUTPUT\n'
+        exit "${STUB_UNIT_RC:-0}" ;;
 esac
 exit 0
 STUB
@@ -2173,6 +2178,67 @@ _scratch_tmp() {
     [ "$(cat "${BATS_TEST_TMPDIR}/ls")" = "cosmic-ray.toml fib.py mutants-equivalent.toml test_fib.py " ]
 }
 
+# The mutants run in a scratch copy. A local file that the copy lacks makes every mutant
+# die at import, which reads as green, so the copy is tested first.
+@test "python mutants and mutants-diff copy save_file.py into scratch where the project has it" {
+    local target
+    for target in mutants mutants-diff; do
+        _py_stub_setup
+        printf 'SAVE\n' > "${STUBDIR}/save_file.py"
+        printf 'DIFF\n' > "${BATS_TEST_TMPDIR}/pr.diff"
+        STUB_EXEC_LS=1 run _py_make "${target}" DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -eq 0 ] || { printf '%s\n' "${output}" >&2; return 1; }
+        [ "$(cat "${BATS_TEST_TMPDIR}/ls")" = "cosmic-ray.toml fib.py mutants-equivalent.toml save_file.py test_fib.py " ]
+    done
+}
+
+@test "python mutants and mutants-diff run without save_file.py where the project has none" {
+    local target
+    for target in mutants mutants-diff; do
+        _py_stub_setup
+        printf 'DIFF\n' > "${BATS_TEST_TMPDIR}/pr.diff"
+        STUB_EXEC_LS=1 run _py_make "${target}" DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -eq 0 ] || { printf '%s\n' "${output}" >&2; return 1; }
+        [ "$(cat "${BATS_TEST_TMPDIR}/ls")" = "cosmic-ray.toml fib.py mutants-equivalent.toml test_fib.py " ]
+    done
+}
+
+@test "python mutants and mutants-diff run the unchanged tests in the copy before init, writing no bytecode" {
+    local target
+    for target in mutants mutants-diff; do
+        _py_stub_setup
+        printf 'DIFF\n' > "${BATS_TEST_TMPDIR}/pr.diff"
+        run _py_make "${target}" DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -eq 0 ] || { printf '%s\n' "${output}" >&2; return 1; }
+        # A .pyc left by this run could stand in for a mutant of the same size and second.
+        grep -qE "^${STUBDIR}/\.mutants-tmp/[^/]+/fib dontwrite=1\$" "${CALLS}.unit"
+        [ "$(_calls_line '^python3 -m unittest test_fib ulimit=8388608$')" -lt "$(_calls_line '^cosmic-ray init')" ]
+    done
+}
+
+@test "python mutants and mutants-diff are red, print the output and run no mutant when the unchanged tests fail" {
+    local target
+    for target in mutants mutants-diff; do
+        _py_stub_setup
+        printf 'DIFF\n' > "${BATS_TEST_TMPDIR}/pr.diff"
+        STUB_UNIT_RC=1 run _py_make "${target}" DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+        [ "${status}" -ne 0 ]
+        [[ "${output}" == *"UNITTEST OUTPUT"* ]]
+        [[ "${output}" == *"error: the unchanged tests fail in the copied folder; is a local file missing there?"* ]]
+        _assert_no_call '^cosmic-ray init'
+        _assert_no_call '^cosmic-ray exec'
+        [ -z "$(ls -A "${STUBDIR}/.mutants-tmp")" ]
+    done
+}
+
+@test "python mutants-diff-plan does not run the tests" {
+    _py_stub_setup
+    printf 'DIFF\n' > "${BATS_TEST_TMPDIR}/pr.diff"
+    STUB_UNIT_RC=1 run _py_make mutants-diff-plan DIFF="${BATS_TEST_TMPDIR}/pr.diff"
+    [ "${status}" -eq 0 ]
+    [ ! -e "${CALLS}.unit" ]
+}
+
 @test "python mutants copies the session back when the whole process group gets SIGTERM" {
     _skip_under_coverage_tracer
     _py_stub_setup
@@ -2342,7 +2408,8 @@ _pd_setup() {
     cp "${PD_MAKEFILE:-${REPO_ROOT}/sq/Makefile}" "${PROJ}/Makefile"
     cp "${REPO_ROOT}/sq/cosmic-ray.toml" "${PROJ}/"
     : > "${PROJ}/sq.py"
-    : > "${PROJ}/test_sq.py"
+    # The recipe runs the unchanged tests in its copy; a file with no test fails that (exit 5).
+    printf 'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n' > "${PROJ}/test_sq.py"
     : > "${PROJ}/mutants-equivalent.toml"
     printf 'diff --git a/sq.py b/sq.py\n' > "${BATS_TEST_TMPDIR}/pr.diff"
     local s
@@ -2784,6 +2851,15 @@ STUB
 
 _weak_make() {
     _py_make mutants-weakening BASE="${BASE_SHA}" "$@"
+}
+
+@test "python mutants-weakening copies save_file.py into the sandbox and the head session where the project has it" {
+    _weak_setup
+    printf 'SAVE\n' > "${STUBDIR}/save_file.py"
+    STUB_EXEC_LS=1 run _weak_make MUTANT_SHARD=0/2
+    [ "${status}" -eq 0 ] || { printf '%s\n' "${output}" >&2; return 1; }
+    [[ " $(cat "${BATS_TEST_TMPDIR}/judge-ls")" == *" save_file.py "* ]]
+    [[ " $(cat "${BATS_TEST_TMPDIR}/ls")" == *" save_file.py "* ]]
 }
 
 @test "python mutants-weakening cleans up when a second TERM lands as cleanup starts" {

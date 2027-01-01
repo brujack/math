@@ -70,10 +70,13 @@ export DIFF_ABS STATUS_OUT_ABS SURVIVORS_OUT_ABS
 #   WORK     scratch dir prefix and the name in the copy-back warning
 #   SESSION, REPORT   the project-side file names; the diff pair differs from the full pair so a local
 #            diff run never overwrites the full run's cosmic-ray-session.sqlite or mutants-report.txt
-# Runs in a scratch copy of the module, its test, the config and the equivalents file only: the project
+# Runs in a scratch copy of the module, its test, save_file.py, the config and the equivalents file only: the project
 # directory also holds <crate>-rs/target (up to ~1.8 GB). The scratch dir and TMPDIR live in the
 # project's gitignored .mutants-tmp, not /tmp (tmpfs, RAM): cosmic-ray kills tests mid-write and
 # their tempfile dirs would otherwise leak; here cleanup removes them with the scratch copy.
+# The unchanged tests run in the copy first: a module that cannot be imported there (a local file the
+# cp lines leave out) kills every mutant, which reads as green. No bytecode: a .pyc left by this run
+# could be loaded in place of a mutant of the same size written in the same second.
 # The mutants run with unittest's -f: one failing test kills a mutant, so running the others only costs
 # time (a survivor still runs them all). cosmic-ray.toml keeps the exact command that
 # mutation_weakening.py requires.
@@ -103,8 +106,14 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	  mkdir "$$work/mertens" "$$work/tmp" || exit 1; \
 	  export TMPDIR="$$work/tmp"; \
 	  cp -- mertens.py test_mertens.py cosmic-ray.toml mutants-equivalent.toml "$$work/mertens/" || exit 1; \
+	  if [ -f save_file.py ]; then cp -- save_file.py "$$work/mertens/" || exit 1; fi; \
 	  ln -s "$$(cd .. && pwd)/scripts" "$$work/scripts" || exit 1; \
 	  cd "$$work/mertens" || exit 1; \
+	  if [ "$$MODE" != plan ] && ! PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_mertens > "$$work/unchanged.out" 2>&1; then \
+	    cat "$$work/unchanged.out" >&2; \
+	    printf "error: the unchanged tests fail in the copied folder; is a local file missing there?\n" >&2; \
+	    exit 1; \
+	  fi; \
 	  cosmic-ray init cosmic-ray.toml "$$SESSION" || exit 1; \
 	  if [ "$$MODE" = full ]; then \
 	    python3 ../scripts/cosmic_ray_prune.py equivalents "$$SESSION" mutants-equivalent.toml --full-run || exit 1; \
@@ -202,6 +211,7 @@ WEAKENING_BODY = $(MUTANTS_CAP); \
 	  mkdir "$$copy" "$$w/tmp" "$$w/profile" "$$w/out" "$$w/work" || exit 1; \
 	  cp -- mertens.py test_mertens.py cosmic-ray.toml "$$copy/" || exit 1; \
 	  if [ -f mutants-equivalent.toml ]; then cp -- mutants-equivalent.toml "$$copy/" || exit 1; fi; \
+	  if [ -f save_file.py ]; then cp -- save_file.py "$$copy/" || exit 1; fi; \
 	  export TMPDIR="$$w/tmp" PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$$w/profile"; \
 	  python3 ../scripts/mutation_hypothesis_profile.py write "$$w/profile" || exit 1; \
 	  (cd "$$copy" && python3 "$$repo/scripts/mutation_hypothesis_profile.py" preflight "$$w/profile") || exit 1; \
