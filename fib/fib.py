@@ -14,6 +14,8 @@ import sys
 from collections.abc import Iterator
 from typing import TextIO, cast
 
+from save_file import CannotWrite, whole_file
+
 
 def generate_fibonacci(max_digits: int):
     """Yield every Fibonacci number with at most max_digits decimal digits.
@@ -191,8 +193,8 @@ def main(argv: list[str] | None = None) -> None:
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")
         sys.exit(1)
-    except PermissionError as err:
-        print(f"Error: {err}")
+    except CannotWrite as err:
+        print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -210,7 +212,7 @@ def _generate_and_save(x: int, max_digits: int, show: bool) -> None:
                 buf.write("\n")
                 count += 1
 
-            with open(filename, "w") as f:
+            with whole_file(filename) as f:
                 f.write(buf.getvalue())
             if show:
                 print(buf.getvalue(), end="")
@@ -220,7 +222,7 @@ def _generate_and_save(x: int, max_digits: int, show: bool) -> None:
             # Large result: stream directly to file.
             print(f"\nSaving to {filename}...")
             count = 0
-            with open(filename, "w", buffering=8 * 1024 * 1024) as f:
+            with whole_file(filename, buffering=8 * 1024 * 1024) as f:
                 for fib in generate_fibonacci(max_digits):
                     line = str(fib)
                     f.write(line)

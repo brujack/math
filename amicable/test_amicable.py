@@ -11,6 +11,7 @@ import tempfile
 import typing
 import unittest
 import unittest.mock
+from contextlib import redirect_stderr, redirect_stdout
 
 import annotationlib
 from hypothesis import given
@@ -436,15 +437,6 @@ class TestMain(unittest.TestCase):
             finally:
                 os.chdir(old)
 
-    def test_permission_error_exits(self):
-        with (
-            unittest.mock.patch("builtins.open", side_effect=PermissionError),
-            unittest.mock.patch("sys.stderr", new_callable=io.StringIO),
-            self.assertRaises(SystemExit) as ctx,
-        ):
-            main(["1"])
-        self.assertEqual(ctx.exception.code, 1)
-
 
 class TestAnnotations(unittest.TestCase):
     """Python 3.14 never evaluates annotations, so nothing else pins the unions."""
@@ -496,6 +488,105 @@ class TestAmicableProperties(unittest.TestCase):
     def test_pairs_within_limit(self, limit):
         for _a, b in find_amicable_pairs(limit):
             self.assertLessEqual(b, limit)
+
+
+class TestEarlierFileSurvives(unittest.TestCase):
+    """A run that does not finish leaves the earlier result file as it was (ADR-0068)."""
+
+    def setUp(self):
+        cwd = os.getcwd()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(tmp.name)
+
+    def _earlier(self, size):
+        path = pathlib.Path(f"amicable_1e{size}.txt")
+        path.write_text("earlier\n")
+        return path
+
+    def _assert_only(self, path):
+        self.assertEqual(os.listdir("."), [path.name])
+        self.assertEqual(path.read_text(), "earlier\n")
+        path.unlink()
+
+    def test_failed_write_is_one_line_and_exit_1(self):
+        # The limit is set in a process that then becomes the program, so that it
+        # holds for this run only.
+        limited = (
+            "import os, resource, signal, sys\n"
+            "signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (1, 1))\n"
+            "os.execv(sys.executable, [sys.executable, '-B', *sys.argv[1:]])\n"
+        )
+        for size in ("3",):
+            path = self._earlier(size)
+            proc = subprocess.run(
+                [sys.executable, "-c", limited, amicable.__file__, size],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(
+                proc.stderr, f"Error: cannot write {path.name}: File too large\n"
+            )
+            self._assert_only(path)
+
+    def test_folder_without_write_permission_is_one_line_and_exit_1(self):
+        for size in ("3",):
+            path = self._earlier(size)
+            os.chmod(".", 0o500)
+            try:
+                with (
+                    redirect_stdout(io.StringIO()),
+                    redirect_stderr(io.StringIO()) as err,
+                    self.assertRaises(SystemExit) as cm,
+                ):
+                    main([size])
+            finally:
+                os.chmod(".", 0o700)
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(
+                err.getvalue(), f"Error: cannot write {path.name}: Permission denied\n"
+            )
+            self._assert_only(path)
+
+    def test_ctrl_c_while_writing_keeps_the_earlier_file(self):
+        for size in ("3",):
+            path = self._earlier(size)
+            with (
+                unittest.mock.patch.object(
+                    amicable,
+                    "find_amicable_pairs",
+                    return_value=self._pairs(KeyboardInterrupt),
+                ),
+                redirect_stdout(io.StringIO()),
+                self.assertRaises(KeyboardInterrupt),
+            ):
+                main([size])
+            self._assert_only(path)
+
+    def test_error_while_writing_keeps_the_earlier_file(self):
+        for size in ("3",):
+            path = self._earlier(size)
+            with (
+                unittest.mock.patch.object(
+                    amicable,
+                    "find_amicable_pairs",
+                    return_value=self._pairs(RuntimeError("calculation failed")),
+                ),
+                redirect_stdout(io.StringIO()),
+                self.assertRaisesRegex(RuntimeError, "calculation failed"),
+            ):
+                main([size])
+            self._assert_only(path)
+
+    def _pairs(self, error):
+        yield 220, 284
+        raise error
 
 
 if __name__ == "__main__":

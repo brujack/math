@@ -38,11 +38,13 @@ python3 sq.py --smoke    # quick check at SMOKE_SIZE (1)
 - `parse_args(argv=None)` — `argparse` with optional `size`, `--show`, `--yes`, `--smoke`; `--smoke` takes no SIZE and forces `size=SMOKE_SIZE`, `show=False`; a bare run on a non-TTY exits 2.
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` when `size >= LARGE_RUN_THRESHOLD` without `--yes`; a no-op here because there is no threshold.
 - `get_exponent(args)` — returns validated `args.size`, or prompts interactively. Valid value: 1 only. Calls `sys.exit(1)` for any other value; EOF at the prompt exits 1 with a message to pass SIZE as an argument.
-- `main(argv=None)` — top-level entry: parses args, validates, buffers output, saves to `sq_1e1.txt`, prints the buffer only with `--show`.
+- `main(argv=None)` — top-level entry: parses args, validates, buffers output, saves to `sq_1e1.txt` through `whole_file`, prints the buffer only with `--show`.
+- `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 
 ## Important Behavior
 
 - **Output:** always buffered in a `StringIO` and always saved to `sq_1eN.txt`. `--show` prints the buffer (each `square | root` line exactly as written) to stdout; there is no display prompt.
+- **Earlier file:** `whole_file` writes a working file (`.tmp` before the extension) and renames it when the result is complete (ADR-0068). A failed write, a failed calculation and Ctrl-C keep the earlier file; a failed write exits 1 with `Error: cannot write <name>: <reason>` on stderr.
 - **Valid N:** 1 only. `get_exponent` exits with code 1 for any other value.
 - **Closed stdin:** nothing reads stdin when SIZE is given; a bare non-TTY run exits 2; EOF at the interactive N prompt exits 1 with a message to pass SIZE as an argument.
 - **Stopping criterion:** `k*k < 10^max_digits` (precomputed limit). For N=1: limit=10^10, last included square is 99,999² = 9,999,800,001.
@@ -65,7 +67,7 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Test coverage
 
-100% line coverage (`sq.py`), 60 tests.
+100% line coverage (`sq.py`), 63 tests.
 
 | Class                          | Tests                                                                                                                                  |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,7 +83,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestEofAtSizePrompt`          | 1 — EOF at the N prompt exits 1 naming the remedy, newline on stdout                                                                   |
 | `TestCliContractConstants`     | 2 — `SMOKE_SIZE` and `LARGE_RUN_THRESHOLD` pinned                                                                                       |
 | `TestRefuseLargeRun`           | 4 — no threshold never refuses; refuses at and above the boundary; allows one below and with `--yes`                                                  |
-| `TestFileWritePermissionError` | 1 — `main()` exits 1 on `PermissionError` when writing output file                                                                     |
+| `TestEarlierFileSurvives` | 4 | failed write, folder without write permission, Ctrl-C and error while writing all keep the earlier file and leave no working file |
 | `TestKeyboardInterrupt`        | 1 — `main()` exits 1 on KeyboardInterrupt during generation                                                                            |
 
 ## Mutation testing

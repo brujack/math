@@ -15,6 +15,8 @@ import sys
 from collections.abc import Iterator
 from typing import TextIO, cast
 
+from save_file import CannotWrite, whole_file
+
 SMOKE_SIZE = 5
 LARGE_RUN_THRESHOLD: int | None = None
 
@@ -174,15 +176,15 @@ def main(argv: list[str] | None = None) -> None:
     count = 0
     with save_despite_stdout():
         try:
-            with open(filename, "w") as f:
+            with whole_file(filename) as f:
                 for a, b in find_amicable_pairs(limit):
                     line = f"{a} {b}"
                     count += 1
                     if args.show:
                         print(line)
                     f.write(line + "\n")
-        except PermissionError as e:
-            print(f"Error: {e}", file=sys.stderr)
+        except CannotWrite as err:
+            print(f"Error: {err}", file=sys.stderr)
             sys.exit(1)
         print(f"Found {count} amicable pairs up to 10^{n}")
         print(f"Saved to {filename}")

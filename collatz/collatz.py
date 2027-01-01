@@ -12,6 +12,8 @@ import array
 import math
 import sys
 
+from save_file import CannotWrite, whole_file
+
 SMOKE_SIZE = 5
 LARGE_RUN_THRESHOLD: int | None = None
 
@@ -146,7 +148,7 @@ def main(argv: list[str] | None = None) -> None:
         records = list(generate_records(limit))
 
         filename = f"collatz_1e{n}.txt"
-        with open(filename, "w") as f:
+        with whole_file(filename) as f:
             f.writelines(f"{num} {length}\n" for num, length in records)
         if args.show:
             for num, length in records:
@@ -156,8 +158,8 @@ def main(argv: list[str] | None = None) -> None:
     except KeyboardInterrupt:
         print("\nInterrupted.")
         sys.exit(1)
-    except PermissionError as err:
-        print(f"Error: {err}")
+    except CannotWrite as err:
+        print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
 
