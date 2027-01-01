@@ -23,6 +23,8 @@ SIZE is the exponent N. It is prompted for, once, when omitted at a terminal.
 The primes are always written to primes_1e<N>.txt.
 */
 
+mod save;
+
 use std::fs::File;
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -141,11 +143,13 @@ fn calculate(n: u32, show: bool, out: &mut impl Write, dir: &Path) -> io::Result
     let name = format!("primes_1e{n}.txt");
     let path = dir.join(&name);
     writeln!(out, "\nSaving to {name}…")?;
-    let count = File::create(&path)
-        .and_then(|file| {
-            let mut writer = BufWriter::with_capacity(WRITE_BUFFER, file);
+    let count = save::Output::open(&path)
+        .and_then(|output| {
+            let mut writer = BufWriter::with_capacity(WRITE_BUFFER, output.file());
             let count = find_primes(limit, &mut writer)?;
             writer.flush()?;
+            drop(writer);
+            output.finish()?;
             Ok(count)
         })
         .map_err(|e| cannot_write(&path, e))?;

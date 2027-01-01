@@ -2,6 +2,8 @@
 Generate all perfect squares with up to 10^N digits.
 */
 
+mod save;
+
 use clap::{CommandFactory, Parser};
 use std::fs::File;
 use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
@@ -51,11 +53,13 @@ fn write_squares(
     show: bool,
     out: &mut impl Write,
 ) -> io::Result<u64> {
-    let count = File::create(path)
-        .and_then(|file| {
-            let mut file = BufWriter::new(file);
+    let count = save::Output::open(path)
+        .and_then(|output| {
+            let mut file = BufWriter::new(output.file());
             let count = generate_squares(max_digits, &mut file)?;
             file.flush()?;
+            drop(file);
+            output.finish()?;
             Ok(count)
         })
         .map_err(|e| cannot_write(path, e))?;
