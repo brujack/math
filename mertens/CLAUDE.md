@@ -4,7 +4,7 @@ This file provides guidance to Claude when working with code in this directory.
 
 ## Repository Overview
 
-Python CLI that adds up the Möbius function μ(n) to each power of ten, the Mertens function M(x), and with `--walk` finds the highest and lowest M(n)/√n of each stretch. `README.md` is the lesson; `REFERENCE.md` is the manual (usage, how we measured, correctness, build and test); the choices are in `../docs/adr/0067-mertens-one-sum-and-a-sieve-in-pieces.md`. The Rust program is in `mertens-rs/` (its `CLAUDE.md` has the detail); it writes the same files.
+Python and Rust CLI that adds up the Möbius function μ(n) to each power of ten, the Mertens function M(x), and with `--walk` finds the highest and lowest M(n)/√n of each stretch. `README.md` is the lesson; `REFERENCE.md` is the manual (usage, how we measured, correctness, build and test); the choices are in `../docs/adr/0067-mertens-one-sum-and-a-sieve-in-pieces.md`. The Rust program is in `mertens-rs/` (its `CLAUDE.md` has the detail); it writes the same files.
 
 ## Running the Script
 
@@ -24,6 +24,8 @@ python3 mertens.py --smoke        # default mode at N=6
 
 ## Code Layout
 
+Python (`mertens.py`); the Rust modules are in `mertens-rs/CLAUDE.md`.
+
 - `mertens(x)`: M(x) the fast way, for 0 ≤ x ≤ 10^12; `sieve_limit`, `icbrt`, `large_terms`, `small_ranges`, `_rest` (S(y))
 - `mobius(limit)`: the scores, as signed bytes
 - `walk(lo, hi, before)`: M(hi), the highest and the lowest `Point`; `higher`, `may_be_higher`, `blocks`, `_highest`, `_turned`
@@ -33,8 +35,8 @@ python3 mertens.py --smoke        # default mode at N=6
 
 ## Important Behavior
 
-- **Largest N:** 12, and 8 with `--walk`. `--yes` is needed at 12 without `--walk`.
-- **Exit codes:** 0 success, 1 range, prompt, `--yes` or write error or Ctrl-C, 2 argument error, 3 the walk and the fast way disagree (no file written).
+- **Largest N:** Python 12, and 8 with `--walk`; `--yes` is needed at 12 without `--walk`. Rust 19 and 13; `--yes` from 17 and 12.
+- **Exit codes:** 0 success, 1 range, prompt, `--yes` or write error or Ctrl-C (in Rust, Ctrl-C ends by the signal), 2 argument error, 3 the walk and the fast way disagree (no file written).
 - **No published value in the program** (ADR-0067). They are in tests and documentation only.
 - **No rounding decides anything.** Ratios are compared as whole numbers; `ratio_text` is for reading.
 - **The walk starts from the literal M(1) = 1**, so scores that are all 0 disagree with the fast way.
