@@ -3,106 +3,130 @@
 
 ## Bug Fixes
 
-- correct wrong trailing digits and u64 overflow (#316)
+- ignore a second Ctrl-C in primepi
 
-- truncate the last digit without gmpy2 (#319)
-
-- judge what a README measurement run wrote, not its exit status (#320)
-
-- publish coverage badges after a human merge too (#321)
-
-- ask the remote what it holds before the secret scan (#325)
-
-- run --smoke at N = 3, as the CLI spec says (#336)
-
-- keep the result when stderr goes away (#343)
-
-- make two crates' tests run on macOS again (#347)
+- check every count in primepi's README
 
 
 
 ## CI
 
-- give each Rust test 75 s, not 45 (#346)
+- record the one scan result in primepi.py
 
 
 
 ## Documentation
 
-- mark pfactor PR2 done
+- design primepi, counting primes without listing them
 
-- mention the pfactor teaching flags in the README
+- rework primepi after the first review round
 
-- drop a stale test count and coverage figure
+- rework primepi around clean timings and threads
 
-- backlog what math#320 and math#321 leave open
+- primepi external review round 1
 
-- update the Rust CLI plan's index row after math#323
+- record approval of primepi
 
-- update the Rust CLI plan's index row after math#324
+- plan the primepi Python program
 
-- update the Rust CLI plan's index row after math#326
+- put 18 primepi requirements in scope for both PRs
 
-- update the Rust CLI plan's index row after math#327
+- drop a clamp in primepi's recursion that no input reaches
 
-- record perfect-numbers and two lessons in the Rust CLI plan
+- name the primepi README check in CLAUDE.md
 
-- update the Rust CLI plan's index row after math#331
+- answer primepi's alignment findings
 
-- update the Rust CLI plan's index row after math#332
+- spec alignment verdict 2026-12-30 PR1
 
-- update the Rust CLI plan after math#333
+- state exactly what primepi's README test checks
 
-- update the Rust CLI plan after math#334 and math#335
+- mark primepi's Python plan done
 
-- update the Rust CLI plan after math#337 and math#338
+- plan the primepi Rust program
 
-- update the Rust CLI plan after math#339 and math#340
+- mark primepi's Rust plan done
 
-- ADR-0058, one CLI contract for the Rust programs (#345)
+- teaching READMEs as the new standard, after LMO
 
-- close the uniform Rust CLI plan
+- LMO as primepi's fourth method and default
+
+- LMO spec after the first review round
+
+- LMO spec after the external review
+
+- record the approval of the LMO spec
+
+- plan LMO for primepi
+
+- mark primepi's LMO plan done
+
+- README errors to fix, and how to show other methods
+
+- correct seven statements in the project READMEs
+
+- teaching READMEs as the new standard
+
+- README spec after the first review round
+
+- README spec after the external review
+
+- name all five statements of fib's README
+
+- record the approval of the README spec
+
+- plan the trial of the teaching READMEs
+
+- teach the ways to get Fibonacci numbers (#399)
+
+- the trial of the teaching READMEs is done
+
+- teach how to count primes, and how to trust a count (#400)
+
+- the teaching README of primepi is done
+
+- teach pi, e and factorial as stories (#401)
+
+- teach four projects about primes as stories (#402)
+
+- teach four projects that start by hand as stories (#403)
+
+- teach the last four projects and drop the old layout (#404)
+
+- the teaching READMEs of all projects are done
+
+- design of mertens, the running total of the Möbius function
+
+- mertens after the first review round
+
+- mertens after the second round and the external review
+
+- mertens uses the pairs only above the square root
+
+- mertens approved
+
+- plan mertens in Python
+
+- plan mertens in Rust
+
+- mertens in Rust is done
 
 
 
 ## Features
 
-- scan pushed commits for secrets with gitleaks (#315)
+- count primes up to 10^16, in Rust (#397)
 
-- scan commit and tag messages for secrets on push (#318)
+- count primes with LMO, up to 10^19 (#398)
 
-- check Rust CLIs against the shared contract (#323)
+- add up the Möbius function, and walk between two fences (#405)
 
-- adopt the shared CLI contract (#324)
+- count to 10^19 and walk to 10^13 (#406)
 
-- adopt the shared CLI contract (#326)
 
-- adopt the shared CLI contract (#327)
 
-- adopt the shared CLI contract (#330)
+## Refactoring
 
-- adopt the shared CLI contract (#331)
-
-- adopt the shared CLI contract (#332)
-
-- adopt the shared CLI contract (#333)
-
-- adopt the shared CLI contract (#334)
-
-- adopt the shared CLI contract, fix NaN digits (#335)
-
-- adopt the shared CLI contract (#337)
-
-- adopt the shared CLI contract (#338)
-
-- adopt the shared CLI contract (#339)
-
-- adopt the shared CLI contract (#340)
-
-- adopt the shared CLI contract (#341)
-
-- adopt the shared CLI contract (#342)
-
-- check the CLI contract in every crate's make test (#344)
+- move the Ctrl-C helper out of the shared block
 
 
