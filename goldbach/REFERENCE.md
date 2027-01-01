@@ -23,7 +23,9 @@ From N = 6 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Error
 
 Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 8.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
-Output file: `goldbach_1e<N>.txt` in the current directory, overwritten if it exists: one line per pair, `n p q`, ordered by n then p, with p ≤ q and p + q = n. It is written during the run, so a run that fails, for example on a full disk, can leave it incomplete. A standard output that goes away mid-run, as with `| head`, does not stop the run: the file is saved whole, and then the run exits 1.
+Output file: `goldbach_1e<N>.txt` in the current directory, replaced if it exists: one line per pair, `n p q`, ordered by n then p, with p ≤ q and p + q = n. A standard output that goes away mid-run, as with `| head`, does not stop the run: the file is saved whole, and then the run exits 1.
+
+While it runs, the program writes to `goldbach_1e<N>.tmp.txt` in the same folder. When the result is complete, that file gets the name `goldbach_1e<N>.txt`. So a run that fails or that you stop leaves an earlier `goldbach_1e<N>.txt` as it was. After Ctrl-C the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `goldbach_1e<N>.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `goldbach_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `goldbach_1e<N>.txt` is a link, the program writes straight through it.
 
 Make sure that the folder has room before a run with N ≥ 6.
 

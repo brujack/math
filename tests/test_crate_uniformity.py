@@ -275,6 +275,30 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
             sorted(out), sorted(f"{c}/{c}-rs/src/save.rs" for c in rcf.SAVE_CRATES)
         )
 
+    def test_the_manual_of_each_program_names_its_working_file(self):
+        names = {
+            "amicable": ["amicable_1eN"],
+            "collatz": ["collatz_1eN"],
+            "descartes": ["descartes_1e<K>"],
+            "e": ["e_<SIZE>_digits"],
+            "factorial": ["factorial_<N>"],
+            "fib": ["fib_1eX"],
+            "goldbach": ["goldbach_1e<N>"],
+            "mertens": ["mertens_1eN", "mertens_1eN_walk"],
+            "perfect-numbers": ["perfect-numbers_1eN"],
+            "pi": ["pi_<SIZE>_digits"],
+            "primepi": ["primepi_1eN_<method>"],
+            "prime": ["primes_1e<N>"],
+            "sq": ["sq_1e1"],
+            "twin-primes": ["twin-primes_1e<N>"],
+        }
+        self.assertEqual(sorted(names), sorted(rcf.SAVE_CRATES))
+        for crate, stems in names.items():
+            manual = (REPO_ROOT / crate / "REFERENCE.md").read_text()
+            for stem in stems:
+                with self.subTest(crate=crate, stem=stem):
+                    self.assertIn(f"`{stem}.tmp.txt`", manual)
+
     def test_working_files_of_every_program_are_ignored(self):
         stems = [
             "amicable_1e3",

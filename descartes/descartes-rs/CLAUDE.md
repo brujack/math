@@ -73,6 +73,7 @@ SVG shows 168 of 168 circles (curvature <= 100)
 - `prompt_exponent`, `exponent` — the single prompt and the K range check
 - `print_status`, `write_workers_line` — the `Parallel mode`, `Workers:` and `Elapsed:` lines on stderr; one that cannot be written is dropped and does not change the exit code
 - `run_packing`, `run_solve`, `dispatch`, `try_run`, `run` in `src/main.rs` — the CLI; `tests/cli.rs` runs the binary, `tests/parity.rs` compares it with `../descartes.py`
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 
 ## Important Behavior
 

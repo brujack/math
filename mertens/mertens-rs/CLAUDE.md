@@ -48,6 +48,7 @@ make mutants   # cargo-mutants
 - `src/pieces.rs`: `piece_end`, `in_parallel` (every job can be taken by a thread on its own); `fast` and `walk` use it
 - `src/lines.rs`: the text of the two files and of the screen
 - `src/main.rs`: `Cli`, `Ways`, the two reports, `count_and_save`, arguments, prompt and errors, `pool_or_serial` (the same in every crate that has it, ADR-0060, `tests/test_crate_uniformity.py`)
+- `src/save.rs` — saves the result: writes a working file and renames it when complete (`save::Output`, ADR-0068). Rendered from `scripts/crate_templates/save.rs.tmpl`: edit the template, never this copy.
 
 ## Constants
 

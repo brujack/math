@@ -25,7 +25,9 @@ From N = 11 (the `LARGE_RUN_THRESHOLD`) it refuses to run without `--yes`: `Erro
 
 Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error: N must be between 1 and 15.`), a refused large run, an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (an unknown option, no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a signed 64-bit integer).
 
-Output file: `twin-primes_1e<N>.txt` in the current directory, overwritten if it exists: one `p | p+2` per line in increasing order. It is written during the run, so a run that fails, for example on a full disk, can leave it incomplete.
+Output file: `twin-primes_1e<N>.txt` in the current directory, replaced if it exists: one `p | p+2` per line in increasing order.
+
+While it runs, the program writes to `twin-primes_1e<N>.tmp.txt` in the same folder. When the result is complete, that file gets the name `twin-primes_1e<N>.txt`. So a run that fails or that you stop leaves an earlier `twin-primes_1e<N>.txt` as it was. After Ctrl-C the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `twin-primes_1e<N>.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `twin-primes_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `twin-primes_1e<N>.txt` is a link, the program writes straight through it.
 
 ## How we measured
 

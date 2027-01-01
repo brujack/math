@@ -41,6 +41,8 @@ amicable [--show] [--yes] [--smoke] [SIZE]
 
 With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (exponent N, limit = 10^N, 1-8): `; unlike the Python program it does not ask again after a bad answer. Output is the same as the Python program's: the file `amicable_1eN.txt`, then the `Found` and `Saved to` lines.
 
+While it runs, the Rust program writes to `amicable_1eN.tmp.txt` in the same folder. When the result is complete, that file gets the name `amicable_1eN.txt`. So a run that fails or that you stop leaves an earlier `amicable_1eN.txt` as it was. After Ctrl-C the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `amicable_1eN.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `amicable_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `amicable_1eN.txt` is a link, the program writes straight through it.
+
 Exit codes: 0 success; 1 for N outside 1 to 8, negative included (`Error: N must be between 1 and 8.`), an unusable answer or end of input at the prompt, or an I/O error (`Error: ...` on standard error); 2 for a usage error (no `SIZE` when standard input is not a terminal, `--smoke` with a `SIZE`, or a `SIZE` that is not a 64-bit integer).
 
 ## How we measured
