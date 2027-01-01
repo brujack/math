@@ -500,7 +500,7 @@ class WeakeningE2E(unittest.TestCase):
         replay_copy = work / "replay" / "sq"
         for copy in (head_copy, replay_copy):
             copy.mkdir(parents=True)
-            for name in ("sq.py", "test_sq.py", "cosmic-ray.toml"):
+            for name in ("sq.py", "save_file.py", "test_sq.py", "cosmic-ray.toml"):
                 shutil.copy(self.sc.sq / name, copy / name)
         session = work / "head.sqlite"
         env = {**self.sc.env, "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}
