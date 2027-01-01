@@ -2,7 +2,7 @@
 //!
 //! The result is written to a working file in the same folder (`primes_1e9.tmp.txt` for
 //! `primes_1e9.txt`), which gets the final name only when it is complete (ADR-0068).
-//! Every crate that saves a result has this same file. Edit
+//! 14 crates have this same file (`zeta` saves its results its own way). Edit
 //! `scripts/crate_templates/save.rs.tmpl` and run `scripts/render_crate_files.py --write`.
 
 use std::fs::{self, File, OpenOptions, TryLockError};

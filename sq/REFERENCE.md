@@ -39,7 +39,7 @@ Exit codes: 0 success; 1 for an N other than 1, negative included (`Error: N mus
 
 Both write `sq_1e1.txt` in the current directory, overwriting any existing file: one `square | root` line per square, 99,999 lines, 1,842,635 bytes.
 
-While it runs, the Rust program writes to `sq_1e1.tmp.txt` in the same folder. When the result is complete, that file gets the name `sq_1e1.txt`. So a run that fails or that you stop leaves an earlier `sq_1e1.txt` as it was. After Ctrl-C the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `sq_1e1.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `sq_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `sq_1e1.txt` is a link, the program writes straight through it.
+The Rust program writes the result to `sq_1e1.tmp.txt` in the same folder. When the result is complete, that file gets the name `sq_1e1.txt`. So a run that fails or that you stop leaves an earlier `sq_1e1.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `sq_1e1.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `sq_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `sq_1e1.txt` is a link, the program writes straight through it.
 
 ### Why N=1 is the only size
 

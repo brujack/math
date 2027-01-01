@@ -27,7 +27,7 @@ Exit codes: 0 success; 1 for a SIZE outside the range, negative included (`Error
 
 Output file: `twin-primes_1e<N>.txt` in the current directory, replaced if it exists: one `p | p+2` per line in increasing order.
 
-While it runs, the program writes to `twin-primes_1e<N>.tmp.txt` in the same folder. When the result is complete, that file gets the name `twin-primes_1e<N>.txt`. So a run that fails or that you stop leaves an earlier `twin-primes_1e<N>.txt` as it was. After Ctrl-C the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `twin-primes_1e<N>.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `twin-primes_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `twin-primes_1e<N>.txt` is a link, the program writes straight through it.
+The program writes the result to `twin-primes_1e<N>.tmp.txt` in the same folder. When the result is complete, that file gets the name `twin-primes_1e<N>.txt`. So a run that fails or that you stop leaves an earlier `twin-primes_1e<N>.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `twin-primes_1e<N>.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `twin-primes_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `twin-primes_1e<N>.txt` is a link, the program writes straight through it.
 
 ## How we measured
 
