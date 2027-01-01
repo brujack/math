@@ -101,7 +101,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2026-12-31 | [Teaching READMEs of triangle, descartes, clique and zeta](plans/2026-12-31-teaching-readmes-last.md) | [Teaching READMEs](specs/2026-12-30-teaching-readmes-design.md) | Done (math#404) |
 | 2026-12-31 | [mertens, Python](plans/2026-12-31-mertens-python.md) | [mertens](specs/2026-12-31-mertens-design.md) | Done (math#405) |
 | 2026-12-31 | [mertens, Rust](plans/2026-12-31-mertens-rust.md) | [mertens](specs/2026-12-31-mertens-design.md) | Done (math#406) |
-| 2027-01-01 | [Whole output files, Rust](plans/2027-01-01-whole-output-files-rust.md) | [whole output files](specs/2027-01-01-whole-output-files-design.md) | In progress |
+| 2027-01-01 | [Whole output files, Rust](plans/2027-01-01-whole-output-files-rust.md) | [whole output files](specs/2027-01-01-whole-output-files-design.md) | Done (math#408) |
 
 ---
 
@@ -145,7 +145,7 @@ Add a new row to the group that matches its priority.
 | Happy numbers                                      | Iterate sum of squared digits; find all happy numbers up to 10^N; simple algorithm, rich structure                                                                                                                                                                                                                                                                                                                                                           |
 | clique: local search before the exact search | On `--random 1500 --density 90` the exact search finds 58 in 60 s, while the expected number of 59-cliques in such a graph is about 3e28 and stays above 1 up to size 75; a local search (swap vertices in and out of the best set) would give branch and bound a larger start. Needs a design; the limit message, extending the best set and Ctrl-C are separate work. |
 | Rare faults of the shared Python command line | In `primepi` and `mertens` (and the programs with the same code): a run with standard input closed (`<&-`), and bytes at the prompt that are not UTF-8, end with a Python traceback (exit 1). A write that fails after the file was opened leaves an empty file; its message and exit code are right. |
-| A failed or stopped run leaves a cut output file | In progress: spec [whole output files](specs/2027-01-01-whole-output-files-design.md), for 14 Rust and 11 Python programs. |
+| A failed or stopped run leaves a cut output file | Done for the 14 Rust programs (math#408). The 11 Python programs are next: PR2 of the spec [whole output files](specs/2027-01-01-whole-output-files-design.md). |
 | One segfault under `cargo tarpaulin` (perfect-numbers-rs) | Seen once on 1 January 2027, with seven coverage runs at once on 48 threads; not again in 87 runs of the same code. Cause not known. If CI shows `A segfault occurred while executing tests`, start with the multi-threaded test in `src/save.rs`. |
 | `main` with a terminal is not tested (mertens-rs) | `main` tells `run` whether standard input is a terminal. The tests give `run` that answer, and run the binary only without a terminal, so nothing tests that the prompt appears at a real one. Check the other Rust programs too. |
 | `fib.py`: hold the numbers as decimal digits | Nearly all of its time at X = 4 goes into turning binary numbers into digits. The same loop with the standard `decimal` module writes the same file about 25 times as fast (`docs/superpowers/evidence/readme-ways/fib.txt`, "adding decimals"). Not measured for the Rust program or at X = 5. |

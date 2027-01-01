@@ -3,6 +3,8 @@
 spec: docs/superpowers/specs/2027-01-01-whole-output-files-design.md
 scope: PR1
 
+> **Status: DONE** — merged as math#408 on 2027-01-01.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** In 14 Rust programs, a run that fails or is stopped leaves the earlier result file as it was.
