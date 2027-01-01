@@ -56,6 +56,7 @@ The walk file starts with a title line, `walk: highest and lowest M(n)/sqrt(n) f
 - The row for 10^k of the walk covers the n above 10^(k−1) up to 10^k. The first starts at n = 2, because M(1) = 1 = √1.
 - When two n of a stretch have exactly the same ratio, the smaller n is given.
 - The files hold no time, date or machine name, so the same command writes the same bytes.
+- A file is written in place. If that fails half way, as on a full disk, the program says so and exits 1, and the file can be left empty or cut. An older file of that name is then lost.
 
 ### Output and messages
 

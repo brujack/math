@@ -290,6 +290,14 @@ The project gets a lesson (`README.md`) and a manual (`REFERENCE.md`) after ADR-
 - R12 reviewed: built in Python; "both languages" is complete with the second pull request.
 - finding R14 (2026-12-31, PR1, reviewer A): DIFFERS — The comparisons of mobius, mertens and walk, the tie and the short-block joins are tested as required, but the [PR2] test at x = 10^19 of three numbers of a piece is not in the diff.
 - R14 reviewed: the tests for Python are built; the sentence about 10^19 is marked `[PR2]`.
+- finding R4 (2027-01-01, PR2, reviewer A): NOT-BUILT — The Rust half is there (fast.rs:234 mertens with mertens(0) = 0, walk.rs:146 walk, sieve.rs:29 mobius(lo, hi) inclusive), but I looked for Python's mobius(limit) with 0 at index 0 and found neither that code nor a statement of it: mertens.py is not in this diff.
+- R4 reviewed: the missing half is Python's `mobius(limit)`, which is on master since math#405 (`mertens/mertens.py:39`), so it is not in this diff.
+- finding R10 (2027-01-01, PR2, reviewer A): NOT-BUILT — All the Rust behaviour is there (main.rs:222-236 range and --yes messages, clap exit 2, prompt error exit 1, no signal handler), but I looked for Python printing 'Interrupted.' on stderr and did not find that text anywhere in the diff. That the prompt message equals primepi's cannot be seen here either.
+- R10 reviewed: Python prints `Interrupted.` since math#405 (`mertens/mertens.py:410`), so it is not in this diff.
+- finding R14 (2027-01-01, PR2, reviewer both): DIFFERS — The Rust tests compare walk with the slow exact walk only for the stretches up to 10^4 (short_pieces_over_the_stretches_to_10_000, digits 1..=4); the stretch from 10^4 to 10^5 is compared only with literal values in the_published_stretches, where the requirement says each stretch up to 10^5. The other Rust tests it names are there; the Python tests are not in the diff.
+- R14 reviewed: fixed by "test(mertens-rs): see lost threads and ignored settings", which compares every published stretch to 10^6 with the slow walk.
+- finding R19 (2027-01-01, PR2, reviewer both): NOT-BUILT — The crate is registered in hooks, workflows, render_crate_files.py, README tables and root tests, but I looked for mertens_1e*.txt in .gitignore and for the root README sentence naming the Python programs that need --yes, and the diff contains neither. Passing root suites and the size of CLAUDE.md are not shown.
+- R19 reviewed: both are on master since math#405: `.gitignore:52` and the sentence "Large runs need `--yes`" in the root README.
 
 ## Multi-Lens Review
 

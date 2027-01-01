@@ -302,7 +302,7 @@ Add the places where the first two friends ended. That is where the third one sh
 
 That is all there is to it. A thread takes a piece of 131,072 numbers, sieves it, and counts from 0. For the walk it writes down only where it ended and the highest and lowest place that it saw. When the pieces are put in order, everybody learns where he should have started. Then one look shows whether a piece can hold a record at all. Only such a piece is walked again, step by step. Between 10^10 and 10^11 these are 2,778 of 686,646 pieces.
 
-The fast way uses the same trick. Its short lines need to know where the walker stands at very many steps, and each of these steps lies in some piece. So each piece gets many questions: where does he stand after this step? The thread answers with its own count, and every answer lacks the same number, the start.
+The fast way uses the same trick. To find S(y), the number on the right of a short line, it must know where the walker stands at very many steps. Each of these steps lies in some piece. So each piece gets many questions: where does he stand after this step? The thread answers with its own count, and every answer lacks the same number, the start.
 
 But the formula adds some answers and takes others away. Say it adds the answers to three questions and takes away the answer to a fourth. Then the start is missing 1 + 1 + 1 − 1 = 2 times. So the thread does not keep the answers. It keeps their sum, and this one small number beside it. As soon as the start is known, it is added that many times.
 
@@ -373,7 +373,7 @@ All twelve values M(10^1) to M(10^12) of the run at 12 equal those of the OEIS [
 | `mertens 12 --walk --yes` | 333 s | 95 MiB |
 | `mertens 13 --walk --yes` | 5,845 s | 99 MiB |
 
-The last walk has 10 times the steps of the one before, but it took 17 times as long. It had more primes to sieve with, and it shared the machine for longer. We did not measure how much each of these costs.
+The last walk has 10 times the steps of the one before, but it took almost 18 times as long. It had more primes to sieve with, and its lower priority made it wait for other programs. We did not measure how much each of these costs.
 
 After 10^19 steps the walker stands at 899,990,187, and the fence at 3,162,277,660. All nineteen values M(10^1) to M(10^19) equal those of the OEIS [[5](#references)], and so do the thirteen totals of the walk. No published value is in the programs.
 
