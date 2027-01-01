@@ -406,37 +406,6 @@ class TestMain(unittest.TestCase):
             self.assertNotIn("junk", f.read())
 
 
-class TestFileWritePermissionError(unittest.TestCase):
-    """main() handles PermissionError when the output file cannot be written."""
-
-    def setUp(self):
-        self._cwd = os.getcwd()
-        self._tmp = tempfile.mkdtemp()
-        os.chdir(self._tmp)
-
-    def tearDown(self):
-        os.chdir(self._cwd)
-        for f in os.listdir(self._tmp):
-            os.unlink(os.path.join(self._tmp, f))
-        os.rmdir(self._tmp)
-
-    def test_exits_nonzero_on_permission_error(self):
-        buf = io.StringIO()
-        with (
-            patch(
-                "builtins.open",
-                side_effect=PermissionError(
-                    "[Errno 13] Permission denied: 'fib_1e1.txt'"
-                ),
-            ),
-            redirect_stdout(buf),
-            self.assertRaises(SystemExit) as cm,
-        ):
-            main(["1"])
-        self.assertEqual(cm.exception.code, 1)
-        self.assertIn("Error", buf.getvalue())
-
-
 class TestKeyboardInterrupt(unittest.TestCase):
     """main() handles KeyboardInterrupt during generation."""
 
@@ -744,7 +713,10 @@ class TestStdoutThatGoesAway(unittest.TestCase):
 
     def test_only_sizes_above_2_stream_through_a_large_buffer(self):
         for size, streams in (("1", False), ("2", False), ("3", True)):
-            with self.subTest(size=size), patch("builtins.open", wraps=open) as opened:
+            with (
+                self.subTest(size=size),
+                patch.object(fib, "whole_file", wraps=fib.whole_file) as opened,
+            ):
                 out = io.StringIO()
                 self._run([size], out)
                 mine = [
@@ -804,6 +776,120 @@ class TestStdoutThatGoesAway(unittest.TestCase):
         ):
             print("lost")
             raise KeyboardInterrupt
+
+
+class TestEarlierFileSurvives(unittest.TestCase):
+    """A run that does not finish leaves the earlier result file as it was (ADR-0068)."""
+
+    def setUp(self):
+        cwd = os.getcwd()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(tmp.name)
+
+    def _earlier(self, size):
+        path = pathlib.Path(f"fib_1e{size}.txt")
+        path.write_text("earlier\n")
+        return path
+
+    def _assert_only(self, path):
+        self.assertEqual(os.listdir("."), [path.name])
+        self.assertEqual(path.read_text(), "earlier\n")
+        path.unlink()
+
+    def test_failed_write_is_one_line_and_exit_1(self):
+        # The limit is set in a process that then becomes the program, so that it
+        # holds for this run only.
+        limited = (
+            "import os, resource, signal, sys\n"
+            "signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"
+            "resource.setrlimit(resource.RLIMIT_FSIZE, (1, 1))\n"
+            "os.execv(sys.executable, [sys.executable, '-B', *sys.argv[1:]])\n"
+        )
+        for size in ("1", "3"):
+            path = self._earlier(size)
+            proc = subprocess.run(
+                [sys.executable, "-c", limited, fib.__file__, size],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(
+                proc.stderr, f"Error: cannot write {path.name}: File too large\n"
+            )
+            self._assert_only(path)
+
+    def test_folder_without_write_permission_is_one_line_and_exit_1(self):
+        for size in ("1", "3"):
+            path = self._earlier(size)
+            os.chmod(".", 0o500)
+            try:
+                with (
+                    redirect_stdout(io.StringIO()),
+                    redirect_stderr(io.StringIO()) as err,
+                    self.assertRaises(SystemExit) as cm,
+                ):
+                    main([size])
+            finally:
+                os.chmod(".", 0o700)
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(
+                err.getvalue(), f"Error: cannot write {path.name}: Permission denied\n"
+            )
+            self._assert_only(path)
+
+    def _stops_in_the_write(self, error):
+        """whole_file, with a file that fails after a part of the result is in it."""
+        real = fib.whole_file
+
+        @contextlib.contextmanager
+        def stopping(path, buffering=-1):
+            with real(path, buffering) as file:
+                file.write("cut")
+                file.flush()
+                with patch.object(file, "write", side_effect=error):
+                    yield file
+
+        return patch.object(fib, "whole_file", stopping)
+
+    def test_ctrl_c_while_writing_keeps_the_earlier_file(self):
+        for size in ("1", "3"):
+            path = self._earlier(size)
+            with (
+                self._cause(size, KeyboardInterrupt),
+                redirect_stdout(io.StringIO()) as out,
+                self.assertRaises(SystemExit) as cm,
+            ):
+                main([size])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertIn("interrupted", out.getvalue())
+            self._assert_only(path)
+
+    def test_error_while_writing_keeps_the_earlier_file(self):
+        for size in ("1", "3"):
+            path = self._earlier(size)
+            with (
+                self._cause(size, RuntimeError("calculation failed")),
+                redirect_stdout(io.StringIO()),
+                self.assertRaisesRegex(RuntimeError, "calculation failed"),
+            ):
+                main([size])
+            self._assert_only(path)
+
+    def _cause(self, size, error):
+        """Sizes to 2 write once, at the end; larger ones write as they calculate."""
+        if size == "1":
+            return self._stops_in_the_write(error)
+
+        def numbers(max_digits):
+            yield 1
+            raise error
+
+        return patch.object(fib, "generate_fibonacci", numbers)
 
 
 if __name__ == "__main__":

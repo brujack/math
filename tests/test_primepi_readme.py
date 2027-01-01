@@ -11,7 +11,6 @@ on this program. The limits of the Rust program are read as text from its source
 no test here builds it. No test checks the times, the memory, or the other step counts.
 """
 
-import importlib.util
 import itertools
 import math
 import pathlib
@@ -24,6 +23,8 @@ import unittest
 from collections.abc import Sequence
 from types import ModuleType
 from typing import NamedTuple
+
+from scripts import cli_contract
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 LESSON = "README.md"
@@ -154,14 +155,6 @@ class Statement(NamedTuple):
     heading: str
     text: str
     file: str = LESSON
-
-
-def load_program() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("primepi_program", PROGRAM)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def flat(readme: str) -> str:
@@ -825,7 +818,7 @@ class TestPrimepiReadme(unittest.TestCase):
         cls.pages = {
             name: path.read_text(encoding="utf-8") for name, path in PAGES.items()
         }
-        program = load_program()
+        program = cli_contract.import_program(PROGRAM)
         cls.statements = [
             *example_statements(),
             *lmo_example_statements(),

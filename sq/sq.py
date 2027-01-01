@@ -8,6 +8,8 @@ import argparse
 import io
 import sys
 
+from save_file import CannotWrite, whole_file
+
 
 def generate_squares(max_digits: int):
     """Yield every perfect square with at most max_digits decimal digits.
@@ -115,7 +117,7 @@ def main(argv: list[str] | None = None) -> None:
             count += 1
 
         filename = f"sq_1e{x}.txt"
-        with open(filename, "w") as f:
+        with whole_file(filename) as f:
             f.write(buf.getvalue())
 
         if args.show:
@@ -125,8 +127,8 @@ def main(argv: list[str] | None = None) -> None:
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")
         sys.exit(1)
-    except PermissionError as err:
-        print(f"Error: {err}")
+    except CannotWrite as err:
+        print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
 

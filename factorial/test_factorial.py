@@ -2,6 +2,7 @@
 
 import argparse
 import contextlib
+import errno
 import importlib.util
 import inspect
 import io
@@ -10,6 +11,7 @@ import math
 import multiprocessing
 import os
 import pathlib
+import resource
 import runpy
 import signal
 import struct
@@ -750,23 +752,104 @@ class TestFileWritePermissionError(unittest.TestCase):
         os.rmdir(self._tmp)
 
     def test_exits_nonzero_on_permission_error(self):
-        from factorial import main
-
-        buf = io.StringIO()
-        with (
-            unittest.mock.patch("sys.argv", ["factorial.py", "5"]),
-            unittest.mock.patch(
-                "builtins.open",
-                side_effect=PermissionError(
-                    "[Errno 13] Permission denied: 'factorial_5.txt'"
-                ),
-            ),
-            redirect_stdout(buf),
-            self.assertRaises(SystemExit) as cm,
-        ):
-            main()
+        err = io.StringIO()
+        os.chmod(self._tmp, 0o500)
+        self.addCleanup(lambda: os.path.isdir(self._tmp) and os.chmod(self._tmp, 0o700))
+        try:
+            with (
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(err),
+                self.assertRaises(SystemExit) as cm,
+            ):
+                factorial_module.main(["5"])
+        finally:
+            os.chmod(self._tmp, 0o700)
         self.assertEqual(cm.exception.code, 1)
-        self.assertIn("Error", buf.getvalue())
+        self.assertEqual(
+            err.getvalue(), "Error: cannot write factorial_5.txt: Permission denied\n"
+        )
+
+
+@contextlib.contextmanager
+def no_room_for_a_file():
+    """Every write to a file fails with "File too large", as on a full disk."""
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, limits[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+        signal.signal(signal.SIGXFSZ, handler)
+
+
+def stopped_while_writing(module, error):
+    """The module's whole_file, whose first write stops after one character."""
+    real = module.whole_file
+
+    @contextlib.contextmanager
+    def stopped(path, buffering=-1):
+        with real(path, buffering) as file:
+            write = file.write
+
+            def partial(text):
+                write(text[:1])
+                file.flush()
+                raise error
+
+            with unittest.mock.patch.object(file, "write", partial):
+                yield file
+
+    return unittest.mock.patch.object(module, "whole_file", stopped)
+
+
+class TestEarlierFileIsKept(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = pathlib.Path(folder.name)
+        self.enterContext(contextlib.chdir(self.folder))
+        self.file = self.folder / "factorial_5.txt"
+        self.file.write_text("earlier\n")
+
+    def run_main(self):
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            redirect_stdout(out),
+            redirect_stderr(err),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            factorial_module.main(["5"])
+        return stopped.exception.code, out.getvalue(), err.getvalue()
+
+    def assert_only_the_earlier_file(self):
+        self.assertEqual(list(self.folder.iterdir()), [self.file])
+        self.assertEqual(self.file.read_text(), "earlier\n")
+
+    def test_a_write_that_fails_exits_1_with_one_line(self):
+        with no_room_for_a_file():
+            code, _, err = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertEqual(err, "Error: cannot write factorial_5.txt: File too large\n")
+        self.assert_only_the_earlier_file()
+
+    def test_an_error_while_writing(self):
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with stopped_while_writing(factorial_module, full):
+            code, _, err = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            err, "Error: cannot write factorial_5.txt: No space left on device\n"
+        )
+        self.assert_only_the_earlier_file()
+
+    def test_ctrl_c_while_writing(self):
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+        with stopped_while_writing(factorial_module, KeyboardInterrupt()):
+            code, out, err = self.run_main()
+        self.assertEqual((code, err), (1, ""))
+        self.assertTrue(out.endswith("\nComputation interrupted.\n"), out)
+        self.assert_only_the_earlier_file()
 
 
 class TestKeyboardInterruptDuringCompute(unittest.TestCase):

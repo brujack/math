@@ -16,6 +16,8 @@ import sys
 from collections.abc import Iterator
 from typing import TextIO, cast
 
+from save_file import CannotWrite, whole_file
+
 SMOKE_SIZE = 6
 LARGE_RUN_THRESHOLD: int | None = None
 
@@ -190,8 +192,8 @@ def main(argv: list[str] | None = None) -> None:
     except KeyboardInterrupt:
         print("\nGeneration interrupted.")
         sys.exit(1)
-    except PermissionError as err:
-        print(f"Error: {err}")
+    except CannotWrite as err:
+        print(f"Error: {err}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -236,7 +238,7 @@ def _find_and_save(n: int, limit: int, show: bool) -> None:
         print(f"Found {count} perfect {s} up to 10^{n}")
 
         filename = f"perfect-numbers_1e{n}.txt"
-        with open(filename, "w") as f:
+        with whole_file(filename) as f:
             for pn in results:
                 f.write(str(pn))
                 f.write("\n")

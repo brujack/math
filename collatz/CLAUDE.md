@@ -38,7 +38,8 @@ python3 collatz.py --smoke  # quick check at N=5
 - `parse_args(argv)` — optional positional `size` (N), `--show`, `--yes`, `--smoke`; bare non-TTY run exits 2
 - `refuse_large_run(size, yes)` — no-op while the threshold is None
 - `get_exponent(args)` — validates N in [1,12]; warns N>7; interactive prompt if absent (EOF exits 1 with a stderr message)
-- `main(argv)` — buffers records, always saves `collatz_1eN.txt`, prints `Saved <k> records to ...`; echoes records only with `--show`
+- `main(argv)` — buffers records, always saves `collatz_1eN.txt` through `whole_file`, prints `Saved <k> records to ...`; echoes records only with `--show`
+- `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 
 ## Important Behavior
 
@@ -47,6 +48,7 @@ python3 collatz.py --smoke  # quick check at N=5
 - **N range:** 1–12. Python warns N>7 (~40 MB+). N>8 is impractical (Python OOM or too slow).
 - **Stdout:** records are echoed only with `--show`; `tests` in `make test` also run `../scripts/cli_contract.py collatz.py`.
 - **Output file:** `collatz_1eN.txt` — one record per line: `<n> <chain_length>`.
+- **Earlier file:** `whole_file` writes a working file (`.tmp` before the extension) and renames it when the result is complete (ADR-0068). A failed write, a failed calculation and Ctrl-C keep the earlier file; a failed write exits 1 with `Error: cannot write <name>: <reason>` on stderr.
 
 ## Testing
 
@@ -61,13 +63,14 @@ make coverage  # pytest --cov, fails under 90%
 | `TestCollatzLength`        | 8     |
 | `TestGenerateRecords`      | 8     |
 | `TestGetExponent`          | 14    |
-| `TestMain`                 | 11    |
+| `TestMain`                 | 10    |
 | `TestParseArgs`            | 6     |
 | `TestCliContractConstants` | 2     |
 | `TestRefuseLargeRun`       | 5     |
 | `TestAnnotations`          | 2     |
 | `TestCollatzProperties`    | 3     |
 | `TestEntryPointGuard`      | 3     |
+| `TestEarlierFileSurvives`  | 4     |
 
 Line coverage is 100%.
 

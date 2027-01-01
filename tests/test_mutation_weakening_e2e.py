@@ -39,7 +39,13 @@ HAVE_COSMIC_RAY = importlib.util.find_spec("cosmic_ray") is not None
 SKIP_REASON = (
     "cosmic_ray is not importable; the weakening cases need the real cosmic-ray"
 )
-SQ_FILES = ("Makefile", "sq.py", "cosmic-ray.toml", "mutants-equivalent.toml")
+SQ_FILES = (
+    "Makefile",
+    "sq.py",
+    "save_file.py",
+    "cosmic-ray.toml",
+    "mutants-equivalent.toml",
+)
 FULL_LIST = "[(1, 1), (4, 2), (9, 3)]"
 
 # --- the tests under judgement -------------------------------------------------------
@@ -494,7 +500,7 @@ class WeakeningE2E(unittest.TestCase):
         replay_copy = work / "replay" / "sq"
         for copy in (head_copy, replay_copy):
             copy.mkdir(parents=True)
-            for name in ("sq.py", "test_sq.py", "cosmic-ray.toml"):
+            for name in ("sq.py", "save_file.py", "test_sq.py", "cosmic-ray.toml"):
                 shutil.copy(self.sc.sq / name, copy / name)
         session = work / "head.sqlite"
         env = {**self.sc.env, "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}
@@ -596,6 +602,82 @@ class WeakeningE2E(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, text)
         self.assertIn("hypothesis profile not active", text)
         self.assertNotIn("weakened:", text)
+
+
+# --- the copied folder ---------------------------------------------------------------
+IMPORTS_SQ = "import unittest\n\nimport sq\n\n\nclass TestSq(unittest.TestCase):\n"
+CHECKS_NOTHING = suite("        pass\n", header=IMPORTS_SQ)
+UNCOPIED = "helper_local"
+
+
+@unittest.skipUnless(HAVE_COSMIC_RAY or IN_CI, SKIP_REASON)
+class CopiedFolderE2E(unittest.TestCase):
+    """The recipes test the scratch copy itself: a module that cannot be imported there
+    kills every mutant, which would read as green."""
+
+    def setUp(self) -> None:
+        if not HAVE_COSMIC_RAY:
+            raise AssertionError(f"{SKIP_REASON}; CI=true requires it")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.sc = Scenario(Path(tmp.name))
+        self.before = tracked_sq_digests()
+
+    def tearDown(self) -> None:
+        self.assertEqual(tracked_sq_digests(), self.before, "tracked sq/ changed")
+
+    def build_importing(self, module: str) -> None:
+        """A repo whose sq.py imports `module`, with a test file that checks nothing."""
+        (self.sc.sq / f"{UNCOPIED}.py").write_text("")
+        head_sq = f"import {module}\n" + (self.sc.sq / "sq.py").read_text()
+        self.sc.build(CHECKS_NOTHING, CHECKS_NOTHING + "\n# head\n", base_sq=head_sq)
+
+    def make(self, target: str, *variables: str) -> str:
+        """Run a recipe that must fail; its whole output."""
+        result = run(
+            ["make", "-C", "sq", target, *variables], self.sc.repo, self.sc.env
+        )
+        text = result.stdout + "\n--- stderr ---\n" + result.stderr
+        self.assertNotEqual(result.returncode, 0, text[-3000:])
+        return text
+
+    def assert_red_before_any_mutant(self, text: str) -> None:
+        self.assertIn(f"No module named '{UNCOPIED}'", text, text[-3000:])
+        self.assertNotIn("surviving", text)
+        self.assertEqual(list(self.sc.sq.glob("*.sqlite")), [])
+
+    def test_mutants_is_red_when_the_copy_lacks_a_local_file(self) -> None:
+        self.build_importing(UNCOPIED)
+        text = self.make("mutants", "MUTANT_SHARD=0/12")
+        self.assert_red_before_any_mutant(text)
+        self.assertIn("error: the unchanged tests fail in the copied folder", text)
+
+    def test_mutants_diff_is_red_when_the_copy_lacks_a_local_file(self) -> None:
+        self.build_importing(UNCOPIED)
+        diff = self.sc.root / "change.diff"
+        script = "scripts/mutation-whole-module-diff.sh"
+        made = run(["bash", script, "sq", str(diff)], self.sc.repo, self.sc.env)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        text = self.make("mutants-diff", f"DIFF={diff}", "MUTANT_SHARD=0/12")
+        self.assert_red_before_any_mutant(text)
+        self.assertIn("error: the unchanged tests fail in the copied folder", text)
+
+    def test_mutants_weakening_is_red_when_the_copy_lacks_a_local_file(self) -> None:
+        self.build_importing(UNCOPIED)
+        text = self.make(
+            "mutants-weakening",
+            f"BASE={self.sc.base}",
+            "JOB=core/NumberReplacer@0",
+        )
+        self.assert_red_before_any_mutant(text)
+
+    def test_checkless_tests_leave_survivors_when_the_module_imports_save_file(
+        self,
+    ) -> None:
+        """With save_file.py missing from the copy this run read `0 surviving, green`."""
+        self.build_importing("save_file")
+        text = self.make("mutants", "MUTANT_SHARD=0/12")
+        self.assertRegex(text, r"[1-9][0-9]* surviving", text[-3000:])
 
 
 if __name__ == "__main__":

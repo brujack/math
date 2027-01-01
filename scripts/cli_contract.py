@@ -6,7 +6,8 @@ Usage: cli_contract.py <module.py>
 A Python module must define SMOKE_SIZE (int) and LARGE_RUN_THRESHOLD (int or
 None), or, for a closed-form program with no size, CONTRACT_ARGS (non-empty list
 of str) and CONTRACT_EXPECT (non-empty str) instead. Declaring both kinds,
-neither, or half of one is a usage error.
+neither, or half of one is a usage error. The module is imported with its own
+folder first on the module search path, so it can import a file beside it.
 
 With --rust the same constants are read from <crate-dir>/src/lib.rs, each one
 unindented line with nothing after the semicolon (the threshold may be None):
@@ -20,7 +21,8 @@ Then `cargo build` runs in the crate, and the cases run the executable it
 reports for the bin target named after <crate-dir> without -rs. Constants inside
 a comment or a string literal do not count.
 
-A crate with src/save.rs and a size gets case 7 (failed write) after the others.
+A program with a size gets case 7 (failed write) after the others when it saves
+through the shared code: save_file.py beside the module, src/save.rs in a crate.
 The file that case 1 saved is put back with known text, and the smoke size runs
 with a file size limit of 1 byte. The program must exit 1 with
 `cannot write <name>` on stderr, keep the known text and leave no other file.
@@ -68,6 +70,9 @@ _STDERR_TAIL_LINES = 30
 # Seconds to wait for the pipes to drain after the process group is killed.
 _DRAIN_TIMEOUT = 5
 
+# The shared code that a Python program saves its result with, save_file.py.
+_SAVE_MODULE = "save_file"
+
 
 class ContractConfigError(Exception):
     """The program under test cannot be loaded or lacks the contract constants."""
@@ -82,11 +87,19 @@ class CaseResult:
     timed_out: bool
 
 
-def _import_program(path: pathlib.Path) -> types.ModuleType:
+def import_program(path: pathlib.Path) -> types.ModuleType:
+    """Import the module at path, which can import a file beside it.
+
+    Afterwards the search path is as before and save_file is forgotten: every
+    project has a file of that name, and each program must get its own.
+    """
     spec = importlib.util.spec_from_file_location("cli_contract_target", path)
     if spec is None or spec.loader is None:
         raise ContractConfigError(f"cannot import {path}")
     module = importlib.util.module_from_spec(spec)
+    search_path = list(sys.path)
+    sys.path.insert(0, str(path.resolve().parent))
+    sys.modules.pop(_SAVE_MODULE, None)
     try:
         spec.loader.exec_module(module)
     except Exception as error:
@@ -94,6 +107,9 @@ def _import_program(path: pathlib.Path) -> types.ModuleType:
             f"{path.name}: importing to read SMOKE_SIZE/LARGE_RUN_THRESHOLD "
             f"failed: {error!r}"
         ) from error
+    finally:
+        sys.path[:] = search_path
+        sys.modules.pop(_SAVE_MODULE, None)
     return module
 
 
@@ -117,7 +133,7 @@ def _size_constants(
 
 def load_constants(path: pathlib.Path) -> tuple[int, int | None]:
     """Import the program and return (SMOKE_SIZE, LARGE_RUN_THRESHOLD)."""
-    return _size_constants(path, _import_program(path))
+    return _size_constants(path, import_program(path))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -134,7 +150,7 @@ class ClosedFormContract:
 
 def load_contract(path: pathlib.Path) -> SizeContract | ClosedFormContract:
     """Import the program and return whichever contract kind it declares."""
-    module = _import_program(path)
+    module = import_program(path)
     size_declared = any(
         hasattr(module, name) for name in ("SMOKE_SIZE", "LARGE_RUN_THRESHOLD")
     )
@@ -648,8 +664,8 @@ def _check_failed_write(
 def run_matrix(path: pathlib.Path) -> list[str]:
     """Run every case of the declared kind; return failures (empty when conforming)."""
     contract = load_contract(path)
-    failures, _ = _run_contract(python_argv(path), contract)
-    return failures
+    saves = (path.parent / f"{_SAVE_MODULE}.py").is_file()
+    return _run_cases(python_argv(path), contract, saves)
 
 
 def run_rust_matrix(crate_dir: pathlib.Path) -> list[str]:
@@ -657,8 +673,15 @@ def run_rust_matrix(crate_dir: pathlib.Path) -> list[str]:
     # Constants first: a crate that declares none needs no build to say so.
     contract = load_rust_contract(crate_dir.resolve() / "src" / "lib.rs")
     program = [str(build_rust_binary(crate_dir))]
-    failures, saved = _run_contract(program, contract)
     saves = (crate_dir / "src" / "save.rs").is_file()
+    return _run_cases(program, contract, saves)
+
+
+def _run_cases(
+    program: list[str], contract: SizeContract | ClosedFormContract, saves: bool
+) -> list[str]:
+    """The matrix, then case 7 for a program with a size that uses the saving code."""
+    failures, saved = _run_contract(program, contract)
     if saves and isinstance(contract, SizeContract):
         problems = _check_failed_write(program, str(contract.smoke), saved)
         failures += [f"case 7 (failed write): {problem}" for problem in problems]

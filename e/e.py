@@ -28,6 +28,8 @@ from collections.abc import Callable, Iterable, Iterator
 from multiprocessing.context import BaseContext
 from typing import Any, TextIO, TypeVar, cast
 
+from save_file import CannotWrite, whole_file
+
 # ---------------------------------------------------------------------------
 # Optional fast backend: gmpy2 (GMP + MPFR)
 # ---------------------------------------------------------------------------
@@ -671,8 +673,8 @@ def save_e_to_file(e_value, digits, filename):  # noqa: C901 — multi-backend p
     completed_chunks = 0
     _progress_lock = threading.Lock()
 
-    fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-    try:
+    with whole_file(filename) as file:
+        fd = file.fileno()
         os.ftruncate(fd, total_file_size)
         _pwrite_all(fd, header, 0)
         _pwrite_all(fd, footer, e_offset + len(e_bytes))
@@ -699,9 +701,6 @@ def save_e_to_file(e_value, digits, filename):  # noqa: C901 — multi-backend p
             futures_list = [io_pool.submit(write_chunk, cs) for cs in chunk_starts]
             for f in concurrent.futures.as_completed(futures_list):
                 f.result()  # re-raises any thread exception
-
-    finally:
-        os.close(fd)
 
     print()
     write_time = time.monotonic() - write_start
@@ -910,6 +909,10 @@ def main(argv: list[str] | None = None) -> None:
         except KeyboardInterrupt:  # Another one came first.
             _ignore_ctrl_c()
         print("\n\nCalculation interrupted by user.")
+        sys.exit(1)
+    except CannotWrite as err:
+        # The new line first: a progress line has no end.
+        print(f"\nError: {err}", file=sys.stderr)
         sys.exit(1)
     except ValueError as error:
         print(f"\nError: {error}")

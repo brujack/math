@@ -18,6 +18,7 @@ import tempfile
 import textwrap
 import threading
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -1301,6 +1302,130 @@ class TestRunRustMatrix(_FakeCrate):
         self._use_cargo("raise SystemExit('built')")
         with self.assertRaisesRegex(cli_contract.ContractConfigError, "SMOKE_SIZE"):
             cli_contract.run_rust_matrix(self.crate)
+
+
+TEMPLATE = REPO_ROOT / "scripts" / "crate_templates" / "python" / "save_file.py"
+
+# A program that reads its smoke size from the module beside it.
+_LOADS_LOCAL = """\
+import save_file
+
+SMOKE_SIZE = save_file.SIZE
+LARGE_RUN_THRESHOLD = None
+"""
+
+
+class _ProgramFolders(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name)
+
+    def _program(
+        self, folder: str, source: str, save_file: str | None = None
+    ) -> pathlib.Path:
+        directory = self.tmp / folder
+        directory.mkdir()
+        if save_file is not None:
+            (directory / "save_file.py").write_text(save_file)
+        program = directory / "program.py"
+        program.write_text(source)
+        return program
+
+
+class TestImportProgram(_ProgramFolders):
+    def setUp(self):
+        super().setUp()
+        # A test that fails must not leave its module or path to the next one.
+        modules = mock.patch.dict(sys.modules)
+        modules.start()
+        self.addCleanup(modules.stop)
+        search_path = mock.patch.object(sys, "path", list(sys.path))
+        search_path.start()
+        self.addCleanup(search_path.stop)
+        sys.modules.pop("save_file", None)
+
+    def test_loads_a_program_that_imports_the_module_beside_it(self):
+        program = self._program("one", _LOADS_LOCAL, "SIZE = 7\n")
+        self.assertEqual(cli_contract.load_constants(program), (7, None))
+
+    def test_leaves_the_search_path_and_the_modules_as_before(self):
+        program = self._program("one", _LOADS_LOCAL, "SIZE = 7\n")
+        before = list(sys.path)
+        cli_contract.import_program(program)
+        self.assertEqual(sys.path, before)
+        self.assertNotIn("save_file", sys.modules)
+
+    def test_leaves_both_as_before_when_the_program_raises(self):
+        source = "import save_file\n\nraise RuntimeError('broken')\n"
+        program = self._program("one", source, "")
+        before = list(sys.path)
+        with self.assertRaisesRegex(cli_contract.ContractConfigError, "broken"):
+            cli_contract.import_program(program)
+        self.assertEqual(sys.path, before)
+        self.assertNotIn("save_file", sys.modules)
+
+    def test_each_program_gets_the_module_of_its_own_folder(self):
+        first = self._program("one", _LOADS_LOCAL, "SIZE = 7\n")
+        second = self._program("two", _LOADS_LOCAL, "SIZE = 8\n")
+        sizes = [cli_contract.load_constants(p)[0] for p in (first, second)]
+        self.assertEqual(sizes, [7, 8])
+
+    def test_the_program_s_folder_comes_before_the_rest_of_the_search_path(self):
+        other = self._program("other", _LOADS_LOCAL, "SIZE = 99\n")
+        sys.path.insert(0, str(other.parent))
+        program = self._program("one", _LOADS_LOCAL, "SIZE = 7\n")
+        self.assertEqual(cli_contract.load_constants(program), (7, None))
+
+    def test_a_module_loaded_earlier_is_not_handed_to_the_program(self):
+        stale = types.ModuleType("save_file")
+        vars(stale)["SIZE"] = 99
+        sys.modules["save_file"] = stale
+        program = self._program("one", _LOADS_LOCAL, "SIZE = 7\n")
+        self.assertEqual(cli_contract.load_constants(program), (7, None))
+
+
+# conforming.py saving its result through the template.
+_TEMPLATE_WRITE = """\
+    try:
+        with whole_file("out.txt") as handle:
+            handle.write("".join(line + "\\n" for line in lines))
+    except CannotWrite as error:
+        sys.exit(f"Error: {error}")
+"""
+
+
+class TestRunMatrixFailedWrite(_ProgramFolders):
+    def _run(self, source: str, save_file: str | None) -> list[str]:
+        return cli_contract.run_matrix(self._program("one", source, save_file))
+
+    def _run_saving(self, source: str) -> list[str]:
+        return self._run(source, TEMPLATE.read_text())
+
+    def test_saving_through_the_template_passes(self):
+        source = _stub_source("conforming.py")
+        for old, new in [
+            (
+                "import sys\n",
+                "import sys\n\nfrom save_file import CannotWrite, whole_file\n",
+            ),
+            (_DIRECT_WRITE, _TEMPLATE_WRITE),
+        ]:
+            self.assertEqual(source.count(old), 1, old)
+            source = source.replace(old, new)
+        self.assertEqual(self._run_saving(source), [])
+
+    def test_writing_the_final_file_directly_fails(self):
+        self.assertEqual(
+            self._run_saving(_direct_stub()),
+            _case_7("the earlier out.txt was changed"),
+        )
+
+    def test_program_without_save_file_is_not_given_case_7(self):
+        self.assertEqual(self._run(_direct_stub(), None), [])
+
+    def test_closed_form_program_is_not_given_case_7(self):
+        self.assertEqual(self._run_saving(_stub_source("closed_form_ok.py")), [])
 
 
 class TestRustMain(_FakeCrate):

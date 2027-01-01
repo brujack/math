@@ -43,11 +43,13 @@ python3 fib.py --smoke        # quick check at X=3
 - `ask_yes(prompt)` — y/n prompt; returns `True` only for `y`/`yes` (any case, trimmed). End of input prints a newline and reads as no.
 - `main(argv: list[str] | None = None)` — top-level entry: parses args, validates, always writes `fib_1eX.txt`, `--show` prints each number.
 - `_generate_and_save()`: the work and the save, called by `main` after the header; it runs inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
+- `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 
 ## Important Behavior
 
-- **Small output (X ≤ 2):** result buffered in a `StringIO`, then written to `fib_1eX.txt`.
-- **Large output (X ≥ 3):** streamed directly to `fib_1eX.txt` with 8 MB write buffer.
+- **Small output (X ≤ 2):** result buffered in a `StringIO`, then written to `fib_1eX.txt` through `whole_file`.
+- **Large output (X ≥ 3):** streamed directly to `fib_1eX.txt` through `whole_file` with 8 MB write buffer.
+- **Earlier file:** `whole_file` writes a working file (`.tmp` before the extension) and renames it when the result is complete (ADR-0068). A failed write, a failed calculation and Ctrl-C keep the earlier file; a failed write exits 1 with `Error: cannot write <name>: <reason>` on stderr.
 - **No display prompt:** the file is always written; `--show` also prints each number line.
 - **Large-run gate:** X ≥ 4 on the argument path is refused (exit 1) unless `--yes`; the interactive path prints a warning and asks `Continue? (y/n)`, EOF reads as no.
 - **Closed stdin:** the interactive X prompt exits 1 with a message to pass SIZE as an argument; a bare non-TTY run exits 2.
@@ -72,7 +74,7 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Test coverage
 
-100% line coverage (`fib.py`), 83 tests. The CLI-contract classes are `TestParseArgs`, `TestCliContractConstants`, `TestRefuseLargeRun`; large-run proceed/refuse is covered with a mocked `generate_fibonacci`.
+100% line coverage (`fib.py`), 86 tests. The CLI-contract classes are `TestParseArgs`, `TestCliContractConstants`, `TestRefuseLargeRun`; large-run proceed/refuse is covered with a mocked `generate_fibonacci`.
 
 | Class                          | Tests                                                                                                           |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -88,7 +90,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestAnnotations`              | 2 — resolved type hints are exact; every function with a union is listed (Python 3.14 never evaluates annotations) |
 | `TestClosedStdin`              | 5 — subprocess with stdin closed: small X saves, X≥4 refused without prompting, bare run exits 2; EOF at the X prompt exits 1 with the SIZE message, also after a bad answer |
 | `TestAskYes`                   | 5 — EOF reads as no, yes forms, other answers are no, Ctrl-C propagates, EOF newline on stdout at the X prompt |
-| `TestFileWritePermissionError` | 1 — `main()` exits 1 on `PermissionError` when writing output file                                              |
+| `TestEarlierFileSurvives` | 4 | failed write, folder without write permission, Ctrl-C and error while writing all keep the earlier file and leave no working file |
 | `TestKeyboardInterrupt`        | 1 — `main()` exits 1 on KeyboardInterrupt during generation                                                     |
 | `TestStdoutThatGoesAway`       | 6 — the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, small and streamed sizes |
 

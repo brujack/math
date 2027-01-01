@@ -4,7 +4,8 @@
 Usage: render_crate_files.py (--check | --write) [--root DIR] [--kind NAME ...]
 
 Each template in scripts/crate_templates/ is the single source for one file kind,
-rendered for every crate unless CRATES_OF names fewer;
+rendered for every crate unless CRATES_OF names fewer, and under python/ for
+every Python project unless PROJECTS_OF names fewer;
 @CRATE@ is replaced with the project's directory name and nothing else varies,
 except that templates under python/ may also use @MODULE@ (the directory name with
 "-" replaced by "_", the Python module and test file stem).
@@ -77,6 +78,21 @@ PYTHON_PROJECTS = [
     "triangle",
 ]
 
+# The Python sub-projects that save a result file. pfactor and triangle save none.
+PYTHON_SAVE_PROJECTS = [
+    "amicable",
+    "collatz",
+    "descartes",
+    "e",
+    "factorial",
+    "fib",
+    "mertens",
+    "perfect-numbers",
+    "pi",
+    "primepi",
+    "sq",
+]
+
 # Template path under scripts/crate_templates/ (python/<name>) -> per-project output
 # path. Rust KINDS never take @MODULE@.
 PYTHON_KINDS = {
@@ -85,7 +101,11 @@ PYTHON_KINDS = {
     "python/py.yml": ".github/workflows/{project}-py.yml",
     "python/pyrightconfig.json": "{project}/pyrightconfig.json",
     "python/cosmic-ray.toml": "{project}/cosmic-ray.toml",
+    "python/save_file.py": "{project}/save_file.py",
 }
+
+# The Python kinds that go to fewer than all projects.
+PROJECTS_OF = {"python/save_file.py": PYTHON_SAVE_PROJECTS}
 
 # Template file name in scripts/crate_templates/ -> per-crate output path.
 KINDS = {
@@ -139,7 +159,7 @@ def _expected(root, kinds, python_kinds):
             yield pattern.format(crate=crate), render(template, crate)
     for kind, pattern in python_kinds.items():
         template = (root / TEMPLATE_DIR / kind).read_text()
-        for project in PYTHON_PROJECTS:
+        for project in PROJECTS_OF.get(kind, PYTHON_PROJECTS):
             yield (
                 pattern.format(project=project),
                 render(template, project, module_name(project)),

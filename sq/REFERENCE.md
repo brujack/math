@@ -14,7 +14,7 @@ For people who use the program in a script, or who maintain it. The lesson is in
 | `--smoke` | Quick check at N=1 without printing the list; takes no `N` (combined with one, exits 2).   |
 | `-h`      | Print help.                                                                                |
 
-Exit codes: 0 success; 1 for an N other than 1 (`Error: N must be 1.`), EOF at the prompt, a file write permission error or an interrupt; 2 for an argparse error (non-integer N, `--smoke` with N) or a bare run with stdin not a terminal.
+Exit codes: 0 success; 1 for an N other than 1 (`Error: N must be 1.`), EOF at the prompt, a result file that cannot be written (`Error: cannot write <file>: <reason>` on standard error) or an interrupt; 2 for an argparse error (non-integer N, `--smoke` with N) or a bare run with stdin not a terminal.
 
 ### Rust
 
@@ -37,9 +37,9 @@ Exit codes: 0 success; 1 for an N other than 1, negative included (`Error: N mus
 
 ### Output file
 
-Both write `sq_1e1.txt` in the current directory, overwriting any existing file: one `square | root` line per square, 99,999 lines, 1,842,635 bytes.
+Both write `sq_1e1.txt` in the current directory; a run that succeeds replaces an existing file: one `square | root` line per square, 99,999 lines, 1,842,635 bytes.
 
-The Rust program writes the result to `sq_1e1.tmp.txt` in the same folder. When the result is complete, that file gets the name `sq_1e1.txt`. So a run that fails or that you stop leaves an earlier `sq_1e1.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `sq_1e1.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `sq_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `sq_1e1.txt` is a link, the program writes straight through it.
+Both programs, Rust and Python, write the result to `sq_1e1.tmp.txt` in the same folder. When the result is complete, that file gets the name `sq_1e1.txt`. So a run that fails or that you stop leaves an earlier `sq_1e1.txt` as it was. If you stop the Rust program while it writes, the `.tmp.txt` file stays. The Python program removes it after Ctrl-C. It stays when the system ends the Python program in another way, for example with `kill`. The next run of that size, in Python or Rust, empties a file that stayed and uses it again. If another run is using it, the program takes `sq_1e1.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `sq_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `sq_1e1.txt` is a link, the program writes straight through it.
 
 ### Why N=1 is the only size
 

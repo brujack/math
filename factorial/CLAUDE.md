@@ -12,6 +12,7 @@ Current structure:
 
 - `factorial.py`: interactive calculator script (Python, gmpy2/GMP fast path + plain int fallback)
 - `install_deps.sh`: rendered from `scripts/crate_templates/python/install_deps.sh`: GMP + MPFR (Homebrew, apt or dnf/yum) and every pinned Python package
+- `save_file.py`: `whole_file`, which saves a result whole (ADR-0068); rendered, edit `scripts/crate_templates/python/save_file.py`, never this copy
 - `test_factorial.py`: unit tests
 
 ## Algorithm
@@ -99,7 +100,7 @@ Entry point:
 
 - `main()` calls `sys.set_int_max_str_digits(0)`: Python 3.11+ otherwise raises `ValueError` converting any N! over 4,300 digits to a string (N >= ~1,700). A negative SIZE exits 1 with the message on stderr.
 
-- **Output file always written**: `_write_factorial_file` is always called. There is no preview-only mode. The file `factorial_<n>.txt` is overwritten on each run (idempotent).
+- **Output file always written**: `_write_factorial_file` is always called. There is no preview-only mode. The file `factorial_<n>.txt` is overwritten on each run (idempotent). `whole_file` opens it: the result goes to a working file (`factorial_<n>.tmp.txt`), which gets the final name only when it is complete. A failed write exits 1 with `Error: cannot write <name>: <reason>`; a failed write, an error or Ctrl-C removes the working file and keeps an earlier result.
 - **Return type depends on gmpy2**: `calculate_factorial` returns `gmpy2.mpz` when gmpy2 is installed, plain `int` otherwise. Tests use `int(result)` for comparison to be type-agnostic.
 - **`_compute_swing` always returns plain `int`**: the chunks are multiplied and combined as `mpz` with gmpy2, and the swing is cast once, on both the serial and the pool path.
 - **Ctrl-C and the pool:** while a pool exists, a Ctrl-C raises nothing. `_pool_futures` installs a handler that stops the workers, so the futures fail at an ordinary point, and raises `KeyboardInterrupt` once the pool is shut down and freed. An exception raised at a random point was discarded by Python inside callbacks and destructors, or left one of the pool's locks held, so the run went on or hung. The workers start with SIGINT blocked and then ignore it. (With `spawn`, Python 3.11, 3.12.3 and 3.13.0 lift that block when the pool is created, so there a starting worker can print a traceback on Ctrl-C; the run still ends. 3.12.12, 3.13.11 and 3.14 keep it.) Stopping them also closes this process's copy of the result pipe's sending end, or the pool's reader thread could wait for the rest of a large result. The body must call `result()` on every future. Do not create a `ProcessPoolExecutor` directly.
@@ -184,10 +185,11 @@ gmpy2-dependent tests are automatically skipped when gmpy2 is not installed.
 | `TestShowFlag`                       | 3     | `--show` prints digits; absent it does not                                   |
 | `TestGetTargetN`                     | 6     | from args, zero, negative raises, interactive valid, retry on bad input, negative refused and zero taken at the prompt |
 | `TestOutputFile`                     | 5     | file created, filename correct, content digits, idempotent overwrite, summary line |
+| `TestEarlierFileIsKept`              | 3     | a failed write, an error and Ctrl-C while writing keep the earlier file and leave no working file |
 | `TestProcessPoolPermissionError`     | 1     | PermissionError triggers serial fallback in `_compute_swing`                 |
 | `TestProcessPoolSemaphoreExhaustion` | 2     | OSError and errno.ENOSPC trigger serial fallback in `_compute_swing`         |
 | `TestMissingGmpy2`                   | 3     | plain int path used when `_HAS_GMPY2` is False; loads and works without gmpy2, uses it when installed |
-| `TestFileWritePermissionError`       | 1     | `main()` exits 1 on `PermissionError` when writing output file               |
+| `TestFileWritePermissionError`       | 1     | `main()` exits 1 with one line on stderr when the folder may not be written  |
 | `TestKeyboardInterruptDuringCompute` | 1     | `main()` exits 1 on KeyboardInterrupt during `calculate_factorial`           |
 | `TestStdoutThatGoesAway`             | 6     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all, time shown |
 | `TestMainCtrlC`                      | 5     | One line and exit 1 after Ctrl-C, whatever is pressed while the program ends |

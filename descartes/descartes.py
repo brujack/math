@@ -35,6 +35,8 @@ from fractions import Fraction
 from multiprocessing.context import BaseContext
 from typing import Any, NoReturn, TextIO, TypeVar
 
+from save_file import CannotWrite, whole_file
+
 # Largest n pack accepts: Python's N = 10^K ceiling (K <= 6, spec R7), about
 # 2.7e7 circles. The core enforces it so no caller can request an unbounded run.
 N_MAX = 10**6
@@ -1156,14 +1158,13 @@ def _run_packing(args: argparse.Namespace) -> None:
     with _open_svg(args.svg) as svg_file:
         try:
             # Open first: a path or permission error must not cost a computation.
-            with open(filename, "w") as f:
+            with whole_file(filename) as f:
                 start = time.perf_counter()
                 count, bitmap, workers = pack_with_workers(root, n)
                 curvatures = distinct(bitmap)
                 f.writelines(f"{curvature}\n" for curvature in curvatures)
-        except OSError as error:
-            reason = error.strerror or error
-            _fail(OSError(f"cannot write {filename}: {reason}"), 1)
+        except CannotWrite as error:
+            _fail(error, 1)
         svg_text, svg_count = svg_packing(root, k) if svg_file else ("", None)
         _write_svg(svg_file, args.svg, svg_text)
     elapsed = time.perf_counter() - start

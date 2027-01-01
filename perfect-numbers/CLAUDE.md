@@ -48,13 +48,15 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 - `parse_args(argv)` — argparse: optional positional N, `--show`, `--yes` (no-op here), `--smoke`
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` past the threshold (none for this program)
 - `get_exponent(args)` — validates `args.size` in [1, 54]; interactive prompt if none; EOF at the prompt exits 1
-- `main(argv)` — entry point: prints each p tested, saves to `perfect-numbers_1eN.txt`; `--show` prints each perfect number after the summary
+- `main(argv)` — entry point: prints each p tested, saves to `perfect-numbers_1eN.txt` through `whole_file`; `--show` prints each perfect number after the summary
 - `_find_and_save()`: the work and the save, called by `main` after the header; it runs inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
+- `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 
 ## Important Behavior
 
 - **Valid N range:** 1–54. N=54 covers the first 10 perfect numbers (up to ~1.91×10^53).
 - **Output file:** `perfect-numbers_1eN.txt` — one perfect number per line, decimal string.
+- **Earlier file:** `whole_file` writes a working file (`.tmp` before the extension) and renames it when the result is complete (ADR-0068). A failed write, a failed calculation and Ctrl-C keep the earlier file; a failed write exits 1 with `Error: cannot write <name>: <reason>` on stderr.
 - **No external dependencies:** uses Python built-in arbitrary-precision integers throughout.
 - **Algorithm:** tests all primes p up to (N×log₂10+1)/2 ≈ N×1.66; Lucas-Lehmer for each.
 
@@ -69,7 +71,7 @@ make coverage  # pytest --cov, fails under 90%
 
 ### Test coverage (≥90% target)
 
-81 tests total.
+84 tests total.
 
 | Class                          | Tests | Notes                                                                                        |
 | ------------------------------ | ----- | -------------------------------------------------------------------------------------------- |
@@ -83,7 +85,8 @@ make coverage  # pytest --cov, fails under 90%
 | `TestRefuseLargeRun`           | 5     | no threshold, at/above/below threshold, --yes |
 | `TestInteractiveEof`           | 1     | EOF at prompt exits 1 with message                                                           |
 | `TestShow`                     | 11     | --show prints numbers before summary, absent without it, refusal before write, smoke; whole output at N=1 and N=8, FAILED status, a number equal to the limit, last exponent tried at nine sizes, no number found |
-| `TestMain`                     | 4     | N=1 file, N=4 file, KeyboardInterrupt exits 1, PermissionError exits 1                       |
+| `TestMain`                     | 3     | N=1 file, N=4 file, KeyboardInterrupt exits 1                                                |
+| `TestEarlierFileSurvives` | 4 | failed write, folder without write permission, Ctrl-C and error while writing all keep the earlier file and leave no working file |
 | `TestPerfectNumbersProperties` | 3     | property tests: positive, below limit, even-composites not prime                             |
 | `TestEntryPointGuard`          | 3     | module runs via subprocess; the guard compares by value, and an import under any other name runs nothing |
 | `TestAnnotations`              | 2     | resolved type hints are exact; every function with a union is listed |

@@ -20,12 +20,12 @@ python3 fib.py [X] [--show] [--yes] [--smoke]
 
 Behaviour, as observed:
 
-- With X given the program never reads standard input and always writes `fib_1eX.txt` to the current directory (overwriting it), with or without `--show`.
+- With X given the program never reads standard input and always writes `fib_1eX.txt` to the current directory (a run that succeeds replaces it), with or without `--show`.
 - X outside 1 to 5 (including 0 and negative numbers): `Error: X must be between 1 and 5.`, exit 1.
 - X ≥ 4 without `--yes`: `Error: 4 is a large run; pass --yes to proceed.`, exit 1, before any file is written.
 - No arguments and stdin not a terminal: usage and `error: SIZE is required when stdin is not a terminal`, exit 2. Non-integer X, or `--smoke` together with X: exit 2.
 - No arguments at a terminal: the program asks `Enter X (...): ` and retries on invalid input. At an interactive X ≥ 4 it prints a warning and asks `Continue? (y/n): `; anything except `y` or `yes` (and end of input) declines and exits 0 without writing a file. End of input at the X prompt: exit 1 with a message to pass X as an argument.
-- Ctrl-C during generation: `Generation interrupted.`, exit 1. A `PermissionError` writing the file: message, exit 1.
+- Ctrl-C during generation: `Generation interrupted.`, exit 1. A result file that cannot be written: `Error: cannot write <file>: <reason>` on standard error, exit 1.
 - A stdout that goes away mid-run, as with `| head` (the file is saved first): exit 1, with `Error: ...` on stderr.
 - Exit 0 otherwise.
 
@@ -46,7 +46,7 @@ fib [--show] [--yes] [--smoke] [SIZE]
 
 With `SIZE` or `--smoke` given the program never reads standard input. With neither at a terminal it prompts once, `Enter SIZE (all Fibonacci numbers with up to 10^SIZE digits, 1-5): `; unlike the Python program it does not ask again after a bad answer. It always writes `fib_1eX.txt` in the current directory, one number per line, streaming it to disk. `--show` copies the finished file to standard output, before the summary, without holding it in memory. A run ends with `Total time: N.NNs`.
 
-The Rust program writes the result to `fib_1eX.tmp.txt` in the same folder. When the result is complete, that file gets the name `fib_1eX.txt`. So a run that fails or that you stop leaves an earlier `fib_1eX.txt` as it was. If you stop a run while it writes, the `.tmp.txt` file stays; the next run of that size empties it and uses it again. If another run is using it, the program takes `fib_1eX.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `fib_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `fib_1eX.txt` is a link, the program writes straight through it.
+Both programs, Rust and Python, write the result to `fib_1eX.tmp.txt` in the same folder. When the result is complete, that file gets the name `fib_1eX.txt`. So a run that fails or that you stop leaves an earlier `fib_1eX.txt` as it was. If you stop the Rust program while it writes, the `.tmp.txt` file stays. The Python program removes it after Ctrl-C. It stays when the system ends the Python program in another way, for example with `kill`. The next run of that size, in Python or Rust, empties a file that stayed and uses it again. If another run is using it, the program takes `fib_1eX.tmp.2.txt`, and so on. You can delete these files when no run is active. A pattern such as `fib_1e*.txt` matches them too. To replace a file, the disk must hold both the old and the new one. If `fib_1eX.txt` is a link, the program writes straight through it.
 
 X = 5 (the `LARGE_RUN_THRESHOLD`) is refused without `--yes`: `Error: 5 is a large run; pass --yes to proceed.` With `--yes` it prints a two-line warning to standard error and proceeds. The Python program is slower, so it already asks for `--yes` at X = 4.
 
