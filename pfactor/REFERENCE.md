@@ -4,7 +4,7 @@ For people who use the program in a script, or who maintain it. The lesson is in
 
 ## Usage
 
-Both programs factor positive integers into primes by [trial division](README.md#divide-and-divide-and-divide), [Pollard's rho](README.md#a-birthday) and [elliptic curves](README.md#buy-a-ticket). The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus. For every positive integer argument the program prints a line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`, and under it a line with every factor of the number, for example `  factors: 1, 97`. A number it cannot finish within its work budget prints its proven primes followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3; the note `  factors omitted: factorization incomplete` then takes the place of its list. Five flags add what follows from [the factorization](#what-the-factors-tell-you): `--tree` draws it as a factor tree, `--trace` says which method found each prime, `--facts` prints the number's arithmetic functions, and `--gcd` and `--lcm` combine several numbers.
+Both programs factor positive integers into primes by [trial division](README.md#divide-and-divide-and-divide), [Pollard's rho](README.md#a-birthday) and [elliptic curves](README.md#buy-a-ticket). The Python program (`pfactor.py`) and the Rust program (`pfactor-rs`) implement the same pipeline and print the same lines for the same arguments; they share one test corpus. For every positive integer argument the program prints a line giving its prime factorization, for example `360 = 2^3 × 3^2 × 5`, `97 = 97 (prime)` and `1 = 1 (unit)`, and under it a line with every factor of the number, for example `  factors: 1, 97`. A number it cannot finish within its work budget prints the primes it found followed by the remaining composite part as `c<digits> (composite, unfactored)` and the exit status is 3; the note `  factors omitted: factorization incomplete` then takes the place of its list. Five flags add what follows from [the factorization](#what-the-factors-tell-you): `--tree` draws it as a factor tree, `--trace` says which method found each prime, `--facts` prints the number's arithmetic functions, and `--gcd` and `--lcm` combine several numbers.
 
 Two letters stand in the output and the options of the [elliptic curves](README.md#buy-a-ticket). B1 is the limit of a try: its k steps are built of the primes up to B1. σ (sigma) is the number that picks one curve. It is not the σ(n) of `--facts`, which is the [sum of the divisors](#what-the-factors-tell-you).
 
@@ -61,7 +61,7 @@ The factors are listed in ascending order on one line. A number with more than 1
 
 A tree splits each composite into its smallest prime and the rest. A prime or 1 is just its value, and a number with more than 64 prime factors, counted with multiplicity, gets a one-line omission note instead. A trace line for 1 does not exist, since 1 has no primes. In `no divisor up to √p`, p is the prime itself: it is what was left when the square-root bound was reached.
 
-When a factorization is incomplete (exit 3), its factors, tree and facts are replaced by omission notes (the tree note says incomplete even if there are also more than 64 factors), its trace lists only the proven primes, and if any number is incomplete the gcd and lcm lines are replaced by a single note.
+When a factorization is incomplete (exit 3), its factors, tree and facts are replaced by omission notes (the tree note says incomplete even if there are also more than 64 factors), its trace lists only the primes found so far, and if any number is incomplete the gcd and lcm lines are replaced by a single note.
 
 Exit status:
 
@@ -283,7 +283,7 @@ Each prime in the output is either found as a divisor, proven by the trial-divis
 
 ### How a prime is accepted
 
-Above that bound primality comes from the strong Baillie-PSW test (a strong probable-prime test to base 2 combined with a strong Lucas test). A prime always passes. A composite that passes is a Baillie-PSW pseudoprime; none is known, but none is proven impossible, so for cofactors of 100003² or more a "prime" verdict is a very strong probabilistic claim and the output labels it `bpsw` rather than proven. Below 100003² the verdict comes from trial division alone and is exact.
+Above that bound primality comes from the strong Baillie-PSW test (a strong probable-prime test to base 2 combined with a strong Lucas test). A prime always passes. A composite that passes is a Baillie-PSW pseudoprime; none is known, but none is proven impossible, so for a prime of 100003² = 10,000,600,009 or more the verdict is a very strong claim and not a proof. The output does not mark such primes. `--trace` says `found by Baillie–PSW` only when neither rho nor ECM was needed to reach the prime; otherwise it names the method that split the number. Below 100003² the verdict comes from trial division alone and is exact.
 
 ### Inner workings
 

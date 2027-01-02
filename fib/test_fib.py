@@ -350,8 +350,15 @@ class TestMain(unittest.TestCase):
         self.assertEqual(os.listdir("."), [])
 
     def test_threshold_boundary_x5_also_refused(self):
-        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+        with (
+            patch.object(fib, "generate_fibonacci") as gen,
+            redirect_stderr(io.StringIO()) as err,
+            self.assertRaises(SystemExit) as cm,
+        ):
             self._run_main(["5"])
+        self.assertEqual(cm.exception.code, 1)
+        self.assertIn("--yes", err.getvalue())
+        gen.assert_not_called()
         self.assertEqual(os.listdir("."), [])
 
     def test_interactive_large_x_warns_and_aborts_on_no(self):
@@ -750,6 +757,11 @@ class TestStdoutThatGoesAway(unittest.TestCase):
             def flush(self):
                 self.calls += 1
                 raise OSError(f"flush {self.calls}")
+
+            def close(self):
+                # The garbage collector closes it, and a flush that fails there writes a
+                # complaint to stderr, which another test may be reading.
+                pass
 
         for flush_first, first in ((False, "write 1"), (True, "flush 1")):
             out, err = Numbered(), io.StringIO()

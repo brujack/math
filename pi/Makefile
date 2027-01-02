@@ -77,6 +77,10 @@ export DIFF_ABS STATUS_OUT_ABS SURVIVORS_OUT_ABS
 # The unchanged tests run in the copy first: a module that cannot be imported there (a local file the
 # cp lines leave out) kills every mutant, which reads as green. No bytecode: a .pyc left by this run
 # could be loaded in place of a mutant of the same size written in the same second.
+# They run again after the mutants, without a shard or in shard 0/n: tests that fail the second
+# time in one folder (a left-behind file) kill every mutant, which also reads as green. That
+# failure is kept until the status script has written STATUS_OUT and SURVIVORS_OUT. Its reason goes
+# on a first line of its own; a survivor count stays in front, where mutation-survivor-report.sh reads it.
 # The mutants run with unittest's -f: one failing test kills a mutant, so running the others only costs
 # time (a survivor still runs them all). cosmic-ray.toml keeps the exact command that
 # mutation_weakening.py requires.
@@ -109,11 +113,13 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	  if [ -f save_file.py ]; then cp -- save_file.py "$$work/pi/" || exit 1; fi; \
 	  ln -s "$$(cd .. && pwd)/scripts" "$$work/scripts" || exit 1; \
 	  cd "$$work/pi" || exit 1; \
-	  if [ "$$MODE" != plan ] && ! PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_pi > "$$work/unchanged.out" 2>&1; then \
+	  unchanged_tests() { \
+	    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_pi > "$$work/unchanged.out" 2>&1 && return 0; \
 	    cat "$$work/unchanged.out" >&2; \
-	    printf "error: the unchanged tests fail in the copied folder; is a local file missing there?\n" >&2; \
-	    exit 1; \
-	  fi; \
+	    printf "error: the unchanged tests fail %s\n" "$$1" >&2; \
+	    return 1; \
+	  }; \
+	  if [ "$$MODE" != plan ]; then unchanged_tests "in the copied folder; is a local file missing there?" || exit 1; fi; \
 	  cosmic-ray init cosmic-ray.toml "$$SESSION" || exit 1; \
 	  if [ "$$MODE" = full ]; then \
 	    python3 ../scripts/cosmic_ray_prune.py equivalents "$$SESSION" mutants-equivalent.toml --full-run || exit 1; \
@@ -140,12 +146,20 @@ MUTANTS_BODY = $(MUTANTS_CAP); \
 	  cr-report "$$SESSION" --show-output --show-diff > "$$REPORT" || exit 1; \
 	  cr-report "$$SESSION" | tail -5; \
 	  cp -- "$$SESSION" "$$REPORT" "$$out/" || exit 1; \
-	  if [ "$$MODE" = head ]; then exit 0; fi; \
+	  second=0; \
+	  case "$${MUTANT_SHARD}" in "" | 0/*) unchanged_tests "after the mutants ran; does a test leave something behind?" || second=1 ;; esac; \
+	  if [ "$$MODE" = head ]; then exit "$$second"; fi; \
 	  cd "$$proj" || exit 1; \
 	  set -- "$$sp" "$${CELL_LABEL}"; \
 	  set -- "$$@" --max-survivors 0; \
 	  if [ -n "$${SURVIVORS_OUT_ABS}" ]; then set -- "$$@" --survivors "$${SURVIVORS_OUT_ABS}"; fi; \
 	  python3 ../scripts/cosmic_ray_cell_status.py "$$@" > "$$work/status.out"; rc=$$?; \
+	  if [ "$$second" -ne 0 ]; then \
+	    rc=1; \
+	    over="$$(sed -n "1s/^red: .* — \([0-9][0-9]* surviving exceeds .*\)/\1, and /p" "$$work/status.out")"; \
+	    { printf "red: %s — %sthe unchanged tests fail after the mutants ran\n" "$${CELL_LABEL}" "$$over" && cat "$$work/status.out"; } > "$$work/red.out" || exit 1; \
+	    mv -- "$$work/red.out" "$$work/status.out" || exit 1; \
+	  fi; \
 	  cat "$$work/status.out"; \
 	  if [ -n "$${STATUS_OUT_ABS}" ]; then cp -- "$$work/status.out" "$${STATUS_OUT_ABS}" || exit 1; fi; \
 	  exit "$$rc"
