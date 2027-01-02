@@ -761,6 +761,87 @@ class CopiedFolderE2E(unittest.TestCase):
         # The last run is of a mutant, not of the unchanged module.
         self.assertNotEqual(runs[-1], runs[0], runs)
 
+    def build_failing_second_run_with_survivors(self) -> None:
+        """Tests that check nothing about a mutant, so it survives, and that fail the second
+        time they see the unchanged module in one folder."""
+        original = hashlib.sha256((self.sc.sq / "sq.py").read_bytes()).hexdigest()
+        test = (
+            "import hashlib\nimport pathlib\n"
+            + IMPORTS_SQ
+            + "    def test_squares(self):\n"
+            "        source = pathlib.Path(sq.__file__).read_bytes()\n"
+            f"        if hashlib.sha256(source).hexdigest() == {original!r}:\n"
+            "            mark = pathlib.Path('left.behind')\n"
+            "            self.assertFalse(mark.exists(), 'left.behind is there')\n"
+            "            mark.write_text('')\n"
+        )
+        self.sc.build(test, test + "\n# head\n")
+
+    def test_a_red_second_run_still_delivers_status_and_survivors(self) -> None:
+        self.build_failing_second_run_with_survivors()
+        workspace = self.sc.root / "workspace"
+        workspace.mkdir()
+        summary = self.sc.root / "summary.md"
+        env = self.sc.env | {
+            "GITHUB_WORKSPACE": str(workspace),
+            "GITHUB_STEP_SUMMARY": str(summary),
+        }
+        result = run(
+            ["bash", "scripts/mutation-python-cell.sh", "sq", "0", "1"],
+            self.sc.repo,
+            env,
+        )
+        text = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0, text[-3000:])
+        self.assertIn(SECOND_RUN_ERROR, text, text[-3000:])
+        survivors = (workspace / "survivors" / "sq-0.txt").read_text().splitlines()
+        self.assertGreater(len(survivors), 0, text[-3000:])
+        status = (workspace / "status" / "sq-0").read_text().splitlines()
+        self.assertEqual(
+            status[0],
+            f"red: sq-0 \u2014 {len(survivors)} surviving exceeds --max-survivors 0, "
+            "and the unchanged tests fail after the mutants ran",
+        )
+        # The status script's whole output is kept under that line.
+        self.assertEqual(
+            status[1],
+            f"red: sq-0 \u2014 {len(survivors)} surviving exceeds --max-survivors 0",
+        )
+        self.assertGreater(len(status), 2, status)
+        self.assertEqual(summary.read_text().splitlines(), status[:1])
+
+        report = self.sc.root / "report.md"
+        reported = run(
+            ["bash", "scripts/mutation-survivor-report.sh"],
+            self.sc.repo,
+            self.sc.env
+            | {
+                "ARTIFACT_DIR": str(workspace),
+                "EXPECTED_STATUS_UNITS": "sq-0",
+                "RUN_URL": "url",
+                "REF": "ref",
+                "EVENT": "event",
+                "OUT_DIR": str(workspace / "out"),
+                "GITHUB_STEP_SUMMARY": str(report),
+            },
+        )
+        self.assertEqual(reported.returncode, 0, reported.stderr)
+        count = len(survivors)
+        self.assertIn(
+            f"| sq | 1/1 | 0 | {count} | 0 | {count} | 1 red |", report.read_text()
+        )
+
+    def test_a_red_second_run_turns_a_green_status_red(self) -> None:
+        self.build_leaving_a_file()
+        status = self.sc.root / "status"
+        self.make("mutants", f"STATUS_OUT={status}")
+        lines = status.read_text().splitlines()
+        self.assertEqual(
+            lines[0],
+            "red: sq \u2014 the unchanged tests fail after the mutants ran",
+        )
+        self.assertRegex(lines[1], r"^green: sq .* 0 surviving, ")
+
 
 if __name__ == "__main__":
     unittest.main()
