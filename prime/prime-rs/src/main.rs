@@ -12,7 +12,7 @@ Algorithm: parallel segmented Sieve of Eratosthenes
       packed bitset (1 bit per odd number → 32 KB per segment, fits in L2).
     * Group segments into BLOCK_SIZE-number blocks processed by rayon::par_iter.
     * Stream each block's primes to the output file before moving to the next,
-      bounding peak RAM to ~50 MB regardless of N.
+      which keeps peak RAM near 50 MB up to about N = 14; above that Phase 1 sets it.
     * Progress thread reports % complete and sieve rate (M numbers/s).
 
 Build:
