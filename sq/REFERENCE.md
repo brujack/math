@@ -125,7 +125,7 @@ It has ten digits. The next one, 10^10, has eleven. All of this is proven by the
 
 - The program takes the number of digits as 10^N rather than N, so the formula for [K](#where-the-list-ends) is applied to D = 10^N.
 - The stopping test is the comparison k² < [L](#where-the-list-ends), not a digit count, so no string conversion happens per iteration.
-- Rust detects overflow of k² with `checked_mul`; with N=1 the largest value, 9,999,800,001, is far below `u64::MAX`, so the check never triggers in practice.
+- Rust detects overflow of k² with `checked_mul`; with N=1 the largest value it checks, 10,000,000,000 from k = 100,000, is far below `u64::MAX`, so the check never triggers in practice.
 - Both programs always write the file, and print the list only with `--show`.
 
 ## Build and test

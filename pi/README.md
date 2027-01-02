@@ -27,7 +27,7 @@ It is part of the [math repository](../README.md). If you only want to run it, g
 
 ## What it computes
 
-π is the distance around a circle divided by the distance across it: 3.14159265… Its digits never end, and they never fall into a pattern that repeats. You say how many you want, and our programs, one in Python and one in Rust, write them into a file. The last one is cut off, not rounded: what you get are the true first digits of π [[4](#references)], [[5](#references)] ([why this matters](REFERENCE.md#the-error-bound-in-full)).
+π is the distance around a circle divided by the distance across it: 3.14159265… Its digits never end, and they never fall into a pattern that repeats. You say how many you want, and our programs, one in Python and one in Rust, write them into a file. The last one is cut off, not rounded, because we want the first digits of π as they are [[4](#references)], [[5](#references)] ([how sure we can be of them](REFERENCE.md#the-error-bound-in-full)).
 
 ## How it works
 

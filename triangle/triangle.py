@@ -534,7 +534,8 @@ def _label_cell(
 def render(t: Triangle, width: int, height: int) -> list[str]:
     """Draw the triangle as braille text, width x height character cells.
 
-    Vertices A, B and C are labelled in the cell just outside each corner.
+    Vertices A, B and C are labelled in the cell just outside each corner. Where two
+    labels fall in one cell, the later one covers the earlier one.
     Raises ValueError when the canvas is too small to hold the drawing.
     """
     if width < _MIN_WIDTH or height < _MIN_HEIGHT:
