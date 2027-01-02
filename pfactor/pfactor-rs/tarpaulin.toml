@@ -1,0 +1,10 @@
+# Read by `cargo tarpaulin` run in this directory. The default engine on Linux,
+# ptrace, segfaults when two threads meet a breakpoint; llvm uses none (ADR-0019).
+[default]
+engine = "Llvm"
+# With llvm the limit holds for a whole test binary (default 60 s, too short for
+# zeta's), so it is not below CI's `timeout-minutes: 30`: that ends a hang.
+timeout = "30m"
+# Its own build directory: a later `cargo build` would keep instrumented
+# programs, which write *.profraw into the directory they run in.
+target-dir = "target/tarpaulin-build"

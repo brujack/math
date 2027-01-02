@@ -267,6 +267,7 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
                 "nextest.toml",
                 "install_deps.sh",
                 "save.rs.tmpl",
+                "tarpaulin.toml",
             },
         )
         self.assertEqual(rcf.CRATES_OF, {"save.rs.tmpl": rcf.SAVE_CRATES})
@@ -470,6 +471,45 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
         modes = {line.split("\t")[1]: line.split()[0] for line in listing}
         self.assertEqual(sorted(modes), sorted(rendered))
         self.assertEqual({r for r, m in modes.items() if m != "100755"}, set())
+
+    def test_coverage_of_every_crate_uses_the_llvm_engine(self):
+        # tarpaulin's ptrace engine segfaults when two threads meet a breakpoint
+        # (ADR-0019, amendment of 2027-01-02). A file that does not parse makes
+        # tarpaulin warn and go on with ptrace, so read it as TOML here.
+        for crate in rcf.CRATES:
+            with self.subTest(crate=crate):
+                path = REPO_ROOT / crate / f"{crate}-rs" / "tarpaulin.toml"
+                config = tomllib.loads(path.read_text())
+                self.assertEqual(config["default"]["engine"], "Llvm")
+                self.assertEqual(set(config), {"default"})
+
+    def test_coverage_builds_apart_from_the_ordinary_build(self):
+        # tarpaulin 0.38 instruments through RUSTC_WRAPPER, which cargo does not
+        # fingerprint: in target/ a later `cargo build` would keep the
+        # instrumented program, which writes *.profraw where it runs.
+        for crate in rcf.CRATES:
+            with self.subTest(crate=crate):
+                path = REPO_ROOT / crate / f"{crate}-rs" / "tarpaulin.toml"
+                config = tomllib.loads(path.read_text())
+                self.assertEqual(
+                    config["default"]["target-dir"], "target/tarpaulin-build"
+                )
+
+    def test_the_coverage_job_limit_ends_a_hang_before_tarpaulin_does(self):
+        # With llvm, tarpaulin's limit (60 s by default) holds for a whole test
+        # binary, and zeta's need more. It must not be below the job's own limit.
+        import yaml
+
+        for crate in rcf.CRATES:
+            with self.subTest(crate=crate):
+                path = REPO_ROOT / crate / f"{crate}-rs" / "tarpaulin.toml"
+                limit = tomllib.loads(path.read_text())["default"]["timeout"]
+                self.assertRegex(limit, r"^[0-9]+m$")
+                workflow = yaml.safe_load(
+                    (REPO_ROOT / f".github/workflows/{crate}-rs.yml").read_text()
+                )
+                job = workflow["jobs"]["coverage"]["timeout-minutes"]
+                self.assertGreaterEqual(int(limit.removesuffix("m")), job)
 
     def test_repo_matches_templates(self):
         drift = rcf.check(REPO_ROOT, rcf.KINDS, rcf.PYTHON_KINDS)
