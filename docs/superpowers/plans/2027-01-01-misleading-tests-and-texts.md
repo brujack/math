@@ -1,5 +1,7 @@
 # Tests That Can Mislead, and Texts That Are Not True
 
+> **Status: DONE** — merged as math#411 on 2027-01-02.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Tests fail only for the fault they name, no shell test asks GitHub, and sentences that are not true are corrected.
