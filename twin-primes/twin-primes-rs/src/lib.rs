@@ -40,8 +40,7 @@ pub fn fmt_int(n: u64) -> String {
 
 /// Sieve odd numbers in [lo, lo + seg) ∩ [lo, limit] using `small_primes`.
 ///
-/// Packed bitset: bit index i ↔ number lo + 2*i. 1 = composite, 0 = prime.
-/// `lo` must be odd and `seg` even.
+/// Packed bitset: bit i ↔ number lo + 2*i (1 = composite, 0 = prime); `lo` odd, `seg` even.
 pub fn sieve_segment(lo: u64, limit: u64, small_primes: &[u64], seg: u64) -> Vec<u64> {
     debug_assert!(seg.is_multiple_of(2), "seg must be even to keep lo odd");
     let hi = (lo + seg).min(limit + 1); // exclusive
@@ -90,8 +89,9 @@ pub fn find_twin_primes<W: Write>(limit: u64, out: &mut W) -> io::Result<u64> {
     find_twin_primes_sized(limit, out, SEG_SIZE)
 }
 
-/// As `find_twin_primes`, with the segment size `seg` (even) chosen by the caller.
+/// As `find_twin_primes`, with the segment size `seg` (even, not 0) chosen by the caller.
 pub fn find_twin_primes_sized<W: Write>(limit: u64, out: &mut W, seg: u64) -> io::Result<u64> {
+    assert_ne!(seg, 0, "seg must not be 0");
     debug_assert!(seg.is_multiple_of(2), "seg must be even to keep lo odd");
     if limit < 5 {
         return Ok(0);

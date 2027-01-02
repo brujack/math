@@ -139,15 +139,15 @@ pub fn find_primes<W: Write>(limit: u64, out: &mut W) -> io::Result<u64> {
     find_primes_sized(limit, out, BLOCK_SIZE, SEG_SIZE).map(|(count, _)| count)
 }
 
-/// `find_primes` with explicit block and segment sizes (both even).  Returns
-/// (prime count, numbers processed in phase 2); tests use small sizes to cross
-/// block and segment boundaries.
+/// `find_primes` with explicit block and segment sizes (even, not 0).  Returns (prime count,
+/// numbers processed in phase 2); tests use small sizes to cross block and segment boundaries.
 pub fn find_primes_sized<W: Write>(
     limit: u64,
     out: &mut W,
     block: u64,
     seg: u64,
 ) -> io::Result<(u64, u64)> {
+    assert_ne!(block.min(seg), 0, "block and seg must not be 0");
     debug_assert!(block.is_multiple_of(2), "block must be even");
     debug_assert!(seg.is_multiple_of(2), "seg must be even");
     if limit < 2 {

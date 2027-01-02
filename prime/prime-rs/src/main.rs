@@ -613,6 +613,19 @@ mod tests {
         assert_eq!((primes.len(), processed), (0, 0));
     }
 
+    // limit 1 returns before any page, so these fail at once, not hang, without the check.
+    #[test]
+    #[should_panic(expected = "block and seg must not be 0")]
+    fn test_find_primes_sized_refuses_a_block_of_zero() {
+        sized_primes(1, 0, 16);
+    }
+
+    #[test]
+    #[should_panic(expected = "block and seg must not be 0")]
+    fn test_find_primes_sized_refuses_a_segment_of_zero() {
+        sized_primes(1, 64, 0);
+    }
+
     proptest! {
         #[test]
         fn prop_sieve_elements_are_primes(limit in 2u64..=1_000u64) {

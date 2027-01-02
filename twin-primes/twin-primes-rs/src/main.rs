@@ -407,6 +407,13 @@ mod tests {
         (count, String::from_utf8(buf).unwrap())
     }
 
+    // limit 1 returns before any page, so this fails at once, not hangs, without the check.
+    #[test]
+    #[should_panic(expected = "seg must not be 0")]
+    fn test_find_twin_primes_sized_refuses_a_segment_of_zero() {
+        sized_output(1, 0);
+    }
+
     #[test]
     fn test_find_twin_primes_sized_matches_naive_at_known_limits() {
         for limit in [13u64, 1000, 1001] {
