@@ -66,7 +66,7 @@ make test       # lint, cargo nextest, CLI contract check
 ```
 
 Every program follows one CLI contract (ADR-0058): `make test` ends with `scripts/cli_contract.py --rust`.
-All crates are treated identically (operator rule): each crate's `Makefile`, `rustfmt.toml`, `.config/nextest.toml`, `install_deps.sh`, `<crate>-rs.yml` and `release-<crate>-rs.yml`, and `src/save.rs` (14 crates), is rendered from `scripts/crate_templates/` by `scripts/render_crate_files.py`, and so are the Python projects' `Makefile`, `install_deps.sh`, `<project>-py.yml`, `pyrightconfig.json`, `cosmic-ray.toml` and `save_file.py` (11 projects) (from `scripts/crate_templates/python/`; only placeholders: `@CRATE@` directory, `@MODULE@` module); edit the template, run `--write`, never a copy: `tests/test_crate_uniformity.py` fails on drift.
+All crates are treated identically (operator rule): each crate's `Makefile`, `rustfmt.toml`, `tarpaulin.toml` (coverage with `llvm`, never ptrace: ADR-0019), `.config/nextest.toml`, `install_deps.sh`, `<crate>-rs.yml` and `release-<crate>-rs.yml`, and `src/save.rs` (14 crates), is rendered from `scripts/crate_templates/` by `scripts/render_crate_files.py`, and so are the Python projects' `Makefile`, `install_deps.sh`, `<project>-py.yml`, `pyrightconfig.json`, `cosmic-ray.toml` and `save_file.py` (11 projects) (from `scripts/crate_templates/python/`; only placeholders: `@CRATE@` directory, `@MODULE@` module); edit the template, run `--write`, never a copy: `tests/test_crate_uniformity.py` fails on drift.
 A single root `ruff.toml` serves every Python sub-project via ancestor discovery; keep one and never create per-subproject configs. It uses `extend-select` over ruff's default rule set (pinned by `tests/test_ruff_config.py`); new defaults arrive only with a deliberate ruff pin bump, gated by that PR's `make lint`. → ai-config/docs/knowledge/math-quick-reference.md § Ruff config
 Every `pip install` in a workflow or Python `install_deps.sh` pins `name==X.Y.Z`, one version per package (`tests/test_tool_pins.py`); bump in the templates. CI pip and curl calls retry (`tests/test_download_retries.py`). → ai-config/docs/knowledge/math-quick-reference.md § Ruff config
 Root `make lint` runs `ruff check .`, `ruff format --check` on `git ls-files '*.py'` (never `.`: rewrites markdown), `lint-hooks` and `lint-workflows` (actionlint 1.7.12; skips if absent, fails if `CI=true`). → ai-config/docs/knowledge/math-quick-reference.md § Ruff config
@@ -239,7 +239,6 @@ Python high-precision calculators (`pi`, `e`, `factorial`) must fall back to ser
 **Any change to this repository must update the relevant CLAUDE.md file(s) before finishing**: stale documentation is worse than none.
 
 Per-change update map (new function, Makefile target, dependency, test class, project, behaviour change, rule change) and the new-project checklist (workflow, badge, CI table, loops in `scripts/pre-commit` and `scripts/pre-push`). → ai-config/docs/knowledge/math-claude-md-maintenance.md § Update map
-Sub-project `CLAUDE.md` files hold implementation detail; this file is the entry point. → ai-config/docs/knowledge/math-claude-md-maintenance.md § Update map
 
 ## Notes
 
