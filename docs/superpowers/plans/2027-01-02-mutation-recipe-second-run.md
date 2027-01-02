@@ -1,5 +1,7 @@
 # The Unchanged Tests Run Again After the Mutants
 
+> **Status: DONE** — merged as math#412 on 2027-01-02.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A Python mutation run is red when the project's unchanged tests fail after the mutants ran, because then the mutants may have been counted as caught for the wrong reason.
