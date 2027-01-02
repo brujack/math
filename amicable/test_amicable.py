@@ -774,6 +774,11 @@ class TestStdoutThatGoesAway(unittest.TestCase):
                 self.calls += 1
                 raise OSError(f"flush {self.calls}")
 
+            def close(self):
+                # The garbage collector closes it, and a flush that fails there writes a
+                # complaint to stderr, which another test may be reading.
+                pass
+
         for flush_first, first in ((False, "write 1"), (True, "flush 1")):
             out, err = Numbered(), io.StringIO()
             with (
