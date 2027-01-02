@@ -399,7 +399,7 @@ class TestRunCaseAtATerminal(unittest.TestCase):
     def test_terminal_queues_no_echo_that_nothing_would_read(self):
         # On macOS the last close of a terminal waits until its output is read.
         source = "import termios\nprint(bool(termios.tcgetattr(0)[3] & termios.ECHO))\n"
-        self.assertEqual(self._run(source, b"\\x04").stdout, "False\n")
+        self.assertEqual(self._run(source, b"\x04").stdout, "False\n")
 
     def test_second_read_after_the_end_of_input_blocks(self):
         source = "import sys\nsys.stdin.readline()\nsys.stdin.readline()\n"
@@ -527,6 +527,18 @@ class TestInputCasesCanFail(unittest.TestCase):
         self.assertEqual(
             failures, ["case 10 (terminal, not text): 'Traceback' on stderr"]
         )
+
+    def test_decoding_error_shown_for_not_text_fails_case_10(self):
+        for stream in ("stdout", "stderr"):
+            with self.subTest(stream=stream):
+                new = (
+                    "    except ValueError as error:\n"
+                    f"        print(f'Error: {{error}}', file=sys.{stream})\n"
+                )
+                self.assertEqual(
+                    self._failures(_TEXT_BRANCH, new, 10),
+                    ["case 10 (terminal, not text): shows Python's decoding error"],
+                )
 
     def test_wrong_exit_for_not_text_fails_case_10(self):
         self.assertEqual(

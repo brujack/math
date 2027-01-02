@@ -87,7 +87,7 @@ Saved SVG to out-2.svg
 - `solve(values, radians=False)` — returns `Solved(solutions, extras)`. Covers SSS, SAS, ASA, AAS and SSA; SSA yields 0, 1 or 2 solutions. Raises `TriangleInputError` (exit 2) for unusable input and `NoTriangle` (exit 1) when no triangle fits.
 - `Triangle`, `Extra`, `Solved` — frozen dataclasses. Values beyond the determining set come back as `Extra(name, given, solved)`.
 - `render(t, width, height)` — braille drawing: 2x4 dots per cell, drawn so a length is the same number of dots in x and y, vertices labelled A, B, C. Piped output uses a fixed 60 x 20 canvas; a terminal uses its width, with the height capped at 20.
-- `main(argv)` — parses args, prompts when needed, prints the table, extras and drawing, returns the exit code. At a prompt an answer that is not text prints `Invalid input: the answer is not text.` to stderr and the same value is asked again. Closed stdin counts as not a terminal.
+- `main(argv)` — parses args, prompts when needed, prints the table, extras and drawing, returns the exit code. At a prompt an answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.` to stderr and the same value is asked again. Closed stdin counts as not a terminal.
 
 ## Important Behavior
 

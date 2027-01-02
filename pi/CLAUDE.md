@@ -59,7 +59,7 @@ python3 pi.py
 CLI contract: `python3 pi.py [DIGITS] [--show] [--yes] [--smoke]`.
 
 - With `DIGITS` it never prompts. `DIGITS >= LARGE_RUN_THRESHOLD` (1,000,001) exits 1 naming `--yes` unless `--yes` is passed.
-- With no `DIGITS` at a terminal it prompts for the digit count (and a `(y/n)` confirmation at or above the threshold, EOF reading as no with exit 0). On a non-TTY stdin with no `DIGITS` it exits 2; EOF at the number prompt exits 1. An answer that is not text prints `Invalid input: the answer is not text.`; the number prompt asks again and the confirmation reads it as no and asks for another size. Closed stdin counts as not a terminal.
+- With no `DIGITS` at a terminal it prompts for the digit count (and a `(y/n)` confirmation at or above the threshold, EOF reading as no with exit 0). On a non-TTY stdin with no `DIGITS` it exits 2; EOF at the number prompt exits 1. An answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.`; the number prompt asks again and the confirmation reads it as no and asks for another size. Closed stdin counts as not a terminal.
 - The result is always written to `pi_<digits>_digits.txt`; `--show` additionally prints the digit string (the file's digit line) on its own line.
 - `--smoke` runs at `SMOKE_SIZE` (10000) and takes no `DIGITS`.
 - `make test` also runs `python3 ../scripts/cli_contract.py pi.py`.
@@ -99,6 +99,7 @@ CLI:
 - `SMOKE_SIZE` (10000), `LARGE_RUN_THRESHOLD` (1_000_001): contract constants, pinned by `TestCliContractConstants`.
 - `parse_args(argv: list[str] | None = None) -> argparse.Namespace`: `argparse` namespace with optional `size` positional plus `--show`, `--yes`, `--smoke`.
 - `refuse_large_run(size, yes)`: exits 1 naming `--yes` when `size >= LARGE_RUN_THRESHOLD` and not `yes`.
+- `_confirm_large_size(digits)`: the y/n question before a large run at the prompt. False asks for another size; end of input exits 0.
 - `get_target_digits(args)`: returns `args.size` (after `refuse_large_run`) if provided, otherwise loops on interactive stdin input; validates that the value is a positive integer.
 
 Main functions:

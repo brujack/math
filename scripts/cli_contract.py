@@ -620,6 +620,12 @@ def _crash_problems(result: CaseResult) -> list[str]:
     return [f"{mark!r} on stderr" for mark in _CRASH_MARKS if mark in result.stderr]
 
 
+def _decoding_problems(result: CaseResult) -> list[str]:
+    if _DECODING_ERROR in result.stdout + result.stderr:
+        return ["shows Python's decoding error"]
+    return []
+
+
 def _check_closed_stdin(result: CaseResult) -> list[str]:
     return _check_usage(result) + _crash_problems(result)
 
@@ -631,7 +637,7 @@ def _check_not_text(result: CaseResult) -> list[str]:
     problems: list[str] = []
     if result.returncode != 1:
         problems.append(f"exit {result.returncode}, expected 1")
-    problems += _crash_problems(result)
+    problems += _crash_problems(result) or _decoding_problems(result)
     if result.files:
         problems.append(f"wrote files: {sorted(result.files)}")
     return problems
@@ -737,6 +743,8 @@ def _build_closed_form_cases(args: list[str], expect: str = "") -> list[_Case]:
 
 
 # What a program writes to stderr when it ends by a fault of its own: Python, Rust.
+# The text of UnicodeDecodeError, which tells a user nothing.
+_DECODING_ERROR = "codec can't decode"
 _CRASH_MARKS = ("Traceback", "panicked")
 # What a program says when the input ends at its prompt.
 _NO_INPUT = "no input; pass"

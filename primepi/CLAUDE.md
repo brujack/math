@@ -39,7 +39,7 @@ python3 primepi.py --smoke             # lmo at N=6
 
 - **Saving:** `whole_file` opens it: the result goes to a working file (`primepi_1e<N>_<mode>.tmp.txt`), which gets the final name only when it is complete. A failed write exits 1 with `Error: cannot write <name>: <reason>`; a failed write, an error or Ctrl-C removes the working file and keeps an earlier result.
 - **Largest N:** lmo 13, table 12, meissel 11, legendre 10, `--compare` 10. No size needs `--yes`.
-- **Exit codes:** 0 success, 1 range, prompt or write error or Ctrl-C, 2 argument error, 3 the methods disagree. At the prompt an answer that is not text prints `Invalid input: the answer is not text.` to stderr and exits 1. Closed stdin counts as not a terminal.
+- **Exit codes:** 0 success, 1 range, prompt or write error or Ctrl-C, 2 argument error, 3 the methods disagree. At the prompt an answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.` to stderr and exits 1. Closed stdin counts as not a terminal.
 - **A step** is one φ(y, b) worked out or looked up, or one update of a cell. In `lmo` it is one ordinary leaf, one special leaf with u ≥ p_b, or one prime q of P2. A change of the counting code that moves a step count is a change of the documented figures.
 - **No published count in the program** (ADR-0064). They are in tests and documentation only.
 - **`meissel` has no separate P2 sum:** the lookup rule applies at every level.
