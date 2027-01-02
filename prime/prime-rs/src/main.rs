@@ -1142,17 +1142,25 @@ mod tests {
 
     // --- Progress thread must wake when work finishes, not after a 200 ms sleep ---
 
+    const TICK: std::time::Duration = std::time::Duration::from_millis(200);
+
+    /// Whether one of ten calls returns within a tick. A busy machine can hold up any single
+    /// call for that long, but a thread that sleeps out its tick holds up every one. Give the
+    /// call some work: a tiny one is over before the thread starts, and shows nothing.
+    fn returns_within_a_tick(mut call: impl FnMut()) -> bool {
+        (0..10).any(|_| {
+            let t = Instant::now();
+            call();
+            t.elapsed() < TICK
+        })
+    }
+
     #[test]
-    fn test_find_primes_tiny_returns_before_one_progress_tick() {
-        let mut buf = Vec::new();
-        let t = Instant::now();
-        let count = find_primes(100, &mut buf).unwrap();
-        let elapsed = t.elapsed();
-        assert_eq!(count, 25);
-        assert!(
-            elapsed < std::time::Duration::from_millis(200),
-            "find_primes(100) took {elapsed:?}, progress thread delayed it"
-        );
+    fn test_find_primes_returns_before_one_progress_tick() {
+        let quick = returns_within_a_tick(|| {
+            assert_eq!(find_primes(100_000, &mut Vec::new()).unwrap(), 9592)
+        });
+        assert!(quick, "the progress thread delays find_primes(100_000)");
     }
 
     #[test]
