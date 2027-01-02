@@ -17,6 +17,7 @@ scope: PR1
 - Work only in `.worktrees/totient`, with the main checkout's venv: `. /home/bruce/git-repos/personal/math/.venv/bin/activate`.
 - No new dependency, no threads or processes, no option for a method, a single x or a single φ(n), no change to `mertens`, `pfactor` or `pi`.
 - The program holds no published value of Φ. Published values are OEIS A064018 and stand in the tests and the documents only. No floating point decides a count or a printed digit.
+- No text claims a law that is only counted (N4): say up to which size a count goes.
 - One behaviour at a time: a failing test, the least code, the next test. Docstrings and comments in plain short English that say why.
 - Every choice that changes only the speed is a function or a constant with a test of its value (R8). No loop or slice may run too far without a test that sees it: use `strict=True` in `zip`, and functions that return bounds.
 - The Python tests read no other file of the repository. The whole test file runs in about ten seconds, because it runs once for every mutant.
@@ -328,3 +329,7 @@ depends_on: [6]
 5. After Task 7 run lint and both root suites once at the final commit, with `CI=true`, and `make -C totient mutants` in shards (V4).
 6. Phase 3, then ask the operator before the push. The pull request edits workflows and the mutation gates, so the operator merges it.
 7. After the merge write the plan for the Rust program: R11, R19, R20, and V1 to V5 for Rust.
+
+## Non-goal check
+
+One fresh reviewer, with this plan and the non-goals only, 2027-01-02: N1 CLEAR, N2 CLEAR, N3 CLEAR, N4 CLEAR. The reviewer noted that the constraints did not repeat N4, and that the texts of Task 6 are not written yet; the constraint on counted laws was added.
