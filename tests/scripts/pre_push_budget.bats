@@ -50,6 +50,20 @@ big_claude_md() { head -c "$1" /dev/zero | tr '\0' 'x' > "${FIX}/CLAUDE.md"; }
 
 head_sha() { "${REAL_GIT}" -C "${FIX}" rev-parse HEAD; }
 
+# stub_git <condition> <status>: a git ahead on PATH that exits <status> when <condition> holds.
+# Every other call goes to tests/helpers/git-fake, which answers for the remote without the
+# network. The stub leaves PATH first: git-fake runs the first other git there, which would
+# be the stub again.
+stub_git() {
+    {
+        printf '#!/usr/bin/env bash\n'
+        printf '%s && exit %s\n' "$1" "$2"
+        printf 'path=":${PATH}:"\npath="${path//:"%s":/:}"\npath="${path#:}"\n' "${STUBS}"
+        printf 'PATH="${path%%:}" exec "%s" "$@"\n' "${REPO_ROOT}/tests/helpers/git-fake"
+    } > "${STUBS}/git"
+    chmod +x "${STUBS}/git"
+}
+
 # Runs the hook in the fixture with a one-ref (or multi-line) push on stdin.
 run_hook() {
     cd "${FIX}" || return 1
@@ -133,8 +147,7 @@ run_hook() {
     sha="$(head_sha)"
     # Fails only the checker's `git show`; the checker's own `show sha:CLAUDE.md`
     # still works, so only a read of the checker from the commit can trip it.
-    printf '#!/usr/bin/env bash\n[[ "$1" == show && "${!#}" == *:scripts/claude_md_budget.py ]] && exit 128\nexec "%s" "$@"\n' "${REAL_GIT}" > "${STUBS}/git"
-    chmod +x "${STUBS}/git"
+    stub_git '[[ "$1" == show && "${!#}" == *:scripts/claude_md_budget.py ]]' 128
     run_hook "refs/heads/feat ${sha} refs/heads/feat ${ZEROS}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"refusing ${sha}: cannot read scripts/claude_md_budget.py from ${sha}"* ]]
@@ -145,8 +158,7 @@ run_hook() {
     big_claude_md 100
     commit_all "change"
     sha="$(head_sha)"
-    printf '#!/usr/bin/env bash\n[[ "$1" == ls-tree && "$*" == *scripts/claude_md_budget.py* ]] && exit 128\nexec "%s" "$@"\n' "${REAL_GIT}" > "${STUBS}/git"
-    chmod +x "${STUBS}/git"
+    stub_git '[[ "$1" == ls-tree && "$*" == *scripts/claude_md_budget.py* ]]' 128
     run_hook "refs/heads/feat ${sha} refs/heads/feat ${ZEROS}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"refusing ${sha}: cannot read tree of ${sha}"* ]]
@@ -173,8 +185,7 @@ run_hook() {
     big_claude_md 100
     commit_all "change"
     sha="$(head_sha)"
-    printf '#!/usr/bin/env bash\n[[ "$1" == diff ]] && exit 128\nexec "%s" "$@"\n' "${REAL_GIT}" > "${STUBS}/git"
-    chmod +x "${STUBS}/git"
+    stub_git '[[ "$1" == diff ]]' 128
     run_hook "refs/heads/feat ${sha} refs/heads/feat ${ZEROS}"
     [ "$status" -eq 1 ]
     [[ "${output}" == *"cannot determine whether it changes CLAUDE.md"* ]]
@@ -241,8 +252,7 @@ run_hook() {
     sha="$(head_sha)"
     # A real sha, because the secret scan runs first and blocks one it cannot resolve. Only the
     # two queries the base is derived from fail.
-    printf '#!/usr/bin/env bash\ncase "$*" in "merge-base "* | "rev-list --max-parents=0 "*) exit 1 ;; esac\nexec "%s" "$@"\n' "${REAL_GIT}" > "${STUBS}/git"
-    chmod +x "${STUBS}/git"
+    stub_git '[[ "$*" == "merge-base "* || "$*" == "rev-list --max-parents=0 "* ]]' 1
     # An existing remote sha, not zeros: with zeros the range code after the
     # check dies with 128 before the refusal is reported.
     run_hook "refs/heads/feat ${sha} refs/heads/feat ${old}"
