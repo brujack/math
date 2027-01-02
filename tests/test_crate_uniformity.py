@@ -484,9 +484,8 @@ class TestRepoCratesMatchTemplates(unittest.TestCase):
                 self.assertEqual(set(config), {"default"})
 
     def test_coverage_builds_apart_from_the_ordinary_build(self):
-        # tarpaulin 0.38 instruments through RUSTC_WRAPPER, which cargo does not
-        # fingerprint: in target/ a later `cargo build` would keep the
-        # instrumented program, which writes *.profraw where it runs.
+        # tarpaulin deletes `debug` in its build directory at every start and leaves
+        # instrumented programs there, which write *.profraw where they run.
         for crate in rcf.CRATES:
             with self.subTest(crate=crate):
                 path = REPO_ROOT / crate / f"{crate}-rs" / "tarpaulin.toml"

@@ -44,6 +44,7 @@ mutants.out.old/
 
 # Rust build artifacts
 target/
+*.profraw
 
 # Generated output files — can be very large
 pi_*_digits*.txt

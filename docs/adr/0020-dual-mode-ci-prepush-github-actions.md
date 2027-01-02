@@ -38,7 +38,7 @@ Two permanent, complementary gates:
 - Triggers only on `pull_request` targeting master — never on bare `push:`.
 - Runs full test + lint + coverage + audit suite on Linux (`ubuntu-latest`).
 - Is the merge gate — PRs cannot auto-merge without CI passing.
-- Linux is the authoritative environment for coverage measurement (tarpaulin ptrace).
+- Linux is the authoritative environment for coverage measurement (tarpaulin ptrace; since 2027-01-02 its `llvm` engine, see the amendment of ADR-0019).
 
 Both gates are permanent. The pre-push hook header documents this explicitly to prevent future removal.
 

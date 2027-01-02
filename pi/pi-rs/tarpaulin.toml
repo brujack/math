@@ -5,6 +5,6 @@ engine = "Llvm"
 # With llvm the limit holds for a whole test binary (default 60 s, too short for
 # zeta's), so it is not below CI's `timeout-minutes: 30`: that ends a hang.
 timeout = "30m"
-# Its own build directory: a later `cargo build` would keep instrumented
-# programs, which write *.profraw into the directory they run in.
+# Its own build directory: tarpaulin deletes `debug` in it at every start and
+# leaves instrumented programs there, which write *.profraw where they run.
 target-dir = "target/tarpaulin-build"

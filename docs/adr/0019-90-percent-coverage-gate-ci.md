@@ -39,11 +39,11 @@ The decision above says that ptrace is the authoritative backend. Since this dat
 
 **Cause.** The ptrace engine sets a breakpoint per line and removes it at the first hit. When a second thread hits that line, `Breakpoint::process` switches the breakpoint on again before it steps over it. A first thread that passes the line in that moment is taken as already handled and goes on without being set back, in the middle of an instruction. Measured on `claude`: a private build of tarpaulin 0.38.1 that waits 300 µs at that point ended 12 of 12 runs of a small program with 8 threads with `A segfault occurred while executing tests`; without the wait 12 of 12 passed. Nothing in this repository is at fault.
 
-**The other engine.** `llvm` uses no breakpoints. With it all 17 crates measured 98.0% to 99.69% on `claude`. With warm GMP builds the crates measured before the change took 8 to 31 s, where ptrace took 55 to 141 s.
+**The other engine.** `llvm` uses no breakpoints. With it all 17 crates measured 98.0% to 99.69% on `claude`. It is somewhat faster: with tarpaulin 0.37.5, the version that CI pins, and 16 cores it took 25 s against 32 s for prime, and 18 s against 26 s for perfect-numbers.
 
-**Time limit.** With `llvm`, tarpaulin's limit (60 s by default) holds for a whole test binary, and two of zeta's took 64 and 68 s. The same file sets `timeout = "30m"` for every crate, which is not below the coverage job's `timeout-minutes: 30`, so the job limit is what ends a hang.
+**Time limit.** With `llvm`, tarpaulin's limit (60 s by default) holds for a whole test binary, and zeta's need more: up to 73 s with 0.38.1, and up to 174 s with 0.37.5, which also instruments every dependency (`claude`, 16 cores). The same file sets `timeout = "30m"` for every crate, which is not below the coverage job's `timeout-minutes: 30`, so the job limit is what ends a hang.
 
-A `tarpaulin.toml` that does not parse makes tarpaulin warn and continue with ptrace, so `tests/test_crate_uniformity.py` reads every file as TOML. The sentences above about ptrace line counting are history; the exclusions they describe remain in the code.
+A `tarpaulin.toml` that does not parse, or a wrong value in it, makes tarpaulin warn and continue with ptrace; a key that it does not know does so without a word (0.37.5). So `tests/test_crate_uniformity.py` reads every file as TOML and checks the keys. The sentences above about ptrace line counting are history; the exclusions they describe remain in the code.
 
 ## Related
 
