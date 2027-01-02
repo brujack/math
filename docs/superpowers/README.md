@@ -106,6 +106,7 @@ Master status index for all specs and implementation plans in this directory.
 | 2027-01-01 | [The command line without usable input](plans/2027-01-01-command-line-without-input.md) | none: small faults of the Backlog | Done (math#410) |
 | 2027-01-01 | [Tests that can mislead, and texts that are not true](plans/2027-01-01-misleading-tests-and-texts.md) | none: small faults of the Backlog | Done (math#411) |
 | 2027-01-02 | [The unchanged tests run again after the mutants](plans/2027-01-02-mutation-recipe-second-run.md) | none: small faults of the Backlog | Done (math#412) |
+| 2027-01-02 | [The segfault of the coverage tool, the jammed prompt and the page length of 0](plans/2027-01-02-segfault-prompt-page-length.md) | none: small faults of the Backlog | In progress |
 
 ---
 
