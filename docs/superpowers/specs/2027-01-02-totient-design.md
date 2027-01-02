@@ -65,13 +65,13 @@ C·n² needs up to 207 bits. Rust multiplies in halves of 64 bits and takes the 
 
 Rust sieves in pieces. Every n starts with two products of 1. For each prime p with p² at most the last number of the piece, and each power of p, the multiples of that power get the first product times p, and the second times p − 1 for the first power and p for the others. If the first product is n at the end, the second is φ(n). Otherwise exactly one prime is missing, n divided by the first product, and the second product is multiplied by that prime less 1.
 
-Python starts with the value n at every n and takes v − ⌊v/p⌋ for the multiples of each prime p.
+Python has two sieves. For the table up to u, one list starts with the value n at every n and takes v − ⌊v/p⌋ for the multiples of each prime p up to u. This needs every prime up to the end, so it is not used for the blocks of the walk. There the primes stop at the square root of the block's end, and the one prime that may be left is found as in Rust, by dividing the others out. With the first rule and only those primes, 47,679 of 65,536 values in the last block below 10^7 were wrong.
 
 ## What was measured
 
 Throwaway programs on `claude` (Threadripper 3960X, 24 cores, 48 threads), 2027-01-02, one run per figure, while other work took a few of the threads. Rust with all threads; Python 3.15, one thread.
 
-The fast way, one value each, u = ⌊x^(2/3)⌋:
+The fast way, one value each, in Rust with u = ⌊x^(2/3)⌋:
 
 | N  | Φ(10^N)                                 | Rust    | Python |
 | -- | --------------------------------------- | ------- | ------ |
@@ -83,7 +83,7 @@ The fast way, one value each, u = ⌊x^(2/3)⌋:
 | 14 | 3,039,635,509,270,144,893,910,357,854   | 2.87 s  |        |
 | 15 | 303,963,550,927,013,509,478,708,835,152 | 13.19 s |        |
 
-All values equal OEIS A064018. The Python figures are for u = x^(2/3)/2; the time is the same for a quarter. The time in Rust grows 4.6 times per digit. If that continues, 16 takes about a minute, 17 about 5 minutes and 18 about 25 minutes. Half as much for u changes nothing (13.09 s at 15), and a quarter or less is slower.
+All values equal OEIS A064018. The Python figures are for u = x^(2/3)/2; the time is the same for a quarter (4.1 s at 10, 20.4 s at 11). The full x^(2/3) is slower in Python and needs twice the memory of a half: 6.5 s against 4.5 s at 10, and 34.6 s with 1,525 MiB against 23.9 s with 791 MiB at 11, in the program of the External Review. So Python takes a quarter. The time in Rust grows 4.6 times per digit. If that continues, 16 takes about a minute, 17 about 5 minutes and 18 about 25 minutes. Half as much for u changes nothing (13.09 s at 15), and a quarter or less is slower.
 
 Another way, which sieves the scores and adds 2φ(n)-weighted sums of squares, took 2.96 s at 14 and 13.77 s at 15 in Rust, and 18.7 s at 11 and 91 s at 12 (548 MiB) in Python. So the two ways are equally fast, and the sizes are possible with either.
 
@@ -100,7 +100,7 @@ The corridor, in Rust:
 | 10^9          | 1,641,399  | 100,000,176   | 1,641,038  | 100,000,493   | 3.0 s                      |
 | 10^10         | 16,413,511 | 1,000,000,422 | 16,412,469 | 1,000,000,493 | 30 s                       |
 
-Up to 10^10 together that is 18,237,164 too low and 18,235,919 too high, about 18 in 10,000 on each side. Every n that is too low is even, in all these rows. The lower side was also counted by two independent programs in the review, one up to 10^8 and one up to 10^10. In Python the walk to 10^7 took 12.4 s and 625 MiB with one list of all n and the lower side only.
+Up to 10^10 together that is 18,237,164 too low and 18,235,919 too high, about 18 in 10,000 on each side. Every n that is too low is even, in all these rows. The lower side was also counted by two independent programs in the review, one up to 10^8 and one up to 10^10. In Python the walk to 10^7 took 12.4 s and 625 MiB with one list of all n and the lower side only. With blocks and both sides about 25 s are expected, put together from parts that were timed; V1 measures the finished program.
 
 ## Design
 
@@ -167,7 +167,7 @@ On stderr each finished row gives its time, as `10^14: 3.0 s`, and the last line
 
 ### The check inside the walk
 
-After each stretch the walk has Φ(10^k) from adding every φ(n). It computes the same number the fast way. If the two differ, the program exits 3 and writes no file. The two share the sieve but use its values in different ways: with one random φ(n) changed, the two ways differed at 10^4 in 293 of 300 trials. The check does not look at the counts of the corridor. The tests and V3 do.
+After each stretch the walk has Φ(10^k) from adding every φ(n). It computes the same number the fast way. If the two differ, the program exits 3 and writes no file. The fast way reads φ only up to u, so a wrong φ(n) above u is always seen. A wrong one up to u changes both ways, and is seen in about two of three cases: with each φ(n) up to u changed in turn at x = 10^4, 306 of 928 changes went unseen. The tests of φ cover these small n. The check does not look at the counts of the corridor. The tests and V3 do.
 
 The program does not contain published values of Φ. A published value in the program would make a match worthless as evidence. C is a constant of the method; a test computes it again from π.
 
@@ -177,9 +177,13 @@ The calculation is separate from the command line. The library functions take an
 
 Choices that change only the speed are small functions or named constants, each with a test that pins its value, as in `mertens`: a wrong choice there gives the right answer slowly, and no test of results can see it.
 
-**Python.** One thread, no new dependency. The sums Φ(1..u) are kept in a table. The walk goes through each stretch in blocks of a fixed length, so that its memory does not grow with N.
+**Python.** One thread, no new dependency. The sums Φ(1..u) are kept in a table, and u is a quarter of x^(2/3), because the table of these sums has 8 bytes for each number. The walk sieves each stretch in blocks of a fixed length with the primes up to the square root of the block's end, so that its memory does not grow with N.
 
-**Rust.** `rayon`, and no table up to u: pieces, batches, and the two ways to go through a piece are those of ADR-0067. The crates share no code, so they are copied from `mertens-rs` and changed. A sum of φ inside one piece fits in 64 bits. Every sum over more than one piece has 128: one batch of 2^25 numbers near 10^12 is already above 2^64. The program builds its own pool, with the fallback of ADR-0060. No unsafe code.
+**Rust.** `rayon`. The fast way has no table up to u: its pieces of 2^17 numbers, its batches of 256 pieces, and its two ways to go through a piece are those of ADR-0067. The crates share no code, so they are copied from `mertens-rs` and changed.
+
+The walk is not that of `mertens`, which looks at most pieces once and needs no total from before. Here every comparison needs Φ(n) itself, and nearly every piece has n outside the corridor. So the walk sieves the φ of one batch in parallel and keeps them, 256 MiB for 2^25 numbers, adds up the pieces in order, and then compares all pieces in parallel. Nothing is sieved twice. The times above were measured with this structure.
+
+Widths: the plain sum of φ inside one piece fits in 64 bits. Every sum over more than one piece has 128, because one batch near 10^12 is already above 2^64. Every weighted sum has 128 as well, also inside one piece: in the first piece at x = 10^15 it is above 2^64 for i = 1 alone. The program builds its own pool, with the fallback of ADR-0060. No unsafe code.
 
 ### The README and the manual
 
@@ -199,7 +203,7 @@ Its moral is its own: look at your data, above all when it agrees with you. Each
 - **Fast way:** equal to the added φ(n) for every x from 0 to 2,000; at squares and cubes ± 1; for random x up to 10^6.
 - **Published values:** OEIS A064018 up to 10^9 in Python and 10^12 in Rust, in the tests only.
 - **Walk:** equal to a slow walk in the test that uses exact fractions around 3/π², for every stretch up to 10^5 and for random lo and hi.
-- **Large numbers (Rust):** values computed with Python's whole numbers for L(n) near 10^12, for a short window above 9·10^11 in which both counts are above 0, for the sum of a batch there, for the π at x = 10^18, and for one piece of the fast way at x = 10^18.
+- **Large numbers (Rust):** values computed with Python's whole numbers for L(n) near 10^12, for a short window above 9·10^11 in which both counts are above 0, for the sum of the batch that ends at 10^12, for the π at x = 10^18, and for the first piece and a far one of the fast way at x = 10^18.
 - **Pieces and threads (Rust):** the same results with small pieces, small batches, few or many tasks, and pools of 1 and 4.
 - **The disagreement check** is tested with a wrong fast value.
 - **Across languages:** the two files for N = 6 are held in both projects, and a root test fails when they differ.
@@ -222,7 +226,7 @@ Its moral is its own: look at your data, above all when it agrees with you. Each
 - **R4.** Row k of the walk covers the n with 10^(k−1) < n ≤ 10^k, and row 1 also n = 1. `too low` is how many of them have Φ(n) < 3n²/π², and `too high` how many have Φ(n) > 3(n+1)²/π². Each `first at n` is the smallest n of the count before it, or `-` when that is 0. No floating point decides a count or a printed digit.
 - **R5.** The two comparisons use L(n) = ⌊C·n²/2^64⌋ with C = ⌊3·2^128/π²⌋: too low is Φ(n)·2^64 < L(n), too high is Φ(n)·2^64 > L(n+1). The function that compares stops with an assertion, in release builds too, when the two sides differ by 2^16 or less. A test shows that it does.
 - **R6.** Both languages have the library functions `totient_sum(x)`, for any x from 0 to 10^18 in Rust and to 10^12 in Python with `totient_sum(0)` = 0, and `walk(lo, hi, before)`, for any 1 ≤ lo ≤ hi up to 10^12 in Rust and 10^7 in Python, where before is Φ(lo − 1).
-- **R7.** For x ≥ 1, `totient_sum(x)` uses Φ(x) = Σ_{i: ⌊x/i⌋ > u} μ(i)·S(⌊x/i⌋) with S(y) = y(y+1)/2 − Σ_{k ≤ y, ⌊y/k⌋ ≤ u} Φ(⌊y/k⌋) and φ sieved up to u, where ⌊√x⌋ ≤ u ≤ x and u is within 1 of x^(2/3) for large x, in both languages. When u = x, Φ(x) is read from the sieve.
+- **R7.** For x ≥ 1, `totient_sum(x)` uses Φ(x) = Σ_{i: ⌊x/i⌋ > u} μ(i)·S(⌊x/i⌋) with S(y) = y(y+1)/2 − Σ_{k ≤ y, ⌊y/k⌋ ≤ u} Φ(⌊y/k⌋) and φ sieved up to u, where ⌊√x⌋ ≤ u ≤ x. For large x, u is within 1 of x^(2/3) in Rust and of x^(2/3)/4 in Python; where that is below ⌊√x⌋, u is ⌊√x⌋. When u = x, Φ(x) is read from the sieve.
 - **R8.** Every choice that changes only the speed is a function or a named constant with a test that pins its value: u; where S(y) changes from k to q; the length of a block or piece; and in Rust also where a piece ends, its sieving primes, its number of tasks, the way it goes through its terms, and the pieces in a batch.
 - **R9.** After each stretch the walk compares its Φ(10^k) with `totient_sum(10^k)`. If they differ it exits 3 with `internal error: the two ways disagree at 10^<k>: walk <a>, fast <b>` on stderr and writes no file. A test shows it with a wrong value.
 - **R10.** `[PR1]` In Python the largest N is 12, and 7 with `--walk`.
@@ -232,10 +236,10 @@ Its moral is its own: look at your data, above all when it agrees with you. Each
 - **R14.** The program follows the shared CLI contract, and `scripts/cli_contract.py` passes on it. `SMOKE_SIZE` is 6 in both languages. `--smoke` runs the default mode and ignores `--show`. The prompt is `Enter SIZE (N, counts the fractions with denominators up to 10^N, 1-<max>): ` with the largest N of the mode. `LARGE_RUN_THRESHOLD` is the `--yes` limit of the default mode; `--walk` has its own. Each limit that exists has a test that the run is refused at it without `--yes`.
 - **R15.** In both languages `--help` describes the program as `Count the fractions in lowest terms, above 0 and up to 1, with a denominator of at most 10^N, and get pi from the count.` and `--walk` as `check every n: is Phi(n) between 3n^2/pi^2 and 3(n+1)^2/pi^2?`
 - **R16.** The program contains no published value of Φ. Such values appear in tests and documentation only. A test computes C again from π.
-- **R17.** Tests count common factors to check φ(n) for every n up to 2,000, and for larger n use a φ by trial division that is checked against that count. They compare `totient_sum` with the added φ(n) for every x from 0 to 2,000 and for random x up to 10^6, and `walk` with a slow walk using exact fractions around 3/π², for each stretch up to 10^5 and for random ranges. `[PR2]` Tests compare with values computed in Python: L(n) at an n above 9·10^11; `walk` on a window above 9·10^11 in which both counts are above 0; the sum of a whole batch there, which is above 2^64; the π at x = 10^18; and one piece of the fast way at x = 10^18 whose sums are not 0.
+- **R17.** Tests count common factors to check φ(n) for every n up to 2,000, and for larger n use a φ by trial division that is checked against that count. They compare `totient_sum` with the added φ(n) for every x from 0 to 2,000 and for random x up to 10^6, and `walk` with a slow walk using exact fractions around 3/π², for each stretch up to 10^5 and for random ranges. `[PR2]` Tests compare with values computed in Python: L(n) at an n above 9·10^11; `walk` on a window above 9·10^11 in which both counts are above 0; the sum of a whole batch that ends at 10^12, which is above 2^64; the π at x = 10^18; and two pieces of the fast way at x = 10^18, the first one, whose weighted sum is above 2^64, and one far above √x whose sums are not 0.
 - **R18.** `[PR1]` `totient/test_totient.py` holds the two expected files for N = 6 as text and compares the program's files with them byte for byte. The Python tests read no other file of the repository.
 - **R19.** `[PR2]` `totient/totient-rs/tests/fixtures/` holds the same two files as `default.txt` and `walk.txt`, and the Rust tests compare the program's files with them byte for byte. A root test fails when a Rust fixture and the Python text differ.
-- **R20.** `[PR2]` In Rust both modes use the rayon pool. One test requires the same results with 1 and with 4 threads, and another shows that each mode uses more than one thread of a pool of 4. The program has the fallback to one thread of ADR-0060. The fast way keeps no table of Φ up to u. Every sum of φ over more than one piece uses 128 bits. No unsafe code.
+- **R20.** `[PR2]` In Rust both modes use the rayon pool. One test requires the same results with 1 and with 4 threads, and another shows that each mode uses more than one thread of a pool of 4. The program has the fallback to one thread of ADR-0060. The fast way keeps no table of Φ up to u. Every weighted sum, and every sum of φ over more than one piece, uses 128 bits. The walk sieves each number once: it keeps the φ of one batch, adds up the pieces, and then compares. No unsafe code.
 - **R21.** `totient/README.md` and `totient/REFERENCE.md` follow ADR-0066, and `scripts/check_project_readmes.py totient` passes. The lesson derives Sylvester's equation by sorting fractions, explains why he was nearly right, shows the counts of both sides by stretch, says in each row how many digits of `pi from it` agree with π and why, and compares testing every pair, sieving φ, and the fast way with measured times.
 - **R22.** The project is registered wherever the repository lists its projects, and the root test suites pass. `.gitignore` gets `totient_1e*.txt`, and the sentence in the root `README.md` that says which Python programs need `--yes` names totient if it has a limit. `CLAUDE.md` stays within 30,000 bytes without losing a rule.
 - **R23.** An ADR records the choice of the fast way and of the exact comparison with the lines.
@@ -278,3 +282,22 @@ Disposition:
 ### Adversarial Spec Review (comparison/judge designs only)
 
 N/A — spec has no comparison/evaluator/ambiguous-criteria trigger.
+
+## External Review
+
+### Round 1 (reviewed at `b46775842000c70391ac4782552bfe72b0827e87`)
+
+Report: [round1.md](2027-01-02-totient-design.external-review/round1.md)
+
+#### Author response
+
+| finding | disposition | evidence | reviewer verdict | operator (Step 9) |
+| ------- | ----------- | -------- | ---------------- | ----------------- |
+| F1.1 | Fixed | R7, "What was measured" and "Structure": Python takes u = x^(2/3)/4, Rust x^(2/3), neither below ⌊√x⌋ | unjudged | |
+| F1.2 | Fixed | "Structure" and R20 name the structure of the Rust walk: φ of one batch is kept, nothing is sieved twice. It is the one that was measured | unjudged | |
+| F1.3 | Fixed | "The values of φ" and "Structure": the blocks use the primes up to the square root, and the one left is found as in Rust | unjudged | |
+| F1.4 | Fixed | "Structure", R20 and R17: every weighted sum has 128 bits, and the first piece at x = 10^18 is tested | unjudged | |
+| F1.5 | Fixed | "The check inside the walk" gives the rate for n up to u | unjudged | |
+| F1.6 | Fixed | R17 and "Testing": the batch that ends at 10^12 | unjudged | |
+
+Stopped: reviewer recommended stopping in round 1
