@@ -95,6 +95,9 @@ def get_exponent(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             sys.exit(1)
+        except UnicodeDecodeError:
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            sys.exit(1)
         except ValueError:
             print("Please enter a positive integer.")
 

@@ -4321,16 +4321,17 @@ class TestWithoutUsableInput(unittest.TestCase):
             args = descartes.parse_args(["1"])
         self.assertEqual(args.size, 1)
 
-    def test_an_answer_that_is_not_text_asks_again(self):
+    def test_an_answer_that_is_not_text_ends_the_program(self):
         out, err = io.StringIO(), io.StringIO()
         not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
         with (
             mock.patch("builtins.input", side_effect=[not_text, "2"]),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as ctx,
         ):
-            got = descartes.get_exponent(argparse.Namespace(size=None))
-        self.assertEqual(got, 2)
+            descartes.get_exponent(argparse.Namespace(size=None))
+        self.assertEqual(ctx.exception.code, 1)
         self.assertEqual(err.getvalue(), "Invalid input: the answer is not text.\n")
         self.assertEqual(out.getvalue(), "")
 

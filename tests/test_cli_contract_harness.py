@@ -424,7 +424,7 @@ _WRITE = "open('left.txt', 'w').write('x'); "
 
 
 class TestInputCasesCanFail(unittest.TestCase):
-    """Cases 8, 9 and 10, each rule broken once in the conforming stub."""
+    """Cases 8 to 11, each rule broken once in the conforming stub."""
 
     def _failures(self, old: str, new: str, case: int) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -518,14 +518,18 @@ class TestInputCasesCanFail(unittest.TestCase):
             failures, ["case 9 (terminal, no answer): timed out at the terminal"]
         )
 
-    def test_traceback_for_not_text_fails_case_10_alone(self):
+    def test_traceback_for_not_text_fails_only_cases_10_and_11(self):
         with tempfile.TemporaryDirectory() as tmp:
             stub = _mutant(
                 pathlib.Path(tmp), [(_TEXT_BRANCH, "    except KeyError:\n")]
             )
             failures = cli_contract.run_matrix(stub)
         self.assertEqual(
-            failures, ["case 10 (terminal, not text): 'Traceback' on stderr"]
+            failures,
+            [
+                "case 10 (terminal, not text): 'Traceback' on stderr",
+                "case 11 (terminal, cut-off character): 'Traceback' on stderr",
+            ],
         )
 
     def test_decoding_error_shown_for_not_text_fails_case_10(self):
@@ -562,6 +566,50 @@ class TestInputCasesCanFail(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "utf-8:replace"}):
             failures = self._failures(_TEXT_BRANCH, new, 10)
         self.assertIn("case 10 (terminal, not text): 'Traceback' on stderr", failures)
+
+    def test_asking_again_after_a_cut_off_character_fails_case_11_alone(self):
+        # The end of the input cuts a character off, which strict decoding keeps:
+        # the program never gets an answer again.
+        new = (
+            "    except UnicodeDecodeError:\n"
+            "        return ask_size()\n"
+            "    except ValueError:\n"
+        )
+        with (
+            mock.patch.object(cli_contract, "CASE_TIMEOUT", 3),
+            tempfile.TemporaryDirectory() as tmp,
+        ):
+            stub = _mutant(pathlib.Path(tmp), [(_TEXT_BRANCH, new)])
+            failures = cli_contract.run_matrix(stub)
+        self.assertEqual(
+            failures,
+            ["case 11 (terminal, cut-off character): timed out at the terminal"],
+        )
+
+    def test_wrong_exit_for_a_cut_off_character_fails_case_11(self):
+        failures = self._failures(_UNUSABLE, "        sys.exit(0)\n", 11)
+        self.assertEqual(
+            failures, ["case 11 (terminal, cut-off character): exit 0, expected 1"]
+        )
+
+    def test_decoding_error_shown_for_a_cut_off_character_fails_case_11(self):
+        new = "    except ValueError as error:\n        print(error)\n"
+        self.assertEqual(
+            self._failures(_TEXT_BRANCH, new, 11),
+            ["case 11 (terminal, cut-off character): shows Python's decoding error"],
+        )
+
+    def test_cut_off_character_is_decoded_strictly_whatever_the_caller_set(self):
+        new = (
+            "    except ValueError as error:\n"
+            "        if isinstance(error, UnicodeDecodeError):\n"
+            "            raise\n"
+        )
+        with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "utf-8:replace"}):
+            failures = self._failures(_TEXT_BRANCH, new, 11)
+        self.assertIn(
+            "case 11 (terminal, cut-off character): 'Traceback' on stderr", failures
+        )
 
 
 class TestEachCheckHasAFailingMutant(unittest.TestCase):

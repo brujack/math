@@ -47,7 +47,7 @@ python3 perfect_numbers.py --smoke    # quick check at SMOKE_SIZE (6)
 - `SMOKE_SIZE = 6`, `LARGE_RUN_THRESHOLD = None` — CLI contract constants (`scripts/cli_contract.py`, run by `make test`)
 - `parse_args(argv)` — argparse: optional positional N, `--show`, `--yes` (no-op here), `--smoke`
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` past the threshold (none for this program)
-- `get_exponent(args)` — validates `args.size` in [1, 54]; interactive prompt if none; EOF at the prompt exits 1. An answer that is not text is a non-integer and asks again. Closed stdin counts as not a terminal.
+- `get_exponent(args)` — validates `args.size` in [1, 54]; interactive prompt if none; EOF at the prompt exits 1. An answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.` to stderr and exits 1. Closed stdin counts as not a terminal.
 - `main(argv)` — entry point: prints each p tested, saves to `perfect-numbers_1eN.txt` through `whole_file`; `--show` prints each perfect number after the summary
 - `_find_and_save()`: the work and the save, called by `main` after the header; it runs inside `save_despite_stdout()`. A stdout that goes away, as with `| head`, does not stop the run: the file is saved whole, then the first error goes to stderr and the exit code is 1. A failure in the header still stops the run before any work.
 - `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
@@ -91,7 +91,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestEntryPointGuard`          | 3     | module runs via subprocess; the guard compares by value, and an import under any other name runs nothing |
 | `TestAnnotations`              | 2     | resolved type hints are exact; every function with a union is listed |
 | `TestStdoutThatGoesAway`       | 5     | the file is whole whichever line fails, a dead pipe gives one error and exit 1, first error kept, an error in the work is not hidden, no stdout at all |
-| `TestWithoutUsableInput`       | 2     | Closed stdin: a usage error without SIZE, parses with it                                                                                               |
+| `TestWithoutUsableInput`       | 3     | Closed stdin: a usage error without SIZE, parses with it; an answer that is not text exits 1                                                           |
 
 ## Mutation testing
 

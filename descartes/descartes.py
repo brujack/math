@@ -1018,7 +1018,8 @@ def get_exponent(args: argparse.Namespace) -> int:
     Get and validate the exponent K from args.
 
     If args.size is None, prompt interactively until the answer is an integer
-    in 1..K_MAX, reporting each bad answer on stderr; exit 1 on end of input.
+    in 1..K_MAX, reporting each bad answer on stderr; exit 1 on end of input
+    and on an answer that is not text.
     A K given as an argument that is out of range exits 2.
 
     Returns the validated exponent.
@@ -1041,7 +1042,7 @@ def get_exponent(args: argparse.Namespace) -> int:
             sys.exit(1)
         except UnicodeDecodeError:
             print("Invalid input: the answer is not text.", file=sys.stderr)
-            continue
+            sys.exit(1)
         try:
             k = int(text)
         except ValueError:

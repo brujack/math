@@ -1331,17 +1331,17 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("perimeter", out.getvalue())
 
-    def test_prompt_answer_that_is_not_text_asks_the_same_again(self):
+    def test_prompt_answer_that_is_not_text_ends_the_program(self):
         not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
-        rc, _, err, fake_input = _run(
+        rc, out, err, fake_input = _run(
             [], stdin_tty=True, answers=[not_text, "3", "4", "5", "", "", ""]
         )
-        self.assertEqual(rc, 0)
+        self.assertEqual(rc, 2)
         self.assertEqual(err, "Invalid input: the answer is not text.\n")
-        labels = [c.args[0] for c in fake_input.call_args_list]
-        self.assertEqual(labels[:3], ["a: ", "a: ", "b: "])
+        self.assertEqual(out, "")
+        self.assertEqual([c.args[0] for c in fake_input.call_args_list], ["a: "])
 
-    def test_prompt_at_a_real_terminal_survives_bytes_that_are_not_text(self):
+    def test_prompt_at_a_real_terminal_ends_on_bytes_that_are_not_text(self):
         main_end, side = os.openpty()
         self.addCleanup(os.close, main_end)
         os.write(main_end, b"\xff\xfe\n\x04")
@@ -1359,8 +1359,7 @@ class TestCLI(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertEqual(
             run.stderr.decode(),
-            "Invalid input: the answer is not text.\n"
-            "input ended before the values were read\n",
+            "Invalid input: the answer is not text.\n",
         )
 
     def test_prompt_fewer_than_three_exits_2(self):
@@ -1807,6 +1806,10 @@ class TestAnnotations(unittest.TestCase):
                 "args": argparse.Namespace,
                 "svg_names": list[str] | self.NONE,
                 "return": self.NONE,
+            },
+            triangle._read_prompt: {
+                "radians": bool,
+                "return": dict[str, float] | self.NONE,
             },
             triangle.main: {"argv": list[str] | self.NONE, "return": int},
         }

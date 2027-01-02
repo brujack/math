@@ -91,7 +91,8 @@ def get_exponent(args: argparse.Namespace) -> int:
 
     A command-line N outside 1 <= N <= 7 exits with code 1. If args.size is
     None, prompt interactively: a non-integer or out-of-range answer prints
-    a message to stderr and asks again, and end of input exits with code 1.
+    a message to stderr and asks again; end of input, and an answer that is
+    not text, exit with code 1.
 
     Returns the validated exponent.
     """
@@ -113,7 +114,7 @@ def get_exponent(args: argparse.Namespace) -> int:
             sys.exit(1)
         except UnicodeDecodeError:
             print("Invalid input: the answer is not text.", file=sys.stderr)
-            continue
+            sys.exit(1)
         try:
             n = int(text)
         except ValueError:

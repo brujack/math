@@ -29,7 +29,7 @@ with a file size limit of 1 byte. The program must exit 1 with
 
 Each case runs the program as a subprocess in a fresh temporary directory with
 an open, never-closed stdin pipe, so a program that reads stdin blocks and fails
-on the timeout instead of reading end of input as "no". Cases 8 to 10 run the
+on the timeout instead of reading end of input as "no". Cases 8 to 11 run the
 program with no arguments and another standard input:
 
 8. closed: file number 0 is not open. Exit 2.
@@ -37,8 +37,10 @@ program with no arguments and another standard input:
    stdout, then exit 1 with `no input; pass` on stderr.
 10. a terminal where bytes that are no text are typed (a size only): exit 1. The
     input is decoded as strict UTF-8.
+11. as 10, but the end of the input cuts a character off (a size only): exit 1. A
+    program that asks again here never gets an answer.
 
-None of the three may show a crash on stderr, and 9 and 10 write no file.
+None of the four may show a crash on stderr, and 9 to 11 write no file.
 
 Exit 0: every case passes; one line goes to stdout.
 Exit 1: at least one case fails; each failure is printed, naming its case.
@@ -690,6 +692,9 @@ def _terminal_cases() -> list[_Case]:
     # Python 3.15 decodes leniently by default, which would hide the fault.
     strict = ("/usr/bin/env", "PYTHONIOENCODING=utf-8:strict")
     not_text = Terminal(b"\xff\xfe\n\x04")
+    # The first end of the input cuts a character off. Strict decoding keeps that half
+    # and refuses every later answer, so a program that asks again gets no size ever.
+    cut_off = Terminal(b"\xc3\x04\x04\x04")
     return [
         _Case(9, "terminal, no answer", [], no_answer, CASE_TIMEOUT, _check_no_answer),
         _Case(
@@ -697,6 +702,15 @@ def _terminal_cases() -> list[_Case]:
             "terminal, not text",
             [],
             not_text,
+            CASE_TIMEOUT,
+            _check_not_text,
+            prefix=strict,
+        ),
+        _Case(
+            11,
+            "terminal, cut-off character",
+            [],
+            cut_off,
             CASE_TIMEOUT,
             _check_not_text,
             prefix=strict,

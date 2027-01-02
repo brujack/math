@@ -713,11 +713,7 @@ def _prompt_values(radians: bool) -> dict[str, float]:
     for name in _ALL_NAMES:
         label = name if name in _SIDES else f"{name} ({unit})"
         while True:
-            try:
-                answer = input(f"{label}: ").strip()
-            except UnicodeDecodeError:
-                print("Invalid input: the answer is not text.", file=sys.stderr)
-                continue
+            answer = input(f"{label}: ").strip()
             if not answer:
                 break
             reason = _reject_reason(answer)
@@ -726,6 +722,17 @@ def _prompt_values(radians: bool) -> dict[str, float]:
                 break
             print(reason, file=sys.stderr)
     return values
+
+
+def _read_prompt(radians: bool) -> dict[str, float] | None:
+    """The prompted values, or None after saying why they could not be read."""
+    try:
+        return _prompt_values(radians)
+    except EOFError:
+        print("input ended before the values were read", file=sys.stderr)
+    except UnicodeDecodeError:
+        print("Invalid input: the answer is not text.", file=sys.stderr)
+    return None
 
 
 def _canvas_size() -> tuple[int, int]:
@@ -801,11 +808,10 @@ def main(argv: list[str] | None = None) -> int:
             if sys.stdin is None or not sys.stdin.isatty():
                 parser.print_usage(sys.stderr)
                 return 2
-            try:
-                values = _prompt_values(args.radians)
-            except EOFError:
-                print("input ended before the values were read", file=sys.stderr)
+            prompted = _read_prompt(args.radians)
+            if prompted is None:
                 return 2
+            values = prompted
     try:
         solved = solve(values, radians=args.radians)
     except TriangleInputError as error:
