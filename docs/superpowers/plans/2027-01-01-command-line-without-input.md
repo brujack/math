@@ -1,5 +1,7 @@
 # The Command Line Without Usable Input
 
+> **Status: DONE** — merged as math#410 on 2027-01-02.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** No program ends in a traceback because its standard input is closed or the answer at its prompt is not text, and `make test` checks this, and the prompt at a real terminal, for every program.
