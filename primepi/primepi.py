@@ -440,7 +440,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if args.size is not None or args.method is not None or args.compare:
             parser.error("--smoke takes no SIZE, --method or --compare")
         args.size, args.show = SMOKE_SIZE, False
-    elif args.size is None and not sys.stdin.isatty():
+    elif args.size is None and (sys.stdin is None or not sys.stdin.isatty()):
         parser.error("SIZE is required when stdin is not a terminal")
     return args
 
@@ -456,6 +456,9 @@ def ask_size(mode: str) -> int:
             "Error: no input; pass SIZE as an argument "
             f"(e.g. python3 primepi.py {SMOKE_SIZE})."
         )
+        sys.exit(1)
+    except UnicodeDecodeError:
+        _say("Invalid input: the answer is not text.")
         sys.exit(1)
     try:
         return int(text)

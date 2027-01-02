@@ -22,7 +22,7 @@ make coverage  # pytest --cov, fails under 90%
 - `SMOKE_SIZE` (5) / `LARGE_RUN_THRESHOLD` (None: no large-run confirmation) — CLI contract constants
 - `parse_args(argv=None)` — `size` optional positional plus `--show`, `--yes`, `--smoke`; bare non-TTY run exits 2
 - `refuse_large_run(size, yes)` — exits 1 naming `--yes` at or above the threshold (inert here)
-- `get_exponent(args)` — validates a command-line `args.size` in [1,7] (out of range exits 1); interactive prompt if None, where a non-integer answer prints `Invalid input: 'abc' is not an integer N.` and an out-of-range one prints `N must be between 1 and 7, got N.`, each to stderr, and the prompt asks again, while EOF exits 1
+- `get_exponent(args)` — validates a command-line `args.size` in [1,7] (out of range exits 1); interactive prompt if None, where a non-integer answer prints `Invalid input: 'abc' is not an integer N.` and an out-of-range one prints `N must be between 1 and 7, got N.`, each to stderr, and the prompt asks again, while EOF exits 1. An answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.` to stderr and asks again. Closed stdin counts as not a terminal.
 - `main(argv=None)` — entry point; always writes amicable_1eN.txt through `whole_file`, prints a count line and `Saved to` line
 - `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 

@@ -63,6 +63,12 @@ or a terminal multiplexer.
   alike in behaviour, not in text.
 - `make test` in a crate now needs Python 3.10 or newer.
 
+## Amendment (2027-01-01): a program without usable input
+
+The three new cases of the harness (closed standard input, the end of the input and bytes that are not
+text at a real terminal) are described in the amendment of the same date in ADR-0030. All 17 crates
+passed them without a change. Until then no test ran a program at a real terminal.
+
 ## Related
 
 - [ADR-0030](0030-one-cli-contract-for-the-python-programs.md): the Python contract and harness

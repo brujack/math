@@ -688,6 +688,26 @@ class TestPrompt(FakeCounts):
             "Error: no input; pass SIZE as an argument (e.g. python3 primepi.py 6).\n",
         )
 
+    def test_an_answer_that_is_not_text_exits_1(self):
+        (code, _, err), _ = self.answer(
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        )
+        self.assertEqual(
+            (code, err, self.files()),
+            (1, "Invalid input: the answer is not text.\n", {}),
+        )
+
+    def test_closed_stdin_without_a_size_is_a_usage_error(self):
+        with mock.patch("sys.stdin", None):
+            code, _, err = self.run_main()
+        self.assertEqual((code, self.files()), (2, {}))
+        self.assertIn("SIZE is required when stdin is not a terminal", err)
+
+    def test_closed_stdin_with_a_size_runs(self):
+        with mock.patch("sys.stdin", None):
+            code, _, _ = self.run_main("3")
+        self.assertEqual(code, 0)
+
 
 class TestLargeRun(FakeCounts):
     def test_the_python_limits(self):

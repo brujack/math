@@ -712,7 +712,11 @@ def _prompt_values(radians: bool) -> dict[str, float]:
     for name in _ALL_NAMES:
         label = name if name in _SIDES else f"{name} ({unit})"
         while True:
-            answer = input(f"{label}: ").strip()
+            try:
+                answer = input(f"{label}: ").strip()
+            except UnicodeDecodeError:
+                print("Invalid input: the answer is not text.", file=sys.stderr)
+                continue
             if not answer:
                 break
             reason = _reject_reason(answer)
@@ -793,7 +797,7 @@ def main(argv: list[str] | None = None) -> int:
             n: getattr(args, n) for n in _ALL_NAMES if getattr(args, n) is not None
         }
         if not values:
-            if not sys.stdin.isatty():
+            if sys.stdin is None or not sys.stdin.isatty():
                 parser.print_usage(sys.stderr)
                 return 2
             try:

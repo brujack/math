@@ -82,3 +82,18 @@ A stdout that fails once the work has begun, as with `--show | head`, no longer 
 A failure in the header still stops the run before any work. The rule is the one ADR-0058 states for
 the Rust programs. The code is copied per program and `tests/test_python_stdout_copies.py` keeps the
 copies identical.
+
+## Amendment (2027-01-01): a program without usable input
+
+The harness has three more cases, for Python and Rust programs alike:
+
+- **Case 8:** standard input is closed (`<&-`) and no size is given. The program exits 2 with its usage
+  line, as when standard input is not a terminal. Python sets `sys.stdin` to `None` there.
+- **Case 9:** the end of the input is typed at the prompt of a real terminal (a `pty`). The program
+  has shown its prompt, writes `no input; pass` to stderr and exits 1.
+- **Case 10:** bytes that are not text are typed at the prompt. The program ends with exit 1 and
+  without a traceback. The case asks Python for strict decoding, because Python 3.15 is lenient there by default.
+
+An answer that is not text is an unusable answer like any other: the program says so in one line,
+then asks again or exits 1, whichever it does after a wrong number. At a yes-or-no question it reads as no.
+Cases 9 and 10 apply to the programs that take a size. `triangle` tests its own prompts.

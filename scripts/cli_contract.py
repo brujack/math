@@ -29,7 +29,16 @@ with a file size limit of 1 byte. The program must exit 1 with
 
 Each case runs the program as a subprocess in a fresh temporary directory with
 an open, never-closed stdin pipe, so a program that reads stdin blocks and fails
-on the timeout instead of reading end of input as "no".
+on the timeout instead of reading end of input as "no". Cases 8 to 10 run the
+program with no arguments and another standard input:
+
+8. closed: file number 0 is not open. Exit 2.
+9. a terminal where the end of the input is typed (a size only): a prompt on
+   stdout, then exit 1 with `no input; pass` on stderr.
+10. a terminal where bytes that are no text are typed (a size only): exit 1. The
+    input is decoded as strict UTF-8.
+
+None of the three may show a crash on stderr, and 9 and 10 write no file.
 
 Exit 0: every case passes; one line goes to stdout.
 Exit 1: at least one case fails; each failure is printed, naming its case.
@@ -39,6 +48,7 @@ Exit 2: usage error (wrong arguments, a missing file or directory, constants
 """
 
 import concurrent.futures
+import contextlib
 import dataclasses
 import importlib.util
 import json
@@ -49,6 +59,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import types
 from collections.abc import Callable, Iterator
 
@@ -402,83 +413,133 @@ def python_argv(path: pathlib.Path) -> list[str]:
     return [sys.executable, str(path.resolve())]
 
 
-def run_case(
-    program: list[str],
-    args: list[str],
-    stdin_text: str = "",
-    timeout: float | None = None,
-    files: dict[str, str] | None = None,
-) -> CaseResult:
-    """Run the program once in a fresh directory with an open stdin pipe.
+@dataclasses.dataclass(frozen=True)
+class Terminal:
+    """Standard input that is a terminal where typed is typed."""
 
-    program is the argv prefix; its paths must be absolute. files maps a name to
-    the text that it has in that directory before the program starts.
+    typed: bytes
 
-    stdin_text must stay under the pipe buffer (4096 bytes is always safe): it
-    is written before the process starts, so a larger text would block here.
-    """
-    limit = CASE_TIMEOUT if timeout is None else timeout
+
+@contextlib.contextmanager
+def _pipe_input(data: bytes) -> Iterator[int]:
+    """The read end of a pipe that holds data and stays open."""
     read_end, write_end = os.pipe()
     try:
         # The write end stays open until the process is done: closing it would
         # hand a stdin reader end of input, which is the defect being detected.
-        os.write(write_end, stdin_text.encode())
-        with tempfile.TemporaryDirectory() as tmp:
-            for name, text in (files or {}).items():
-                pathlib.Path(tmp, name).write_text(text)
-            # Own session: workers the program spawns inherit its pipes, so a
-            # timeout must kill the group or the drain below waits forever.
-            try:
-                proc = subprocess.Popen(
-                    [*program, *args],
-                    stdin=read_end,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    cwd=tmp,
-                    text=True,
-                    errors="replace",
-                    start_new_session=True,
-                )
-            except OSError as error:
-                raise ContractConfigError(
-                    f"{program[-1]}: cannot be started: {error}"
-                ) from error
-            # start_new_session means Ctrl-C does not reach the children, and in
-            # _run_contract only the main thread sees KeyboardInterrupt, so a
-            # shutdown can take up to CASE_TIMEOUT before the children die.
-            timed_out = False
-            try:
-                try:
-                    stdout, stderr = proc.communicate(timeout=limit)
-                    # Reap stragglers of a passing run (workers, trackers).
-                    _kill_group(proc)
-                except subprocess.TimeoutExpired:
-                    _kill_group(proc)
-                    timed_out = True
-                    try:
-                        stdout, stderr = proc.communicate(timeout=_DRAIN_TIMEOUT)
-                    except subprocess.TimeoutExpired as drain:
-                        # A grandchild left the group and still holds the pipes.
-                        stdout, stderr = _text(drain.stdout), _text(drain.stderr)
-                        proc.kill()  # killpg may not have reached it
-                        proc.wait()
-                        for stream in (proc.stdout, proc.stderr):
-                            if stream is not None:
-                                stream.close()
-            except BaseException:
-                _kill_group(proc)
-                proc.wait()
-                raise
-            return CaseResult(
-                returncode=None if timed_out else proc.returncode,
-                stdout=stdout or "",
-                stderr=stderr or "",
-                files=_read_files(pathlib.Path(tmp)),
-                timed_out=timed_out,
-            )
+        os.write(write_end, data)
+        yield read_end
     finally:
         os.close(read_end)
         os.close(write_end)
+
+
+@contextlib.contextmanager
+def _terminal_input(typed: bytes) -> Iterator[int]:
+    """The slave side of a pty at which typed is typed."""
+    master, slave = os.openpty()
+    try:
+        # Without echo the terminal queues no output. Nothing reads the master, and
+        # macOS lets the last close of a terminal wait until its output is read.
+        attributes = termios.tcgetattr(slave)
+        attributes[3] &= ~termios.ECHO
+        termios.tcsetattr(slave, termios.TCSANOW, attributes)
+        os.write(master, typed)
+        yield slave
+    finally:
+        # The master stays open until the program has ended: closing it earlier
+        # would hang the terminal up, and every later read would see the end.
+        os.close(master)
+        os.close(slave)
+
+
+def _standard_input(
+    stdin_text: str | Terminal,
+) -> contextlib.AbstractContextManager[int]:
+    if isinstance(stdin_text, Terminal):
+        return _terminal_input(stdin_text.typed)
+    return _pipe_input(stdin_text.encode())
+
+
+def _start(argv: list[str], stdin: int, cwd: str) -> subprocess.Popen[str]:
+    # Own session: workers the program spawns inherit its pipes, so a timeout must
+    # kill the group or the drain in _finish waits forever.
+    return subprocess.Popen(
+        argv,
+        stdin=stdin,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=cwd,
+        text=True,
+        errors="replace",
+        start_new_session=True,
+    )
+
+
+def _finish(proc: subprocess.Popen[str], limit: float) -> tuple[str, str, bool]:
+    """Wait at most limit seconds; return stdout, stderr and whether it timed out."""
+    # start_new_session means Ctrl-C does not reach the children, and in
+    # _run_contract only the main thread sees KeyboardInterrupt, so a
+    # shutdown can take up to CASE_TIMEOUT before the children die.
+    try:
+        try:
+            stdout, stderr = proc.communicate(timeout=limit)
+            # Reap stragglers of a passing run (workers, trackers).
+            _kill_group(proc)
+            return stdout, stderr, False
+        except subprocess.TimeoutExpired:
+            _kill_group(proc)
+        try:
+            return *proc.communicate(timeout=_DRAIN_TIMEOUT), True
+        except subprocess.TimeoutExpired as drain:
+            # A grandchild left the group and still holds the pipes.
+            stdout, stderr = _text(drain.stdout), _text(drain.stderr)
+            proc.kill()  # killpg may not have reached it
+            proc.wait()
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+            return stdout, stderr, True
+    except BaseException:
+        _kill_group(proc)
+        proc.wait()
+        raise
+
+
+def run_case(
+    program: list[str],
+    args: list[str],
+    stdin_text: str | Terminal = "",
+    timeout: float | None = None,
+    files: dict[str, str] | None = None,
+) -> CaseResult:
+    """Run the program once in a fresh directory.
+
+    program is the argv prefix; its paths must be absolute. files maps a name to
+    the text that it has in that directory before the program starts.
+
+    Standard input is a pipe that stays open, holding stdin_text, or a terminal.
+    The text must stay under the pipe buffer (4096 bytes is always safe): it is
+    written before the process starts, so a larger text would block here.
+    """
+    limit = CASE_TIMEOUT if timeout is None else timeout
+    with _standard_input(stdin_text) as stdin, tempfile.TemporaryDirectory() as tmp:
+        for name, text in (files or {}).items():
+            pathlib.Path(tmp, name).write_text(text)
+        try:
+            proc = _start([*program, *args], stdin, tmp)
+        except OSError as error:
+            raise ContractConfigError(
+                f"{program[-1]}: cannot be started: {error}"
+            ) from error
+        stdout, stderr, timed_out = _finish(proc, limit)
+        return CaseResult(
+            returncode=None if timed_out else proc.returncode,
+            stdout=stdout or "",
+            stderr=stderr or "",
+            files=_read_files(pathlib.Path(tmp)),
+            timed_out=timed_out,
+        )
 
 
 def _longest_line(files: dict[str, str]) -> str:
@@ -547,6 +608,44 @@ def _check_usage(result: CaseResult) -> list[str]:
     return []
 
 
+def _crash_problems(result: CaseResult) -> list[str]:
+    return [f"{mark!r} on stderr" for mark in _CRASH_MARKS if mark in result.stderr]
+
+
+def _decoding_problems(result: CaseResult) -> list[str]:
+    if _DECODING_ERROR in result.stdout + result.stderr:
+        return ["shows Python's decoding error"]
+    return []
+
+
+def _check_closed_stdin(result: CaseResult) -> list[str]:
+    return _check_usage(result) + _crash_problems(result)
+
+
+def _check_not_text(result: CaseResult) -> list[str]:
+    """What holds for every answer at the terminal that gives no size."""
+    if result.timed_out:
+        return ["timed out at the terminal"]
+    problems: list[str] = []
+    if result.returncode != 1:
+        problems.append(f"exit {result.returncode}, expected 1")
+    problems += _crash_problems(result) or _decoding_problems(result)
+    if result.files:
+        problems.append(f"wrote files: {sorted(result.files)}")
+    return problems
+
+
+def _check_no_answer(result: CaseResult) -> list[str]:
+    problems = _check_not_text(result)
+    if result.timed_out:
+        return problems
+    if not result.stdout.strip():
+        problems.append("no prompt on stdout")
+    if _NO_INPUT not in result.stderr:
+        problems.append(f"stderr lacks {_NO_INPUT!r}")
+    return problems
+
+
 def _closed_form_problems(result: CaseResult, expect: str) -> list[str]:
     """Checks for a closed-form case: it must solve, print the answer, write nothing."""
     if result.timed_out:
@@ -570,9 +669,39 @@ class _Case:
     number: int
     label: str
     args: list[str]
-    stdin_text: str
+    stdin_text: str | Terminal
     timeout: float
     check: Callable[[CaseResult], list[str]]
+    # A command that runs in front of the program and then becomes it.
+    prefix: tuple[str, ...] = ()
+
+
+def _closed_stdin_case() -> _Case:
+    prefix = (sys.executable, "-c", _CLOSED_STDIN)
+    return _Case(
+        8, "closed stdin", [], "", CASE_TIMEOUT, _check_closed_stdin, prefix=prefix
+    )
+
+
+def _terminal_cases() -> list[_Case]:
+    # \x04 is the end of the input. It follows the bytes that are no text too, so
+    # that a program that asks again gets an end.
+    no_answer = Terminal(b"\x04")
+    # Python 3.15 decodes leniently by default, which would hide the fault.
+    strict = ("/usr/bin/env", "PYTHONIOENCODING=utf-8:strict")
+    not_text = Terminal(b"\xff\xfe\n\x04")
+    return [
+        _Case(9, "terminal, no answer", [], no_answer, CASE_TIMEOUT, _check_no_answer),
+        _Case(
+            10,
+            "terminal, not text",
+            [],
+            not_text,
+            CASE_TIMEOUT,
+            _check_not_text,
+            prefix=strict,
+        ),
+    ]
 
 
 def _build_cases(smoke: int, threshold: int | None) -> list[_Case]:
@@ -599,7 +728,7 @@ def _build_cases(smoke: int, threshold: int | None) -> list[_Case]:
             _Case(5, "SIZE --yes", [size, "--yes"], "", CASE_TIMEOUT, _check_quiet)
         )
     cases.append(_Case(6, "no arguments", [], "", CASE_TIMEOUT, _check_usage))
-    return cases
+    return [*cases, _closed_stdin_case(), *_terminal_cases()]
 
 
 def _build_closed_form_cases(args: list[str], expect: str = "") -> list[_Case]:
@@ -610,8 +739,24 @@ def _build_closed_form_cases(args: list[str], expect: str = "") -> list[_Case]:
         _Case(1, "CONTRACT_ARGS", list(args), "", CASE_TIMEOUT, check),
         _Case(2, "--smoke", ["--smoke"], "", CASE_TIMEOUT, check),
         _Case(3, "no arguments", [], "", CASE_TIMEOUT, _check_usage),
+        _closed_stdin_case(),
     ]
 
+
+# What a program writes to stderr when it ends by a fault of its own: Python, Rust.
+# The text of UnicodeDecodeError, which tells a user nothing.
+_DECODING_ERROR = "codec can't decode"
+_CRASH_MARKS = ("Traceback", "panicked")
+# What a program says when the input ends at its prompt.
+_NO_INPUT = "no input; pass"
+
+# Runs as a small process that closes standard input and then becomes the program:
+# subprocess has no way to start a program without file number 0.
+_CLOSED_STDIN = """\
+import os, sys
+os.close(0)
+os.execv(sys.argv[1], sys.argv[1:])
+"""
 
 # What stood under the final name before the run whose write fails.
 _EARLIER = "a good result of an earlier run\n"
@@ -698,7 +843,8 @@ def _run_contract(
         cases = _build_cases(contract.smoke, contract.threshold)
 
     def execute(case: _Case) -> CaseResult:
-        return run_case(program, case.args, case.stdin_text, case.timeout)
+        argv = [*case.prefix, *program]
+        return run_case(argv, case.args, case.stdin_text, case.timeout)
 
     # Cases are independent subprocesses; running them together keeps a program
     # that times out on every case from costing one timeout per case in a row.

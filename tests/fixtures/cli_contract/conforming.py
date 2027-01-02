@@ -17,8 +17,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.smoke:
         args.size, args.show = SMOKE_SIZE, False
     elif args.size is None:
-        parser.error("SIZE is required when stdin is not a terminal")
+        if sys.stdin is None or not sys.stdin.isatty():
+            parser.error("SIZE is required when stdin is not a terminal")
+        args.size = ask_size()
     return args
+
+
+def ask_size() -> int:
+    try:
+        return int(input("SIZE: "))
+    except EOFError:
+        sys.exit("no input; pass SIZE as an argument")
+    except ValueError:
+        # Text that is no number, or an answer that is not text at all.
+        sys.exit("that is not a size")
 
 
 def main(argv: list[str] | None = None) -> None:

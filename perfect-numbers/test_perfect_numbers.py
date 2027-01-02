@@ -632,6 +632,24 @@ class TestEarlierFileSurvives(unittest.TestCase):
             self._assert_only(path)
 
 
+class TestWithoutUsableInput(unittest.TestCase):
+    def test_closed_stdin_without_a_size_is_a_usage_error(self):
+        err = io.StringIO()
+        with (
+            unittest.mock.patch("sys.stdin", None),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            perfect_numbers_module.parse_args([])
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("SIZE is required when stdin is not a terminal", err.getvalue())
+
+    def test_closed_stdin_with_a_size_parses(self):
+        with unittest.mock.patch("sys.stdin", None):
+            args = perfect_numbers_module.parse_args(["1"])
+        self.assertEqual(args.size, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
 

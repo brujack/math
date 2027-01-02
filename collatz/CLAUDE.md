@@ -37,7 +37,7 @@ python3 collatz.py --smoke  # quick check at N=5
 - `SMOKE_SIZE = 5`, `LARGE_RUN_THRESHOLD = None` — CLI contract constants (no large-run confirmation here)
 - `parse_args(argv)` — optional positional `size` (N), `--show`, `--yes`, `--smoke`; bare non-TTY run exits 2
 - `refuse_large_run(size, yes)` — no-op while the threshold is None
-- `get_exponent(args)` — validates N in [1,12]; warns N>7; interactive prompt if absent (EOF exits 1 with a stderr message)
+- `get_exponent(args)` — validates N in [1,12]; warns N>7; interactive prompt if absent (EOF exits 1 with a stderr message). An answer that is not text is a non-integer and asks again. Closed stdin counts as not a terminal.
 - `main(argv)` — buffers records, always saves `collatz_1eN.txt` through `whole_file`, prints `Saved <k> records to ...`; echoes records only with `--show`
 - `save_file.py` — `whole_file`, through which the result file is written; rendered, so edit `scripts/crate_templates/python/save_file.py` and run `scripts/render_crate_files.py --write`
 
@@ -71,6 +71,7 @@ make coverage  # pytest --cov, fails under 90%
 | `TestCollatzProperties`    | 3     |
 | `TestEntryPointGuard`      | 3     |
 | `TestEarlierFileSurvives`  | 4     |
+| `TestWithoutUsableInput`   | 2     |
 
 Line coverage is 100%.
 

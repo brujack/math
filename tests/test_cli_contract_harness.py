@@ -370,6 +370,200 @@ class TestRunCaseReleasesResources(unittest.TestCase):
             self.assertEqual(os.listdir(scratch), [])
 
 
+class TestRunCaseAtATerminal(unittest.TestCase):
+    """run_case with a Terminal: standard input is a pty, the outputs stay pipes."""
+
+    _REPORT = (
+        "import sys\n"
+        "print(sys.stdin.isatty(), sys.stdout.isatty(), sys.stderr.isatty())\n"
+        "print(sys.stdin.buffer.readline())\n"
+        "print(sys.stdin.buffer.readline())\n"
+    )
+
+    def _run(self, source: str, typed: bytes) -> cli_contract.CaseResult:
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = pathlib.Path(tmp) / "stub.py"
+            stub.write_text(source)
+            return cli_contract.run_case(
+                cli_contract.python_argv(stub), [], cli_contract.Terminal(typed)
+            )
+
+    def test_only_standard_input_is_a_terminal_and_gets_the_typed_bytes(self):
+        result = self._run(self._REPORT, b"\xff\xfe\n\x04")
+        self.assertEqual(
+            result.stdout.splitlines(),
+            ["True False False", "b'\\xff\\xfe\\n'", "b''"],
+        )
+        self.assertEqual(result.returncode, 0)
+
+    def test_terminal_queues_no_echo_that_nothing_would_read(self):
+        # On macOS the last close of a terminal waits until its output is read.
+        source = "import termios\nprint(bool(termios.tcgetattr(0)[3] & termios.ECHO))\n"
+        self.assertEqual(self._run(source, b"\x04").stdout, "False\n")
+
+    def test_second_read_after_the_end_of_input_blocks(self):
+        source = "import sys\nsys.stdin.readline()\nsys.stdin.readline()\n"
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", SHORT_TIMEOUT):
+            result = self._run(source, b"\x04")
+        self.assertTrue(result.timed_out)
+        self.assertIsNone(result.returncode)
+
+    def test_terminal_run_leaks_no_descriptors(self):
+        before = _open_fd_count()
+        self._run(self._REPORT, b"\x04\x04")
+        self.assertEqual(_open_fd_count(), before)
+
+
+_TTY_TEST = "        if sys.stdin is None or not sys.stdin.isatty():\n"
+_NO_INPUT = '        sys.exit("no input; pass SIZE as an argument")\n'
+_END_BRANCH = "    except EOFError:\n"
+_TEXT_BRANCH = "    except ValueError:\n"
+_UNUSABLE = '        sys.exit("that is not a size")\n'
+_CLOSED = "        if sys.stdin is None:\n            {}\n" + _TTY_TEST
+_WRITE = "open('left.txt', 'w').write('x'); "
+
+
+class TestInputCasesCanFail(unittest.TestCase):
+    """Cases 8, 9 and 10, each rule broken once in the conforming stub."""
+
+    def _failures(self, old: str, new: str, case: int) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = _mutant(pathlib.Path(tmp), [(old, new)])
+            return _failures_naming(cli_contract.run_matrix(stub), case)
+
+    def _closed(self, statement: str) -> list[str]:
+        return self._failures(_TTY_TEST, _CLOSED.format(statement), 8)
+
+    def test_touching_closed_stdin_fails_case_8(self):
+        failures = self._failures(_TTY_TEST, "        if not sys.stdin.isatty():\n", 8)
+        self.assertEqual(
+            failures,
+            [
+                "case 8 (closed stdin): exit 1, expected 2",
+                "case 8 (closed stdin): 'Traceback' on stderr",
+            ],
+        )
+
+    def test_wrong_exit_with_closed_stdin_fails_case_8(self):
+        self.assertEqual(
+            self._closed("sys.exit(1)"), ["case 8 (closed stdin): exit 1, expected 2"]
+        )
+
+    def test_crash_text_with_exit_2_fails_case_8(self):
+        for word in ("Traceback", "panicked"):
+            with self.subTest(word=word):
+                self.assertEqual(
+                    self._closed(f"print('{word}', file=sys.stderr)"),
+                    [f"case 8 (closed stdin): '{word}' on stderr"],
+                )
+
+    def test_hanging_with_closed_stdin_fails_case_8(self):
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", 3):
+            failures = self._closed("__import__('time').sleep(30)")
+        self.assertEqual(len(failures), 1)
+        self.assertIn("case 8 (closed stdin): timed out", failures[0])
+
+    def test_closed_form_touching_closed_stdin_fails_case_8(self):
+        source = (FIXTURES / "closed_form_ok.py").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = pathlib.Path(tmp) / "closed.py"
+            stub.write_text(
+                source.replace(
+                    "    parse_args(argv)\n",
+                    "    __import__('sys').stdin.isatty()\n    parse_args(argv)\n",
+                )
+            )
+            failures = cli_contract.run_matrix(stub)
+        self.assertIn("case 8 (closed stdin): exit 1, expected 2", failures)
+        self.assertEqual(_failures_naming(failures, 9), [])
+        self.assertEqual(_failures_naming(failures, 10), [])
+
+    def test_wrong_exit_at_end_of_input_fails_case_9(self):
+        new = (
+            "        print('no input; pass SIZE', file=sys.stderr)\n"
+            "        sys.exit(2)\n"
+        )
+        self.assertEqual(
+            self._failures(_NO_INPUT, new, 9),
+            ["case 9 (terminal, no answer): exit 2, expected 1"],
+        )
+
+    def test_other_text_at_end_of_input_fails_case_9(self):
+        self.assertEqual(
+            self._failures(_NO_INPUT, "        sys.exit('no answer')\n", 9),
+            ["case 9 (terminal, no answer): stderr lacks 'no input; pass'"],
+        )
+
+    def test_no_prompt_fails_case_9(self):
+        self.assertEqual(
+            self._failures('input("SIZE: ")', "input()", 9),
+            ["case 9 (terminal, no answer): no prompt on stdout"],
+        )
+
+    def test_file_written_at_end_of_input_fails_case_9(self):
+        self.assertEqual(
+            self._failures(_NO_INPUT, f"        {_WRITE}\n" + _NO_INPUT, 9),
+            ["case 9 (terminal, no answer): wrote files: ['left.txt']"],
+        )
+
+    def test_traceback_at_end_of_input_fails_case_9(self):
+        failures = self._failures(_END_BRANCH, "    except KeyError:\n", 9)
+        self.assertIn("case 9 (terminal, no answer): 'Traceback' on stderr", failures)
+
+    def test_asking_again_after_end_of_input_fails_case_9(self):
+        new = '        return int(input("SIZE: "))\n'
+        with mock.patch.object(cli_contract, "CASE_TIMEOUT", 3):
+            failures = self._failures(_NO_INPUT, new, 9)
+        self.assertEqual(
+            failures, ["case 9 (terminal, no answer): timed out at the terminal"]
+        )
+
+    def test_traceback_for_not_text_fails_case_10_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = _mutant(
+                pathlib.Path(tmp), [(_TEXT_BRANCH, "    except KeyError:\n")]
+            )
+            failures = cli_contract.run_matrix(stub)
+        self.assertEqual(
+            failures, ["case 10 (terminal, not text): 'Traceback' on stderr"]
+        )
+
+    def test_decoding_error_shown_for_not_text_fails_case_10(self):
+        for stream in ("stdout", "stderr"):
+            with self.subTest(stream=stream):
+                new = (
+                    "    except ValueError as error:\n"
+                    f"        print(f'Error: {{error}}', file=sys.{stream})\n"
+                )
+                self.assertEqual(
+                    self._failures(_TEXT_BRANCH, new, 10),
+                    ["case 10 (terminal, not text): shows Python's decoding error"],
+                )
+
+    def test_wrong_exit_for_not_text_fails_case_10(self):
+        self.assertEqual(
+            self._failures(_UNUSABLE, "        sys.exit(0)\n", 10),
+            ["case 10 (terminal, not text): exit 0, expected 1"],
+        )
+
+    def test_file_written_for_not_text_fails_case_10(self):
+        self.assertEqual(
+            self._failures(_UNUSABLE, f"        {_WRITE}\n" + _UNUSABLE, 10),
+            ["case 10 (terminal, not text): wrote files: ['left.txt']"],
+        )
+
+    def test_not_text_is_decoded_strictly_whatever_the_caller_set(self):
+        # Python 3.15 decodes leniently by default, which would hide this fault.
+        new = (
+            "    except ValueError as error:\n"
+            "        if isinstance(error, UnicodeDecodeError):\n"
+            "            raise\n"
+        )
+        with mock.patch.dict(os.environ, {"PYTHONIOENCODING": "utf-8:replace"}):
+            failures = self._failures(_TEXT_BRANCH, new, 10)
+        self.assertIn("case 10 (terminal, not text): 'Traceback' on stderr", failures)
+
+
 class TestEachCheckHasAFailingMutant(unittest.TestCase):
     """One single-defect program per check; the exact problem text is asserted."""
 
@@ -467,7 +661,11 @@ class TestEachCheckHasAFailingMutant(unittest.TestCase):
         failures = self._failures(
             [
                 (
-                    '        parser.error("SIZE is required when stdin is not a terminal")',
+                    (
+                        "        parser.error("
+                        '"SIZE is required when stdin is not a terminal")\n'
+                        "        args.size = ask_size()"
+                    ),
                     "        args.size = SMOKE_SIZE",
                 )
             ]
@@ -613,12 +811,13 @@ class TestClosedFormKind(unittest.TestCase):
             failures = cli_contract.run_matrix(stub)
         self.assertIn("case 3 (no arguments): exit 0, expected 2", failures)
 
-    def test_three_cases_are_run(self):
+    def test_four_cases_are_run(self):
         smoke_case = cli_contract._build_closed_form_cases(["-a", "1"])
-        self.assertEqual([c.number for c in smoke_case], [1, 2, 3])
+        self.assertEqual([c.number for c in smoke_case], [1, 2, 3, 8])
         self.assertEqual(smoke_case[0].args, ["-a", "1"])
         self.assertEqual(smoke_case[1].args, ["--smoke"])
         self.assertEqual(smoke_case[2].args, [])
+        self.assertEqual(smoke_case[3].args, [])
 
     def test_both_kinds_is_a_config_error(self):
         with self.assertRaises(cli_contract.ContractConfigError):
@@ -1239,17 +1438,26 @@ class TestRunRustMatrix(_FakeCrate):
     def test_each_remaining_size_case_can_fail(self):
         # (case, line of conforming.py, its replacement); cases 1 and 5 are above.
         usage_error = (
-            '        parser.error("SIZE is required when stdin is not a terminal")'
+            '        parser.error("SIZE is required when stdin is not a terminal")\n'
+            "        args.size = ask_size()"
         )
         reads_answer = (
             "    if args.show or args.size == SMOKE_SIZE and "
             "select.select([sys.stdin], [], [], 0.5)[0]:"
         )
+        # No usage error on an open pipe; closed stdin still gets it, for case 8.
+        open_stdin_runs = (
+            "        if sys.stdin is None:\n"
+            '                parser.error("SIZE is required")\n'
+            "            args.size = SMOKE_SIZE\n"
+            "            return args\n"
+            "        args.size = ask_size()"
+        )
         defects = (
             (2, "    if args.show:", "    if False:"),
             (3, "    if args.smoke:", '    if args.smoke:\n        parser.error("no")'),
             (4, "    if args.show:", reads_answer),
-            (6, usage_error, "        args.size = SMOKE_SIZE"),
+            (6, usage_error, open_stdin_runs),
         )
         for case, old, new in defects:
             with self.subTest(case=case):
@@ -1272,7 +1480,13 @@ class TestRunRustMatrix(_FakeCrate):
             source.replace("import argparse\n", "import argparse\nimport sys\n"),
             CLOSED_LIB,
         )
-        self.assertEqual(failures, ["case 3 (no arguments): exit 0, expected 2"])
+        self.assertEqual(
+            failures,
+            [
+                "case 3 (no arguments): exit 0, expected 2",
+                "case 8 (closed stdin): exit 0, expected 2",
+            ],
+        )
 
     def test_conforming_closed_form_stub_passes(self):
         self.assertEqual(self._run(_stub_source("closed_form_ok.py"), CLOSED_LIB), [])

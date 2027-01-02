@@ -892,5 +892,36 @@ class TestEarlierFileSurvives(unittest.TestCase):
         return patch.object(fib, "generate_fibonacci", numbers)
 
 
+class TestWithoutUsableInput(unittest.TestCase):
+    def test_closed_stdin_without_a_size_is_a_usage_error(self):
+        err = io.StringIO()
+        with (
+            patch("sys.stdin", None),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            fib.parse_args([])
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("SIZE is required when stdin is not a terminal", err.getvalue())
+
+    def test_closed_stdin_with_a_size_parses(self):
+        with patch("sys.stdin", None):
+            args = fib.parse_args(["1"])
+        self.assertEqual(args.size, 1)
+
+    def test_an_answer_that_is_not_text_reads_as_no(self):
+        out, err = io.StringIO(), io.StringIO()
+        not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        with (
+            patch("builtins.input", side_effect=[not_text]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            got = fib.ask_yes("Continue? ")
+        self.assertEqual(got, False)
+        self.assertEqual(err.getvalue(), "")
+        self.assertEqual(out.getvalue(), "Invalid input: the answer is not text.\n")
+
+
 if __name__ == "__main__":
     unittest.main()

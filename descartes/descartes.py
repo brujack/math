@@ -1001,7 +1001,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if args.size is not None:
             parser.error("--smoke takes no K")
         args.size, args.show = SMOKE_SIZE, False
-    elif args.size is None and not sys.stdin.isatty():
+    elif args.size is None and (sys.stdin is None or not sys.stdin.isatty()):
         parser.error("K is required when stdin is not a terminal")
     return args
 
@@ -1039,6 +1039,9 @@ def get_exponent(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             sys.exit(1)
+        except UnicodeDecodeError:
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            continue
         try:
             k = int(text)
         except ValueError:

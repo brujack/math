@@ -744,7 +744,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if args.size is not None:
             parser.error("--smoke takes no SIZE")
         args.size, args.show = SMOKE_SIZE, False
-    elif args.size is None and not sys.stdin.isatty():
+    elif args.size is None and (sys.stdin is None or not sys.stdin.isatty()):
         parser.error("SIZE is required when stdin is not a terminal")
     return args
 
@@ -754,6 +754,19 @@ def refuse_large_run(size: int, yes: bool) -> None:
     if LARGE_RUN_THRESHOLD is not None and size >= LARGE_RUN_THRESHOLD and not yes:
         print(f"Error: {size} is a large run; pass --yes to proceed.", file=sys.stderr)
         sys.exit(1)
+
+
+def _confirm_large_size(digits: int) -> bool:
+    """Ask before a large run. False asks for another size; end of input exits 0."""
+    print("Warning: Very large numbers may take a long time to calculate.")
+    try:
+        answer = input(f"Continue with {digits} digits? (y/n): ")
+    except EOFError:
+        sys.exit(0)
+    except UnicodeDecodeError:
+        print("Invalid input: the answer is not text.")
+        return False
+    return answer.lower().strip() in ["y", "yes"]
 
 
 def get_target_digits(args):
@@ -776,6 +789,9 @@ def get_target_digits(args):
                 file=sys.stderr,
             )
             sys.exit(1)
+        except UnicodeDecodeError:
+            print("Invalid input: the answer is not text.")
+            continue
         try:
             target_digits = int(user_input)
         except ValueError:
@@ -784,18 +800,9 @@ def get_target_digits(args):
         if target_digits < 1:
             print("Please enter a positive number.")
             continue
-        if LARGE_RUN_THRESHOLD is not None and target_digits >= LARGE_RUN_THRESHOLD:
-            print("Warning: Very large numbers may take a long time to calculate.")
-            try:
-                confirm = (
-                    input(f"Continue with {target_digits} digits? (y/n): ")
-                    .lower()
-                    .strip()
-                )
-            except EOFError:
-                sys.exit(0)
-            if confirm not in ["y", "yes"]:
-                continue
+        large = LARGE_RUN_THRESHOLD is not None and target_digits >= LARGE_RUN_THRESHOLD
+        if large and not _confirm_large_size(target_digits):
+            continue
         return target_digits
 
 

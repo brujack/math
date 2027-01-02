@@ -589,6 +589,37 @@ class TestEarlierFileSurvives(unittest.TestCase):
         raise error
 
 
+class TestWithoutUsableInput(unittest.TestCase):
+    def test_closed_stdin_without_a_size_is_a_usage_error(self):
+        err = io.StringIO()
+        with (
+            unittest.mock.patch("sys.stdin", None),
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            amicable.parse_args([])
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("SIZE is required when stdin is not a terminal", err.getvalue())
+
+    def test_closed_stdin_with_a_size_parses(self):
+        with unittest.mock.patch("sys.stdin", None):
+            args = amicable.parse_args(["1"])
+        self.assertEqual(args.size, 1)
+
+    def test_an_answer_that_is_not_text_asks_again(self):
+        out, err = io.StringIO(), io.StringIO()
+        not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+        with (
+            unittest.mock.patch("builtins.input", side_effect=[not_text, "2"]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            got = amicable.get_exponent(argparse.Namespace(size=None))
+        self.assertEqual(got, 2)
+        self.assertEqual(err.getvalue(), "Invalid input: the answer is not text.\n")
+        self.assertEqual(out.getvalue(), "")
+
+
 if __name__ == "__main__":
     unittest.main()
 
