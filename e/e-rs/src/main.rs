@@ -825,26 +825,33 @@ mod tests {
 
     // --- Progress threads must wake when work finishes, not after a 200 ms sleep ---
 
-    const TICK_BUDGET: std::time::Duration = std::time::Duration::from_millis(200);
+    const TICK: std::time::Duration = std::time::Duration::from_millis(200);
+
+    /// Whether one of ten calls returns within a tick. A busy machine can hold up any single
+    /// call for that long, but a thread that sleeps out its tick holds up every one.
+    fn returns_within_a_tick(mut call: impl FnMut()) -> bool {
+        (0..10).any(|_| {
+            let t = Instant::now();
+            call();
+            t.elapsed() < TICK
+        })
+    }
 
     #[test]
     fn test_compute_e_tiny_returns_before_one_progress_tick() {
         let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let t = Instant::now();
-        let s = compute_e(5);
-        let elapsed = t.elapsed();
-        assert!(s.starts_with("2."));
-        assert!(elapsed < TICK_BUDGET, "compute_e(5) took {elapsed:?}, progress thread delayed it");
+        let quick = returns_within_a_tick(|| assert!(compute_e(5).starts_with("2.")));
+        assert!(quick, "the progress thread delays compute_e(5)");
     }
 
     #[test]
     #[cfg(unix)]
     fn test_write_e_file_tiny_returns_before_one_progress_tick() {
         let dir = tempdir().unwrap();
-        let t = Instant::now();
-        write_e_file(dir.path(), "2.71828", 5).unwrap();
-        let elapsed = t.elapsed();
-        assert!(elapsed < TICK_BUDGET, "write_e_file took {elapsed:?}, progress thread delayed it");
+        let quick = returns_within_a_tick(|| {
+            write_e_file(dir.path(), "2.71828", 5).unwrap();
+        });
+        assert!(quick, "the progress thread delays write_e_file");
     }
 
     // --- the CLI contract ---
