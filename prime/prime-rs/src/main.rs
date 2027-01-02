@@ -4,8 +4,8 @@ Find all prime numbers up to 10^N.
 Algorithm: parallel segmented Sieve of Eratosthenes
 
   Phase 1 — simple sieve of [2, √(10^N)]
-    * √(10^18) = 10^9 → sieve array is ≤ 500 MB for the largest supported N,
-      but typically tiny (√(10^9) ≈ 31 623 → just 4 KB).
+    * one byte per number: 1 GB at N = 18 (about 1.4 GB with the small primes),
+      but typically tiny (√(10^9) ≈ 31 623 → 31 KB).
 
   Phase 2 — segmented sieve of (√(10^N), 10^N]
     * Divide range into SEG_SIZE-number segments, each represented as a

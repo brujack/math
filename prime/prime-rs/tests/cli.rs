@@ -129,15 +129,20 @@ fn cli_large_run_without_yes_is_refused() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    let mut err = BufReader::new(child.stderr.take().unwrap());
     let mut first = String::new();
-    BufReader::new(child.stderr.take().unwrap()).read_line(&mut first).unwrap();
-    let refused = first == format!("Error: {size} is a large run; pass --yes to proceed.\n");
+    err.read_line(&mut first).unwrap();
+    // The end of stderr follows a refusal. A second line means that the run went on.
+    let mut second = String::new();
+    err.read_line(&mut second).unwrap();
+    let refused = second.is_empty()
+        && first == format!("Error: {size} is a large run; pass --yes to proceed.\n");
     if !refused {
         // The run started, so stop it instead of waiting for the result.
         child.kill().unwrap();
     }
     let status = child.wait().unwrap();
-    assert!(refused, "{first}");
+    assert!(refused, "{first}{second}");
     assert_eq!(status.code(), Some(1));
     assert_eq!(file_count(dir.path()), 0);
 }
@@ -183,8 +188,11 @@ fn regression_progress_thread_does_not_deadlock_on_locked_stderr() {
     use std::time::{Duration, Instant};
 
     let dir = tempdir().unwrap();
+    // The run must outlast the first tick, at 200 ms: a release build needs size 9 for that,
+    // and a debug build does it at 8 and is much slower at 9.
+    let size = if cfg!(debug_assertions) { "8" } else { "9" };
     let mut child = Command::new(env!("CARGO_BIN_EXE_prime"))
-        .arg("8")
+        .arg(size)
         .current_dir(dir.path())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
