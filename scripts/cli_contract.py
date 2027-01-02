@@ -415,13 +415,9 @@ def python_argv(path: pathlib.Path) -> list[str]:
 
 @dataclasses.dataclass(frozen=True)
 class Terminal:
-    """Standard input that is a terminal where typed is typed.
-
-    env holds the variables that the program gets on top of the inherited ones.
-    """
+    """Standard input that is a terminal where typed is typed."""
 
     typed: bytes
-    env: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
 @contextlib.contextmanager
@@ -465,9 +461,7 @@ def _standard_input(
     return _pipe_input(stdin_text.encode())
 
 
-def _start(
-    argv: list[str], stdin: int, cwd: str, env: dict[str, str]
-) -> subprocess.Popen[str]:
+def _start(argv: list[str], stdin: int, cwd: str) -> subprocess.Popen[str]:
     # Own session: workers the program spawns inherit its pipes, so a timeout must
     # kill the group or the drain in _finish waits forever.
     return subprocess.Popen(
@@ -476,7 +470,6 @@ def _start(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         cwd=cwd,
-        env={**os.environ, **env},
         text=True,
         errors="replace",
         start_new_session=True,
@@ -530,12 +523,11 @@ def run_case(
     written before the process starts, so a larger text would block here.
     """
     limit = CASE_TIMEOUT if timeout is None else timeout
-    env = stdin_text.env if isinstance(stdin_text, Terminal) else {}
     with _standard_input(stdin_text) as stdin, tempfile.TemporaryDirectory() as tmp:
         for name, text in (files or {}).items():
             pathlib.Path(tmp, name).write_text(text)
         try:
-            proc = _start([*program, *args], stdin, tmp, env)
+            proc = _start([*program, *args], stdin, tmp)
         except OSError as error:
             raise ContractConfigError(
                 f"{program[-1]}: cannot be started: {error}"
@@ -696,10 +688,19 @@ def _terminal_cases() -> list[_Case]:
     # that a program that asks again gets an end.
     no_answer = Terminal(b"\x04")
     # Python 3.15 decodes leniently by default, which would hide the fault.
-    not_text = Terminal(b"\xff\xfe\n\x04", {"PYTHONIOENCODING": "utf-8:strict"})
+    strict = ("/usr/bin/env", "PYTHONIOENCODING=utf-8:strict")
+    not_text = Terminal(b"\xff\xfe\n\x04")
     return [
         _Case(9, "terminal, no answer", [], no_answer, CASE_TIMEOUT, _check_no_answer),
-        _Case(10, "terminal, not text", [], not_text, CASE_TIMEOUT, _check_not_text),
+        _Case(
+            10,
+            "terminal, not text",
+            [],
+            not_text,
+            CASE_TIMEOUT,
+            _check_not_text,
+            prefix=strict,
+        ),
     ]
 
 

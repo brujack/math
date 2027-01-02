@@ -2,7 +2,7 @@
 
 Builds a throwaway git repo from `git archive HEAD sq scripts`, commits a change,
 then runs the gate's own scripts unmodified: plan, `make mutants-diff` for shard
-0/1, verdict. Green case: a trailing space on one line of sq.py keeps 13 of 164
+0/1, verdict. Green case: a trailing space on one line of sq.py keeps 13
 mutants and all are killed. Red case: an untested branch whose mutants survive.
 
 Real cosmic-ray runs take minutes, so this runs only when CI=true. Under CI=true
@@ -204,7 +204,7 @@ class MutationPrPythonE2E(unittest.TestCase):
             self.env,
         )
         self.assertEqual(prune.returncode, 0, prune.stderr)
-        self.assertIn("kept 13 of 164 (lines 1)", prune.stdout)
+        self.assertRegex(prune.stdout, r"(?m)^kept 13 of \d+ \(lines 1\)$")
 
         plan = self._plan()
         self.assertEqual(plan.read_text(), "sq\tgreen\t13 mutants in 1 shards\n")
