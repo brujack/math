@@ -451,6 +451,15 @@ mod tests {
     }
 
     #[test]
+    fn test_format_phase2_progress_beyond_u64_hundredths() {
+        // 100 times the first count does not fit in a u64; N = 18 reaches it.
+        for (n, pct) in [(184_467_440_737_095_517, " 18%"), (200_000_000_000_000_000, " 20%")] {
+            let s = format_phase2_progress(n, 1_000_000_000_000_000_000, 1.0);
+            assert!(s.contains(pct), "got: {s}");
+        }
+    }
+
+    #[test]
     fn test_format_phase2_progress_zero_total() {
         // phase2_total=0 → uses .max(1) to avoid division by zero; pct=0
         let s = format_phase2_progress(0, 0, 1.0);
@@ -483,6 +492,25 @@ mod tests {
     #[test]
     fn test_phase2_range_single_number() {
         assert_eq!(phase2_range(32, 33), (33, 1));
+    }
+
+    #[test]
+    fn test_phase2_range_nothing_left() {
+        // limit 4: the square root plus one is 3, and the first odd number above it is 5.
+        assert_eq!(phase2_range(3, 4), (5, 0));
+    }
+
+    #[test]
+    fn every_small_limit_gives_the_primes_of_trial_division() {
+        for limit in 0..=200u64 {
+            let mut buf = Vec::new();
+            let count = find_primes(limit, &mut buf).unwrap();
+            let primes: Vec<u64> =
+                (2..=limit).filter(|n| (2..*n).all(|d| !n.is_multiple_of(d))).collect();
+            let lines: String = primes.iter().map(|p| format!("{p}\n")).collect();
+            assert_eq!(count, primes.len() as u64, "limit {limit}");
+            assert_eq!(String::from_utf8(buf).unwrap(), lines, "limit {limit}");
+        }
     }
 
     // --- format_phase2_done / progress exact strings ---

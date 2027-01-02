@@ -13,7 +13,7 @@ Name the sides a, b, c and the angle opposite each A, B, C (so A is opposite a).
 - **ASA / AAS** two angles and any side. One triangle.
 - **SSA** two sides and an angle that is not between them. Zero, one or two triangles: [the ambiguous case](README.md#when-two-triangles-fit).
 
-Every value must be possible by itself: a side of 0 or an angle of 200 degrees is refused, whatever else is given. Beyond that, anything given in addition to the three that determine the triangle is never used and never rejected: it is compared with the solved value and reported on an `extra` line. Angles are in degrees unless `--radians` is given. All arithmetic is IEEE 754 binary64 (a Python `float`).
+Every value must be possible by itself, and any two angles must leave room for a third: a side of 0, an angle of 200 degrees or two angles of 100 degrees are refused, whatever else is given. Beyond that, anything given in addition to the three that determine the triangle is never used and never rejected: it is compared with the solved value and reported on an `extra` line. Angles are in degrees unless `--radians` is given. All arithmetic is IEEE 754 binary64 (a Python `float`).
 
 ```text
 python3 triangle.py [-a A] [-b B] [-c C] [-A A] [-B B] [-C C] [--radians]

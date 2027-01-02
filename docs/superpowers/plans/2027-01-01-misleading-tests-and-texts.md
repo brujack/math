@@ -91,3 +91,11 @@ depends_on: [1, 2]
 - [ ] `pi/README.md`, second paragraph: it promises "the true first digits of π" without a condition; `pi/REFERENCE.md` names the one case that nobody can rule out for every size (all guard digits nines or zeros). Say that the last digit is cut off, not rounded, and let the link say how sure the digits are. Keep the sentence simple and the two sources.
 - [ ] The Backlog rows on the refusal tests, the crate count, `prime`'s comments, `prime`'s test and the three shell tests go.
 - [ ] Commit: `docs: corrections for pi, sq and triangle`.
+
+## Added while building (2027-01-01)
+
+Found by the math-proofs session and by the review, checked here:
+
+- `prime-rs`: the percentage of phase 2 overflows from 184,467,440,737,095,517 numbers on, which only N = 18 reaches, and `phase2_range` underflows for the limit 4, which the program never asks for. Two lines and three tests. So "no change of what a program does" holds but for these two.
+- ADR-0003 on the memory of `prime`, two wordings on `twin-primes`, and the rule for extra values in the texts of `triangle`.
+- A fourth test of `pre_push_budget.bats` asked GitHub and passed without a network by luck.

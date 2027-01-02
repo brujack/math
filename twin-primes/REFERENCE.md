@@ -106,7 +106,7 @@ make clean        # remove build artifacts
 Method, with L = 10^N. It rests on [identities 1 to 3](#the-identities-the-program-rests-on).
 
 1. **Small primes.** Sieve all integers up to s = ⌊√L⌋ + 1 with a plain Eratosthenes sieve. Twin pairs among these primes are written immediately.
-2. **Segments.** Starting at the first odd number above s, sieve blocks of 2^19 = 524,288 numbers. Each block is a bitset of one bit per odd number, 2^18 bits = 32 KB, which stays in the L2 cache. For every small prime p, clear the bits of its odd multiples in the block.
+2. **Segments.** Starting at the first odd number above s, sieve blocks of 2^19 = 524,288 numbers. Each block is a bitset of one bit per odd number, 2^18 bits = 32 KB, which stays in the L2 cache. For every small prime p, set the bits of its odd multiples in the block; a bit that stays 0 is a prime.
 3. **Pairs.** Walk the surviving primes of the block in order; two neighbours differing by 2 with the greater one below L are a pair. A pair spanning two blocks is caught by comparing the previous block's last prime with this block's first.
 
 Complexity. O(·) means: at most a fixed number times this. π(x) is the number of primes up to x, π₂(x) [the number of pairs](README.md#outside-work), and SEG the block length 2^19.
