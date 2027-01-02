@@ -66,7 +66,7 @@ C·n² needs up to 207 bits. Rust multiplies in halves of 64 bits and takes the 
 
 Rust sieves in pieces. Every n starts with two products of 1. For each prime p with p² at most the last number of the piece, and each power of p, the multiples of that power get the first product times p, and the second times p − 1 for the first power and p for the others. If the first product is n at the end, the second is φ(n). Otherwise exactly one prime is missing, n divided by the first product, and the second product is multiplied by that prime less 1.
 
-Python has two sieves. For the table up to u, one list starts with the value n at every n and takes v − ⌊v/p⌋ for the multiples of each prime p up to u. This needs every prime up to the end, so it is not used for the blocks of the walk. There the primes stop at the square root of the block's end, and the one prime that may be left is found as in Rust, by dividing the others out. With the first rule and only those primes, 47,679 of 65,536 values in the last block below 10^7 were wrong.
+Python does the same in blocks, for the table up to u and for the walk. It starts with the value n, takes v − ⌊v/p⌋ for the multiples of each prime p up to the square root of the block's end, and divides the primes out of a second copy of n. What is left there is 1 or the one prime that is missing. Without this last step 47,679 of 65,536 values in the last block below 10^7 were wrong.
 
 ## What was measured
 
@@ -101,7 +101,7 @@ The corridor, in Rust:
 | 10^9          | 1,641,399  | 100,000,176   | 1,641,038  | 100,000,493   | 3.0 s                      |
 | 10^10         | 16,413,511 | 1,000,000,422 | 16,412,469 | 1,000,000,493 | 30 s                       |
 
-Up to 10^10 together that is 18,237,164 too low and 18,235,919 too high, about 18 in 10,000 on each side. Every n that is too low is even, in all these rows. The lower side was also counted by two independent programs in the review, one up to 10^8 and one up to 10^10. In Python the walk to 10^7 took 12.4 s and 625 MiB with one list of all n and the lower side only. With blocks and both sides about 25 s are expected, put together from parts that were timed; V1 measures the finished program.
+Up to 10^10 together that is 18,237,164 too low and 18,235,919 too high, about 18 in 10,000 on each side. Every n that is too low is even, in all these rows. The lower side was also counted by two independent programs in the review, one up to 10^8 and one up to 10^10. In Python the walk to 10^7 took 12.4 s and 625 MiB with one list of all n and the lower side only. After the approval a throwaway program with one sieve in blocks of 65,536 numbers for both modes took 12.2 s and 38 MiB for the walk to 10^7 with both sides, and 18.2 s and 73 MiB for the fast way at 11.
 
 ## Design
 
