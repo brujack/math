@@ -85,7 +85,7 @@ CLI:
 
 - `parse_args(argv)`: `argparse`-based parser; optional positional `size` (int) plus `--show`, `--yes`, `--smoke`. Returns namespace.
 - `refuse_large_run(size, yes)`: exits 1 naming `--yes` when `LARGE_RUN_THRESHOLD` is set and reached (never, since it is `None`).
-- `get_target_n(args)`: returns `args.size` if provided (raises `ValueError` for negative); otherwise loops on interactive stdin input, retrying on non-integer or negative input; EOF exits 1. An answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.` and asks again. Closed stdin counts as not a terminal.
+- `get_target_n(args)`: returns `args.size` if provided (raises `ValueError` for negative); otherwise loops on interactive stdin input, retrying on non-integer or negative input; EOF exits 1. An answer that is not text (where Python decodes strictly, the default up to 3.14) prints `Invalid input: the answer is not text.` to stderr and exits 1. Closed stdin counts as not a terminal.
 
 Output:
 

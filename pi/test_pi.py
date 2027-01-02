@@ -2971,20 +2971,21 @@ class TestWithoutUsableInput(unittest.TestCase):
             args = pi_module.parse_args(["1"])
         self.assertEqual(args.size, 1)
 
-    def test_an_answer_that_is_not_text_asks_again(self):
+    def test_an_answer_that_is_not_text_ends_the_program(self):
         out, err = io.StringIO(), io.StringIO()
         not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
         with (
             unittest.mock.patch("builtins.input", side_effect=[not_text, "5"]),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as ctx,
         ):
-            got = pi_module.get_target_digits(argparse.Namespace(size=None))
-        self.assertEqual(got, 5)
-        self.assertEqual(err.getvalue(), "")
-        self.assertEqual(out.getvalue(), "Invalid input: the answer is not text.\n")
+            pi_module.get_target_digits(argparse.Namespace(size=None))
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(err.getvalue(), "Invalid input: the answer is not text.\n")
+        self.assertEqual(out.getvalue(), "")
 
-    def test_a_confirmation_that_is_not_text_reads_as_no(self):
+    def test_a_confirmation_that_is_not_text_ends_the_program(self):
         out, err = io.StringIO(), io.StringIO()
         not_text = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
         with (
@@ -2994,14 +2995,14 @@ class TestWithoutUsableInput(unittest.TestCase):
             ),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit) as ctx,
         ):
-            got = pi_module.get_target_digits(argparse.Namespace(size=None))
-        self.assertEqual(got, 5)
-        self.assertEqual(err.getvalue(), "")
+            pi_module.get_target_digits(argparse.Namespace(size=None))
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(err.getvalue(), "Invalid input: the answer is not text.\n")
         self.assertEqual(
             out.getvalue(),
-            "Warning: Very large numbers may take a long time to calculate.\n"
-            + "Invalid input: the answer is not text.\n",
+            "Warning: Very large numbers may take a long time to calculate.\n",
         )
 
 

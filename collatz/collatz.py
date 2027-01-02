@@ -121,6 +121,9 @@ def get_exponent(args: argparse.Namespace) -> int:
                     print(f"Warning: N={n} requires ~{mb} MB and may be very slow.")
                 return n
             print("N must be between 1 and 12.")
+        except UnicodeDecodeError:
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            sys.exit(1)
         except ValueError:
             print("Please enter a positive integer.")
         except EOFError:

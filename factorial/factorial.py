@@ -350,8 +350,8 @@ def get_target_n(args: argparse.Namespace) -> int:
             )
             sys.exit(1)
         except UnicodeDecodeError:
-            print("Invalid input: the answer is not text.")
-            continue
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            sys.exit(1)
         try:
             n = int(raw)
         except ValueError:

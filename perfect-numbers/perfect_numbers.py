@@ -120,6 +120,9 @@ def get_exponent(args: argparse.Namespace) -> int:
             if 1 <= n <= 54:
                 return n
             print("N must be between 1 and 54.")
+        except UnicodeDecodeError:
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            sys.exit(1)
         except ValueError:
             print("Please enter a positive integer.")
         except EOFError:

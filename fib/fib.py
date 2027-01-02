@@ -101,20 +101,26 @@ def get_exponent(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             sys.exit(1)
+        except UnicodeDecodeError:
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            sys.exit(1)
         except ValueError:
             print("Please enter a positive integer.")
 
 
 def ask_yes(prompt: str) -> bool:
-    """Ask a y/n question; end of input (stdin closed, as in CI) reads as no."""
+    """Ask a y/n question; end of input (stdin closed, as in CI) reads as no.
+
+    An answer that is not text exits 1.
+    """
     try:
         answer = input(prompt)
     except EOFError:
         print()
         return False
     except UnicodeDecodeError:
-        print("Invalid input: the answer is not text.")
-        return False
+        print("Invalid input: the answer is not text.", file=sys.stderr)
+        sys.exit(1)
     return answer.strip().lower() in ("y", "yes")
 
 

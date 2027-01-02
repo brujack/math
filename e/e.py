@@ -757,15 +757,18 @@ def refuse_large_run(size: int, yes: bool) -> None:
 
 
 def _confirm_large_size(digits: int) -> bool:
-    """Ask before a large run. False asks for another size; end of input exits 0."""
+    """Ask before a large run. False asks for another size.
+
+    End of input exits 0; an answer that is not text exits 1.
+    """
     print("Warning: Very large numbers may take a long time to calculate.")
     try:
         answer = input(f"Continue with {digits} digits? (y/n): ")
     except EOFError:
         sys.exit(0)
     except UnicodeDecodeError:
-        print("Invalid input: the answer is not text.")
-        return False
+        print("Invalid input: the answer is not text.", file=sys.stderr)
+        sys.exit(1)
     return answer.lower().strip() in ["y", "yes"]
 
 
@@ -790,8 +793,8 @@ def get_target_digits(args):
             )
             sys.exit(1)
         except UnicodeDecodeError:
-            print("Invalid input: the answer is not text.")
-            continue
+            print("Invalid input: the answer is not text.", file=sys.stderr)
+            sys.exit(1)
         try:
             target_digits = int(user_input)
         except ValueError:

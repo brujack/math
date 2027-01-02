@@ -97,3 +97,13 @@ The harness has three more cases, for Python and Rust programs alike:
 An answer that is not text is an unusable answer like any other: the program says so in one line,
 then asks again or exits 1, whichever it does after a wrong number. At a yes-or-no question it reads as no.
 Cases 9 and 10 apply to the programs that take a size. `triangle` tests its own prompts.
+
+Dated 2027-01-02: asking again is gone. With strict decoding and standard output not a terminal,
+`input()` keeps the first half of a character that the end of the input cut off, and refuses every later
+answer, so a program that asks again never gets one. An answer that is not text now ends the program at
+every prompt, yes-or-no questions included: `Invalid input: the answer is not text.` on stderr, exit 1
+(`triangle`: exit 2, as for its other unusable input). Where standard output is the terminal too, Python
+reads such a cut-off character as an empty answer, so nothing jams. What follows a wrong number has not
+changed: the program asks again, and `mertens` and `primepi`, which ask once, exit 1. Case 11 types
+such a cut-off character at the terminal (`\xc3`, then the end of the input) and applies to the same
+programs as cases 9 and 10.
