@@ -103,7 +103,7 @@ So how do we know that all 99,999 squares in our list are right? Not because the
 
 ## How this program does it
 
-Both programs, in Python and in Rust, take the direct way. They walk k = 1, 2, 3, ... and write `k² | k` while k² is below L = 10^10, the first number with eleven digits. That is 99,999 multiplications and 99,999 lines. Because the test is k² < L, no number has to be turned into text to count its digits.
+Both programs, in Python and in Rust, take the direct way. They walk k = 1, 2, 3, ... and write `k² | k` while k² is below L = 10^10, the first number with eleven digits. That makes 99,999 lines. The Rust program needs 100,000 multiplications, because it also has to try k = 100,000 to see that its square is too large. The Python program does nearly every multiplication twice, once to test the square and once to write it: 199,999 in all. Because the test is k² < L, no number has to be turned into text to count its digits.
 
 Python's whole numbers can be as large as the memory holds, so `k * k` never overflows. Rust uses 64-bit numbers and checks each multiplication with `checked_mul`; the largest square here is far below the limit. Python holds the whole text, about 1.8 MB, before it writes the file. Rust writes line by line through a small buffer. Both always write the file, and print the list only with `--show`.
 

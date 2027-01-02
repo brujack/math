@@ -4,15 +4,15 @@ Find all prime numbers up to 10^N.
 Algorithm: parallel segmented Sieve of Eratosthenes
 
   Phase 1 — simple sieve of [2, √(10^N)]
-    * √(10^18) = 10^9 → sieve array is ≤ 500 MB for the largest supported N,
-      but typically tiny (√(10^9) ≈ 31 623 → just 4 KB).
+    * one byte per number: 1 GB at N = 18 (about 1.4 GB with the small primes),
+      but typically tiny (√(10^9) ≈ 31 623 → 31 KB).
 
   Phase 2 — segmented sieve of (√(10^N), 10^N]
     * Divide range into SEG_SIZE-number segments, each represented as a
       packed bitset (1 bit per odd number → 32 KB per segment, fits in L2).
     * Group segments into BLOCK_SIZE-number blocks processed by rayon::par_iter.
     * Stream each block's primes to the output file before moving to the next,
-      bounding peak RAM to ~50 MB regardless of N.
+      which keeps peak RAM near 50 MB up to about N = 14; above that Phase 1 sets it.
     * Progress thread reports % complete and sieve rate (M numbers/s).
 
 Build:
@@ -451,6 +451,15 @@ mod tests {
     }
 
     #[test]
+    fn test_format_phase2_progress_beyond_u64_hundredths() {
+        // 100 times the first count does not fit in a u64; N = 18 reaches it.
+        for (n, pct) in [(184_467_440_737_095_517, " 18%"), (200_000_000_000_000_000, " 20%")] {
+            let s = format_phase2_progress(n, 1_000_000_000_000_000_000, 1.0);
+            assert!(s.contains(pct), "got: {s}");
+        }
+    }
+
+    #[test]
     fn test_format_phase2_progress_zero_total() {
         // phase2_total=0 → uses .max(1) to avoid division by zero; pct=0
         let s = format_phase2_progress(0, 0, 1.0);
@@ -483,6 +492,25 @@ mod tests {
     #[test]
     fn test_phase2_range_single_number() {
         assert_eq!(phase2_range(32, 33), (33, 1));
+    }
+
+    #[test]
+    fn test_phase2_range_nothing_left() {
+        // limit 4: the square root plus one is 3, and the first odd number above it is 5.
+        assert_eq!(phase2_range(3, 4), (5, 0));
+    }
+
+    #[test]
+    fn every_small_limit_gives_the_primes_of_trial_division() {
+        for limit in 0..=200u64 {
+            let mut buf = Vec::new();
+            let count = find_primes(limit, &mut buf).unwrap();
+            let primes: Vec<u64> =
+                (2..=limit).filter(|n| (2..*n).all(|d| !n.is_multiple_of(d))).collect();
+            let lines: String = primes.iter().map(|p| format!("{p}\n")).collect();
+            assert_eq!(count, primes.len() as u64, "limit {limit}");
+            assert_eq!(String::from_utf8(buf).unwrap(), lines, "limit {limit}");
+        }
     }
 
     // --- format_phase2_done / progress exact strings ---

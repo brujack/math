@@ -91,7 +91,7 @@ Saved SVG to out-2.svg
 
 ## Important Behavior
 
-- **Extras are reported, not judged:** a value given beyond the determining set is never replaced or rejected; it prints `extra <name> given <x> solved <y> diff <d>`.
+- **Extras are reported, not judged:** a value given beyond the determining set is never replaced, and rejected only when it is impossible by itself or two of the given angles add up to 180 degrees or more; it prints `extra <name> given <x> solved <y> diff <d>`.
 - **Exit codes:** 0 solved, 1 no triangle fits, 2 unusable input or bare non-TTY run.
 - **`--svg PATH`:** `--svg PATH` draws the polygon with side labels a, b, c and vertex labels A, B, C. The path is checked before any prompt and refused with exit 1: `Error: cannot write SVG '<path>': directory '<dir>' does not exist` (missing parent, or a parent that is a file; an empty directory part means `.`), `Error: cannot write SVG '<path>': it is a directory`, or `Error: cannot write SVG '<path>': <reason>` naming the file whose open, write or close failed. Files are opened before anything prints, so a refusal leaves none; a failed open, write or close can leave the files already opened. One solution writes PATH. Two solutions (SSA) write `<stem>-1<ext>` and `<stem>-2<ext>`, the suffix going before the basename's extension only (`out.d/t` becomes `out.d/t-1`); each `Saved SVG to <name>` follows its solution's table.
 - **Closed-form CLI contract:** `CONTRACT_ARGS = ["-a", "3", "-b", "4", "-c", "5"]` and `CONTRACT_EXPECT = "6.0000"` (the area); `make test` runs `python3 ../scripts/cli_contract.py triangle.py` after pytest. A closed-form program declares these instead of `SMOKE_SIZE`.

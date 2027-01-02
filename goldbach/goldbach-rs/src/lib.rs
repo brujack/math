@@ -31,7 +31,7 @@ pub fn build_sieve(limit: u64) -> Vec<u64> {
 }
 
 /// Return true if n is prime, using the sieve built for the same limit.
-/// Panics if n > limit (caller's responsibility to stay in range).
+/// n must be at most that limit: above it the answer can be wrong, or the function panics.
 pub fn is_prime(n: u64, sieve: &[u64]) -> bool {
     match n {
         0 | 1 => false,

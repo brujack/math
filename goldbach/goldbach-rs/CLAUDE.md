@@ -53,7 +53,7 @@ The `exclude_re` entries in `.cargo/mutants.toml` are anchored on line:column in
 
 ## Important Behavior
 
-- **Sieve:** bit index i represents odd number 2i+3. Never call `is_prime(n, sieve)` with n > sieve's limit — will panic.
+- **Sieve:** bit index i represents odd number 2i+3. Never call `is_prime(n, sieve)` with n > sieve's limit — the answer can be wrong, or it panics.
 - **Pair scan:** for each even n, check p=2 first (is n-2 prime?), then odd p from 3 to n/2.
 - **No SIZE:** without a terminal on stdin, usage goes to stderr and the exit code is 2. At a terminal there is one prompt. End of input prints a newline to stdout and `Error: no input; pass SIZE as an argument (e.g. goldbach 3).` to stderr, and exits 1. An unusable answer exits 1 without asking again.
 - **N range:** 1–8. Anything else, negatives included, gives `Error: N must be between 1 and 8.` and exit 1.

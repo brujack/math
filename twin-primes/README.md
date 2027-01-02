@@ -140,7 +140,7 @@ You can run a program twice on the same computer, and it will tell you the same 
 
 ## How this program does it
 
-The program sieves in pages and scans each page. It crosses out with the primes up to √L only, where L = 10^N, keeps one bit for each odd number, and carries the last prime of a page to the next; why that is enough stands in [the lesson about primes](../prime/README.md#one-page-at-a-time).
+The program sieves in pages and scans each page. For the crossing out it needs only the primes up to √L, where L = 10^N. It keeps one bit for each odd number, and carries the last prime of a page to the next; why that is enough stands in [the lesson about primes](../prime/README.md#one-page-at-a-time).
 
 First it sieves up to s = ⌊√L⌋ + 1, where ⌊ ⌋ means: round down. These are the small primes. A page has 524,288 numbers, half of them odd, one bit for each odd number: 32 KB. The [reference](REFERENCE.md#inner-workings) has the rest.
 

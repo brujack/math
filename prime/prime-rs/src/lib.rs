@@ -107,7 +107,7 @@ pub fn fmt_int(n: u64) -> String {
 /// First odd number of phase 2 and how many numbers it covers, for `sqrt_limit < limit`.
 pub fn phase2_range(sqrt_limit: u64, limit: u64) -> (u64, u64) {
     let start = sqrt_limit + 1 + (sqrt_limit & 1);
-    (start, limit - start + 1)
+    (start, (limit + 1).saturating_sub(start))
 }
 
 /// Pure formatter for the final phase-2 line (the caller prints it with [`print_progress`]).
@@ -118,7 +118,7 @@ pub fn format_phase2_done(total: u64, elapsed: f64) -> String {
 
 /// Pure formatter for the phase-2 progress line (allows unit testing of format).
 pub fn format_phase2_progress(n: u64, phase2_total: u64, elapsed: f64) -> String {
-    let pct = n * 100 / phase2_total.max(1);
+    let pct = u128::from(n) * 100 / u128::from(phase2_total.max(1));
     let rate = if elapsed > 0.001 { n as f64 / elapsed / 1e6 } else { 0.0 };
     format!(
         "\r  Phase 2: {:3}%  ({} / {} numbers sieved)  {:.1} M/s   ",

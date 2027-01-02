@@ -17,7 +17,7 @@ Use a **parallel segmented Sieve of Eratosthenes** in Rust with:
 
 ## Consequences
 
-- Peak RAM is ~50 MB regardless of the sieve limit N, dominated by the small-prime precomputation buffer, not the segment storage.
+- Peak RAM is about 50 MB up to about N = 14. Above that the buffer for the small primes dominates: it takes √(10^N) bytes, 31 KB at N = 9 but 1 GB at N = 18. (Corrected 2027-01-01.)
 - Near-linear throughput scaling with core count on multi-core machines.
 - Streaming output means the output file is progressively written — useful for very large runs.
 - The 32 KB segment size is a heuristic for typical L2 cache sizes; machines with smaller caches may benefit from tuning.
