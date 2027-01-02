@@ -67,7 +67,7 @@ make test          # lint, then cargo nextest and the CLI contract check
 - `fn sieve_segment(lo, limit, small_primes, seg)` → `Vec<u64>`: sieves one segment [lo, lo+seg) ∩ [lo, limit]. `lo` must be odd, `seg` even (`debug_assert!`).
 - `fn segment_start(sqrt_limit)` → `u64`: first odd number above `sqrt_limit`, where phase 2 begins.
 - `fn find_twin_primes<W: Write>(limit, out)` → `io::Result<u64>`: calls `find_twin_primes_sized` with `SEG_SIZE`.
-- `fn find_twin_primes_sized<W: Write>(limit, out, seg)` → `io::Result<u64>`: orchestrates both phases with segment size `seg`; writes `p | p+2\n` pairs; returns count. Tests use a small `seg` to cross segment boundaries.
+- `fn find_twin_primes_sized<W: Write>(limit, out, seg)` → `io::Result<u64>`: orchestrates both phases with segment size `seg`, even and not 0 (0 is refused by `assert_ne!`, release builds too); writes `p | p+2\n` pairs; returns count. Tests use a small `seg` to cross segment boundaries.
 - `fn fmt_int(n)` → `String`: formats u64 with thousands separators.
 
 `src/main.rs`:

@@ -116,6 +116,7 @@ KINDS = {
     "nextest.toml": "{crate}/{crate}-rs/.config/nextest.toml",
     "install_deps.sh": "{crate}/{crate}-rs/install_deps.sh",
     "save.rs.tmpl": "{crate}/{crate}-rs/src/save.rs",
+    "tarpaulin.toml": "{crate}/{crate}-rs/tarpaulin.toml",
 }
 
 # The kinds that go to fewer than all crates; every other kind goes to all of them.

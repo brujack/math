@@ -71,7 +71,7 @@ Driver:
 - `fn format_phase2_done(total, elapsed)`: pure formatter for the final phase-2 line (printed with `print_progress`).
 - `pub fn print_progress(text: Arguments)`: writes to stderr and drops a failed write. Use it, never `eprint!`/`eprintln!`: those panic when stderr cannot be written and lose a finished run.
 - `SMOKE_SIZE` (3) and `LARGE_RUN_THRESHOLD` (`Some(11)`), at the end of `src/lib.rs`: the SIZE `--smoke` runs and the first SIZE that needs `--yes`.
-- `fn find_primes_sized<W: Write>(limit, out, block, seg) -> io::Result<(count, processed)>`: the driver with explicit even block and segment sizes; tests use `block = 64, seg = 16` to cross block and segment boundaries against a naive trial-division reference.
+- `fn find_primes_sized<W: Write>(limit, out, block, seg) -> io::Result<(count, processed)>`: the driver with explicit block and segment sizes, each even and not 0 (0 is refused by `assert_ne!`, release builds too); tests use `block = 64, seg = 16` to cross block and segment boundaries against a naive trial-division reference.
 - `fn find_primes<W: Write>(limit, out)`: delegates to `find_primes_sized(limit, out, BLOCK_SIZE, SEG_SIZE)` and returns the prime count.
 - `find_primes_sized` orchestrates both phases and spawns a progress thread:
   - Writes small primes directly after phase 1.

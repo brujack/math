@@ -27,6 +27,7 @@ on:
       - "*/pyrightconfig.json"
       - "*/cosmic-ray.toml"
       - "*/*-rs/rustfmt.toml"
+      - "*/*-rs/tarpaulin.toml"
       - "*/*-rs/src/**"
       - "*/*-rs/**/*.rs"
       - "*/*-rs/.cargo/mutants.toml"

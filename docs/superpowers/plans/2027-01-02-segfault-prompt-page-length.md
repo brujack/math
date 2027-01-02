@@ -13,7 +13,7 @@
 ## Measured, 2027-01-02, on `claude`
 
 - **Segfault.** On Linux tarpaulin uses `ptrace` by default: a breakpoint per line, removed at the first hit. When a second thread hits the line, `Breakpoint::process` switches the breakpoint on again before it steps over it. A first thread that passes the line in that moment is taken as already handled and goes on without being set back, in the middle of an instruction. Proof: a private build of tarpaulin 0.38.1 that waits 300 µs at that point ends 12 of 12 runs of a small program with 8 threads with `A segfault occurred while executing tests`; without the wait 12 of 12 pass. Nothing in this repository is at fault.
-- **The other engine.** With `--engine llvm`, which uses no breakpoints, all crates measured stay at 98% or more and take 8 to 31 s, where `ptrace` takes 55 to 141 s.
+- **The other engine.** With `--engine llvm`, which uses no breakpoints, all crates measured stay at 98% or more. (A first version of this line also gave times, 8 to 31 s against 55 to 141 s. They were wrong: `ptrace` always ran first and built GMP, which the other run then found ready.)
 - **Prompt.** With strict decoding and stdout not a terminal, `input()` keeps the first half of a character that the end of the input cut off. Every later `input()` then fails, also for a plain `12`. So a program that asks again never gets an answer.
 - **Page length.** `find_primes_sized` and `find_twin_primes_sized` never end for a length of 0: 0 is even, so the assertions pass, and a page that covers nothing is repeated for ever.
 
