@@ -1,5 +1,7 @@
 # The Segfault of the Coverage Tool, the Jammed Prompt and the Page Length of 0
 
+> **Status: DONE** — merged as math#413 and math#415 on 2027-01-02.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Three Backlog rows are fixed at their cause.

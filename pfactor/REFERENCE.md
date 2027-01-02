@@ -301,7 +301,7 @@ The pipeline is trial division by every prime up to 100000, a strong Baillie-PSW
 
 ECM runs σ = 6, 7, … in batches, one curve per worker, with the batch width equal to the worker count and cut at level boundaries. Within a batch the lowest σ that succeeds wins, so the output does not depend on timing or on the number of workers. A progress line `pfactor: ECM level <D> digits (B1 = <B1>, <curves> curves)` goes to stderr as each level starts.
 
-The teaching flags read the finished factorization and do no further factoring. Each proven prime carries the method that found it, which is what `--trace` prints. A divisor found by rho or ECM keeps that method even when a later primality test is what accepts it; a prime left over by trial division or a primality test is described by its proof.
+The teaching flags read the finished factorization and do no further factoring. Each printed prime carries the method that found it, which is what `--trace` prints. A divisor found by rho or ECM keeps that method even when a later primality test is what accepts it; a prime left over by trial division or a primality test is described by the test that accepted it.
 
 ### The elliptic-curve method
 
