@@ -2,6 +2,7 @@
 
 - **Date:** 2027-01-02
 - **Design approved:** 2027-01-02, operator: "Looks good"
+- **Approved:** 2027-01-02
 - **Scope:** new project `totient/`, Python first and Rust second, one pull request each
 
 ## Purpose
@@ -263,21 +264,21 @@ Reviewed at commit: `901fdc17` (the first version). Three reviewers, each withou
 Finding: worth building, but question 2 counted without explaining. (1) Say why Sylvester was nearly right: he compares just after each jump, half a jump above the fair line. (2) The simpler formula, sorting fractions by their common factor, was rejected without a measurement; in Python it is as fast. (3) Say how many digits of `pi from it` are true. (4) The formula does not hold at x = 0. (5) Check Sylvester's printed row before the code.
 Assumption: that the printed table shows 204,376 against 204,385.09 in row 820, beside the claim. Settled by the page images of his Collected Papers: it does.
 What changed: all five. The simpler formula was measured in Rust as well, is as fast, and replaced the first one. The claim turned out to have two sides, so `--walk` counts both, and the lowest point was dropped.
-Disposition:
+Disposition: Addressed (operator, 2027-01-02).
 
 ### Ergonomics
 
 Finding: (1) `Phi(10^6) = 303,963,552,392` looks wrong to a reader who looks up the totient of 10^6, and no requirement gives the help text. (2) The title of the walk file did not say that the column is a count. (3) "The first" in the summary line had two readings. (4) Nothing says how many decimals agree with π. V5 named no smallest number of files, and the end of the input at the prompt was not covered.
 Assumption: that a first-time reader takes the line on the screen for a count of fractions. It is now written in words.
 What changed: all of it (R2, R12, R13, R15, R21, V5).
-Disposition:
+Disposition: Addressed (operator, 2027-01-02).
 
 ### Risk
 
 Finding: (1) One required test would have taken 15 hours for a single x. (2) The width of sums of φ was not stated, and a 64-bit sum of a batch overflows only in the last tenth of the largest walk, where no test looked. (3) The error exit for a comparison too close to decide cannot happen in any run on offer and was only half tested. (4) The `--yes` limit depends on which machine is timed.
 Assumption: no uncertain assumption found; the identity, the constant, the widths and the counts were confirmed by computation.
 What changed: all of it (R5, R11, R17, R20, V1). The error exit is now an assertion.
-Disposition:
+Disposition: Addressed (operator, 2027-01-02).
 
 ### Adversarial Spec Review (comparison/judge designs only)
 
@@ -293,11 +294,11 @@ Report: [round1.md](2027-01-02-totient-design.external-review/round1.md)
 
 | finding | disposition | evidence | reviewer verdict | operator (Step 9) |
 | ------- | ----------- | -------- | ---------------- | ----------------- |
-| F1.1 | Fixed | R7, "What was measured" and "Structure": Python takes u = x^(2/3)/4, Rust x^(2/3), neither below ⌊√x⌋ | unjudged | |
-| F1.2 | Fixed | "Structure" and R20 name the structure of the Rust walk: φ of one batch is kept, nothing is sieved twice. It is the one that was measured | unjudged | |
-| F1.3 | Fixed | "The values of φ" and "Structure": the blocks use the primes up to the square root, and the one left is found as in Rust | unjudged | |
-| F1.4 | Fixed | "Structure", R20 and R17: every weighted sum has 128 bits, and the first piece at x = 10^18 is tested | unjudged | |
-| F1.5 | Fixed | "The check inside the walk" gives the rate for n up to u | unjudged | |
-| F1.6 | Fixed | R17 and "Testing": the batch that ends at 10^12 | unjudged | |
+| F1.1 | Fixed | R7, "What was measured" and "Structure": Python takes u = x^(2/3)/4, Rust x^(2/3), neither below ⌊√x⌋ | unjudged | Addressed |
+| F1.2 | Fixed | "Structure" and R20 name the structure of the Rust walk: φ of one batch is kept, nothing is sieved twice. It is the one that was measured | unjudged | Addressed |
+| F1.3 | Fixed | "The values of φ" and "Structure": the blocks use the primes up to the square root, and the one left is found as in Rust | unjudged | Addressed |
+| F1.4 | Fixed | "Structure", R20 and R17: every weighted sum has 128 bits, and the first piece at x = 10^18 is tested | unjudged | Addressed |
+| F1.5 | Fixed | "The check inside the walk" gives the rate for n up to u | unjudged | Addressed |
+| F1.6 | Fixed | R17 and "Testing": the batch that ends at 10^12 | unjudged | Addressed |
 
 Stopped: reviewer recommended stopping in round 1
