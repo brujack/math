@@ -828,7 +828,8 @@ mod tests {
     const TICK: std::time::Duration = std::time::Duration::from_millis(200);
 
     /// Whether one of ten calls returns within a tick. A busy machine can hold up any single
-    /// call for that long, but a thread that sleeps out its tick holds up every one.
+    /// call for that long, but a thread that sleeps out its tick holds up every one. Give the
+    /// call some work: a tiny one is over before the thread starts, and shows nothing.
     fn returns_within_a_tick(mut call: impl FnMut()) -> bool {
         (0..10).any(|_| {
             let t = Instant::now();
@@ -838,18 +839,19 @@ mod tests {
     }
 
     #[test]
-    fn test_compute_e_tiny_returns_before_one_progress_tick() {
+    fn test_compute_e_returns_before_one_progress_tick() {
         let _guard = BS_COUNTER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let quick = returns_within_a_tick(|| assert!(compute_e(5).starts_with("2.")));
-        assert!(quick, "the progress thread delays compute_e(5)");
+        let quick = returns_within_a_tick(|| assert!(compute_e(100_000).starts_with("2.")));
+        assert!(quick, "the progress thread delays compute_e(100_000)");
     }
 
     #[test]
     #[cfg(unix)]
-    fn test_write_e_file_tiny_returns_before_one_progress_tick() {
+    fn test_write_e_file_returns_before_one_progress_tick() {
         let dir = tempdir().unwrap();
+        let text = "2".repeat(20_000_000);
         let quick = returns_within_a_tick(|| {
-            write_e_file(dir.path(), "2.71828", 5).unwrap();
+            write_e_file(dir.path(), &text, 5).unwrap();
         });
         assert!(quick, "the progress thread delays write_e_file");
     }

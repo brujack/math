@@ -1145,7 +1145,8 @@ mod tests {
     const TICK: std::time::Duration = std::time::Duration::from_millis(200);
 
     /// Whether one of ten calls returns within a tick. A busy machine can hold up any single
-    /// call for that long, but a thread that sleeps out its tick holds up every one.
+    /// call for that long, but a thread that sleeps out its tick holds up every one. Give the
+    /// call some work: a tiny one is over before the thread starts, and shows nothing.
     fn returns_within_a_tick(mut call: impl FnMut()) -> bool {
         (0..10).any(|_| {
             let t = Instant::now();
@@ -1155,10 +1156,11 @@ mod tests {
     }
 
     #[test]
-    fn test_find_primes_tiny_returns_before_one_progress_tick() {
-        let quick =
-            returns_within_a_tick(|| assert_eq!(find_primes(100, &mut Vec::new()).unwrap(), 25));
-        assert!(quick, "the progress thread delays find_primes(100)");
+    fn test_find_primes_returns_before_one_progress_tick() {
+        let quick = returns_within_a_tick(|| {
+            assert_eq!(find_primes(100_000, &mut Vec::new()).unwrap(), 9592)
+        });
+        assert!(quick, "the progress thread delays find_primes(100_000)");
     }
 
     #[test]
